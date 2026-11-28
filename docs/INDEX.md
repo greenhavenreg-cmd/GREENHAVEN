@@ -1,3 +1,4 @@
+- [RUN516 Payout unstarted recovery](RUN516-PAYOUT-UNSTARTED-RECOVERY-2026-11-28.md) — payout failures that never reached Pi return the request to reserved instead of locking it as uncertain (migration required).
 - [RUN515 Media upload CSP fetch failure](RUN515-MEDIA-UPLOAD-CSP-FETCH-FAILURE-2026-11-28.md) — uploads failed with "Failed to fetch" because data:/blob: fetches were blocked by connect-src; now decoded locally and CSP corrected.
 - [RUN514 One-line post actions and compact stories](RUN514-ONE-LINE-POST-ACTIONS-AND-COMPACT-STORIES-2026-11-28.md) — vote button: tap = like/reactions, hold = Community curation; vote, quality, comment, save and share on one line; smaller story cards.
 - [RUN513 Testnet A2U gate and referral defaults](RUN513-TESTNET-A2U-GATE-AND-REFERRAL-DEFAULTS-2026-11-28.md) — one shared Testnet gate for every A2U/withdrawal/referral flag (default on in Testnet only, names the missing setting).

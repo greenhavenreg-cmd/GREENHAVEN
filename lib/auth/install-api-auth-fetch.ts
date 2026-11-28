@@ -9,6 +9,7 @@
  */
 import { IdentityService } from "@/lib/identity/identity-service"
 import { regionalHeaders } from "@/lib/regional-context"
+import { urlToBlob } from "@/lib/media/data-url"
 
 declare global {
   interface Window {
@@ -64,6 +65,11 @@ if (typeof window !== "undefined" && !window.__ghApiAuthFetchInstalled) {
   const nativeFetch = window.fetch.bind(window)
 
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    // Safety net: data: URLs are decoded locally so they never depend on the CSP connect-src list
+    // (a blocked data: fetch surfaces as the raw "Failed to fetch" error and breaks media uploads).
+    if (typeof input === "string" && input.startsWith("data:") && (!init?.method || init.method.toUpperCase() === "GET")) {
+      return urlToBlob(input).then((blob) => new Response(blob, { status: 200, headers: { "Content-Type": blob.type } }))
+    }
     try {
       const url = resolveUrl(input)
       if (

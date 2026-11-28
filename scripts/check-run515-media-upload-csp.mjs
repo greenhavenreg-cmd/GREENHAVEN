@@ -25,6 +25,7 @@ const checks = [
   ["connect-src is not widened to a wildcard scheme", !dir("connect-src").includes("https:") && !dir("connect-src").includes("*")],
   ["media-src permits blob: data: and Supabase", ["blob:", "data:", "https://*.supabase.co"].every((v) => dir("media-src").includes(v))],
   ["storage PUT failure reports STORAGE_UNREACHABLE", /STORAGE_UNREACHABLE/.test(client) && /STORAGE_UNREACHABLE/.test(readFileSync("lib/media/user-messages.ts", "utf8"))],
+  ["global fetch wrapper decodes data: URLs locally as a safety net", /startsWith\("data:"\)[\s\S]*?urlToBlob\(input\)/.test(readFileSync("lib/auth/install-api-auth-fetch.ts", "utf8"))],
   ["seven upload surfaces use urlToBlob", ["components/ghc/unified-compose.tsx", "components/ghc/profile-story-section.tsx", "components/ghc/profile-screen.tsx", "components/ghc/onboarding.tsx", "components/ghc/create-group-modal.tsx", "lib/media-pipeline.ts"].every((p) => /urlToBlob\(/.test(readFileSync(p, "utf8")))],
 ]
 if (offenders.length) console.log("offenders:", offenders.join(", "))

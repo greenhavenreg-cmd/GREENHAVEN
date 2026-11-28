@@ -36,3 +36,6 @@ Post action row is one line: vote tap = like/reactions, hold = Community curatio
 
 ## RUN515
 Media upload "Failed to fetch": `fetch(dataUrl)` blocked by CSP `connect-src`; new `urlToBlob`, CSP fixed, `STORAGE_UNREACHABLE` diagnostics, new `check-run515-media-upload-csp`. See `RUN515-MEDIA-UPLOAD-CSP-FETCH-FAILURE-2026-11-28.md`.
+
+## RUN516
+Payout failures before Pi is contacted no longer lock the request as `uncertain`; new service-role RPC `gh_pi_earnings_payout_end_execution_unstarted` (operator-applied). See `RUN516-PAYOUT-UNSTARTED-RECOVERY-2026-11-28.md`.

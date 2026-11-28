@@ -9,6 +9,11 @@ Every image path compresses the photo to a `data:` URL and then turned it into a
 * `vercel.json` CSP: `connect-src` adds `data:` and `blob:` (neither can send data off-device); `media-src` adds `data:` and `https://*.supabase.co`. No other origin was widened.
 * A rejected fetch to the signed storage URL now reports `STORAGE_UNREACHABLE` with a specific message (instead of a generic connection error), and the POST fallback no longer throws.
 
+* `lib/auth/install-api-auth-fetch.ts`: the global fetch wrapper now decodes `data:` URLs locally, so any missed or future call site cannot hit the CSP block.
+
+## Why the raw message appeared
+The upload client maps its own failures to friendly text; the literal "Failed to fetch" came from the un-wrapped `fetch(dataUrl)` calls that ran before it (profile photo/cover, onboarding, group cover, story and composer image prep).
+
 ## Audited, unchanged
 Server routes (`/api/media`, direct-upload intent/complete, bucket ensure, path policy, size limits, signed URL origin pinning, rate limits) are intact; the checks that cover them still pass.
 

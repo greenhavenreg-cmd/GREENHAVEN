@@ -86,9 +86,13 @@ export async function POST(request:Request) {
   if(!begin?.ok) return reply({ok:false,error:begin?.error||"EXECUTION_CLAIM_FAILED",retryable:begin?.error==="EXECUTION_BUSY"},begin?.error==="EXECUTION_BUSY"?409:503)
   if(begin.duplicate&&begin.status==="paid") return reply({ok:true,duplicate:true,status:"paid",requestId})
   let uncertain=true
+  let recoverableBeforeProvider=false
   let failureCode="PI_PROVIDER_OUTCOME_UNCERTAIN"
   let providerStage="SDK_INITIALIZATION"
   let heartbeatLost=false
+  // RUN516: true only while no Pi payment can possibly exist for this request (first attempt, before CREATE_PAYMENT).
+  // A failure in that window is recoverable: the request returns to "reserved" instead of being locked as "uncertain".
+  let providerUntouched=!hasAmbiguousPriorAttempt&&!begin.providerPaymentId
   let heartbeatBusy=false
   const heartbeatTimer=setInterval(()=>{
     if(heartbeatBusy) return
@@ -135,6 +139,7 @@ export async function POST(request:Request) {
           blockerDomain,
           reviewQueued:queued.ok,
         })
+        if(providerUntouched) recoverableBeforeProvider=true
         return reply({ok:false,error:"UNRELATED_INCOMPLETE_A2U_REQUIRES_OPERATOR_REVIEW",retryable:false,reviewQueued:queued.ok},409)
       } else if(hasAmbiguousPriorAttempt) {
         // No exact incomplete payment was found. Absence from this endpoint is
@@ -147,6 +152,7 @@ export async function POST(request:Request) {
         const active=await rpc<{ok:boolean}>(base,key,"gh_pi_earnings_payout_heartbeat_execution",{p_request_id:requestId,p_lease_token:lease})
         if(!active?.ok||heartbeatLost) throw new Error("EXECUTION_LEASE_LOST_BEFORE_CREATE")
         providerStage="CREATE_PAYMENT"
+        providerUntouched=false
         try {
           paymentId=await sdk.createPayment({amount:begin.netPi,memo:`GreenHaven PI earnings withdrawal ${requestId}`.slice(0,120),metadata:{provider:"greenhaven",direction:"a2u",payoutRequestId:requestId,domain:"pi_earnings"},uid:begin.recipientUid})
         } catch (createError) {
@@ -272,9 +278,20 @@ export async function POST(request:Request) {
       diagnosticCode:failureCode,
       ...(providerHttpStatus ? {providerHttpStatus} : {}),
     })
+    if(providerUntouched) {
+      recoverableBeforeProvider=true
+      return reply({ok:false,error:"PI_EARNINGS_PROVIDER_NOT_REACHED",diagnosticCode:failureCode,stage:providerStage,retryable:true,reservationRetained:true,requestId},503)
+    }
     return reply({ok:false,error:"PI_EARNINGS_EXECUTION_UNCERTAIN",diagnosticCode:failureCode,retryable:true,reservationRetained:true,requestId},503)
   } finally {
     clearInterval(heartbeatTimer)
-    await rpc(base,key,"gh_pi_earnings_payout_end_execution",{p_request_id:requestId,p_lease_token:lease,p_uncertain:uncertain,p_failure_code:failureCode}).catch(()=>null)
+    let ended=false
+    if(uncertain&&recoverableBeforeProvider) {
+      // Failure happened before Pi could have created anything: return the request to "reserved" (reservation untouched).
+      // If the database function is not applied yet, fall back to the conservative uncertain handling below.
+      const reset=await rpc<{ok:boolean}>(base,key,"gh_pi_earnings_payout_end_execution_unstarted",{p_request_id:requestId,p_lease_token:lease,p_failure_code:failureCode}).catch(()=>null)
+      ended=reset?.ok===true
+    }
+    if(!ended) await rpc(base,key,"gh_pi_earnings_payout_end_execution",{p_request_id:requestId,p_lease_token:lease,p_uncertain:uncertain,p_failure_code:failureCode}).catch(()=>null)
   }
 }
