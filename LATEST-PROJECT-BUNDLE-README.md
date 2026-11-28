@@ -1,11 +1,15 @@
 # GreenHaven — Current Project Bundle
 
 **Package:** `gh-connect@0.338.177`  
-**Candidate:** RUN516 — Payout unstarted recovery; RUN515 — Media upload fix; RUN514 — One-line post actions, compact stories, shared Testnet A2U gate (RUN506 detail below)  
+**Candidate:** RUN519 — Pi create rejection recovery; RUN518 — Server-role read grants; RUN516 — Payout unstarted recovery; RUN515 — Media upload fix; RUN514 — One-line post actions, compact stories, shared Testnet A2U gate (RUN506 detail below)  
 **Baseline archive:** `GREENHAVEN-0.338.176-RUN505-CONVERSATION-INBOX-OUTAGE-INTEGRITY-2026-11-28.zip`  
 **Working archive:** `GREENHAVEN-0_338_177-RUN512B-PREBUILD-NAV-FIX-2026-11-28.zip`  
 **Date:** 28 November 2026  
 **Status:** Source candidate only; production NOT APPROVED.
+
+RUN519 makes a definite Pi 4xx rejection at payment creation return the withdrawal to reserved (retryable) instead of locking it as uncertain; no SQL (`docs/RUN519-PI-CREATE-REJECTION-RECOVERY-2026-11-29.md`).
+
+RUN518 records a SELECT-only grant to `service_role` on 27 tables the app reads directly over REST; their absence caused `permission denied` and 503s on Testnet (apply `supabase/migrations/20261129100001_run518_service_role_select_grants.sql`, already applied manually by the operator; `docs/RUN518-SERVICE-ROLE-SELECT-GRANTS-2026-11-29.md`). The missing `gh_discovery_candidates` function is not addressed.
 
 RUN516 lets a payout that failed before reaching Pi return to reserved instead of locking as uncertain (apply `supabase/migrations/20261128120001_run516_pi_earnings_end_execution_unstarted.sql`; `docs/RUN516-PAYOUT-UNSTARTED-RECOVERY-2026-11-28.md`). RUN515 fixes the media-upload "Failed to fetch" failure (data:/blob: fetches were blocked by the CSP `connect-src`; now decoded locally and the CSP corrected; `docs/RUN515-MEDIA-UPLOAD-CSP-FETCH-FAILURE-2026-11-28.md`). RUN514 makes the post vote button tap = like/reactions and hold = Community curation, puts vote, quality, comment, save and share on one line, and shrinks the story rail (`docs/RUN514-ONE-LINE-POST-ACTIONS-AND-COMPACT-STORIES-2026-11-28.md`). RUN513 routes every Testnet A2U, withdrawal, adapter and referral flag through one shared gate that defaults on only in Testnet and names the missing setting; Production/Mainnet stay closed and secrets are never defaulted (`docs/RUN513-TESTNET-A2U-GATE-AND-REFERRAL-DEFAULTS-2026-11-28.md`).
 

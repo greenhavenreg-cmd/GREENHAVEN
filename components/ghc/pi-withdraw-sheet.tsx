@@ -714,6 +714,8 @@ export function PiWithdrawSheet({ open, onClose, availablePi, linkedUsername, on
           finalMsg = "A previous Pi app-wallet payout is still incomplete and must be reconciled before another transfer can start. Your request remains safely reserved; no duplicate transfer was created."
         } else if (r?.error === "PI_UNCERTAIN_REQUEST_REQUIRES_OPERATOR_RECONCILIATION") {
           finalMsg = "This withdrawal already had an ambiguous Pi provider attempt. It is locked for operator reconciliation; GreenHaven will not create a replacement transfer or release the reservation without authoritative Pi evidence."
+        } else if (r?.error === "PI_EARNINGS_PROVIDER_NOT_REACHED" && /USER_NOT_FOUND/.test(String(r.diagnosticCode || ""))) {
+          finalMsg = `Pi did not recognise your Pi account for this app, so nothing was sent. Your Pi is still reserved and safe. Open GreenHaven in the Pi Browser, sign in with Pi again and allow the payments and wallet permissions, then retry. Reference: ${r.diagnosticCode}`
         } else if (r?.error === "PI_EARNINGS_PROVIDER_NOT_REACHED") {
           finalMsg = `The payout could not start, and Pi was not asked to send anything. Your Pi is still reserved and safe, and you can retry in a moment.${r.diagnosticCode ? ` Reference: ${r.diagnosticCode}` : ""}`
         } else if (r?.error === "PI_EARNINGS_EXECUTION_UNCERTAIN") {

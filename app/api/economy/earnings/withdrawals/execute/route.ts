@@ -8,7 +8,7 @@ import { assertPayoutWalletAuthorization } from "@/lib/server/identity/wallet-au
 import { resolvePiSandbox } from "@/lib/pi-env"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { enqueueA2uReview } from "@/lib/server/payments/a2u-orchestration"
-import { getPiIncompleteA2uPayments, piA2uErrorDiagnostic, piA2uErrorHttpStatus, type PiA2uPayment } from "@/lib/server/payments/pi-platform-a2u"
+import { getPiIncompleteA2uPayments, piA2uCreateDefinitelyRejected, piA2uErrorDiagnostic, piA2uErrorHttpStatus, type PiA2uPayment } from "@/lib/server/payments/pi-platform-a2u"
 import { a2uTestnetGate } from "@/lib/server/economy/testnet-unlock"
 
 export const runtime = "nodejs"
@@ -278,7 +278,9 @@ export async function POST(request:Request) {
       diagnosticCode:failureCode,
       ...(providerHttpStatus ? {providerHttpStatus} : {}),
     })
-    if(providerUntouched) {
+    // RUN519: a 4xx rejection from Pi at CREATE_PAYMENT means no payment exists, so it is recoverable like a pre-provider failure.
+    const createRejectedByPi=providerStage==="CREATE_PAYMENT"&&piA2uCreateDefinitelyRejected(error)
+    if(providerUntouched||createRejectedByPi) {
       recoverableBeforeProvider=true
       return reply({ok:false,error:"PI_EARNINGS_PROVIDER_NOT_REACHED",diagnosticCode:failureCode,stage:providerStage,retryable:true,reservationRetained:true,requestId},503)
     }

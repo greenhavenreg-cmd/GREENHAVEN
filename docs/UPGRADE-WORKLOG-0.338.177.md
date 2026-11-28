@@ -39,3 +39,9 @@ Media upload "Failed to fetch": `fetch(dataUrl)` blocked by CSP `connect-src`; n
 
 ## RUN516
 Payout failures before Pi is contacted no longer lock the request as `uncertain`; new service-role RPC `gh_pi_earnings_payout_end_execution_unstarted` (operator-applied). See `RUN516-PAYOUT-UNSTARTED-RECOVERY-2026-11-28.md`.
+
+## RUN517
+First specific payout failure code is preserved across blocked retries (operator-applied migration). See `RUN517-PRESERVE-FIRST-PAYOUT-FAILURE-CODE-2026-11-28.md`.
+
+## RUN518
+Testnet 503s traced to `permission denied` for `service_role` on tables that relied on default privileges (97 found; 27 are read directly over REST). SELECT-only grant migration added; operator applied the same GRANT manually on Testnet 2026-11-29 (not verified here). See `RUN518-SERVICE-ROLE-SELECT-GRANTS-2026-11-29.md`.

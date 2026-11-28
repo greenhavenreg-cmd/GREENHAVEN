@@ -21,3 +21,8 @@ const checks = [
 ]
 for (const [label, pass] of checks) { assert.ok(pass, label); console.log(`PASS ${label}`) }
 console.log(`RUN516 payout recovery: ${checks.length}/${checks.length} passed`)
+{
+  const m = readFileSync("supabase/migrations/20261128150001_run517_preserve_first_payout_failure_code.sql", "utf8")
+  assert.ok(/v\.failure_code <> 'PI_UNCERTAIN_REQUEST_REQUIRES_OPERATOR_RECONCILIATION'/.test(m) && /TO service_role/.test(m) && /EXECUTION_LEASE_LOST/.test(m), "RUN517 keeps the first failure code and stays service_role only")
+  console.log("PASS RUN517 keeps the first failure code and stays service_role only")
+}

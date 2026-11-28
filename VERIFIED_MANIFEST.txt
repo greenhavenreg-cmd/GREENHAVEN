@@ -4,11 +4,11 @@ inventory_status=OK
 duplicate_version_prefixes=
 project_version=0.338.177
 manifest_format_version=1
-canonical_migrations=247
+canonical_migrations=249
 classification_required=125
 classification_requires_approval=1
 classification_proposal=2
-classification_review_required=119
+classification_review_required=121
 source=supabase/migrations/*.sql
 
 IMPORTANT: This manifest inventories repository files only. It does NOT prove migrations are applied to any Supabase project.
@@ -269,3 +269,5 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [REQUIRED] size=3820 path=supabase/migrations/20261125160000_run406_server_read_privilege_reconciliation.sql
 [REVIEW_REQUIRED] size=13505 path=supabase/migrations/20261126090001_run429_durable_community_invitations.sql
 [REVIEW_REQUIRED] size=3529 path=supabase/migrations/20261128120001_run516_pi_earnings_end_execution_unstarted.sql
+[REVIEW_REQUIRED] size=2553 path=supabase/migrations/20261128150001_run517_preserve_first_payout_failure_code.sql
+[REVIEW_REQUIRED] size=4274 path=supabase/migrations/20261129100001_run518_service_role_select_grants.sql

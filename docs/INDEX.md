@@ -1,3 +1,5 @@
+- [RUN518 Restore service_role SELECT grants](RUN518-SERVICE-ROLE-SELECT-GRANTS-2026-11-29.md) — Testnet permission-denied 503s; SELECT-only grants on 27 REST-read tables (migration, operator-applied).
+- [RUN517 Preserve first payout failure code](RUN517-PRESERVE-FIRST-PAYOUT-FAILURE-CODE-2026-11-28.md) — blocked retries no longer overwrite the real failure stage (migration required).
 - [RUN516 Payout unstarted recovery](RUN516-PAYOUT-UNSTARTED-RECOVERY-2026-11-28.md) — payout failures that never reached Pi return the request to reserved instead of locking it as uncertain (migration required).
 - [RUN515 Media upload CSP fetch failure](RUN515-MEDIA-UPLOAD-CSP-FETCH-FAILURE-2026-11-28.md) — uploads failed with "Failed to fetch" because data:/blob: fetches were blocked by connect-src; now decoded locally and CSP corrected.
 - [RUN514 One-line post actions and compact stories](RUN514-ONE-LINE-POST-ACTIONS-AND-COMPACT-STORIES-2026-11-28.md) — vote button: tap = like/reactions, hold = Community curation; vote, quality, comment, save and share on one line; smaller story cards.

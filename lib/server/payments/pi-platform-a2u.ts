@@ -111,3 +111,14 @@ export function piA2uErrorHttpStatus(error: unknown): number | undefined {
   }
   return undefined
 }
+
+/**
+ * RUN519: true only when Pi itself rejected a createPayment request with a client-error status and returned no
+ * payment object. A 4xx rejection means Pi created nothing, so the request can safely return to "reserved".
+ * 5xx, timeouts, network errors and any response carrying a payment stay ambiguous (uncertain).
+ */
+export function piA2uCreateDefinitelyRejected(error: unknown): boolean {
+  if (error && typeof error === "object" && "payment" in error && (error as { payment?: unknown }).payment) return false
+  const status = piA2uErrorHttpStatus(error)
+  return status === 400 || status === 401 || status === 403 || status === 404 || status === 422
+}
