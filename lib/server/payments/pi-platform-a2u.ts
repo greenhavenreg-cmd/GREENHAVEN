@@ -87,6 +87,13 @@ export async function getPiIncompleteA2uPayments(): Promise<PiA2uPayment[]> {
   return body.incomplete_server_payments as PiA2uPayment[]
 }
 
+/** RUN520: authoritative read of one payment by its provider identifier (used by the stale-payout reconciler). */
+export async function getPiA2uPayment(identifier: string): Promise<PiA2uPayment> {
+  const id = String(identifier || "").trim()
+  if (!/^[A-Za-z0-9_-]{6,128}$/.test(id)) throw new PiPlatformA2uError("PI_PAYMENT_ID_INVALID")
+  return requestPi<PiA2uPayment>(`/payments/${encodeURIComponent(id)}`)
+}
+
 /** Convert a Pi SDK error into a stable, safe diagnostic without its raw message. */
 export function piA2uErrorDiagnostic(error: unknown, stage: string): string {
   if (error instanceof PiPlatformA2uError) return error.code

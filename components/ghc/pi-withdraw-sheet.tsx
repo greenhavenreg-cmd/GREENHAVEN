@@ -695,7 +695,7 @@ export function PiWithdrawSheet({ open, onClose, availablePi, linkedUsername, on
       let terminalOutcome = false
       if (body.requestId) {
         setMsg("Request accepted. Sending your Pi…")
-        const run = await apiRequest<{ ok?: boolean; status?: string; error?: string; retryable?: boolean; diagnosticCode?: string; requestId?: string }>(
+        const run = await apiRequest<{ ok?: boolean; status?: string; error?: string; retryable?: boolean; diagnosticCode?: string; requestId?: string; reservationReleased?: boolean }>(
           "/api/economy/earnings/withdrawals/process",
           { method: "POST", body: { requestId: body.requestId }, timeoutMs: 90_000 },
         )
@@ -710,10 +710,16 @@ export function PiWithdrawSheet({ open, onClose, availablePi, linkedUsername, on
           finalMsg = "Request accepted. Automatic payout is not switched on for this deployment yet, so your Pi stays reserved."
         } else if (r?.error === "PI_SERVER_CREDENTIALS_MISSING") {
           finalMsg = "Request accepted, but the payout wallet is not configured yet. Your Pi stays reserved; use 'Check for releasable requests' to return it."
+        } else if (r?.error === "UNRELATED_INCOMPLETE_A2U_REQUIRES_OPERATOR_REVIEW" && r.reservationReleased === true) {
+          terminalOutcome = true
+          finalMsg = "A previous Pi app-wallet payout is still being reconciled, so this withdrawal could not start. Nothing was sent and your Pi was returned to your available balance. Please try again later."
         } else if (r?.error === "UNRELATED_INCOMPLETE_A2U_REQUIRES_OPERATOR_REVIEW") {
           finalMsg = "A previous Pi app-wallet payout is still incomplete and must be reconciled before another transfer can start. Your request remains safely reserved; no duplicate transfer was created."
         } else if (r?.error === "PI_UNCERTAIN_REQUEST_REQUIRES_OPERATOR_RECONCILIATION") {
           finalMsg = "This withdrawal already had an ambiguous Pi provider attempt. It is locked for operator reconciliation; GreenHaven will not create a replacement transfer or release the reservation without authoritative Pi evidence."
+        } else if (r?.error === "PI_EARNINGS_PROVIDER_NOT_REACHED" && r.reservationReleased === true) {
+          terminalOutcome = true
+          finalMsg = `The withdrawal failed before Pi sent anything, and your Pi was returned to your available balance. You can start a new withdrawal when you are ready.${/USER_NOT_FOUND/.test(String(r.diagnosticCode || "")) ? " Pi did not recognise your Pi account for this app: open GreenHaven in the Pi Browser, sign in with Pi again and allow the payments and wallet permissions first." : ""}${r.diagnosticCode ? ` Reference: ${r.diagnosticCode}` : ""}`
         } else if (r?.error === "PI_EARNINGS_PROVIDER_NOT_REACHED" && /USER_NOT_FOUND/.test(String(r.diagnosticCode || ""))) {
           finalMsg = `Pi did not recognise your Pi account for this app, so nothing was sent. Your Pi is still reserved and safe. Open GreenHaven in the Pi Browser, sign in with Pi again and allow the payments and wallet permissions, then retry. Reference: ${r.diagnosticCode}`
         } else if (r?.error === "PI_EARNINGS_PROVIDER_NOT_REACHED") {

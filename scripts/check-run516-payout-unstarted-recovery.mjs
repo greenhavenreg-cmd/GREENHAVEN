@@ -9,7 +9,7 @@ const flagOff = route.indexOf("providerUntouched=false")
 const create = route.indexOf("sdk.createPayment")
 const checks = [
   ["route tracks providerUntouched and clears it before createPayment", flagOff > 0 && flagOff < create && /let providerUntouched=!hasAmbiguousPriorAttempt&&!begin\.providerPaymentId/.test(route)],
-  ["pre-provider failure returns PI_EARNINGS_PROVIDER_NOT_REACHED with reservationRetained", /PI_EARNINGS_PROVIDER_NOT_REACHED[\s\S]{0,120}reservationRetained:true/.test(route)],
+  ["pre-provider failure returns PI_EARNINGS_PROVIDER_NOT_REACHED with reservationRetained", /PI_EARNINGS_PROVIDER_NOT_REACHED[\s\S]{0,200}reservationRetained:!refunded/.test(route)],
   ["post-create failures stay uncertain", /return reply\(\{ok:false,error:"PI_EARNINGS_EXECUTION_UNCERTAIN"/.test(route)],
   ["no return statement inside finally (would override the response)", !/\breturn\b/.test(route.slice(route.indexOf("} finally {")).replace(/\/\/.*$/gm, ""))],
   ["ambiguous prior attempts are still locked for operator reconciliation", /PI_UNCERTAIN_REQUEST_REQUIRES_OPERATOR_RECONCILIATION/.test(route)],

@@ -94,6 +94,18 @@ export async function POST(request:Request) {
   // A failure in that window is recoverable: the request returns to "reserved" instead of being locked as "uncertain".
   let providerUntouched=!hasAmbiguousPriorAttempt&&!begin.providerPaymentId
   let heartbeatBusy=false
+  // RUN520: end a failure that happened before Pi created anything and refund the reservation at once.
+  let ended=false
+  let refunded=false
+  const settleUnstarted=async()=>{
+    if(ended) return
+    const reset=await rpc<{ok:boolean;resetToReserved?:boolean}>(base,key,"gh_pi_earnings_payout_end_execution_unstarted",{p_request_id:requestId,p_lease_token:lease,p_failure_code:failureCode}).catch(()=>null)
+    ended=reset?.ok===true
+    if(ended&&reset?.resetToReserved===true) {
+      const rel=await rpc<{ok:boolean}>(base,key,"gh_pi_earnings_payout_release_failed_unstarted",{p_request_id:requestId,p_user_id:auth.userId,p_failure_code:failureCode}).catch(()=>null)
+      refunded=rel?.ok===true
+    }
+  }
   const heartbeatTimer=setInterval(()=>{
     if(heartbeatBusy) return
     heartbeatBusy=true
@@ -139,8 +151,8 @@ export async function POST(request:Request) {
           blockerDomain,
           reviewQueued:queued.ok,
         })
-        if(providerUntouched) recoverableBeforeProvider=true
-        return reply({ok:false,error:"UNRELATED_INCOMPLETE_A2U_REQUIRES_OPERATOR_REVIEW",retryable:false,reviewQueued:queued.ok},409)
+        if(providerUntouched) { recoverableBeforeProvider=true; await settleUnstarted() }
+        return reply({ok:false,error:"UNRELATED_INCOMPLETE_A2U_REQUIRES_OPERATOR_REVIEW",retryable:false,reviewQueued:queued.ok,reservationReleased:refunded,reservationRetained:!refunded},409)
       } else if(hasAmbiguousPriorAttempt) {
         // No exact incomplete payment was found. Absence from this endpoint is
         // not proof that an earlier create did not complete or leave a receipt.
@@ -282,18 +294,13 @@ export async function POST(request:Request) {
     const createRejectedByPi=providerStage==="CREATE_PAYMENT"&&piA2uCreateDefinitelyRejected(error)
     if(providerUntouched||createRejectedByPi) {
       recoverableBeforeProvider=true
-      return reply({ok:false,error:"PI_EARNINGS_PROVIDER_NOT_REACHED",diagnosticCode:failureCode,stage:providerStage,retryable:true,reservationRetained:true,requestId},503)
+      await settleUnstarted()
+      return reply({ok:false,error:"PI_EARNINGS_PROVIDER_NOT_REACHED",diagnosticCode:failureCode,stage:providerStage,retryable:!refunded,reservationReleased:refunded,reservationRetained:!refunded,requestId},503)
     }
     return reply({ok:false,error:"PI_EARNINGS_EXECUTION_UNCERTAIN",diagnosticCode:failureCode,retryable:true,reservationRetained:true,requestId},503)
   } finally {
     clearInterval(heartbeatTimer)
-    let ended=false
-    if(uncertain&&recoverableBeforeProvider) {
-      // Failure happened before Pi could have created anything: return the request to "reserved" (reservation untouched).
-      // If the database function is not applied yet, fall back to the conservative uncertain handling below.
-      const reset=await rpc<{ok:boolean}>(base,key,"gh_pi_earnings_payout_end_execution_unstarted",{p_request_id:requestId,p_lease_token:lease,p_failure_code:failureCode}).catch(()=>null)
-      ended=reset?.ok===true
-    }
+    if(uncertain&&recoverableBeforeProvider) await settleUnstarted()
     if(!ended) await rpc(base,key,"gh_pi_earnings_payout_end_execution",{p_request_id:requestId,p_lease_token:lease,p_uncertain:uncertain,p_failure_code:failureCode}).catch(()=>null)
   }
 }

@@ -1,11 +1,13 @@
 # GreenHaven — Current Project Bundle
 
 **Package:** `gh-connect@0.338.177`  
-**Candidate:** RUN519 — Pi create rejection recovery; RUN518 — Server-role read grants; RUN516 — Payout unstarted recovery; RUN515 — Media upload fix; RUN514 — One-line post actions, compact stories, shared Testnet A2U gate (RUN506 detail below)  
+**Candidate:** RUN520 — Payout failure auto refund and stale reconciliation; RUN519 — Pi create rejection recovery; RUN518 — Server-role read grants; RUN516 — Payout unstarted recovery; RUN515 — Media upload fix; RUN514 — One-line post actions, compact stories, shared Testnet A2U gate (RUN506 detail below)  
 **Baseline archive:** `GREENHAVEN-0.338.176-RUN505-CONVERSATION-INBOX-OUTAGE-INTEGRITY-2026-11-28.zip`  
 **Working archive:** `GREENHAVEN-0_338_177-RUN512B-PREBUILD-NAV-FIX-2026-11-28.zip`  
 **Date:** 28 November 2026  
 **Status:** Source candidate only; production NOT APPROVED.
+
+RUN520 refunds a payout that failed before Pi created a payment immediately, auto-resolves stale payout requests that have no provider payment id, and sweeps matured 48h GHC rewards from the existing daily maintenance route (apply `supabase/migrations/20261129120001_run520_payout_failure_auto_refund.sql`; `docs/RUN520-PAYOUT-FAILURE-AUTO-REFUND-AND-STALE-RECONCILIATION-2026-11-29.md`).
 
 RUN519 makes a definite Pi 4xx rejection at payment creation return the withdrawal to reserved (retryable) instead of locking it as uncertain; no SQL (`docs/RUN519-PI-CREATE-REJECTION-RECOVERY-2026-11-29.md`).
 
