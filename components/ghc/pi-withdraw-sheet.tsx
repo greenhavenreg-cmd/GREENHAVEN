@@ -17,7 +17,7 @@ import { releaseReservedPi, emitWalletBalanceRefresh } from "@/lib/wallet/releas
 
 import { PinRecoveryPanel } from "./pin-recovery-panel"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Eye, EyeOff, Loader2, ShieldCheck, X, Wallet } from "lucide-react"
+import { Eye, EyeOff, Loader2, ShieldCheck, X, Wallet, Check } from "lucide-react"
 import { apiRequest } from "@/lib/client/api-request"
 import { userFacingError } from "@/lib/ux/user-facing-errors"
 import { fetchWalletAuthorizationStatus, requestPiWalletConsent } from "@/lib/client/pi-wallet-consent"
@@ -29,6 +29,7 @@ import {
   piInputMessage,
 } from "@/lib/wallet/pi-amount"
 import { sanitizeAmountInput } from "@/lib/wallet/amount-input"
+import { celebrate } from "@/lib/success-moment"
 import { useDialogA11y } from "@/hooks/use-dialog-a11y"
 
 type LimitHints = { availableAtomic?: number; minPayoutAtomic?: number; maxSinglePayoutAtomic?: number }
@@ -41,6 +42,9 @@ function humanizeApiError(code?: string | null, message?: string | null, hints?:
   }
   if (c === "WALLET_AUTHORIZATION_REQUIRED" || c === "PI_WALLET_ADDRESS_VERIFICATION_REQUIRED") {
     return "Reconnect your Pi wallet and approve the wallet-address permission before withdrawing. GreenHaven will check the actual provider destination before submitting any transfer."
+  }
+  if (c === "PAYOUT_CONSENT_REFRESH_REQUIRED") {
+    return "GreenHaven has been upgraded, so please authorize Pi payouts once more. Your balance is unchanged and nothing was reserved or sent. Tap Allow on the wallet-address prompt, then continue."
   }
   if (c === "PI_WALLET_ADDRESS_REQUIRED" || c === "PI_WALLET_SCOPE_NOT_GRANTED") {
     return "Pi did not confirm wallet-address permission. Open this app in Pi Browser, tap Allow on the wallet-address prompt, and ensure wallet_address is enabled for GreenHaven in the Pi Developer Portal."
@@ -122,6 +126,8 @@ type AuthSnap = {
   walletAddressSource?: "platform_api" | "pi_sdk_scope" | "provider_payment" | null
   walletAddressVerifiedAt?: string | null
   uidMatches?: boolean
+  /** Server reason the authorization is not active (e.g. PAYOUT_CONSENT_REFRESH_REQUIRED after a system upgrade). */
+  reason?: string | null
 }
 
 const PI_SCALE = 10_000_000 // must equal PI_ATOMIC_SCALE in lib/wallet/pi-amount.ts
@@ -226,6 +232,7 @@ export function PiWithdrawSheet({ open, onClose, availablePi, linkedUsername, on
           walletAddressSource: res.status.walletAddressSource || null,
           walletAddressVerifiedAt: res.status.walletAddressVerifiedAt || null,
           uidMatches: res.status.uidMatchesAuthorization === true,
+          reason: res.status.authorizationReason || null,
         })
         return active
       }
@@ -703,6 +710,16 @@ export function PiWithdrawSheet({ open, onClose, availablePi, linkedUsername, on
         if (r?.ok && r.status === "paid") {
           terminalOutcome = true
           finalMsg = "Withdrawal complete. Your Pi has been sent to your wallet."
+          // RUN524: Pi confirmed the payout (status "paid"); make it unmistakable.
+          const sentPi = atomicToPi(floorToAtomic(amountPi))
+          celebrate({
+            kind: "withdrawal",
+            key: `withdrawal:${String(body.requestId)}`,
+            amountValue: sentPi > 0 ? sentPi : undefined,
+            amountUnit: "π",
+            amountDecimals: 4,
+            detail: `Reference ${String(body.requestId).slice(0, 8)}`,
+          })
         } else if (r?.ok && r.status === "released") {
           terminalOutcome = true
           finalMsg = "The payout was cancelled and your Pi was returned to your available balance."
@@ -799,13 +816,13 @@ export function PiWithdrawSheet({ open, onClose, availablePi, linkedUsername, on
         tabIndex={-1}
       />
       <div
-        className="relative z-[1] flex h-[min(92dvh,900px)] max-h-[calc(100dvh_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
+        className="gh-wsheet relative z-[1] flex h-[min(92dvh,900px)] max-h-[calc(100dvh_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-border/50 px-4 py-3">
+        <div className="gh-wsheet-head flex items-center justify-between border-b border-border/50 px-4 py-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-600 text-sm font-black text-white">
+            <span className="gh-wsheet-badge flex h-9 w-9 items-center justify-center rounded-full bg-violet-600 text-sm font-black text-white">
               π
             </span>
             <div>
@@ -826,12 +843,12 @@ export function PiWithdrawSheet({ open, onClose, availablePi, linkedUsername, on
         </div>
 
         <div className="shrink-0 border-b border-border/40 px-4 py-2.5">
-          <ol className="grid grid-cols-4 gap-1 text-center text-[10px] font-bold uppercase tracking-wide" aria-label="Withdrawal steps">
+          <ol className="gh-wsteps grid grid-cols-4 gap-1 text-center text-[10px] font-bold uppercase tracking-wide" aria-label="Withdrawal steps">
             {[{ id: "amount", label: "Amount" }, { id: "pin", label: "PIN" }, { id: "pin-confirm", label: "Confirm PIN" }, { id: "review", label: "Review" }].map((item, index) => {
               const order = ["amount", "pin", "pin-confirm", "review"].indexOf(withdrawalStep)
               const active = order === index
               const done = order > index
-              return <li key={item.id} className={`rounded-lg px-1.5 py-2 ${active ? "bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-200" : done ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground"}`} aria-current={active ? "step" : undefined}>{done ? "✓ " : `${index + 1}. `}{item.label}</li>
+              return <li key={item.id} data-state={active ? "active" : done ? "done" : "todo"} className={`gh-wstep rounded-lg px-1.5 py-2 ${active ? "bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-200" : done ? "text-emerald-700 dark:text-emerald-300" : "text-muted-foreground"}`} aria-current={active ? "step" : undefined}><span className="gh-wstep-dot" aria-hidden>{done ? <Check className="h-3 w-3" strokeWidth={3} /> : index + 1}</span><span className="gh-wstep-label">{item.label}</span><span className="sr-only">{done ? " (completed)" : ""}</span></li>
             })}
           </ol>
         </div>
@@ -975,6 +992,11 @@ export function PiWithdrawSheet({ open, onClose, availablePi, linkedUsername, on
           </div>
 
 <div className="rounded-2xl border border-violet-300/70 bg-violet-50/90 px-3 py-3 dark:border-violet-800 dark:bg-violet-950/40" data-wallet-consent-dialog aria-busy={authorizing}>
+              {auth?.reason === "PAYOUT_CONSENT_REFRESH_REQUIRED" ? (
+                <p className="mb-2 rounded-lg bg-amber-100/80 px-2.5 py-1.5 text-[11px] font-medium text-amber-950 dark:bg-amber-950/50 dark:text-amber-100" role="status" data-payout-consent-refresh>
+                  GreenHaven was upgraded. Please authorize Pi payouts once more. Your balance is unchanged.
+                </p>
+              ) : null}
               <p className="flex items-center gap-1.5 text-[13px] font-bold text-violet-950 dark:text-violet-100">
                 <ShieldCheck className="h-4 w-4" /> Authorize your Pi wallet for withdrawals
               </p>

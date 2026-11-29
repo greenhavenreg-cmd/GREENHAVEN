@@ -59,6 +59,7 @@ import {
 } from "@/lib/domains/adapters/session-domain-mappers"
 import { IdentityService } from "@/lib/identity/identity-service"
 import { startUserToAppPayment } from "@/lib/pi-u2a-payment"
+import { celebrate } from "@/lib/success-moment"
 import {
   stampLocalOnboardingComplete,
   isStrongCompletedProfileShape,
@@ -6286,6 +6287,16 @@ const dismissMatchCelebration = useCallback(() => {
         }
 
         communityFeePaymentByDraft.current.delete(proposedId)
+        // RUN524: the server confirmed both fee settlement and creation.
+        if (feePaymentId) {
+          celebrate({
+            kind: "payment",
+            key: `community-fee:${feePaymentId}`,
+            eyebrow: "Community created",
+            title: "Your community is open.",
+            message: "Your creation fee was confirmed and your community is ready for its first members.",
+          })
+        }
         const serverCommunity = (durable.community || {}) as Record<string, unknown>
         const result = await domains.community.createCommunity({
           name: String(formData.name || "").trim(),

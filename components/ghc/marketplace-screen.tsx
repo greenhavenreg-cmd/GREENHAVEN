@@ -101,6 +101,7 @@ import { socialFetchMarketplaceSaved, socialToggleMarketplaceSaved } from "@/lib
 import { IdentityService } from "@/lib/identity/identity-service"
 import { isOwnedByCurrentUser } from "@/lib/identity/identity-match"
 import { startUserToAppPayment } from "@/lib/pi-u2a-payment"
+import { celebrate } from "@/lib/success-moment"
 import { uploadDurableMedia } from "@/lib/media/upload-client"
 import { toRelativeMediaFacadeUrl } from "@/lib/media/resolve-display-url"
 import {
@@ -3430,6 +3431,16 @@ export function MarketplaceScreen({
                   }
                   serverPublished = true
                   emitMarketplaceEconomyRefresh("marketplace-listing-create")
+                  // RUN524: the server confirmed the listing; if a fee was paid, mark the payment moment.
+                  if (listingFeePaymentId) {
+                    celebrate({
+                      kind: "payment",
+                      key: `listing-fee:${listingFeePaymentId}`,
+                      eyebrow: "Listing published",
+                      title: "Your listing is live.",
+                      message: "Your listing fee was confirmed and your product is now on the marketplace.",
+                    })
+                  }
                 } catch (error) {
                   // Preserve an offline draft queue, but never call it published or charge a fee locally.
                   if (typeof navigator !== "undefined" && navigator.onLine === false) {

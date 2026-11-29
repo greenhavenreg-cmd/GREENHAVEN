@@ -37,6 +37,7 @@ import type {
 } from "@/lib/sdklite-types";
 
 import { secureHex } from "@/lib/secure-id"
+import { celebrate, firstNameOf } from "@/lib/success-moment"
 const COMMUNICATION_REQUEST_TYPE = '@pi:app:sdk:communication_information_request';
 
 function isInIframe(): boolean {
@@ -827,6 +828,22 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
         // product discovery, or purchase restoration.
         setIsAuthenticated(true);
         setAuthMessage("Signed in with Pi");
+        // RUN524: a brief welcome, once per browser session, only for a server-verified
+        // returning account (new accounts get their moment when registration completes).
+        try {
+          if (serverVerified && !needsOnboarding) {
+            const welcomedKey = `gh:welcomed:${ghUserId}`;
+            if (window.sessionStorage.getItem(welcomedKey) !== "1") {
+              window.sessionStorage.setItem(welcomedKey, "1");
+              const who = firstNameOf(verifiedUsername);
+              celebrate({
+                kind: "login",
+                key: `login:${ghUserId}`,
+                title: who ? `Welcome back, ${who}.` : undefined,
+              });
+            }
+          }
+        } catch { /* a welcome is never allowed to affect sign-in */ }
         setProducts([]);
         setRestoredPurchases([]);
 

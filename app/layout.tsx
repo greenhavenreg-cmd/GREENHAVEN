@@ -9,6 +9,8 @@ import { PI_NETWORK_CONFIG } from "@/lib/system-config"
 import "./globals.css"
 import "./gh-premium-overhaul.css"
 import "./gh-executive-premium.css"
+import "./gh-wallet-premium.css"
+import "./gh-success-moment.css"
 
 const PI_SDK_EARLY_LOADER = buildPiSdkEarlyLoaderScript(PI_NETWORK_CONFIG.SDK_URL, PUBLIC_PREFIX_ROUTES)
 

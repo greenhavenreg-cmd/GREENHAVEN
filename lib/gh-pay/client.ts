@@ -4,6 +4,7 @@
  * GH Pay client — U2A purchases via Pi Browser SDK.
  */
 import { startUserToAppPayment, isPiPaymentsAvailable, waitForPiPayments, probePiPayments } from "@/lib/pi-u2a-payment"
+import { celebrate } from "@/lib/success-moment"
 import { IdentityService } from "@/lib/identity/identity-service"
 import { getProduct, productForMembership, listProducts } from "./catalog"
 import { genOrderId, saveOrder, updateOrderStatus, listOrdersForUser, getOrder } from "./order-store"
@@ -599,6 +600,27 @@ export async function ghPayPurchase(
           membershipActivationError,
           intentId: intentId || undefined,
         }
+
+  // RUN524: Pi confirmed the payment and the server fulfilled it; membership is celebrated only
+  // when activation itself was confirmed (the membership screen uses the same key).
+  if (fulfilled) {
+    const f = product.fulfillment as { type?: string; tier?: string } | undefined
+    if (membershipActivated === true && f?.type === "membership" && (f.tier === "vip" || f.tier === "vvip")) {
+      celebrate({
+        kind: "membership",
+        key: `membership:${f.tier}:pi`,
+        eyebrow: `${f.tier.toUpperCase()} membership active`,
+        title: `Welcome to ${f.tier.toUpperCase()}.`,
+        message: "Your Pi payment is confirmed and your plan is active.",
+      })
+    } else if (membershipActivated === undefined) {
+      celebrate({
+        kind: "payment",
+        key: `gh-pay:${pay.paymentId || orderId}`,
+        detail: String(product.title || "").slice(0, 80) || undefined,
+      })
+    }
+  }
 
   const final = updateOrderStatus(orderId, fulfilled ? "fulfilled" : "completed", {
     paymentId: pay.paymentId,

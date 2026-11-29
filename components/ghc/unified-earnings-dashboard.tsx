@@ -698,7 +698,7 @@ export function UnifiedEarningsDashboard({ compact = false }: { compact?: boolea
         </button>
       </div>
 
-      <div className="mx-4 mt-3 rounded-xl border border-border/60 bg-muted/20 px-3 py-3" data-pi-wallet-connection>
+      <div className="gh-wcard gh-wconn mx-4 mt-3 rounded-xl border border-border/60 bg-muted/20 px-3 py-3" data-pi-wallet-connection>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-foreground">Connected Pi wallet</p>
@@ -719,7 +719,7 @@ export function UnifiedEarningsDashboard({ compact = false }: { compact?: boolea
           </span>
         </div>
         {snap.walletAuthorization?.piWalletAddress ? (
-          <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-background/80 px-2.5 py-2">
+          <div className="gh-waddr mt-2 flex items-center justify-between gap-2 rounded-lg bg-background/80 px-2.5 py-2">
             <div className="min-w-0">
               <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Pi wallet address</p>
               <p className="mt-0.5 break-all font-mono text-[11px] font-semibold text-foreground" data-pi-wallet-address>
@@ -754,19 +754,22 @@ export function UnifiedEarningsDashboard({ compact = false }: { compact?: boolea
             Last verified: {new Date(snap.walletAuthorization.walletAddressVerifiedAt).toLocaleString()}
           </p>
         ) : null}
-        <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-          A2U payouts are addressed by Pi's app-specific user ID. This public address is reported by Pi for that same authenticated account; it is not a manually entered payout destination. GreenHaven checks the provider's actual `to_address` against it before submission and settlement.
-        </p>
+        <details className="gh-wdetails mt-2">
+          <summary className="cursor-pointer text-[10px] font-semibold text-muted-foreground">How payout addresses are verified</summary>
+          <p className="mt-1.5 text-[10px] leading-relaxed text-muted-foreground">
+            A2U payouts are addressed by Pi's app-specific user ID. This public address is reported by Pi for that same authenticated account; it is not a manually entered payout destination. GreenHaven checks the provider's actual `to_address` against it before submission and settlement.
+          </p>
+        </details>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 px-4 py-3 sm:grid-cols-4">
+      <div className="gh-wstats grid grid-cols-2 gap-2 px-4 py-3 sm:grid-cols-4">
         {[
           { label: "Available", value: available },
           { label: "Pending", value: pending },
           { label: "Reserved", value: typeof snap.reserved === "number" ? snap.reserved : atomicToDisplay(snap.reservedAtomic) },
           { label: "Paid", value: typeof snap.paid === "number" ? snap.paid : atomicToDisplay(snap.paidAtomic) },
         ].map((cell) => (
-          <div key={cell.label} className="rounded-xl bg-muted/40 px-2.5 py-2 text-center">
+          <div key={cell.label} className="gh-wstat rounded-xl bg-muted/40 px-2.5 py-2 text-center">
             <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{cell.label}</p>
             <p className="mt-0.5 text-sm font-bold tabular-nums text-foreground">
               {typeof cell.value === "number" ? piToDisplay(cell.value) : String(cell.value)}
@@ -883,9 +886,9 @@ export function UnifiedEarningsDashboard({ compact = false }: { compact?: boolea
           <p className="mb-2 text-[10px] leading-snug text-muted-foreground">
             “Reserve released” means a temporary payout hold was returned to Available. It is not a new deposit.
           </p>
-          <ul className="space-y-2">
+          <ul className="gh-wledger space-y-2">
             {entries.slice(0, compact ? 3 : 6).map((e, idx) => (
-              <li key={String(e.id || e.unique_ref || idx)} className="flex items-start justify-between gap-2 text-[12px]">
+              <li key={String(e.id || e.unique_ref || idx)} className="gh-wrow flex items-start justify-between gap-2 text-[12px]">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-foreground">{humanizeLedgerEntryType(e.entry_type || e.source_kind)}</p>
                   <p className="truncate text-[10px] text-muted-foreground" title={String(e.reason || e.unique_ref || "")}>

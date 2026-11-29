@@ -39,8 +39,22 @@ import { notificationSystem } from "@/lib/notifications"
 import { FilterPanel } from "@/components/ghc/filtering/filter-panel"
 import { FilterSummary } from "@/components/ghc/filtering/filter-summary"
 import { matchesFilterQuery } from "@/lib/filtering/filter-utils"
+import { celebrate } from "@/lib/success-moment"
 
 function emitMembershipActivated(tier: string, method: "pi" | "ghc") {
+  // RUN524: callers reach this only after the authoritative status read confirmed the tier.
+  try {
+    const label = tier.toUpperCase()
+    celebrate({
+      kind: "membership",
+      key: `membership:${tier}:${method}`,
+      eyebrow: `${label} membership active`,
+      title: `Welcome to ${label}.`,
+      message: method === "pi"
+        ? "Your Pi payment is confirmed and your plan is active."
+        : "Your GHC payment is confirmed and your plan is active.",
+    })
+  } catch { /* a celebration never blocks activation */ }
   try {
     notificationSystem.addNotification(
       "system",

@@ -9,6 +9,7 @@ import { IdentityProvider } from "@/contexts/identity-context";
 import { SessionLockProvider } from "@/contexts/session-lock-context"
 import { RegionalContextProvider } from "@/contexts/regional-context";
 import { SessionLockGate } from "@/components/ghc/session-lock-screen";
+import { SuccessMomentHost } from "@/components/ghc/success-moment";
 import { AuthLoadingScreen } from "./auth-loading-screen";
 import { ErrorBoundary } from "@/lib/error-boundary";
 import { a11y } from "@/lib/accessibility";
@@ -120,6 +121,7 @@ function AuthenticatedRouteShell({ children }: { children: ReactNode }) {
             <AccessibilitySetup />
             <OfflineListener />
             <AppContent>{children}</AppContent>
+            <SuccessMomentHost />
           </RegionalContextProvider>
         </SessionLockProvider>
       </IdentityProvider>

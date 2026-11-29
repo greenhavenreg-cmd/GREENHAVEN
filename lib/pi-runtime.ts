@@ -565,6 +565,7 @@ export async function piAuthenticateOfficial(
     throw new Error("Pi authentication did not return a usable access token")
   }
   reportPiAuthDiagnostic("PI_AUTH_PROMPT_OK", { stage: "pi_authenticate", sandbox: getPiSandbox(), hasPi: true, hasAccessToken: true })
+  lastAuthenticatedScopes = scopes.filter((scope) => scope === "username" || scope === "payments" || scope === "wallet_address")
 
   return {
     uid,
@@ -573,6 +574,32 @@ export async function piAuthenticateOfficial(
       ? String(authResult?.user?.wallet_address || authResult?.user?.walletAddress || authResult?.wallet_address || authResult?.walletAddress).trim()
       : null,
     accessToken: authResult?.accessToken ? String(authResult.accessToken) : null,
+  }
+}
+
+/**
+ * RUN523: the Pi SDK scopes payments to the most recent Pi.authenticate() of this page. The wallet-consent step
+ * authenticates with only wallet_address (by design), after which Pi.createPayment fails with
+ * 'Cannot create a payment without "payments" scope' until the page authenticates with payments again.
+ * We therefore remember the scopes of the last successful authenticate and re-authorize payments on demand.
+ */
+let lastAuthenticatedScopes: string[] | null = null
+export function piScopesCoverPayments(scopes: readonly string[] | null | undefined): boolean {
+  return Array.isArray(scopes) && scopes.includes("payments")
+}
+export function getPiAuthenticatedScopes(): string[] | null {
+  return lastAuthenticatedScopes ? [...lastAuthenticatedScopes] : null
+}
+export async function ensurePiPaymentsScope(): Promise<{ ok: true; reauthorized: boolean } | { ok: false; error: string }> {
+  if (piScopesCoverPayments(lastAuthenticatedScopes)) return { ok: true, reauthorized: false }
+  try {
+    await piAuthenticateOfficial(["username", "payments"])
+    return piScopesCoverPayments(lastAuthenticatedScopes)
+      ? { ok: true, reauthorized: true }
+      : { ok: false, error: "Pi did not confirm payment permission. Tap Allow on the Pi prompt and try again." }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : ""
+    return { ok: false, error: reason && !/^[A-Z0-9_]+$/.test(reason) ? reason : "Pi payment permission was not granted. Please try again and tap Allow." }
   }
 }
 

@@ -1,11 +1,17 @@
 # GreenHaven — Current Project Bundle
 
 **Package:** `gh-connect@0.338.177`  
-**Candidate:** RUN521 — Pi create rejection reason in diagnostics; RUN520 — Payout failure auto refund and stale reconciliation; RUN519 — Pi create rejection recovery; RUN518 — Server-role read grants; RUN516 — Payout unstarted recovery; RUN515 — Media upload fix; RUN514 — One-line post actions, compact stories, shared Testnet A2U gate (RUN506 detail below)  
+**Candidate:** RUN524 — Success moments ("The Haven Seal") for confirmed payments, withdrawals, registration and sign-in; RUN523 — Payments scope re-authorized before Pi payments; RUN522 — Premium wallet finish and payout re-consent after upgrades; RUN521 — Pi create rejection reason in diagnostics; RUN520 — Payout failure auto refund and stale reconciliation; RUN519 — Pi create rejection recovery; RUN518 — Server-role read grants; RUN516 — Payout unstarted recovery; RUN515 — Media upload fix; RUN514 — One-line post actions, compact stories, shared Testnet A2U gate (RUN506 detail below)  
 **Baseline archive:** `GREENHAVEN-0.338.176-RUN505-CONVERSATION-INBOX-OUTAGE-INTEGRITY-2026-11-28.zip`  
 **Working archive:** `GREENHAVEN-0_338_177-RUN512B-PREBUILD-NAV-FIX-2026-11-28.zip`  
 **Date:** 28 November 2026  
 **Status:** Source candidate only; production NOT APPROVED.
+
+RUN524 adds one shared success moment (gold seal, laurel, count-up amount, haptic and a quiet chime; reduced-motion safe) shown only after the server or Pi has confirmed a withdrawal, membership, listing or community fee, GH Pay purchase, registration or returning sign-in; UI only, no SQL (`docs/RUN524-SUCCESS-MOMENTS-HAVEN-SEAL-2026-11-29.md`).
+
+RUN523 fixes membership, marketplace-listing and curation payments failing with "Cannot create a payment without payments scope": the wallet-consent step leaves the Pi session with wallet_address only, so every Pi payment now re-authorizes the payments scope first; no SQL (`docs/RUN523-PI-PAYMENTS-SCOPE-BEFORE-CREATE-PAYMENT-2026-11-29.md`).
+
+RUN522 adds a premium visual finish to the wallet and withdraw sheet and an operator-set `GH_PAYOUT_CONSENT_EPOCH` that makes every user authorize Pi payouts again once after a system upgrade; no SQL (`docs/RUN522-PREMIUM-WALLET-POLISH-AND-RECONSENT-2026-11-29.md`).
 
 RUN521 surfaces Pi's own short reason (e.g. `HTTP_400_<REASON>`) in the payout diagnostic when payment creation is rejected; diagnostics only, no SQL (`docs/RUN521-PI-CREATE-REJECTION-REASON-2026-11-29.md`).
 

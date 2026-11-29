@@ -40,6 +40,7 @@ import {
   parseLegacyLocation,
   type StructuredLocation,
 } from "@/lib/geography"
+import { celebrate, firstNameOf } from "@/lib/success-moment"
 
 
 /** Connection intents — local helpers (avoid path-alias runtime misses in App Studio) */
@@ -271,6 +272,14 @@ export function Onboarding() {
       const completed = await completeOnboarding()
       if (!completed) {
         setErrors((current) => ({ ...current, persistence: "We could not confirm your account setup. Check your connection and try again." }))
+      } else {
+        // RUN524: completeOnboarding resolves true only after the server confirmed the account.
+        const first = firstNameOf(formData.firstName)
+        celebrate({
+          kind: "registration",
+          key: "registration:welcome",
+          title: first ? `Welcome, ${first}.` : undefined,
+        })
       }
     } finally {
       setFinishing(false)

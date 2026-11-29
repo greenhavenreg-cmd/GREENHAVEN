@@ -197,6 +197,11 @@ export function PiPayoutAuthorizationCard({
               Your previous Pi consent did not include a verified wallet_address permission. Re-authorize below and tap Allow on the wallet-address prompt. If this repeats, check that wallet_address permission is enabled for GreenHaven in the Pi Developer Portal.
             </p>
           ) : null}
+          {snap?.authorizationReason === "PAYOUT_CONSENT_REFRESH_REQUIRED" ? (
+            <p className="mt-1 text-[11px] leading-relaxed text-amber-950 dark:text-amber-100" data-payout-consent-refresh>
+              GreenHaven has been upgraded. For your protection, please authorize Pi payouts once more. Your balance and history are unchanged, and nothing is sent until you confirm.
+            </p>
+          ) : null}
           <label className="mt-2 flex items-start gap-2 text-[12px] text-amber-950 dark:text-amber-100">
             <input
               type="checkbox"

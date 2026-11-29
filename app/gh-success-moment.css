@@ -1,0 +1,332 @@
+/* RUN524 — The Haven Seal: success moments (payment, withdrawal, membership, registration, sign-in).
+   Always a deep-forest veil regardless of theme, so the gold reads as light. CSS-only.
+   Reduced motion: everything is shown instantly, nothing moves. */
+
+.ghm-root {
+  --ghm-gold: oklch(0.82 0.13 86);
+  --ghm-gold-soft: oklch(0.82 0.13 86 / 0.55);
+  --ghm-leaf: oklch(0.74 0.12 150);
+  --ghm-ivory: oklch(0.965 0.014 95);
+  --ghm-mute: oklch(0.80 0.02 150);
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(1.25rem, env(safe-area-inset-top))
+    max(1.25rem, env(safe-area-inset-right))
+    max(1.25rem, env(safe-area-inset-bottom))
+    max(1.25rem, env(safe-area-inset-left));
+  color: var(--ghm-ivory);
+  animation: ghm-fade-in 360ms ease-out both;
+  -webkit-tap-highlight-color: transparent;
+}
+.ghm-root.ghm-leaving { animation: ghm-fade-out 260ms ease-in both; }
+.ghm-root.ghm-brief { cursor: pointer; }
+
+.ghm-veil {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  cursor: default;
+  background:
+    radial-gradient(ellipse 70% 52% at 50% 36%, oklch(0.31 0.065 155) 0%, transparent 70%),
+    radial-gradient(ellipse at 50% 40%, oklch(0.2 0.045 155) 0%, oklch(0.115 0.025 155) 78%);
+  opacity: 0.975;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.ghm-stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: min(100%, 24rem);
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* ---- seal ---- */
+.ghm-seal {
+  width: min(62vw, 12.5rem);
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 0 18px oklch(0.82 0.13 86 / 0.28));
+}
+.ghm-ring,
+.ghm-ring-ticks,
+.ghm-laurel-stem,
+.ghm-mark {
+  fill: none;
+  stroke: var(--ghm-gold);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ghm-ring {
+  stroke-width: 1.4;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: ghm-draw 1000ms cubic-bezier(0.3, 0.1, 0.2, 1) 120ms forwards;
+}
+.ghm-ring-ticks {
+  stroke: var(--ghm-gold-soft);
+  stroke-width: 1.1;
+  stroke-dasharray: 0.35 1.95;
+  opacity: 0;
+  transform-origin: 60px 60px;
+  animation:
+    ghm-appear 900ms ease-out 500ms forwards,
+    ghm-spin 60s linear 500ms infinite;
+}
+.ghm-laurel-stem {
+  stroke: var(--ghm-leaf);
+  stroke-width: 0.9;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: ghm-draw 900ms ease-out 480ms forwards;
+}
+.ghm-leaf {
+  fill: var(--ghm-leaf);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ghm-leaf-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ghm-mark {
+  stroke-width: 3.4;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: ghm-draw 680ms cubic-bezier(0.4, 0, 0.2, 1) 950ms forwards;
+  filter: drop-shadow(0 0 6px oklch(0.82 0.13 86 / 0.5));
+}
+
+/* ---- light ---- */
+.ghm-bloom {
+  position: absolute;
+  top: min(31vw, 6.25rem);
+  left: 50%;
+  width: 22rem;
+  height: 22rem;
+  margin: -11rem 0 0 -11rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, oklch(0.82 0.13 86 / 0.34) 0%, oklch(0.82 0.13 86 / 0.08) 38%, transparent 68%);
+  opacity: 0;
+  pointer-events: none;
+  animation: ghm-bloom 1900ms ease-out 900ms forwards;
+}
+.ghm-shock {
+  position: absolute;
+  top: min(31vw, 6.25rem);
+  left: 50%;
+  width: min(62vw, 12.5rem);
+  aspect-ratio: 1;
+  margin-left: calc(min(62vw, 12.5rem) / -2);
+  margin-top: calc(min(62vw, 12.5rem) / -2);
+  border-radius: 50%;
+  border: 1px solid var(--ghm-gold-soft);
+  opacity: 0;
+  pointer-events: none;
+  animation: ghm-shock 1500ms cubic-bezier(0.1, 0.6, 0.2, 1) 1000ms forwards;
+}
+.ghm-embers {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 20rem;
+  pointer-events: none;
+}
+.ghm-ember {
+  position: absolute;
+  bottom: 0;
+  border-radius: 50%;
+  background: var(--ghm-gold);
+  box-shadow: 0 0 8px 1px oklch(0.82 0.13 86 / 0.7);
+  opacity: 0;
+  animation-name: ghm-ember;
+  animation-timing-function: ease-out;
+  animation-iteration-count: 2;
+  animation-fill-mode: both;
+}
+
+/* ---- type ---- */
+.ghm-eyebrow {
+  margin: 1.6rem 0 0;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--ghm-gold);
+}
+.ghm-title {
+  margin: 0.7rem 0 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  font-size: clamp(1.75rem, 7.4vw, 2.35rem);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+  color: var(--ghm-ivory);
+}
+.ghm-rule {
+  display: flex;
+  width: 9rem;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1.15rem 0 0.35rem;
+}
+.ghm-rule::before,
+.ghm-rule::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, var(--ghm-gold-soft));
+  transform: scaleX(0);
+  animation: ghm-grow 700ms ease-out 1250ms forwards;
+}
+.ghm-rule::before { transform-origin: right; }
+.ghm-rule::after { transform-origin: left; background: linear-gradient(270deg, transparent, var(--ghm-gold-soft)); }
+.ghm-rule i {
+  width: 0.34rem;
+  height: 0.34rem;
+  background: var(--ghm-gold);
+  transform: rotate(45deg) scale(0);
+  animation: ghm-pop 400ms ease-out 1350ms forwards;
+}
+.ghm-amount {
+  margin: 0.55rem 0 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: clamp(2.1rem, 10vw, 2.9rem);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: 0.01em;
+  color: var(--ghm-gold);
+  text-shadow: 0 0 22px oklch(0.82 0.13 86 / 0.35);
+}
+.ghm-amount-unit { margin-right: 0.4rem; font-size: 0.62em; opacity: 0.85; }
+.ghm-message {
+  margin: 0.7rem 0 0;
+  max-width: 21rem;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--ghm-mute);
+}
+.ghm-detail {
+  margin: 0.9rem 0 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: oklch(0.72 0.02 150);
+  font-variant-numeric: tabular-nums;
+}
+.ghm-cta {
+  margin-top: 2rem;
+  min-height: 2.9rem;
+  min-width: 11rem;
+  padding: 0.8rem 2.2rem;
+  border: 1px solid var(--ghm-gold-soft);
+  border-radius: 999px;
+  background: linear-gradient(180deg, oklch(0.82 0.13 86 / 0.16), oklch(0.82 0.13 86 / 0.06));
+  color: var(--ghm-ivory);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+.ghm-cta:hover { background: oklch(0.82 0.13 86 / 0.24); border-color: var(--ghm-gold); }
+.ghm-cta:active { transform: scale(0.98); }
+.ghm-cta:focus-visible { outline: 2px solid var(--ghm-gold); outline-offset: 3px; }
+
+.ghm-eyebrow,
+.ghm-title,
+.ghm-amount,
+.ghm-message,
+.ghm-detail,
+.ghm-cta {
+  opacity: 0;
+  animation: ghm-rise 760ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.ghm-eyebrow { animation-delay: 1000ms; }
+.ghm-title { animation-delay: 1120ms; }
+.ghm-amount { animation-delay: 1240ms; }
+.ghm-message { animation-delay: 1380ms; }
+.ghm-detail { animation-delay: 1500ms; }
+.ghm-cta { animation-delay: 1650ms; }
+
+/* The brief sign-in welcome is quicker and quieter. */
+.ghm-brief .ghm-seal { width: min(40vw, 8.5rem); }
+.ghm-brief .ghm-bloom { top: min(20vw, 4.25rem); }
+.ghm-brief .ghm-shock { display: none; }
+.ghm-brief .ghm-eyebrow { margin-top: 1.1rem; }
+
+/* ---- keyframes ---- */
+@keyframes ghm-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ghm-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ghm-draw { to { stroke-dashoffset: 0; } }
+@keyframes ghm-appear { to { opacity: 1; } }
+@keyframes ghm-spin { to { transform: rotate(360deg); } }
+@keyframes ghm-leaf-in {
+  from { opacity: 0; transform: scale(0.2); }
+  to { opacity: 0.92; transform: scale(1); }
+}
+@keyframes ghm-bloom {
+  0% { opacity: 0; transform: scale(0.55); }
+  40% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0.5; transform: scale(1.12); }
+}
+@keyframes ghm-shock {
+  0% { opacity: 0.85; transform: scale(1); }
+  100% { opacity: 0; transform: scale(2.3); }
+}
+@keyframes ghm-ember {
+  0% { opacity: 0; transform: translate3d(0, 0, 0); }
+  15% { opacity: 0.95; }
+  60% { opacity: 0.7; transform: translate3d(9px, -150px, 0); }
+  100% { opacity: 0; transform: translate3d(-7px, -270px, 0); }
+}
+@keyframes ghm-rise {
+  from { opacity: 0; transform: translateY(12px); filter: blur(5px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes ghm-grow { to { transform: scaleX(1); } }
+@keyframes ghm-pop { to { transform: rotate(45deg) scale(1); } }
+
+/* The brief welcome compresses the timeline. */
+.ghm-brief .ghm-eyebrow { animation-delay: 700ms; }
+.ghm-brief .ghm-title { animation-delay: 800ms; }
+.ghm-brief .ghm-rule::before,
+.ghm-brief .ghm-rule::after { animation-delay: 900ms; }
+.ghm-brief .ghm-rule i { animation-delay: 1000ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ghm-root,
+  .ghm-root *,
+  .ghm-root *::before,
+  .ghm-root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ghm-ring,
+  .ghm-laurel-stem,
+  .ghm-mark { stroke-dashoffset: 0; }
+  .ghm-ring-ticks { opacity: 1; }
+  .ghm-leaf { opacity: 0.92; }
+  .ghm-bloom { opacity: 0.5; }
+  .ghm-shock,
+  .ghm-embers { display: none; }
+  .ghm-rule::before,
+  .ghm-rule::after { transform: scaleX(1); }
+  .ghm-rule i { transform: rotate(45deg) scale(1); }
+  .ghm-eyebrow,
+  .ghm-title,
+  .ghm-amount,
+  .ghm-message,
+  .ghm-detail,
+  .ghm-cta { opacity: 1; filter: none; transform: none; }
+}

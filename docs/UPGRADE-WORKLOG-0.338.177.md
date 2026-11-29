@@ -45,3 +45,6 @@ First specific payout failure code is preserved across blocked retries (operator
 
 ## RUN518
 Testnet 503s traced to `permission denied` for `service_role` on tables that relied on default privileges (97 found; 27 are read directly over REST). SELECT-only grant migration added; operator applied the same GRANT manually on Testnet 2026-11-29 (not verified here). See `RUN518-SERVICE-ROLE-SELECT-GRANTS-2026-11-29.md`.
+
+## RUN524
+Shared success moment ("The Haven Seal") for confirmed withdrawal, membership, listing/community fee and GH Pay payments, registration and returning sign-in. UI only; celebrates solely after server/Pi confirmation. See `RUN524-SUCCESS-MOMENTS-HAVEN-SEAL-2026-11-29.md`.
