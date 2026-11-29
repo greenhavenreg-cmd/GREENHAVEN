@@ -21,6 +21,17 @@ export type SuccessMomentKind =
   | "membership"
   | "registration"
   | "login"
+  | "received"
+
+/**
+ * Brand identity of a moment: money moments carry the GreenHaven Coin (GHC); every other moment
+ * carries the official GreenHaven logo mark. Official assets only (see components/ghc/brand-logo.tsx).
+ */
+export type SuccessMomentEmblem = "coin" | "logo"
+
+export function emblemForKind(kind: SuccessMomentKind): SuccessMomentEmblem {
+  return kind === "registration" || kind === "login" ? "logo" : "coin"
+}
 
 export interface SuccessMomentInput {
   kind: SuccessMomentKind
@@ -41,6 +52,7 @@ export interface SuccessMomentInput {
 export interface SuccessMoment {
   kind: SuccessMomentKind
   key: string
+  emblem: SuccessMomentEmblem
   eyebrow: string
   title: string
   message: string
@@ -48,11 +60,38 @@ export interface SuccessMoment {
   amountUnit: string
   amountDecimals: number
   detail: string
-  /** "moment" asks for a deliberate tap; "brief" fades on its own (sign-in). */
-  variant: "moment" | "brief"
+  /**
+   * "moment": full-screen, waits for a tap (money you moved, new account).
+   * "brief": full-screen welcome that fades on its own (sign-in).
+   * "banner": non-blocking top banner for funds that arrive while you are doing something else.
+   */
+  variant: "moment" | "brief" | "banner"
 }
 
-const KINDS: readonly SuccessMomentKind[] = ["payment", "withdrawal", "membership", "registration", "login"]
+const KINDS: readonly SuccessMomentKind[] = ["payment", "withdrawal", "membership", "registration", "login", "received"]
+
+/**
+ * Timing scale (one source of truth for the host; the stylesheet mirrors it).
+ * - Enter 400 ms / exit 200 ms: Material 3 guidance for large surfaces, exits shorter than entrances.
+ * - Seal draw 1.2 s and stagger of ~120 ms: a deliberate build, never a flash.
+ * - Nothing animates for longer than 5 s (WCAG 2.2.2) and nothing flashes (WCAG 2.3.1): a single
+ *   soft light sweep, no strobing, no infinite loops.
+ * - Auto-dismissed surfaces stay long enough to read (WCAG 2.2.1 spirit): 1.5 s + 0.3 s per word,
+ *   never under 4 s, never over 9 s, paused while hovered or focused. Money moments never
+ *   auto-dismiss; they wait for the person.
+ */
+export const MOTION = {
+  enterMs: 400,
+  exitMs: 200,
+  minDwellMs: 4000,
+  maxDwellMs: 9000,
+} as const
+
+export function readableDwellMs(...parts: string[]): number {
+  const words = parts.join(" ").split(/\s+/).filter(Boolean).length
+  const ms = 1500 + words * 300
+  return Math.min(MOTION.maxDwellMs, Math.max(MOTION.minDwellMs, ms))
+}
 
 const DEFAULT_COPY: Record<SuccessMomentKind, { eyebrow: string; title: string; message: string }> = {
   payment: {
@@ -80,6 +119,11 @@ const DEFAULT_COPY: Record<SuccessMomentKind, { eyebrow: string; title: string; 
     title: "Welcome back.",
     message: "",
   },
+  received: {
+    eyebrow: "Funds received",
+    title: "You received funds.",
+    message: "",
+  },
 }
 
 function clean(value: unknown, max: number): string {
@@ -101,6 +145,7 @@ export function normalizeSuccessMoment(raw: unknown): SuccessMoment | null {
   return {
     kind,
     key,
+    emblem: emblemForKind(kind),
     eyebrow: clean(d.eyebrow, 48) || copy.eyebrow,
     title: clean(d.title, 80) || copy.title,
     message: clean(d.message, 180) || copy.message,
@@ -108,7 +153,7 @@ export function normalizeSuccessMoment(raw: unknown): SuccessMoment | null {
     amountUnit: clean(d.amountUnit, 8),
     amountDecimals: decimals,
     detail: clean(d.detail, 90),
-    variant: kind === "login" ? "brief" : "moment",
+    variant: kind === "login" ? "brief" : kind === "received" ? "banner" : "moment",
   }
 }
 

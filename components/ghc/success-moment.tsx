@@ -1,17 +1,15 @@
 "use client"
 
 /**
- * RUN524 — The Haven Seal.
+ * RUN525 — Solid Success Moment Notice.
  *
  * A single, global host for the moments that deserve to be felt: a confirmed
  * payment, a completed withdrawal, a new account, a returning sign-in.
  *
- * Design: a deep forest veil, an engraved gold seal whose ring draws itself,
- * a laurel that grows around it, one inscribed mark (a check for money, a heart
- * for people), a single expanding ring of light, and a slow drift of gold
- * embers. Serif headline, uppercase eyebrow, tabular count-up for amounts.
- * Restraint over confetti. Everything is CSS-only; reduced-motion users get the
- * same message instantly with no animation, no haptics and no sound.
+ * Design: a solid, dimensional success notice with a tactile medallion mount.
+ * Official brand artwork is displayed unchanged; the surrounding material,
+ * lighting and card treatment belong to this moment UI. Reduced-motion users
+ * receive the same confirmation instantly, without animation, haptics or sound.
  *
  * Truth contract: this component only renders what a caller emitted through
  * `celebrate()` after a confirmed outcome (see lib/success-moment.ts).
@@ -19,52 +17,25 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useDialogA11y } from "@/hooks/use-dialog-a11y"
+import { brandAssets } from "@/lib/design-system"
 import {
+  MOTION,
   SUCCESS_MOMENT_EVENT,
   normalizeSuccessMoment,
+  readableDwellMs,
   type SuccessMoment,
 } from "@/lib/success-moment"
 
-const BRIEF_MS = 3200
-const LEAVE_MS = 260
 const DEDUPE_MS = 8000
 const MAX_QUEUE = 3
 const SOUND_KEY = "gh:celebrate-sound"
 
-/* ---------- geometry (computed once; deterministic, no randomness) ---------- */
+/* ---------- tactile success-object presentation ---------- */
 
-const CX = 60
-const CY = 60
-const LAUREL_R = 41
-const LEAF_COUNT = 8
-const LEAF_FROM = 78
-const LEAF_SPAN = 140
-
-function polar(angleDeg: number, r: number): [number, number] {
-  const t = (angleDeg * Math.PI) / 180
-  return [CX + r * Math.cos(t), CY + r * Math.sin(t)]
-}
-
-const LAUREL_STEM = (() => {
-  const [x1, y1] = polar(LEAF_FROM, LAUREL_R)
-  const [x2, y2] = polar(LEAF_FROM - LEAF_SPAN, LAUREL_R)
-  return `M${x1.toFixed(2)} ${y1.toFixed(2)} A${LAUREL_R} ${LAUREL_R} 0 0 0 ${x2.toFixed(2)} ${y2.toFixed(2)}`
-})()
-
-const LAUREL_LEAVES = Array.from({ length: LEAF_COUNT }, (_, i) => {
-  const a = LEAF_FROM - i * (LEAF_SPAN / (LEAF_COUNT - 1))
-  const outer = i % 2 === 0
-  const [x, y] = polar(a, LAUREL_R + (outer ? 3.4 : -3.4))
-  return { x, y, rot: a + (outer ? 34 : -34), i }
-})
-
-/** Gold embers: horizontal offset (%), delay (ms), duration (ms), size (px). */
-const EMBERS: ReadonlyArray<readonly [number, number, number, number]> = [
-  [-30, 1000, 5200, 3], [-22, 1500, 6100, 2], [-14, 1150, 5600, 4], [-8, 1850, 6400, 2],
-  [-2, 1300, 5000, 3], [4, 2000, 6200, 2], [10, 1100, 5800, 4], [16, 1700, 5400, 2],
-  [22, 1400, 6000, 3], [28, 2100, 5300, 2], [-26, 2300, 6600, 2], [-5, 2500, 6000, 3],
-  [13, 2400, 6500, 2], [25, 1900, 5700, 4],
-]
+/**
+ * The brand artwork is deliberately used as supplied. The surrounding object,
+ * lighting and material treatment belong to the moment UI, not the logos.
+ */
 
 /* ---------- small helpers ---------- */
 
@@ -140,52 +111,130 @@ function CountUp({ value, decimals, unit }: { value: number; decimals: number; u
   }, [value])
   const fmt = (n: number) =>
     n.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+  const isGhc = unit === "GHC"
   return (
-    <p className="ghm-amount">
+    <p className={`ghm-amount${isGhc ? " ghm-amount-ghc" : ""}`}>
       <span className="sr-only">{`${unit ? `${unit} ` : ""}${fmt(value)}`}</span>
       <span aria-hidden="true">
-        {unit ? <span className="ghm-amount-unit">{unit}</span> : null}
+        {isGhc ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="ghm-amount-coin" src={brandAssets.ghcCoinMedium} alt="" width={64} height={64} decoding="async" draggable={false} />
+        ) : unit ? (
+          <span className="ghm-amount-unit">{unit}</span>
+        ) : null}
         {fmt(shown)}
+        {isGhc ? <span className="ghm-amount-code">GHC</span> : null}
       </span>
     </p>
   )
 }
 
-function Seal({ kind }: { kind: SuccessMoment["kind"] }) {
-  const heart = kind === "registration" || kind === "login"
+function SealEmblem({ emblem }: { emblem: SuccessMoment["emblem"] }) {
   return (
-    <svg className="ghm-seal" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-      <circle className="ghm-ring-ticks" cx={CX} cy={CY} r="50" pathLength={100} />
-      <circle className="ghm-ring" cx={CX} cy={CY} r="55" pathLength={100} />
-      {[false, true].map((mirror) => (
-        <g key={mirror ? "r" : "l"} transform={mirror ? "translate(120 0) scale(-1 1)" : undefined}>
-          <path className="ghm-laurel-stem" d={LAUREL_STEM} pathLength={100} />
-          {LAUREL_LEAVES.map((leaf) => (
-            <ellipse
-              key={leaf.i}
-              className="ghm-leaf"
-              cx={leaf.x}
-              cy={leaf.y}
-              rx="2.7"
-              ry="6.4"
-              transform={`rotate(${leaf.rot.toFixed(1)} ${leaf.x.toFixed(2)} ${leaf.y.toFixed(2)})`}
-              style={{ animationDelay: `${520 + leaf.i * 70}ms` }}
-            />
-          ))}
-        </g>
-      ))}
-      {heart ? (
-        <path
-          className="ghm-mark"
-          pathLength={100}
-          transform="translate(35 36) scale(2.1)"
-          d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"
-          style={{ strokeWidth: 1.5 }}
-        />
-      ) : (
-        <path className="ghm-mark" pathLength={100} d="M41 62 L54.5 75.5 L81 45" />
-      )}
-    </svg>
+    <div className={`ghm-seal-wrap ghm-emblem-${emblem}`} aria-hidden="true">
+      <div className="ghm-medallion-rim">
+        <div className="ghm-medallion-face">
+          {emblem === "coin" ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="ghm-coin" src={brandAssets.ghcCoinLogo} alt="" width={512} height={512} decoding="async" draggable={false} />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="ghm-logo-mark" src={brandAssets.greenHavenMarkDark} alt="" width={652} height={522} decoding="async" draggable={false} />
+          )}
+        </div>
+      </div>
+      {emblem === "coin" ? <i className="ghm-coin-shine" /> : null}
+      <span className="ghm-object-shadow" />
+      {emblem === "coin" ? (
+        <span className="ghm-badge">
+          <svg viewBox="0 0 16 16" width="100%" height="100%" focusable="false">
+            <path d="M3.6 8.4 L6.8 11.4 L12.4 4.9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+/* ---------- banner (funds that arrive while you are doing something else) ---------- */
+
+function fmtAmount(value: number, decimals: number): string {
+  return value.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+}
+
+function BannerView({
+  m,
+  leaving,
+  onClose,
+  onOpen,
+}: {
+  m: SuccessMoment
+  leaving: boolean
+  onClose: () => void
+  onOpen: () => void
+}) {
+  const dwell = Math.max(6000, readableDwellMs(m.eyebrow, m.detail, m.message) + 1500)
+  const remainingRef = useRef(dwell)
+  const startedRef = useRef(0)
+  const timerRef = useRef<number | null>(null)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+
+  const resume = useCallback(() => {
+    if (timerRef.current !== null) return
+    startedRef.current = Date.now()
+    timerRef.current = window.setTimeout(() => closeRef.current(), remainingRef.current)
+  }, [])
+  const pause = useCallback(() => {
+    if (timerRef.current === null) return
+    window.clearTimeout(timerRef.current)
+    timerRef.current = null
+    remainingRef.current = Math.max(1500, remainingRef.current - (Date.now() - startedRef.current))
+  }, [])
+
+  useEffect(() => {
+    remainingRef.current = dwell
+    resume()
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+  }, [dwell, resume])
+
+  const amountText = m.amountValue !== null ? `${m.amountUnit ? `${m.amountUnit} ` : ""}${fmtAmount(m.amountValue, m.amountDecimals)}` : ""
+  return (
+    <div
+      className={`ghm-banner${leaving ? " ghm-banner-leaving" : ""}`}
+      role="status"
+      aria-live="polite"
+      onMouseEnter={pause}
+      onMouseLeave={resume}
+      onFocus={pause}
+      onBlur={resume}
+      onTouchStart={pause}
+      onTouchEnd={resume}
+    >
+      <button type="button" className="ghm-banner-main" onClick={onOpen} aria-label={`${m.eyebrow}. ${amountText}. ${m.detail}. Open wallet`}>
+        <span className="ghm-mini-wrap" aria-hidden="true">
+          {m.amountUnit === "GHC" ? null : <span className="ghm-mini-check">✓</span>}
+          {m.amountUnit === "GHC" ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="ghm-mini-coin" src={brandAssets.ghcCoinMedium} alt="" width={64} height={64} decoding="async" draggable={false} />
+          ) : null}
+        </span>
+        <span className="ghm-banner-text">
+          <span className="ghm-banner-eyebrow">{m.eyebrow}</span>
+          {amountText ? <span className="ghm-banner-amount" aria-hidden="true">+ {amountText}</span> : null}
+          {m.detail ? <span className="ghm-banner-detail" aria-hidden="true">{m.detail}</span> : null}
+        </span>
+      </button>
+      <button type="button" className="ghm-banner-close" onClick={onClose} aria-label="Dismiss">
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+          <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+        </svg>
+      </button>
+      <i className="ghm-banner-sheen" aria-hidden="true" />
+    </div>
   )
 }
 
@@ -194,11 +243,17 @@ function Seal({ kind }: { kind: SuccessMoment["kind"] }) {
 export function SuccessMomentHost() {
   const [current, setCurrent] = useState<SuccessMoment | null>(null)
   const [leaving, setLeaving] = useState(false)
+  const [banner, setBanner] = useState<SuccessMoment | null>(null)
+  const [bannerLeaving, setBannerLeaving] = useState(false)
   const queueRef = useRef<SuccessMoment[]>([])
+  const bannerQueueRef = useRef<SuccessMoment[]>([])
   const recentRef = useRef<Map<string, number>>(new Map())
   const currentRef = useRef<SuccessMoment | null>(null)
+  const bannerRef = useRef<SuccessMoment | null>(null)
   const leaveTimerRef = useRef<number | null>(null)
+  const bannerLeaveTimerRef = useRef<number | null>(null)
   currentRef.current = current
+  bannerRef.current = banner
 
   const show = useCallback((m: SuccessMoment) => {
     if (leaveTimerRef.current !== null) {
@@ -212,7 +267,7 @@ export function SuccessMomentHost() {
   const dismiss = useCallback(() => {
     if (!currentRef.current || leaveTimerRef.current !== null) return
     setLeaving(true)
-    const wait = prefersReducedMotion() ? 0 : LEAVE_MS
+    const wait = prefersReducedMotion() ? 0 : MOTION.exitMs + 40
     leaveTimerRef.current = window.setTimeout(() => {
       leaveTimerRef.current = null
       const next = queueRef.current.shift() ?? null
@@ -220,6 +275,29 @@ export function SuccessMomentHost() {
       setCurrent(next)
     }, wait)
   }, [])
+
+  // Banners never stack on top of a full-screen moment; they wait their turn.
+  const pumpBanner = useCallback(() => {
+    if (bannerRef.current || bannerLeaveTimerRef.current !== null) return
+    if (currentRef.current && currentRef.current.variant === "moment") return
+    const next = bannerQueueRef.current.shift()
+    if (!next) return
+    setBannerLeaving(false)
+    setBanner(next)
+  }, [])
+
+  const dismissBanner = useCallback(() => {
+    if (!bannerRef.current || bannerLeaveTimerRef.current !== null) return
+    setBannerLeaving(true)
+    const wait = prefersReducedMotion() ? 0 : MOTION.exitMs + 40
+    bannerLeaveTimerRef.current = window.setTimeout(() => {
+      bannerLeaveTimerRef.current = null
+      bannerRef.current = null
+      setBannerLeaving(false)
+      setBanner(null)
+      pumpBanner()
+    }, wait)
+  }, [pumpBanner])
 
   useEffect(() => {
     const onCelebrate = (event: Event) => {
@@ -231,6 +309,11 @@ export function SuccessMomentHost() {
       if (recent.has(m.key)) return
       recent.set(m.key, now)
 
+      if (m.variant === "banner") {
+        if (bannerQueueRef.current.length < MAX_QUEUE) bannerQueueRef.current.push(m)
+        pumpBanner()
+        return
+      }
       const cur = currentRef.current
       if (!cur) return show(m)
       // A deliberate moment outranks a brief welcome; a brief welcome never waits behind a moment.
@@ -242,55 +325,66 @@ export function SuccessMomentHost() {
     return () => {
       window.removeEventListener(SUCCESS_MOMENT_EVENT, onCelebrate)
       if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current)
+      if (bannerLeaveTimerRef.current !== null) window.clearTimeout(bannerLeaveTimerRef.current)
     }
-  }, [show])
+  }, [show, pumpBanner])
 
-  // Feel: haptic + chime once per moment (never for the brief sign-in welcome).
+  // Warm the official brand art once so the first moment never pops images in late.
+  useEffect(() => {
+    const warm = () => {
+      for (const src of [brandAssets.ghcCoinLogo, brandAssets.ghcCoinMedium, brandAssets.greenHavenMarkDark, brandAssets.greenHavenLockupDark]) {
+        const img = new Image()
+        img.decoding = "async"
+        img.src = src
+      }
+    }
+    const w = window as unknown as { requestIdleCallback?: (cb: () => void) => number }
+    if (typeof w.requestIdleCallback === "function") w.requestIdleCallback(warm)
+    else window.setTimeout(warm, 1500)
+  }, [])
+
+  // When a full-screen moment closes, let a waiting banner in.
+  useEffect(() => { pumpBanner() }, [current, pumpBanner])
+
+  // Feel: haptic + chime once per moment or banner (never for the brief sign-in welcome).
   const shownKeyRef = useRef("")
   useEffect(() => {
-    if (!current || current.variant !== "moment") return
-    const stamp = `${current.key}:${current.title}`
+    const m = current && current.variant === "moment" ? current : banner
+    if (!m) return
+    const stamp = `${m.key}:${m.title}`
     if (shownKeyRef.current === stamp) return
     shownKeyRef.current = stamp
     softHaptic()
     softChime()
-  }, [current])
+  }, [current, banner])
 
-  // The brief welcome fades by itself.
+  // The brief welcome fades by itself, after long enough to read it.
   useEffect(() => {
     if (!current || current.variant !== "brief") return
-    const t = window.setTimeout(dismiss, BRIEF_MS)
+    const t = window.setTimeout(dismiss, readableDwellMs(current.eyebrow, current.title, current.message))
     return () => window.clearTimeout(t)
   }, [current, dismiss])
+
+  const openWallet = useCallback(() => {
+    try { window.dispatchEvent(new CustomEvent("ghc:open-wallet")) } catch { /* navigation is optional */ }
+    dismissBanner()
+  }, [dismissBanner])
 
   const modal = Boolean(current && current.variant === "moment")
   const dialogRef = useDialogA11y<HTMLDivElement>(modal, dismiss)
   const ids = useMemo(() => ({ title: "ghm-title", message: "ghm-message" }), [])
 
-  if (!current) return null
+  const bannerNode = banner ? <BannerView key={banner.key} m={banner} leaving={bannerLeaving} onClose={dismissBanner} onOpen={openWallet} /> : null
+  if (!current) return bannerNode
   const c = current
   const stateClass = `ghm-root ghm-${c.kind} ghm-${c.variant}${leaving ? " ghm-leaving" : ""}`
 
   const art = (
-    <div className="ghm-stage">
+    <section className="ghm-stage" aria-label="Success confirmation">
       <div className="ghm-bloom" aria-hidden="true" />
       <div className="ghm-shock" aria-hidden="true" />
-      <div className="ghm-embers" aria-hidden="true">
-        {EMBERS.map(([x, delay, dur, size], i) => (
-          <span
-            key={i}
-            className="ghm-ember"
-            style={{
-              left: `${50 + x}%`,
-              width: size,
-              height: size,
-              animationDelay: `${delay}ms`,
-              animationDuration: `${dur}ms`,
-            }}
-          />
-        ))}
-      </div>
-      <Seal kind={c.kind} />
+
+      <SealEmblem emblem={c.emblem} />
       <p className="ghm-eyebrow">{c.eyebrow}</p>
       <h2 id={ids.title} className="ghm-title">{c.title}</h2>
       <div className="ghm-rule" aria-hidden="true"><i /></div>
@@ -304,31 +398,39 @@ export function SuccessMomentHost() {
           Continue
         </button>
       ) : null}
-    </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="ghm-signature" src={brandAssets.greenHavenLockupDark} alt="" width={1182} height={193} decoding="async" draggable={false} aria-hidden="true" />
+    </section>
   )
 
   if (c.variant === "brief") {
     return (
-      <div className={stateClass} role="status" aria-live="polite" onClick={dismiss}>
-        <div className="ghm-veil" aria-hidden="true" />
-        {art}
-        <span className="sr-only">Tap anywhere to dismiss</span>
-      </div>
+      <>
+        <div className={stateClass} role="status" aria-live="polite" onClick={dismiss}>
+          <div className="ghm-veil" aria-hidden="true" />
+          {art}
+          <span className="sr-only">Tap anywhere to dismiss</span>
+        </div>
+        {bannerNode}
+      </>
     )
   }
 
   return (
-    <div
-      ref={dialogRef}
-      tabIndex={-1}
-      className={stateClass}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={ids.title}
-      aria-describedby={c.message ? ids.message : undefined}
-    >
-      <button type="button" className="ghm-veil" data-dialog-dismiss aria-label="Close" onClick={dismiss} />
-      {art}
-    </div>
+    <>
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className={stateClass}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={ids.title}
+        aria-describedby={c.message ? ids.message : undefined}
+      >
+        <button type="button" className="ghm-veil" data-dialog-dismiss aria-label="Close" onClick={dismiss} />
+        {art}
+      </div>
+      {bannerNode}
+    </>
   )
 }

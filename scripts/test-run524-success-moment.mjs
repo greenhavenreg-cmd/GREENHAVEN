@@ -16,6 +16,10 @@ assert.equal(/[\u0000-\u001f]/.test(t.title), false, "control characters are str
 assert.equal(t.title.length <= 80, true, "titles are bounded")
 assert.equal(m.firstNameOf("  @ada lovelace "), "ada")
 assert.equal(m.firstNameOf(undefined), "")
+// brand identity: money carries the GHC coin, everything else the official logo
+for (const k of ["payment", "withdrawal", "membership", "received"]) assert.equal(m.normalizeSuccessMoment({ kind: k, key: k }).emblem, "coin", `${k} uses the coin`)
+for (const k of ["registration", "login"]) assert.equal(m.normalizeSuccessMoment({ kind: k, key: k }).emblem, "logo", `${k} uses the logo`)
+assert.equal(m.emblemForKind("withdrawal"), "coin")
 // celebrate() must never throw without a window (SSR / tests)
 m.celebrate({ kind: "payment", key: "ssr" })
 console.log("RUN524 success moment tests passed")
