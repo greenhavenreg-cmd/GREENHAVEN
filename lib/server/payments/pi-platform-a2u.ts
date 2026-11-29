@@ -94,6 +94,21 @@ export async function getPiA2uPayment(identifier: string): Promise<PiA2uPayment>
   return requestPi<PiA2uPayment>(`/payments/${encodeURIComponent(id)}`)
 }
 
+/**
+ * RUN521: the provider's own machine reason (e.g. the `error` field of Pi's JSON body) carried on an HTTP-library
+ * error. The library's `code` (ERR_BAD_REQUEST) only says "some 4xx"; this says why. Only a short code-like token is
+ * kept (never the free-text message, memo, uid or any other body content).
+ */
+export function piA2uErrorProviderReason(error: unknown): string | undefined {
+  if (!error || typeof error !== "object") return undefined
+  if (error instanceof PiPlatformA2uError) return error.providerCode
+  const response = "response" in error ? (error as { response?: { data?: unknown } }).response : undefined
+  const data = response?.data
+  if (!data || typeof data !== "object" || Array.isArray(data)) return undefined
+  const body = data as { error?: unknown; code?: unknown }
+  return safeProviderCode(body.error) || safeProviderCode(body.code)
+}
+
 /** Convert a Pi SDK error into a stable, safe diagnostic without its raw message. */
 export function piA2uErrorDiagnostic(error: unknown, stage: string): string {
   if (error instanceof PiPlatformA2uError) return error.code
@@ -101,6 +116,9 @@ export function piA2uErrorDiagnostic(error: unknown, stage: string): string {
     ? safeProviderCode((error as { code?: unknown }).code)
     : undefined
   const stageCode = stage.toUpperCase().replace(/[^A-Z0-9]+/g, "_").slice(0, 40)
+  const reason = piA2uErrorProviderReason(error)
+  const status = piA2uErrorHttpStatus(error)
+  if (reason && status) return `PI_${stageCode}_HTTP_${status}_${reason}`.slice(0, 120)
   if (candidate) return `PI_${stageCode}_${candidate}`.slice(0, 120)
   const safeMessage = error instanceof Error ? error.message.trim() : ""
   if (/^[A-Z0-9_]{3,120}$/.test(safeMessage)) return safeMessage
