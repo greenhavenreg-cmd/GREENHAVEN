@@ -9,6 +9,11 @@ const required = new Set([
   // Only current operating documents are mandatory. Historical reports may be
   // archived or omitted from a clean release bundle without breaking the build.
   'docs/INDEX.md',
+  'docs/RUN530-SUCCESS-MOMENTS-VISUAL-REFINEMENT-2026-11-29.md',
+  'docs/releases/release-0.338.183-run530.md',
+  'docs/releases/release-0.338.182-run529.md',
+  'docs/UPGRADE-WORKLOG-0.338.183.md',
+  'docs/UPGRADE-WORKLOG-0.338.182.md',
   'docs/CURRENT-SOURCE-OF-TRUTH-2026-11-26.md',
   'docs/CURRENT-SOURCE-OF-TRUTH-2026-11-27.md',
   'docs/CURRENT-SOURCE-OF-TRUTH-2026-11-28.md',

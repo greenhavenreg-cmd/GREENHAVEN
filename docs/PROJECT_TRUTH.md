@@ -1,22 +1,21 @@
-# Current project truth — 0.338.182 RUN529 (2026-11-29)
+# Current project truth — 0.338.183 RUN530 (2026-11-29)
 
-**Current package candidate:** `gh-connect@0.338.182`.
-**Current source version:** `0.338.182`.
-**Parent baseline:** user-designated RUN524 archive; RUN526 was the preceding generated implementation slice.
+**Current package candidate:** `gh-connect@0.338.183`.
+**Current source version:** `0.338.183`.
+**Parent baseline:** user-supplied RUN529 (`0.338.182`) archive.
 **Current status:** **NOT APPROVED** (source candidate only).
 
-## RUN529 — Platform-wide checkout hardening
+## RUN530 — Success Moments visual refinement
 
-- Shared internal-balance checkout orchestration now covers Marketplace GHC and Messaging Premium GHC purchase paths.
-- PI earnings remain a distinct internal ledger; GHC remains a separate utility ledger; direct Pi Network wallet payments continue through the provider-intent verification path. No cross-asset conversion or shared balance is introduced.
-- Product amount, buyer identity and ledger reference are server-derived. Messaging Premium continues to use its server catalog price and stable client retry reference.
-- PI earnings spend SQL remains `REVIEW_REQUIRED / HOLD_VALIDATION`; it must be rehearsed against exact Testnet schema and payout lock-order invariants before application.
-- No database migration was applied, no Mainnet/provider flag was enabled, and no production deployment was performed.
+- Refined the shared Success Moments presentation into a premium emerald card with a subtle inset frame, layered surface treatment and tighter visual hierarchy.
+- Reduced the seal footprint and adjusted type/CTA rhythm to balance the illustration, confirmation text and amount.
+- Added bounded vertical scrolling and short/narrow viewport rules so the primary Continue action remains reachable on compact phones.
+- Preserved the single authenticated-shell host, strict event normalization, stable-key deduplication, server-confirmed caller triggers, transaction amounts and references, non-blocking incoming-funds banner, focus management and reduced-motion behaviour.
+- No payment, refund, wallet, ledger, membership, database migration, provider, or deployment behaviour was changed.
 
-## RUN529 verification
+## RUN530 verification
 
-Platform checkout static contract: 31 assertions passed. Pi payment scope: 7/7. Success Moments regression: 34/34. Marketplace order transparency: 12/12. Release hygiene: 17/17. Dependency lock integrity, clean migration naming and migration inventory checks passed. Full Node 24.15.0 dependency-backed typecheck/build, Testnet rehearsal and browser/device acceptance remain outstanding.
-
+Focused visual contract: 19 source assertions passed. RUN524 Success Moments contract: 34/34. Success moment and incoming-funds unit tests passed. RUN529 internal refund static contract: 16 assertions passed. The full `npm run verify:static` suite passes after release metadata and documentation hygiene were synchronized. Node.js available in this environment is 22.16.0, below the project's required Node 24.15.x; full dependency-backed build/typecheck and browser/device acceptance are not certified. No remote deployment, database mutation, migration application, provider transaction or Mainnet action occurred. Production remains **NOT APPROVED**.
 
 ## Canonical navigation
 

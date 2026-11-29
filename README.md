@@ -1,15 +1,14 @@
 # GreenHaven — Current Project Candidate
 
-## RUN529 — Platform-wide checkout hardening
+## RUN530 — Success Moments visual refinement
 
-The shared server-side checkout orchestrator now covers Marketplace GHC orders, Messaging Premium GHC, GHC community-creation/listing fees, and the domain-atomic GHC membership purchase. Membership still uses its existing atomic debit-plus-entitlement RPC; fee and order adapters retain their domain-specific idempotency and recovery gates. Product prices and references remain server-derived; the client cannot choose an amount or ledger owner. PI earnings, GHC utility balance, and direct Pi Network wallet payments remain separate rails with independent accounting. The PI earnings debit remains a held migration candidate pending disposable PostgreSQL/Testnet rehearsal; no live migration, provider, payout, or Mainnet setting was changed. See `docs/releases/release-0.338.182-run528.md` and `RUN526-PLATFORM-CHECKOUT-IMPLEMENTATION-REPORT.md`.
+The Success Moments experience now uses a composed emerald confirmation card with a restrained inset frame, refined seal scale and typography, and responsive short-screen handling. The shared event contract, server-confirmed triggers, GHC/Pi amount semantics, incoming-funds banner, queue/deduplication, accessibility and reduced-motion behaviour are preserved. No payment flow, ledger, database migration, provider setting or financial authority was changed. See `docs/releases/release-0.338.183-run530.md`.
 
-**Package:** `gh-connect@0.338.182`
-**Current source version:** `0.338.182`
-**Candidate:** RUN529 — Platform-wide checkout hardening
-**Parent baseline:** user-designated RUN524 archive, with RUN526 as the preceding generated implementation slice
+**Package:** `gh-connect@0.338.183`
+**Current source version:** `0.338.183`
+**Candidate:** RUN530 — Success Moments visual refinement
+**Parent baseline:** user-supplied RUN529 (`0.338.182`) archive
 **Status:** Source candidate only. Production remains **NOT APPROVED**.
-
 
 ## RUN506 — Direct-call control state and accessibility
 

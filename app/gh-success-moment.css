@@ -55,16 +55,42 @@
   position: relative;
   z-index: 1;
   display: flex;
-  width: min(100%, 24rem);
+  box-sizing: border-box;
+  width: min(100%, 26rem);
+  max-height: calc(100dvh - max(2.5rem, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  overflow-y: auto;
   flex-direction: column;
   align-items: center;
+  margin: auto;
+  padding: clamp(1.25rem, 4.5vh, 2.15rem) clamp(1.15rem, 5vw, 2rem) 1.65rem;
+  border: 1px solid oklch(0.82 0.13 86 / 0.24);
+  border-radius: 1.65rem;
+  background:
+    radial-gradient(ellipse 85% 52% at 50% 0%, oklch(0.38 0.07 150 / 0.42), transparent 75%),
+    linear-gradient(155deg, oklch(0.22 0.045 155 / 0.98), oklch(0.145 0.027 155 / 0.99) 72%);
+  box-shadow:
+    0 28px 80px -24px oklch(0.02 0.02 155 / 0.9),
+    0 0 0 1px oklch(0.95 0.02 95 / 0.035) inset,
+    0 1px 0 oklch(0.95 0.02 95 / 0.08) inset;
   text-align: center;
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.82 0.13 86 / 0.3) transparent;
+}
+.ghm-stage::-webkit-scrollbar { width: 4px; }
+.ghm-stage::-webkit-scrollbar-thumb { border-radius: 999px; background: oklch(0.82 0.13 86 / 0.3); }
+.ghm-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0.55rem;
+  border: 1px solid oklch(0.95 0.02 95 / 0.045);
+  border-radius: 1.2rem;
+  pointer-events: none;
 }
 
 /* ---- seal ---- */
 .ghm-seal-wrap {
   position: relative;
-  width: min(62vw, 12.5rem);
+  width: min(48vw, 10.5rem);
   aspect-ratio: 1;
   perspective: 700px;
 }
@@ -209,7 +235,7 @@
 /* ---- light ---- */
 .ghm-bloom {
   position: absolute;
-  top: min(31vw, 6.25rem);
+  top: min(24vw, 5.25rem);
   left: 50%;
   width: 22rem;
   height: 22rem;
@@ -222,7 +248,7 @@
 }
 .ghm-shock {
   position: absolute;
-  top: min(31vw, 6.25rem);
+  top: min(24vw, 5.25rem);
   left: 50%;
   width: min(62vw, 12.5rem);
   aspect-ratio: 1;
@@ -257,7 +283,7 @@
 
 /* ---- type ---- */
 .ghm-eyebrow {
-  margin: 1.6rem 0 0;
+  margin: 1.15rem 0 0;
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.3em;
@@ -265,11 +291,11 @@
   color: var(--ghm-gold);
 }
 .ghm-title {
-  margin: 0.7rem 0 0;
+  margin: 0.55rem 0 0;
   max-width: 100%;
   overflow-wrap: anywhere;
   font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
-  font-size: clamp(1.75rem, 7.4vw, 2.35rem);
+  font-size: clamp(1.65rem, 6.6vw, 2.15rem);
   font-weight: 500;
   line-height: 1.12;
   letter-spacing: -0.012em;
@@ -326,7 +352,7 @@
   font-variant-numeric: tabular-nums;
 }
 .ghm-cta {
-  margin-top: 2rem;
+  margin-top: 1.45rem;
   min-height: 2.9rem;
   min-width: 11rem;
   padding: 0.8rem 2.2rem;
@@ -362,7 +388,7 @@
 .ghm-cta { animation-delay: 1650ms; }
 
 /* The brief sign-in welcome is quicker and quieter. */
-.ghm-brief .ghm-seal-wrap { width: min(40vw, 8.5rem); }
+.ghm-brief .ghm-seal-wrap { width: min(34vw, 7.25rem); }
 .ghm-brief .ghm-signature { margin-top: 1.1rem; }
 .ghm-brief .ghm-bloom { top: min(20vw, 4.25rem); }
 .ghm-brief .ghm-shock { display: none; }
@@ -434,6 +460,15 @@
   animation: ghm-banner-in 480ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
 }
 .ghm-banner.ghm-banner-leaving { animation: ghm-banner-out 200ms cubic-bezier(0.3, 0, 0.8, 0.15) both; }
+.ghm-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0.28rem;
+  z-index: 2;
+  border: 1px solid oklch(0.95 0.02 95 / 0.055);
+  border-radius: 0.9rem;
+  pointer-events: none;
+}
 .ghm-banner-main {
   display: flex;
   min-width: 0;
@@ -552,4 +587,27 @@
   .ghm-message,
   .ghm-detail,
   .ghm-cta { opacity: 1; filter: none; transform: none; }
+}
+
+
+/* RUN530: compact premium card layout and safe viewport behaviour. */
+@media (max-height: 620px) {
+  .ghm-stage { max-height: calc(100dvh - 1.5rem); padding-top: 1rem; padding-bottom: 1rem; }
+  .ghm-seal-wrap { width: min(34vw, 7.25rem); }
+  .ghm-eyebrow { margin-top: 0.75rem; }
+  .ghm-cta { margin-top: 1rem; }
+  .ghm-signature { margin-top: 1rem; }
+}
+@media (max-width: 360px) {
+  .ghm-stage { padding-left: 1rem; padding-right: 1rem; border-radius: 1.25rem; }
+  .ghm-title { font-size: clamp(1.5rem, 7vw, 1.8rem); }
+  .ghm-eyebrow { letter-spacing: 0.2em; }
+  .ghm-banner { width: calc(100vw - 1rem); border-radius: 1rem; }
+  .ghm-banner-main { gap: 0.65rem; padding-left: 0.75rem; }
+  .ghm-mini-wrap { width: 2.4rem; height: 2.4rem; }
+  .ghm-banner-amount { font-size: 1.28rem; }
+  .ghm-banner-detail { font-size: 0.72rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ghm-stage { scroll-behavior: auto; }
 }
