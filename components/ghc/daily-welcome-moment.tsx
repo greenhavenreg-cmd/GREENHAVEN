@@ -33,6 +33,10 @@ export function DailyWelcomeMoment({
   }, [active, userId])
 
   useEffect(() => {
+    window.dispatchEvent(new CustomEvent("ghc:daily-welcome-visibility", { detail: { open } }))
+  }, [open])
+
+  useEffect(() => {
     if (!open) return
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
     closeButtonRef.current?.focus()
@@ -51,7 +55,7 @@ export function DailyWelcomeMoment({
   const close = () => setOpen(false)
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-[#06130f]/75 px-5 py-8 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="gh-daily-welcome-title">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[#06130f]/75 px-5 py-8 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="gh-daily-welcome-title">
       <button type="button" onClick={close} aria-label="Close welcome" className="absolute inset-0 cursor-default" />
       <section className="relative z-[1] w-full max-w-[26rem] overflow-hidden rounded-[2rem] border border-emerald-200/20 bg-[linear-gradient(155deg,#102a20_0%,#071710_58%,#06120e_100%)] p-6 text-white shadow-[0_30px_100px_rgba(0,0,0,.55)] sm:p-7">
         <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-emerald-400/10 blur-3xl" />

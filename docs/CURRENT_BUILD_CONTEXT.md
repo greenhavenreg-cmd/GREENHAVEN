@@ -1,3 +1,20 @@
+# CURRENT BUILD CONTEXT — GreenHaven RUN533
+
+## Latest implementation — 0.338.186 Registration and Welcome Recovery (29 November 2026)
+
+**Current source version:** `0.338.186`
+**Parent baseline:** RUN532 / `0.338.185`, derived from user-designated RUN529.
+
+RUN533 repairs the final registration action and the authenticated onboarding gate. The server-confirmed `/api/auth/onboarding-complete` result is now authoritative; an optional in-memory domain service cannot reject an already durable completion. The final request has a 15-second abort timeout, and successful server confirmation transitions the current Pi auth lifecycle from `required` to `complete` so users enter the app without a second sign-in. The unauthenticated welcome screen uses a restrained horizontal logo and compact fingerprint-style sign-in affordance while preserving the existing auth handlers. The daily welcome modal suppresses the daily GHC claim FAB, hint and sheet until the welcome is dismissed. The reward remains accessible afterward through the existing entry point.
+
+No auth verification, wallet/ledger/reward authority, database schema, migration or payment behaviour was weakened or changed. No database migration was introduced. No deployment occurred.
+
+**Verification:** RUN533 source contract 12/12. Full dependency-backed TypeScript, lint, Next.js build, browser/Pi Browser acceptance and live Testnet registration checks remain outstanding. Production remains **NOT APPROVED**.
+
+See `docs/UPGRADE-WORKLOG-0.338.186.md`, `docs/PROJECT_TRUTH.md` and `docs/releases/release-0.338.186-run533.md`.
+
+---
+
 # CURRENT BUILD CONTEXT — GreenHaven RUN532
 
 ## Latest implementation — 0.338.185 Wallet and Welcome Experience Refinement (29 November 2026)

@@ -15,27 +15,21 @@ export function AuthLoadingScreen() {
   }
 
   return (
-    <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[#050a08] px-6 py-10">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.16)_0%,transparent_60%)]" />
-      <div className="pointer-events-none absolute -left-16 top-20 h-56 w-56 rounded-full bg-emerald-500/15 blur-[90px]" />
-      <div className="pointer-events-none absolute -right-12 bottom-24 h-48 w-48 rounded-full bg-teal-400/10 blur-[80px]" />
+    <main className="relative flex min-h-[100svh] flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#0b2b1d_0%,#07170f_42%,#040a07_100%)] px-6 py-[max(2rem,env(safe-area-inset-top))]">
+      <div className="pointer-events-none absolute inset-0 opacity-60" style={{ backgroundImage: "radial-gradient(circle at 50% 40%, rgba(16,185,129,.12), transparent 42%), linear-gradient(145deg, transparent 35%, rgba(212,175,55,.025) 100%)" }} />
       <div className="relative z-10 flex w-full max-w-sm flex-col items-center text-center">
-        <div className="relative mb-7">
-          <div className="absolute inset-0 scale-110 rounded-full bg-emerald-400/20 blur-3xl" />
-          <BrandLogo onDark size="hero" priority className="relative drop-shadow-[0_0_40px_rgba(16,185,129,0.32)]" />
-        </div>
-        <p className="text-[10px] font-bold uppercase tracking-[.24em] text-emerald-300/75">Connect. Create. Grow.</p>
-        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-white">Welcome to GreenHaven</h1>
-        <p className="mt-2 max-w-xs text-[13px] leading-relaxed text-white/65">Your community, creativity and opportunities are ready. Sign in securely to continue.</p>
-        <div className="mt-7 flex w-full flex-col items-center gap-3">
+        <BrandLogo onDark size="bar" priority className="!h-9 !max-w-[12rem] opacity-95 drop-shadow-[0_8px_24px_rgba(16,185,129,.16)]" />
+        <div className="mt-12 h-px w-12 bg-gradient-to-r from-transparent via-emerald-300/55 to-transparent" />
+        <h1 className="mt-7 text-[1.55rem] font-semibold tracking-[-.035em] text-white">Welcome to GreenHaven</h1>
+        <p className="mt-2 max-w-[17rem] text-[13px] leading-relaxed text-emerald-50/55">Your space to connect, create and grow.</p>
+        <div className="mt-10 flex w-full flex-col items-center">
           <SignInWithPiButton label="Sign in" />
           {allowLocalAuthFallback() ? (
-            <button type="button" onClick={continueLocalPreview} className="min-h-10 rounded-full px-4 text-[11px] font-semibold text-white/55 transition hover:bg-white/5 hover:text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
+            <button type="button" onClick={continueLocalPreview} className="mt-5 min-h-10 rounded-full px-4 text-[11px] font-medium text-white/45 transition hover:text-white/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300">
               Continue in preview
             </button>
           ) : null}
         </div>
-        <p className="mt-5 text-[10px] text-white/35">A place to belong, share and move forward.</p>
       </div>
     </main>
   )

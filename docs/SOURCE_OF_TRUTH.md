@@ -1,7 +1,7 @@
-> **Current candidate authority (29 November 2026):** The current generated working candidate is `gh-connect@0.338.185` / RUN532 Wallet and Welcome Experience Refinement, derived from the user-designated RUN529 (`0.338.182`) archive. The wallet is balance-first with a recent activity preview and separate GHC/Pi history rails; secondary wallet knowledge and insight surfaces are demoted behind titled destinations. The sign-in presentation is provider-neutral while the existing authentication implementation and server authority remain unchanged. A per-account daily welcome moment appears after authenticated Home is reached. No migration or financial/authentication behaviour was changed. Node 24.15.0 dependency-backed build and browser/device/Testnet acceptance remain outstanding. Production remains NOT APPROVED. See `docs/releases/release-0.338.185-run532.md` and `docs/PROJECT_TRUTH.md`.
+> **Current candidate authority (29 November 2026):** The current generated candidate is `gh-connect@0.338.186` / RUN533 Registration Completion and Daily Welcome Sequencing, based on RUN532 (`0.338.185`) and ultimately the user-designated RUN529 project archive. Server-confirmed onboarding completion now advances the current auth lifecycle immediately; optional in-memory domain service readiness cannot veto durable completion. A 15-second request timeout provides a retry path for stalled registration. The daily GHC claim entry point is suppressed while the daily welcome moment is open and returns after dismissal. Existing auth verification, wallet/reward authority and ledger paths remain unchanged. No migration, Supabase mutation, Git push or Vercel deployment occurred. Production remains NOT APPROVED. See `docs/UPGRADE-WORKLOG-0.338.186.md` and `docs/PROJECT_TRUTH.md`.
 
-**Current package identity:** `gh-connect@0.338.185`  
-**Current source version:** `0.338.185`
+**Current package identity:** `gh-connect@0.338.186`  
+**Current source version:** `0.338.186`
 
 ---
 

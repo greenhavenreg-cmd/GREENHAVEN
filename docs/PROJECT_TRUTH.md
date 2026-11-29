@@ -1,3 +1,28 @@
+# Current project truth — 0.338.186 RUN533 (2026-11-29)
+
+**Current package candidate:** `gh-connect@0.338.186`.
+**Current source version:** `0.338.186`.
+**Parent baseline:** RUN532 (`0.338.185`), derived from the user-designated RUN529 project archive.
+**Current status:** **NOT APPROVED** (source candidate only).
+
+## RUN533 — Registration completion and daily welcome sequencing
+
+- Fixed a registration completion dead-end: after `/api/auth/onboarding-complete` durably confirms `onboardingCompleted: true`, an unbound/in-memory domain service can no longer veto the successful server result. The domain event is best-effort only after server confirmation.
+- The onboarding completion request now has a 15-second abort timeout, so poor network conditions resolve to a retryable failure instead of leaving the final action indefinitely pending.
+- A server-confirmed completion updates the Pi auth lifecycle to `READY / complete` in the current session. The app no longer remains on the final profile-review step after the identity row is completed.
+- The unauthenticated welcome screen now uses the official horizontal GreenHaven lockup at a restrained size, one concise welcome line and a compact on-screen fingerprint-style sign-in control; the existing Pi SDK/OAuth handlers remain unchanged.
+- The daily welcome moment is visually modal-priority. The daily GHC claim FAB/hint/sheet is suppressed while the welcome is open and becomes available after the user dismisses the welcome and reaches Home.
+- Existing authentication verification, identity ownership, profile validation, reward claim authority and ledger paths are unchanged.
+- No SQL migration or financial mutation was introduced.
+
+## RUN533 verification
+
+Focused registration/welcome recovery contract: 12/12. Prior wallet/welcome, neutral sign-in, wallet/re-consent and Success Moments contracts are retained. Full dependency-backed TypeScript/lint/Next.js build and device/Testnet acceptance remain operator gates.
+
+No Git push, Vercel deployment, Supabase mutation, migration application or production approval was performed.
+
+---
+
 # Current project truth — 0.338.185 RUN532 (2026-11-29)
 
 **Current package candidate:** `gh-connect@0.338.185`.

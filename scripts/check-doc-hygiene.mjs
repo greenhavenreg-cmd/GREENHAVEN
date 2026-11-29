@@ -35,6 +35,7 @@ const required = new Set([
   'docs/releases/release-0.338.181-run528.md',
   'docs/releases/release-0.338.182-run529.md',
   'docs/releases/release-0.338.185-run532.md',
+  'docs/releases/release-0.338.186-run533.md',
   'docs/UPGRADE-WORKLOG-0.338.185.md',
   'docs/UPGRADE-WORKLOG-0.338.182.md',
   'docs/UPGRADE-WORKLOG-0.338.181.md',

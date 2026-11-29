@@ -328,7 +328,29 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
   const [restoredPurchases, setRestoredPurchases] = useState<
     UserPurchaseBalance[] | null
   >(null);
-  const [authLifecycle, setAuthLifecycle] = useState<AuthLifecycleState>(INITIAL_AUTH_LIFECYCLE);
+  const [authLifecycle, setAuthLifecycle] = useState<AuthLifecycleState>(INITIAL_AUTH_LIFECYCLE)
+
+  // Onboarding completion is announced only after the server identity endpoint
+  // confirms the durable flag. Update the same auth gate that controls whether
+  // the registration screen or authenticated app is rendered.
+  useEffect(() => {
+    const onOnboardingCompleted = (event: Event) => {
+      const detail = (event as CustomEvent<{ serverVerified?: boolean }>).detail
+      if (detail?.serverVerified !== true) return
+      setAuthLifecycle((current) => {
+        if (!current.serverVerified) return current
+        return {
+          ...current,
+          phase: "READY",
+          onboardingStatus: "complete",
+          error: null,
+        }
+      })
+    }
+    window.addEventListener("ghc:onboarding-completed", onOnboardingCompleted)
+    return () => window.removeEventListener("ghc:onboarding-completed", onOnboardingCompleted)
+  }, [])
+;
 
   const fetchProducts = useCallback(async (sdkInstance: SDKLiteInstance): Promise<void> => {
     try {

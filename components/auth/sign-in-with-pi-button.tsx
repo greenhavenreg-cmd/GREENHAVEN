@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { Fingerprint } from "lucide-react"
 import { getPiClientId } from "@/lib/pi-env"
 import { startPiSignIn } from "@/lib/pi-oauth-client"
 import { isPiBrowserRuntime, markPiBrowserRuntime } from "@/lib/pi-native"
@@ -55,32 +56,26 @@ export function SignInWithPiButton({
   }
 
   return (
-    <div className="w-full flex flex-col items-center gap-2">
+    <div className="flex w-full flex-col items-center gap-2">
       <button
         type="button"
         disabled={busy || (!configured && !inPiRuntime)}
         onClick={() => void onClick()}
         aria-busy={busy}
         aria-label={busy ? "Connecting securely" : attempted ? "Try again to sign in" : label}
-        className={
-          className ||
-          "group relative flex min-h-[76px] w-full items-center justify-center gap-3 overflow-hidden rounded-[26px] border border-amber-200/30 bg-gradient-to-r from-[#F8C944] via-[#FFE17A] to-[#F4B92F] px-6 py-4 text-base font-extrabold text-[#14251b] shadow-[0_12px_36px_rgba(245,194,66,0.22)] transition duration-300 hover:brightness-105 active:scale-[0.985] disabled:cursor-wait disabled:opacity-80"
-        }
+        className={className || "group flex min-h-[7.25rem] min-w-[8.5rem] flex-col items-center justify-center gap-2 rounded-[1.5rem] px-5 py-3 text-white transition duration-300 hover:bg-white/[0.055] active:scale-[0.97] disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300/80 focus-visible:ring-offset-4 focus-visible:ring-offset-[#06120d]"}
       >
-        <span className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/25 to-transparent opacity-70" />
-        <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-950/10 bg-emerald-950/10 shadow-inner" aria-hidden="true">
+        <span className="relative flex h-[4.35rem] w-[4.35rem] items-center justify-center rounded-full border border-emerald-200/30 bg-[radial-gradient(circle_at_35%_25%,rgba(255,255,255,.16),rgba(16,185,129,.13)_48%,rgba(3,20,13,.92)_100%)] shadow-[inset_0_2px_8px_rgba(255,255,255,.08),0_8px_28px_rgba(0,0,0,.28),0_0_24px_rgba(16,185,129,.12)] ring-1 ring-emerald-300/10 transition duration-300 group-hover:border-emerald-200/55 group-hover:shadow-[inset_0_2px_8px_rgba(255,255,255,.12),0_10px_34px_rgba(0,0,0,.32),0_0_30px_rgba(16,185,129,.2)]" aria-hidden="true">
+          <span className="absolute inset-[5px] rounded-full border border-emerald-100/10" />
           {busy ? (
-            <svg className="h-6 w-6 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".2" strokeWidth="2.5"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/></svg>
+            <svg className="h-7 w-7 animate-spin text-emerald-100" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".22" strokeWidth="1.8"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
           ) : (
-            <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3.5c-4.2 0-7.5 3.3-7.5 7.5v2.5M12 3.5c4.2 0 7.5 3.3 7.5 7.5v2.5M8.2 8.2a5.4 5.4 0 0 0-1.1 3.3v3.2M15.8 8.2a5.4 5.4 0 0 1 1.1 3.3v3.2M9 12.2v2.1c0 2.1-.5 3.8-1.5 5.1M12 9.2v5.1c0 2.5-.4 4.5-1.2 6.2M15 12.2v2.1c0 2.1.5 3.8 1.5 5.1"/></svg>
+            <Fingerprint size={31} strokeWidth={1.55} className="text-emerald-100 drop-shadow-[0_0_8px_rgba(110,231,183,.32)] transition duration-300 group-hover:text-emerald-50" />
           )}
+          <span className="pointer-events-none absolute -inset-1 rounded-full border border-emerald-300/0 transition duration-500 group-hover:scale-110 group-hover:border-emerald-300/20" />
         </span>
-        <span className="relative flex flex-col items-start leading-tight">
-          <span>{busy ? "Connecting securely…" : attempted ? "Try again" : label}</span>
-          <span className="mt-1 text-[11px] font-semibold opacity-65">{busy ? "Securely connecting to your account" : "Secure account access"}</span>
-        </span>
+        <span className="text-[14px] font-semibold tracking-[.015em] text-white/90 group-hover:text-white">{busy ? "Connecting…" : attempted ? "Try again" : label}</span>
       </button>
-
       {error ? (
         <p className="max-w-xs text-center text-[12px] text-rose-200/90" role="alert">
           We couldn’t complete sign-in. Please try again.

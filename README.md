@@ -1,5 +1,18 @@
 # GreenHaven — Current Project Candidate
 
+## RUN533 — Registration Completion and Daily Welcome Sequencing
+
+RUN533 repairs the final registration action so a durable server confirmation immediately advances the active authentication lifecycle into the app. Optional in-memory domain readiness no longer blocks a server-confirmed completion, and a bounded timeout makes stalled requests retryable. The once-daily welcome modal now takes priority over the daily GHC claim prompt; the claim entry point becomes available after the welcome is dismissed. Existing identity verification, wallet/reward authority and ledger protections remain unchanged.
+
+**Package:** `gh-connect@0.338.186`
+**Current source version:** `0.338.186`
+**Candidate:** RUN533 — Registration Completion and Daily Welcome Sequencing
+**Parent baseline:** RUN532 (`0.338.185`), ultimately based on user-designated RUN529 (`0.338.182`)
+**Status:** Source candidate only. Production remains **NOT APPROVED**.
+
+---
+
+
 ## RUN532 — Wallet and Welcome Experience Refinement
 
 RUN532 reorganizes the wallet around the authoritative available-balance hero, with primary actions and a concise recent-activity preview for transfers, received credits, pending entries and payment records. Full history remains accessible through the existing history workflow; GHC and Pi records stay on separate rails. Secondary information is moved behind an expandable insights area or existing titled wallet destinations. The welcome presentation is neutral: provider-specific authentication remains behind the sign-in UI, with no provider branding or technical diagnostics displayed. An authenticated daily welcome moment appears when a user reaches Home, once per local calendar day per account. No authentication, authorization, ledger, payout, withdrawal, payment or database behaviour was changed.

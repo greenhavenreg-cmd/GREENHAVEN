@@ -2453,11 +2453,20 @@ export function GHCProvider({ children }: { children: ReactNode }) {
           "Content-Type": "application/json",
           ...IdentityService.getAuthHeaders(),
         }
-        const res = await fetch("/api/auth/onboarding-complete", {
+        const controller = new AbortController()
+      const requestTimeout = window.setTimeout(() => controller.abort(), 15_000)
+      let res: Response
+      try {
+        res = await fetch("/api/auth/onboarding-complete", {
           method: "POST",
           headers,
           credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
         })
+      } finally {
+        window.clearTimeout(requestTimeout)
+      }
         const body = await res.json().catch(() => ({}))
         serverOk = Boolean(res.ok && body?.ok && body?.identity?.onboardingCompleted === true)
         if (!serverOk) {
@@ -2473,13 +2482,28 @@ export function GHCProvider({ children }: { children: ReactNode }) {
         return false
       }
 
-      const bound = getBoundDomainServices()
-      const domainResult = bound?.identity
-        ? await bound.identity.completeOnboarding()
-        : { ok: false as const, error: "Services not ready" }
-      if (!domainResult.ok) {
-        addToast(("error" in domainResult && domainResult.error) || "Onboarding could not be finalized", "error")
-        return false
+      // The verified server identity is the completion authority. The in-memory
+      // domain event is useful for local subscribers, but must never veto a
+      // completion already durably confirmed by /api/auth/onboarding-complete.
+      // This previously left users on the final review screen when the domain
+      // service was not yet bound during provider/bootstrap timing.
+      if (!serverOk) {
+        const bound = getBoundDomainServices()
+        const domainResult = bound?.identity
+          ? await bound.identity.completeOnboarding()
+          : { ok: false as const, error: "Services not ready" }
+        if (!domainResult.ok) {
+          addToast(("error" in domainResult && domainResult.error) || "Onboarding could not be finalized", "error")
+          return false
+        }
+      } else {
+        // Best-effort domain event after durable server confirmation.
+        try {
+          const bound = getBoundDomainServices()
+          if (bound?.identity) await bound.identity.completeOnboarding()
+        } catch {
+          /* server identity remains authoritative */
+        }
       }
 
       IdentityService.setOnboardingCompleted()
@@ -2502,6 +2526,14 @@ export function GHCProvider({ children }: { children: ReactNode }) {
         /* */
       }
       setState((s) => ({ ...s, profile: { ...s.profile, onboarded: true as const } }))
+      // Move the auth gate out of REQUIRED immediately after server confirmation.
+      // Without this lifecycle transition the app kept rendering onboarding even
+      // though the identity row had already been marked complete.
+      if (serverOk && typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("ghc:onboarding-completed", {
+          detail: { userId: IdentityService.getCurrentUserId(), serverVerified: true },
+        }))
+      }
       // Await durable social profile so reload/login restores name, photos, fields
       try {
         await persistServerProfile({ ...profile, onboarded: true })
