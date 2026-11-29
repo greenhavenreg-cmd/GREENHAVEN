@@ -42,7 +42,7 @@ t("received funds use the non-blocking banner, never a modal", /received" \? "ba
 t("banner pauses while hovered or focused and stays at least 6 s", /Math\.max\(6000/.test(host) && /onMouseEnter=\{pause\}/.test(host) && /onFocus=\{pause\}/.test(host))
 t("timing standard: no infinite animation, no strobe, enter 400 ms / exit 200 ms", !/infinite/.test(css) && /--ghm-d-enter: 400ms/.test(css) && /--ghm-d-exit: 200ms/.test(css) && /enterMs: 400/.test(lib) && /exitMs: 200/.test(lib))
 t("auto-dismiss waits long enough to read (4 s minimum, 9 s maximum)", /minDwellMs: 4000/.test(lib) && /maxDwellMs: 9000/.test(lib) && /readableDwellMs/.test(host))
-t("success art uses solid tactile medallion materials rather than drawn seal line art", /ghm-medallion-rim/.test(host) && /ghm-medallion-face/.test(host) && /ghm-object-arrive/.test(css) && !/ghm-seal-wrap[\s\S]{0,500}ghm-ring/.test(host))
+t("every ember animation finishes inside 5 s", (() => { const rows = [...host.matchAll(/\[(-?\d+), (\d+), (\d+), \d+\]/g)]; return rows.length >= 10 && rows.every((m) => Number(m[2]) + Number(m[3]) <= 5000) })())
 t("reduced motion also covers the banner", /\.ghm-banner \*::after/.test(css))
 t("moments use the official brand assets only (coin, logo mark, lockup) via brandAssets", /brandAssets\.ghcCoinLogo/.test(host) && /brandAssets\.greenHavenMarkDark/.test(host) && /brandAssets\.greenHavenLockupDark/.test(host) && !/<image\b|data:image/.test(host))
 t("economy moments carry the GHC coin and the rest carry the logo mark", /emblem === "coin"/.test(host) && /ghm-logo-mark/.test(host) && /ghm-coin/.test(host) && /emblemForKind/.test(lib))

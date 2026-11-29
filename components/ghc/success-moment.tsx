@@ -1,15 +1,17 @@
 "use client"
 
 /**
- * RUN525 — Solid Success Moment Notice.
+ * RUN524 — The Haven Seal.
  *
  * A single, global host for the moments that deserve to be felt: a confirmed
  * payment, a completed withdrawal, a new account, a returning sign-in.
  *
- * Design: a solid, dimensional success notice with a tactile medallion mount.
- * Official brand artwork is displayed unchanged; the surrounding material,
- * lighting and card treatment belong to this moment UI. Reduced-motion users
- * receive the same confirmation instantly, without animation, haptics or sound.
+ * Design: a deep forest veil, an engraved gold seal whose ring draws itself,
+ * a laurel that grows around it, one inscribed mark (a check for money, a heart
+ * for people), a single expanding ring of light, and a slow drift of gold
+ * embers. Serif headline, uppercase eyebrow, tabular count-up for amounts.
+ * Restraint over confetti. Everything is CSS-only; reduced-motion users get the
+ * same message instantly with no animation, no haptics and no sound.
  *
  * Truth contract: this component only renders what a caller emitted through
  * `celebrate()` after a confirmed outcome (see lib/success-moment.ts).
@@ -30,12 +32,40 @@ const DEDUPE_MS = 8000
 const MAX_QUEUE = 3
 const SOUND_KEY = "gh:celebrate-sound"
 
-/* ---------- tactile success-object presentation ---------- */
+/* ---------- geometry (computed once; deterministic, no randomness) ---------- */
 
-/**
- * The brand artwork is deliberately used as supplied. The surrounding object,
- * lighting and material treatment belong to the moment UI, not the logos.
- */
+const CX = 60
+const CY = 60
+const LAUREL_R = 41
+const LEAF_COUNT = 8
+const LEAF_FROM = 78
+const LEAF_SPAN = 140
+
+function polar(angleDeg: number, r: number): [number, number] {
+  const t = (angleDeg * Math.PI) / 180
+  return [CX + r * Math.cos(t), CY + r * Math.sin(t)]
+}
+
+const LAUREL_STEM = (() => {
+  const [x1, y1] = polar(LEAF_FROM, LAUREL_R)
+  const [x2, y2] = polar(LEAF_FROM - LEAF_SPAN, LAUREL_R)
+  return `M${x1.toFixed(2)} ${y1.toFixed(2)} A${LAUREL_R} ${LAUREL_R} 0 0 0 ${x2.toFixed(2)} ${y2.toFixed(2)}`
+})()
+
+const LAUREL_LEAVES = Array.from({ length: LEAF_COUNT }, (_, i) => {
+  const a = LEAF_FROM - i * (LEAF_SPAN / (LEAF_COUNT - 1))
+  const outer = i % 2 === 0
+  const [x, y] = polar(a, LAUREL_R + (outer ? 3.4 : -3.4))
+  return { x, y, rot: a + (outer ? 34 : -34), i }
+})
+
+/** Gold embers: horizontal offset (%), delay (ms), duration (ms), size (px). One pass, all finished by 5 s. */
+const EMBERS: ReadonlyArray<readonly [number, number, number, number]> = [
+  [-30, 1000, 3400, 3], [-22, 1250, 3600, 2], [-14, 1100, 3300, 4], [-8, 1400, 3500, 2],
+  [-2, 1050, 3200, 3], [4, 1450, 3500, 2], [10, 1000, 3400, 4], [16, 1300, 3300, 2],
+  [22, 1150, 3500, 3], [28, 1500, 3300, 2], [-26, 1350, 3600, 2], [-5, 1500, 3400, 3],
+  [13, 1200, 3600, 2], [25, 1400, 3300, 4],
+]
 
 /* ---------- small helpers ---------- */
 
@@ -129,29 +159,52 @@ function CountUp({ value, decimals, unit }: { value: number; decimals: number; u
   )
 }
 
+function Seal() {
+  return (
+    <svg className="ghm-seal" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+      <circle className="ghm-ring-ticks" cx={CX} cy={CY} r="50" pathLength={100} />
+      <circle className="ghm-ring" cx={CX} cy={CY} r="55" pathLength={100} />
+      {[false, true].map((mirror) => (
+        <g key={mirror ? "r" : "l"} transform={mirror ? "translate(120 0) scale(-1 1)" : undefined}>
+          <path className="ghm-laurel-stem" d={LAUREL_STEM} pathLength={100} />
+          {LAUREL_LEAVES.map((leaf) => (
+            <ellipse
+              key={leaf.i}
+              className="ghm-leaf"
+              cx={leaf.x}
+              cy={leaf.y}
+              rx="2.7"
+              ry="6.4"
+              transform={`rotate(${leaf.rot.toFixed(1)} ${leaf.x.toFixed(2)} ${leaf.y.toFixed(2)})`}
+              style={{ animationDelay: `${520 + leaf.i * 70}ms` }}
+            />
+          ))}
+        </g>
+      ))}
+    </svg>
+  )
+}
+
+/** The seal with its brand emblem: the official GHC coin for money, the official logo mark otherwise. */
 function SealEmblem({ emblem }: { emblem: SuccessMoment["emblem"] }) {
   return (
-    <div className={`ghm-seal-wrap ghm-emblem-${emblem}`} aria-hidden="true">
-      <div className="ghm-medallion-rim">
-        <div className="ghm-medallion-face">
-          {emblem === "coin" ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className="ghm-coin" src={brandAssets.ghcCoinLogo} alt="" width={512} height={512} decoding="async" draggable={false} />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className="ghm-logo-mark" src={brandAssets.greenHavenMarkDark} alt="" width={652} height={522} decoding="async" draggable={false} />
-          )}
-        </div>
-      </div>
-      {emblem === "coin" ? <i className="ghm-coin-shine" /> : null}
-      <span className="ghm-object-shadow" />
+    <div className={`ghm-seal-wrap ghm-emblem-${emblem}`}>
+      <Seal />
       {emblem === "coin" ? (
-        <span className="ghm-badge">
-          <svg viewBox="0 0 16 16" width="100%" height="100%" focusable="false">
-            <path d="M3.6 8.4 L6.8 11.4 L12.4 4.9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </span>
-      ) : null}
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="ghm-coin" src={brandAssets.ghcCoinLogo} alt="" width={128} height={128} decoding="async" draggable={false} aria-hidden="true" />
+          <i className="ghm-coin-shine" aria-hidden="true" />
+          <span className="ghm-badge" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="100%" height="100%" focusable="false">
+              <path d="M3.6 8.4 L6.8 11.4 L12.4 4.9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
+        </>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="ghm-logo-mark" src={brandAssets.greenHavenMarkDark} alt="" width={652} height={522} decoding="async" draggable={false} aria-hidden="true" />
+      )}
     </div>
   )
 }
@@ -216,7 +269,10 @@ function BannerView({
     >
       <button type="button" className="ghm-banner-main" onClick={onOpen} aria-label={`${m.eyebrow}. ${amountText}. ${m.detail}. Open wallet`}>
         <span className="ghm-mini-wrap" aria-hidden="true">
-          {m.amountUnit === "GHC" ? null : <span className="ghm-mini-check">✓</span>}
+          <svg className="ghm-mini" viewBox="0 0 48 48" focusable="false">
+            <circle className="ghm-mini-ring" cx="24" cy="24" r="22" pathLength={100} />
+            {m.amountUnit === "GHC" ? null : <path className="ghm-mini-mark" d="M15 25 L21.5 31.5 L33 18" pathLength={100} />}
+          </svg>
           {m.amountUnit === "GHC" ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img className="ghm-mini-coin" src={brandAssets.ghcCoinMedium} alt="" width={64} height={64} decoding="async" draggable={false} />
@@ -380,10 +436,24 @@ export function SuccessMomentHost() {
   const stateClass = `ghm-root ghm-${c.kind} ghm-${c.variant}${leaving ? " ghm-leaving" : ""}`
 
   const art = (
-    <section className="ghm-stage" aria-label="Success confirmation">
+    <div className="ghm-stage">
       <div className="ghm-bloom" aria-hidden="true" />
       <div className="ghm-shock" aria-hidden="true" />
-
+      <div className="ghm-embers" aria-hidden="true">
+        {EMBERS.map(([x, delay, dur, size], i) => (
+          <span
+            key={i}
+            className="ghm-ember"
+            style={{
+              left: `${50 + x}%`,
+              width: size,
+              height: size,
+              animationDelay: `${delay}ms`,
+              animationDuration: `${dur}ms`,
+            }}
+          />
+        ))}
+      </div>
       <SealEmblem emblem={c.emblem} />
       <p className="ghm-eyebrow">{c.eyebrow}</p>
       <h2 id={ids.title} className="ghm-title">{c.title}</h2>
@@ -400,7 +470,7 @@ export function SuccessMomentHost() {
       ) : null}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="ghm-signature" src={brandAssets.greenHavenLockupDark} alt="" width={1182} height={193} decoding="async" draggable={false} aria-hidden="true" />
-    </section>
+    </div>
   )
 
   if (c.variant === "brief") {

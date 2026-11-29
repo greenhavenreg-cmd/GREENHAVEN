@@ -7,10 +7,11 @@ const store = readFileSync("lib/server/economy/store.ts", "utf8")
 const helper = readFileSync("lib/server/economy/spend-rpc-contract.mjs", "utf8")
 const transport = readFileSync("lib/server/economy/execute-spend-rpc.ts", "utf8")
 const restClient = readFileSync("lib/server/supabase/rest-client.ts", "utf8")
+const platformCheckout = readFileSync("lib/server/payments/platform-checkout.ts", "utf8")
 const checks = [
   ["shared GHC spend RPC contract parser exists", helper.includes("payload.ok !== true")],
   ["spend API delegates envelope validation to the shared transport", spend.includes("executeGhcSpendRpc") && transport.includes("parseGhcSpendRpcResult(data, input)")],
-  ["marketplace GHC payment delegates envelope validation to the shared transport", marketplace.includes("executeGhcSpendRpc") && transport.includes("parseGhcSpendRpcResult(data, input)")],
+  ["marketplace GHC payment delegates envelope validation to the shared transport", marketplace.includes("executePlatformInternalSpend") && platformCheckout.includes("executeGhcSpendRpc") && transport.includes("parseGhcSpendRpcResult(data, input)")],
   ["utility and premium durable spend validates RPC envelope", store.includes("parseGhcSpendRpcResult(data, { amount, referenceId: ref })")],
   ["all durable spend transports use bounded request timeouts", transport.includes("AbortSignal.timeout(10_000)") && store.includes("timeoutMs: 10_000") && /AbortSignal\.timeout\(options\.timeoutMs \?\? 15_000\)/.test(restClient)],
   ["all durable spend transports disable HTTP caching", transport.includes('cache: "no-store"') && /cache:\s*"no-store"/.test(restClient)],

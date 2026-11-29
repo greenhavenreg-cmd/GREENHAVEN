@@ -25,7 +25,7 @@ import { allowMemoryServer, isDatabaseConfigured } from "@/lib/server/economy/ht
 import { splitMarketplaceCommission } from "@/lib/server/marketplace/commission"
 import { appendVerifiedCompanyRevenueEvent } from "@/lib/server/revenue/revenue-event"
 import { attachLedgerCorrelation, buildCorrelationEnvelope } from "@/lib/server/economy/correlation"
-import { executeGhcSpendRpc } from "@/lib/server/economy/execute-spend-rpc"
+import { executePlatformInternalSpend } from "@/lib/server/payments/platform-checkout"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
 import { notifyMarketplaceOrderPaid } from "@/lib/server/notifications/unified"
 
@@ -222,17 +222,18 @@ export async function POST(
     let idempotent = false
 
     if (isDatabaseConfigured()) {
-      const rpc = await executeGhcSpendRpc({
+      const payment = await executePlatformInternalSpend({
+        asset: "GHC",
         userId: auth.userId,
         amount,
         referenceId,
-        reason,
-        sourceEvent: "MARKETPLACE_PURCHASE",
-      }, { transportError: "SPEND_FAILED" })
-      spendOk = rpc.ok
-      spendTx = rpc.tx
-      spendError = rpc.error || "SPEND_FAILED"
-      idempotent = Boolean(rpc.idempotent)
+        purpose: "marketplace_order",
+        description: reason,
+      })
+      spendOk = payment.ok
+      spendTx = payment.transaction
+      spendError = payment.error || "SPEND_FAILED"
+      idempotent = Boolean(payment.idempotent)
     } else if (allowMemoryServer()) {
       const spend = await executeAuthoritativeSpend(getProcessGhcStore(), {
         userId: auth.userId,

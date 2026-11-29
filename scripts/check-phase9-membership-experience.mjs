@@ -22,7 +22,7 @@ const checks = [
   ['Pi purchase success requires the exact server-confirmed tier', screen.includes('next && next.active && next.tier === tier') && screen.includes('emitMembershipActivated(next.tier, "pi")')],
   ['GHC purchase success never falls back to browser-local membership state', screen.includes('Payment was accepted, but membership activation is not yet confirmed') && !screen.includes('getBoundDomainServices()?.membership?.getStatus?.()')],
   ['Server entitlement helper reads canonical authoritative membership', access.includes('tryGetEntitlementAuthoritative(uid)') && access.includes('MEMBERSHIP_STORE_UNAVAILABLE')],
-  ['Protected messaging products enforce required membership before GHC debit', messaging.indexOf('const access = await checkMembershipTierAccess') < messaging.indexOf('const spend = await executeDurableGhcSpend') && messaging.includes('No GHC was charged')],
+  ['Protected messaging products enforce required membership before GHC debit', messaging.indexOf('const access = await checkMembershipTierAccess') < messaging.indexOf('const spend = await executePlatformInternalSpend') && messaging.includes('No GHC was charged')],
   ['Renewal workflow loads the durable payment intent and binds its owner', renewal.includes('loadPaymentIntent(paymentIntentId)') && renewal.includes('intent.userId !== userId')],
   ['Renewal workflow independently checks completed PI catalog product and amount', renewal.includes('intent.status !== "COMPLETED"') && renewal.includes('intent.provider !== "pi"') && renewal.includes('getMembershipPiPrice')],
   ['Operator renewal route no longer accepts client duration or period', !renewalRoute.includes('durationInterval') && !renewalRoute.includes('billingPeriod')],

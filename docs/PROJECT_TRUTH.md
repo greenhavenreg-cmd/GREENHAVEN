@@ -1,9 +1,22 @@
-# Current project truth — 0.338.177 RUN505 (2026-11-28)
+# Current project truth — 0.338.182 RUN529 (2026-11-29)
 
-**Current package candidate:** `gh-connect@0.338.177`.
-**Current source version:** `0.338.177`.
-**Parent baseline:** user-designated complete GreenHaven v0.338.174 / RUN503 archive.
+**Current package candidate:** `gh-connect@0.338.182`.
+**Current source version:** `0.338.182`.
+**Parent baseline:** user-designated RUN524 archive; RUN526 was the preceding generated implementation slice.
 **Current status:** **NOT APPROVED** (source candidate only).
+
+## RUN529 — Platform-wide checkout hardening
+
+- Shared internal-balance checkout orchestration now covers Marketplace GHC and Messaging Premium GHC purchase paths.
+- PI earnings remain a distinct internal ledger; GHC remains a separate utility ledger; direct Pi Network wallet payments continue through the provider-intent verification path. No cross-asset conversion or shared balance is introduced.
+- Product amount, buyer identity and ledger reference are server-derived. Messaging Premium continues to use its server catalog price and stable client retry reference.
+- PI earnings spend SQL remains `REVIEW_REQUIRED / HOLD_VALIDATION`; it must be rehearsed against exact Testnet schema and payout lock-order invariants before application.
+- No database migration was applied, no Mainnet/provider flag was enabled, and no production deployment was performed.
+
+## RUN529 verification
+
+Platform checkout static contract: 31 assertions passed. Pi payment scope: 7/7. Success Moments regression: 34/34. Marketplace order transparency: 12/12. Release hygiene: 17/17. Dependency lock integrity, clean migration naming and migration inventory checks passed. Full Node 24.15.0 dependency-backed typecheck/build, Testnet rehearsal and browser/device acceptance remain outstanding.
+
 
 ## Canonical navigation
 

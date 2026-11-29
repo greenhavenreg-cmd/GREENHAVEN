@@ -30,7 +30,7 @@ assert(/useDialogA11y<HTMLDivElement>\(open, busy \? undefined : onClose\)/.test
 assert(/messaging-premium-confirm/.test(sheet) && /Spend <strong/.test(sheet), "premium purchase needs an explicit confirmation")
 const route = read("app/api/messaging/premium/route.ts")
 assert(/INVALID_REFERENCE/.test(route) && /\{8,128\}/.test(route), "premium route bounds the client reference shape")
-assert(route.indexOf("INVALID_REFERENCE") < route.indexOf("executeDurableGhcSpend(spendInput)"), "premium reference is validated before any spend")
+assert(route.indexOf("INVALID_REFERENCE") < route.indexOf("executePlatformInternalSpend({"), "premium reference is validated before any spend")
 
 if (failures) { console.error(`\nRUN470 money-action single-flight: ${failures} failure(s)`); process.exit(1) }
 console.log("\nRUN470 money-action single-flight contract passed")

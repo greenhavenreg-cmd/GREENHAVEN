@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const spend = read('lib/server/economy/execute-spend-rpc.ts')
+const platformCheckout = read('lib/server/payments/platform-checkout.ts')
 const walletSpend = read('app/api/economy/ledger/spend/route.ts')
 const marketplacePay = read('app/api/marketplace/orders/[orderId]/pay/route.ts')
 const operatorKey = read('lib/server/security/operator-key.ts')
@@ -19,12 +20,12 @@ const integrity = read('lib/server/identity/auth-integrity.ts')
 const outbox = read('docs/proposals/PHASE-I-TRANSACTIONAL-OUTBOX-DESIGN.sql')
 const migrations = readdirSync(new URL('../supabase/migrations/', import.meta.url)).map((name) => read(`supabase/migrations/${name}`)).join('\n')
 const checks = [
-  ['single shared GHC spend transport owns the RPC endpoint', spend.includes('/rest/v1/rpc/ghc_execute_spend') && walletSpend.includes('executeGhcSpendRpc') && marketplacePay.includes('executeGhcSpendRpc')],
+  ['single shared GHC spend transport owns the RPC endpoint', spend.includes('/rest/v1/rpc/ghc_execute_spend') && walletSpend.includes('executeGhcSpendRpc') && marketplacePay.includes('executePlatformInternalSpend') && platformCheckout.includes('executeGhcSpendRpc')],
   ['shared spend transport uses the canonical response contract', spend.includes('parseGhcSpendRpcResult(data, input)')],
   ['shared spend transport has a bounded timeout and no-store request', spend.includes('AbortSignal.timeout(10_000)') && spend.includes('cache: "no-store"')],
   ['shared spend transport binds server-supplied user and stable reference', spend.includes('p_user_id: userId') && spend.includes('p_reference_id: referenceId') && spend.includes('INVALID_SPEND_BINDING')],
   ['Wallet spend passes the authenticated canonical account ID', /executeGhcSpendRpc\(\{\s*userId:\s*auth\.userId/.test(walletSpend)],
-  ['Marketplace GHC payment uses the authenticated buyer and durable order total', /executeGhcSpendRpc\(\{\s*userId:\s*auth\.userId/.test(marketplacePay) && /const amount = Number\(order\.totalAmount\)/.test(marketplacePay)],
+  ['Marketplace GHC payment uses the authenticated buyer and durable order total', /executePlatformInternalSpend\(\{[\s\S]*?userId:\s*auth\.userId/.test(marketplacePay) && /const amount = Number\(order\.totalAmount\)/.test(marketplacePay)],
   ['duplicate route-local GHC spend RPC wrappers are removed', !walletSpend.includes('/rest/v1/rpc/ghc_execute_spend') && !marketplacePay.includes('/rest/v1/rpc/ghc_execute_spend')],
   ['operator key helper compares against one configured purpose key', operatorKey.includes('operatorKeyValueAuthorized') && /options\.envNames\.length !== 1/.test(operatorKey)],
   ['operational financial routes use only the dedicated reconciliation key', /operatorKeyValueAuthorized\(headerValue, "GHC_OPERATOR_RECONCILE_KEY"\)/.test(operationalRpc) && !/GHC_A2U_ADMIN_KEY/.test(operationalRpc)],

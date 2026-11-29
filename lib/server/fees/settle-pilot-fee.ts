@@ -11,10 +11,10 @@ import {
 } from "@/lib/server/economy/http"
 import {
   executeAuthoritativeSpend,
-  executeDurableGhcSpend,
   getProcessGhcStore,
 } from "@/lib/server/economy/store"
 import { loadPaymentIntent } from "@/lib/server/payments/intent-store"
+import { executePlatformInternalSpend, type CheckoutPurpose } from "@/lib/server/payments/platform-checkout"
 import type { FeeCurrency, PilotFeeQuote } from "@/lib/server/fees/pilot-fee-policy"
 
 export type SettlePilotFeeInput = {
@@ -39,17 +39,22 @@ async function settleGhc(input: SettlePilotFeeInput): Promise<SettlePilotFeeResu
   }
 
   if (isDatabaseConfigured()) {
-    const spend = await executeDurableGhcSpend({
+    const purpose: CheckoutPurpose = input.sourceEvent === "COMMUNITY_CREATE_FEE"
+      ? "community_create_fee"
+      : input.sourceEvent === "MARKETPLACE_LISTING_FEE"
+        ? "listing_activation_fee"
+        : "other"
+    if (purpose === "other") return { ok: false, error: "UNSUPPORTED_FEE_PURPOSE" }
+    const spend = await executePlatformInternalSpend({
+      asset: "GHC",
       userId: input.userId,
       amount,
       referenceId: input.referenceId,
-      reason: input.reason,
-      sourceEvent: input.sourceEvent,
+      description: input.reason,
+      purpose,
     })
-    if (!spend.ok) {
-      return { ok: false, error: spend.error || "SPEND_FAILED" }
-    }
-    const tx = spend.tx
+    if (!spend.ok) return { ok: false, error: spend.error || "SPEND_FAILED" }
+    const tx = spend.transaction
     return {
       ok: true,
       method: "ghc",

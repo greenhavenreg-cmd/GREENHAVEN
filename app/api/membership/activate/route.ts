@@ -27,6 +27,7 @@ import { addCalendarMonths, getMembershipGhcPrice, getMembershipPiPrice, members
 import { queueReferralReward } from "@/lib/server/referral/referral-service"
 import { isVerifiedPiMembershipIntent } from "@/lib/server/membership/renewal-policy"
 import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
+import { executePlatformAtomicPurchase } from "@/lib/server/payments/platform-checkout"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -328,23 +329,29 @@ export async function POST(request: Request) {
     const now = Date.now()
     const accessMonths = paidMonths + 1
     const expiresAt = addCalendarMonths(now, accessMonths)
-    const purchase = await rpcPurchaseMembership({
+    const atomicPurchase = await executePlatformAtomicPurchase({
+      purpose: "membership",
       userId: auth.userId,
-      amount: price,
       referenceId,
-      reason: `Membership ${tier} ${paidMonths}-month plan with one bonus month`,
-      row: {
-        user_id: auth.userId,
-        tier,
-        active: true,
-        started_at: new Date(now).toISOString(),
-        expires_at: new Date(expiresAt).toISOString(),
-        billing_period: period,
-        source: "ghc",
-        purchase_ref: referenceId,
-        payment_intent_id: null,
-      },
+      execute: () => rpcPurchaseMembership({
+        userId: auth.userId,
+        amount: price,
+        referenceId,
+        reason: `Membership ${tier} ${paidMonths}-month plan with one bonus month`,
+        row: {
+          user_id: auth.userId,
+          tier,
+          active: true,
+          started_at: new Date(now).toISOString(),
+          expires_at: new Date(expiresAt).toISOString(),
+          billing_period: period,
+          source: "ghc",
+          purchase_ref: referenceId,
+          payment_intent_id: null,
+        },
+      }),
     })
+    const purchase = atomicPurchase.ok ? atomicPurchase.result : { ok: false as const, error: atomicPurchase.error }
     if (!purchase.ok) {
       const status = purchase.error === "INSUFFICIENT_BALANCE" ? 402 : 503
       return NextResponse.json(

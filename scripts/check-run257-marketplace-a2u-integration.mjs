@@ -6,6 +6,7 @@ const read = (p) => readFileSync(p, 'utf8')
 const orderRoute = read('app/api/marketplace/orders/route.ts')
 const orderStore = read('lib/server/marketplace/order-store.ts')
 const payRoute = read('app/api/marketplace/orders/[orderId]/pay/route.ts')
+const platformCheckout = read('lib/server/payments/platform-checkout.ts')
 const fulfilmentMigration = read('supabase/migrations/20261107190001_marketplace_fulfilment_tracking_timeline.sql')
 const variantsMigration = read('supabase/migrations/20261107180001_marketplace_sku_variants_atomic_inventory.sql')
 const timelineRoute = read('app/api/marketplace/orders/[orderId]/timeline/route.ts')
@@ -18,7 +19,7 @@ const checks = [
   ['variant reservation locks listing and selected SKU before stock hold', /WHERE id=v_listing_id FOR UPDATE/.test(variantsMigration) && /WHERE id=p_variant_id AND listing_id=v_listing_id FOR UPDATE/.test(variantsMigration)],
   ['variant reservation binds idempotency key, quantity, SKU and order snapshot', /IDEMPOTENCY_CONFLICT/.test(variantsMigration) && /variant_sku,variant_label/.test(variantsMigration)],
   ['cancellation releases only a valid reservation while verified payment commits variant stock fail-closed', /NEW\.status='cancelled'/.test(variantsMigration) && /NEW\.status='payment_verified'/.test(variantsMigration) && /stock_reserved>=OLD\.stock_reserved/.test(variantsMigration) && /stock_on_hand>=OLD\.stock_reserved/.test(variantsMigration) && /VARIANT_STOCK_COMMIT_INVARIANT_VIOLATION/.test(variantsMigration)],
-  ['GHC checkout uses server order amount and atomic payment claim before spend', /claimOrderForPayment\(order\.id, auth\.userId, "ghc"\)/.test(payRoute) && /const amount = Number\(order\.totalAmount\)/.test(payRoute) && payRoute.includes('executeGhcSpendRpc') && /ghc_execute_spend/.test(read('lib/server/economy/execute-spend-rpc.ts'))],
+  ['GHC checkout uses server order amount and atomic payment claim before spend', /claimOrderForPayment\(order\.id, auth\.userId, "ghc"\)/.test(payRoute) && /const amount = Number\(order\.totalAmount\)/.test(payRoute) && payRoute.includes('executePlatformInternalSpend') && platformCheckout.includes('executeGhcSpendRpc') && /ghc_execute_spend/.test(read('lib/server/economy/execute-spend-rpc.ts'))],
   ['Pi checkout binds completed user-owned intent to exact order and amount', /intent\.userId !== auth\.userId/.test(payRoute) && /intent\.purpose !== "marketplace"/.test(payRoute) && /PAYMENT_INTENT_ORDER_MISMATCH/.test(payRoute) && /Math\.abs\(intent\.amount - order\.totalAmount\)/.test(payRoute)],
   ['ambiguous payment outcomes retain claim for idempotent reconciliation', /may have happened after the ledger committed/.test(payRoute) && /retryable: status === 503/.test(payRoute)],
   ['fulfilment migration reuses Phase 21 immutable event journal', /gh_marketplace_order_events/.test(fulfilmentMigration) && /actor_source,before_state,after_state/.test(fulfilmentMigration) && !/CREATE TABLE IF NOT EXISTS public\.gh_marketplace_order_events/.test(fulfilmentMigration)],

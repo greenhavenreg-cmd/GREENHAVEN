@@ -18,9 +18,9 @@ import {
 } from "@/lib/domains/messaging-premium"
 import {
   executeAuthoritativeSpend,
-  executeDurableGhcSpend,
   getProcessGhcStore,
 } from "@/lib/server/economy/store"
+import { executePlatformInternalSpend } from "@/lib/server/payments/platform-checkout"
 import { allowMemoryServer, isDatabaseConfigured } from "@/lib/server/economy/http"
 import { checkMembershipTierAccess } from "@/lib/server/membership/membership-access"
 
@@ -99,7 +99,14 @@ export async function POST(request: Request) {
   }
 
   if (isDatabaseConfigured()) {
-    const spend = await executeDurableGhcSpend(spendInput)
+    const spend = await executePlatformInternalSpend({
+      asset: "GHC",
+      userId: auth.userId,
+      amount: product.priceGhc,
+      referenceId,
+      purpose: "messaging_premium",
+      description: product.title,
+    })
     if (!spend.ok) {
       const status =
         spend.error === "SERVER_UNAVAILABLE" || spend.error === "INSUFFICIENT_BALANCE"
@@ -121,7 +128,7 @@ export async function POST(request: Request) {
       productId: product.id,
       amountGhc: product.priceGhc,
       referenceId,
-      transaction: spend.tx || null,
+      transaction: spend.transaction || null,
       idempotent: spend.idempotent,
       durable: true,
       entitlement: {

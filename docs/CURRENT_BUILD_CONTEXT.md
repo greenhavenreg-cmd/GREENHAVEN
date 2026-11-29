@@ -1,3 +1,18 @@
+# CURRENT BUILD CONTEXT — GreenHaven RUN528
+
+## Latest implementation — 0.338.181 platform-wide checkout hardening (29 November 2026)
+
+**Current source version:** `0.338.181`
+**Current migration closeout:** RUN447 / RUN443 retained; new PI earnings spend migration remains `REVIEW_REQUIRED / HOLD_VALIDATION`.
+
+RUN528 extends shared checkout orchestration to Marketplace GHC orders, Messaging Premium GHC, GHC community-creation/listing fees, and membership through its existing atomic purchase RPC. The membership transaction remains domain-owned and is not split into debit plus later entitlement grant. Server-owned catalog pricing and stable idempotency references are retained. PI earnings, GHC utility balance, and direct Pi Network wallet payments remain separate accounting/provider paths. The PI earnings debit is still a candidate migration requiring disposable PostgreSQL/Testnet rehearsal, payout lock-order review, ACL/RLS/advisor checks and concurrency/recovery tests. No migration was applied, no Testnet/Mainnet provider setting was enabled, and no production deployment occurred.
+
+**Verification:** platform checkout static contract 31 assertions; Pi payment scope 7/7; Success Moments 34/34; Marketplace transparency 12/12; release hygiene 17/17; migration inventory and clean migration naming passed. Full `npm run verify:static` passed after synchronizing the release metadata and updating legacy contracts to recognize the shared payment orchestrator. Node 24.15.0 dependency-backed typecheck/build and browser/device/Testnet acceptance remain outstanding. Production remains **NOT APPROVED**.
+
+See `docs/releases/release-0.338.181-run528.md`, `docs/UPGRADE-WORKLOG-0.338.181.md` and `docs/PROJECT_TRUTH.md`.
+
+---
+
 # CURRENT BUILD CONTEXT — GreenHaven RUN505
 
 ## Latest implementation — 0.338.177 Conversation inbox outage integrity (28 November 2026)

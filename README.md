@@ -1,5 +1,16 @@
 # GreenHaven — Current Project Candidate
 
+## RUN529 — Platform-wide checkout hardening
+
+The shared server-side checkout orchestrator now covers Marketplace GHC orders, Messaging Premium GHC, GHC community-creation/listing fees, and the domain-atomic GHC membership purchase. Membership still uses its existing atomic debit-plus-entitlement RPC; fee and order adapters retain their domain-specific idempotency and recovery gates. Product prices and references remain server-derived; the client cannot choose an amount or ledger owner. PI earnings, GHC utility balance, and direct Pi Network wallet payments remain separate rails with independent accounting. The PI earnings debit remains a held migration candidate pending disposable PostgreSQL/Testnet rehearsal; no live migration, provider, payout, or Mainnet setting was changed. See `docs/releases/release-0.338.182-run528.md` and `RUN526-PLATFORM-CHECKOUT-IMPLEMENTATION-REPORT.md`.
+
+**Package:** `gh-connect@0.338.182`
+**Current source version:** `0.338.182`
+**Candidate:** RUN529 — Platform-wide checkout hardening
+**Parent baseline:** user-designated RUN524 archive, with RUN526 as the preceding generated implementation slice
+**Status:** Source candidate only. Production remains **NOT APPROVED**.
+
+
 ## RUN506 — Direct-call control state and accessibility
 
 Direct-call controls now reset microphone and camera toggle state when a new call session begins, preventing a previous call's local UI state from leaking into the next call. Microphone/camera toggles expose their pressed state to assistive technology, and call-phase updates are announced through a polite live region. This is a client-side control/accessibility repair; it does not alter call signaling, authorization, media transport or financial flows. See `docs/RUN506-DIRECT-CALL-CONTROL-STATE-2026-11-28.md`.
@@ -10,9 +21,9 @@ Direct-call controls now reset microphone and camera toggle state when a new cal
 The authenticated messaging inbox now treats failures in membership, conversation, member-preference, and unread-count reads as request failures instead of silently returning an empty or partially populated inbox. Production without a configured durable messaging store fails closed. A genuinely empty inbox remains valid. See `docs/RUN505-CONVERSATION-INBOX-OUTAGE-INTEGRITY-2026-11-28.md`. No financial authority, Pi, GHC, curation settlement, or SQL migration behavior changed.
 
 
-**Package:** `gh-connect@0.338.177`
-**Current source version:** `0.338.177`
-**Candidate:** RUN506 — Direct-call control state and accessibility
+**Historical RUN506 package:** `gh-connect@0.338.177`
+**Historical RUN506 source version:** `0.338.177`
+**Historical candidate:** RUN506 — Direct-call control state and accessibility
 **Candidate archive:** `GREENHAVEN-0.338.176-RUN504-NOTIFICATION-PRESENCE-RELIABILITY-2026-11-28.zip`
 **Status:** Source candidate only.
 Production status: **NOT APPROVED**.
