@@ -687,7 +687,9 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
   const [historyRail, setHistoryRail] = useState<"ghc" | "pi">("ghc")
 
   useEffect(() => {
-    if (!showFullHistory || historyRail !== "pi") return
+    // Load the Pi payout projection when its rail is selected so the balance-attached
+    // activity preview can include withdrawals before the full history page is opened.
+    if (assetRail !== "pi") return
     const controller = new AbortController()
     let cancelled = false
     const timeout = window.setTimeout(() => controller.abort(), 10_000)
@@ -750,7 +752,7 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
       }
     })()
     return () => { cancelled = true; window.clearTimeout(timeout); controller.abort() }
-  }, [showFullHistory, historyRail, tick])
+  }, [assetRail, tick])
   useEffect(() => {
     const applyWalletTarget = (detail: Record<string, unknown>) => {
       const paymentIntentId = String(detail.paymentIntentId || "").trim()
@@ -1531,9 +1533,6 @@ const lowBalance = balance === 0 && displayPending === 0
           </div>
         )}
 
-        {/* First-class explicit claim entry, visible on both GHC and PI rails. */}
-        <RegistrationBonusCard compact={false} />
-
         {/* ZONE: BALANCE — hero carries title; no redundant label */}
         <div className="mt-2">
           <div className="gh-premium-wallet-metrics" aria-label="Wallet balances">
@@ -1619,6 +1618,46 @@ const lowBalance = balance === 0 && displayPending === 0
           </div>
           <PaymentRecoveryBanner />
 
+          {/* Bank-style activity preview stays attached to the balance surface. */}
+          <section className="mx-3 mt-3 overflow-hidden rounded-[1.35rem] border border-border/70 bg-card shadow-sm" aria-label="Recent wallet activity">
+            <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
+              <div className="min-w-0">
+                <h2 className="text-[13px] font-extrabold tracking-tight text-foreground">Recent activity</h2>
+                <p className="mt-0.5 text-[10px] text-muted-foreground">{assetRail === "ghc" ? "Your latest GHC transfers and credits" : "Your latest payment activity"}</p>
+              </div>
+              <button type="button" onClick={() => { setHistoryRail(assetRail); setShowFullHistory(true); setTab("activity"); requestAnimationFrame(() => document.getElementById("ghc-wallet-activity")?.scrollIntoView({ behavior: "smooth", block: "start" })) }} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-border/70 px-3 text-[11px] font-bold text-foreground transition hover:bg-muted">
+                View all <ChevronRight size={13} aria-hidden />
+              </button>
+            </div>
+            {assetRail === "ghc" ? (
+              filteredTxs.length ? (
+                <div className="divide-y divide-border/50">
+                  {filteredTxs.slice(0, 4).map((tx) => <TxRow key={`preview-${tx.id}`} tx={tx} onOpen={() => setSelectedTx(tx)} />)}
+                </div>
+              ) : <div className="px-4 py-6 text-center"><p className="text-[12px] font-semibold text-foreground">No activity yet</p><p className="mt-1 text-[10px] text-muted-foreground">Your sends, received transfers and rewards will appear here.</p></div>
+            ) : (
+              piPayoutHistory.length || piIntents.length ? (
+                <div className="divide-y divide-border/50">
+                  {piPayoutHistory.slice(0, 2).map((item) => (
+                    <div key={`payout-preview-${item.id}`} className="flex min-h-[4.5rem] items-center gap-3 px-4 py-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-700 dark:text-violet-300"><ArrowUpRight size={18} /></span>
+                      <span className="min-w-0 flex-1"><span className="block text-[12px] font-bold text-foreground">Withdrawal</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{item.status} · {item.createdAt ? formatWhen(new Date(item.createdAt).getTime()) : "Date unavailable"}</span></span>
+                      <span className="shrink-0 text-[12px] font-extrabold tabular-nums text-foreground">−{formatPiAtomicDisplay(item.grossAtomic)} π</span>
+                    </div>
+                  ))}
+                  {piIntents.slice(0, Math.max(0, 4 - Math.min(2, piPayoutHistory.length))).map((item) => (
+                    <button key={`intent-preview-${item.id}`} type="button" onClick={() => setSelectedPiIntent(item)} className="flex min-h-[4.5rem] w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-muted/30">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-700 dark:text-sky-300"><ArrowDownLeft size={18} /></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-[12px] font-bold text-foreground">{item.productLabel || paymentPurposeLabel(item.purpose || "Payment")}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{item.status || "Recorded"} · {item.createdAt ? formatWhen(item.createdAt) : "Date unavailable"}</span></span>
+                      <span className="shrink-0 text-[12px] font-extrabold tabular-nums text-foreground">{typeof item.amountPi === "number" ? `−${item.amountPi.toLocaleString(undefined, { maximumFractionDigits: 7 })} π` : "—"}</span>
+                      <ChevronRight size={14} className="text-muted-foreground/50" />
+                    </button>
+                  ))}
+                </div>
+              ) : <div className="px-4 py-5 text-center"><p className="text-[12px] font-semibold text-foreground">No payment activity yet</p><p className="mt-1 text-[10px] text-muted-foreground">Confirmed payments and withdrawals will appear here.</p></div>
+            )}
+          </section>
+
           {/* Declutter: secondary insights stay one tap away instead of crowding the balance. */}
           <button
             type="button"
@@ -1672,6 +1711,7 @@ const lowBalance = balance === 0 && displayPending === 0
           {assetRail === "pi" ? (
             <div id="gh-pi-earnings-tools" className="mx-3 mt-3 scroll-mt-20 space-y-3">
               {/* Consent + PIN + submit live in the single Withdraw sheet — no duplicate auth card here. */}
+              <RegistrationBonusCard compact={false} />
               <UnifiedEarningsDashboard compact />
               <PiCashbackSummary />
             </div>
@@ -1706,30 +1746,13 @@ const lowBalance = balance === 0 && displayPending === 0
           </details>
         </div>
 
-        {/* Quick tools under balance card */}
-        <div className="mx-3 mt-3 flex flex-wrap gap-2" role="group" aria-label="Wallet quick tools">
-          {assetRail === "ghc" ? (
-            <QuickChip
-              icon={<Share2 size={14} />}
-              label="Spend GHC"
-              onClick={() => {
-                setShowUtilityPanel(true)
-                setSendEducate(null)
-              }}
-            />
-          ) : (
-            <QuickChip
-              icon={<Share2 size={14} />}
-              label="PI tools"
-              onClick={() => {
-                document.getElementById("gh-pi-earnings-tools")?.scrollIntoView({ behavior: "smooth", block: "start" })
-              }}
-            />
-          )}
-        </div>
-
-        {/* Month insight + daily cap — restrained cards */}
-        <div className="mx-3 mt-4 grid grid-cols-2 gap-2.5">
+        <details className="mx-3 mt-3 overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[12px] font-bold text-foreground [&::-webkit-details-marker]:hidden">
+            <span>Wallet insights & information</span><ChevronRight size={15} className="text-muted-foreground transition-transform details-chevron" aria-hidden />
+          </summary>
+          <div className="border-t border-border/50 px-3 pb-3 pt-2">
+        {/* Month insight + daily cap — secondary details, not competing with the balance. */}
+        <div className="grid grid-cols-2 gap-2.5">
           <div className="rounded-2xl border border-border/60 bg-card px-3.5 py-3 shadow-[var(--gh-card-shadow)]">
             <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
               This month
@@ -1821,6 +1844,8 @@ const lowBalance = balance === 0 && displayPending === 0
           </button>
         </p>
         </div>
+          </div>
+        </details>
 
         {/* ZONE: ACTIVITY — full PI+GHC history only via History action (showFullHistory) */}
         <div id="ghc-wallet-activity" className="scroll-mt-3">

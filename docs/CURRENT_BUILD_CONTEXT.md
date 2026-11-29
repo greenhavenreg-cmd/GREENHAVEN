@@ -1,16 +1,32 @@
-# CURRENT BUILD CONTEXT — GreenHaven RUN530
+# CURRENT BUILD CONTEXT — GreenHaven RUN532
 
-## Latest implementation — 0.338.183 Success Moments visual refinement (29 November 2026)
+## Latest implementation — 0.338.185 Wallet and Welcome Experience Refinement (29 November 2026)
 
-**Current source version:** `0.338.183`
-**Parent baseline:** user-supplied RUN529 (`0.338.182`).
-**Current migration closeout:** RUN447 / RUN443 retained; RUN530 introduces no database migration.
+**Current source version:** `0.338.185`
+**Current migration closeout:** RUN447 / RUN443 retained; RUN532 introduces no SQL migration.
 
-RUN530 improves the actual Success Moments presentation with a premium emerald confirmation card, a finer inset frame, restrained lighting, smaller seal scale, tighter typographic rhythm and responsive handling for compact devices. Existing confirmed-event triggers, transaction values and references, queueing/deduplication, incoming-funds banner, accessibility and reduced-motion behaviour are preserved. No financial logic or backend workflow was expanded.
+RUN532 derives from the user-designated RUN529 (`0.338.182`) source archive. The wallet now presents the available-balance card as the primary visual anchor, places a bounded recent-activity preview immediately beneath it, and keeps full transaction history accessible through the existing history route. GHC utility activity and Pi payment/withdrawal activity remain strictly separate. Secondary financial insights, registration bonus details and policy information are no longer allowed to compete with the balance hero. The welcome/sign-in surface uses neutral user-facing copy while retaining the existing authentication provider implementation, browser SDK path, OAuth path, server verification and authorization boundaries. A per-account local-calendar-day welcome moment is shown only after authenticated Home is reached.
 
-**Verification:** RUN530 visual contract 19/19; RUN524 Success Moments contract 34/34; success-moment unit test passed; incoming-funds unit test passed; RUN529 internal refund contract 16 assertions passed. Full `npm run verify:static` passes after release metadata synchronization. Available Node.js is 22.16.0; the project requires Node 24.15.x, so full dependency-backed typecheck/build and browser/device acceptance remain outstanding. Production remains **NOT APPROVED**.
+No auth function, server route, ledger, payout, withdrawal, payment, database schema or migration was changed. No provider configuration, Testnet/Mainnet setting or financial feature flag was changed. No migration was applied and no remote deployment occurred.
 
-See `docs/releases/release-0.338.183-run530.md`, `docs/UPGRADE-WORKLOG-0.338.183.md` and `docs/PROJECT_TRUTH.md`.
+**Verification:** RUN532 wallet/welcome presentation contract 12/12; RUN400 neutral sign-in UX 3/3; RUN522 wallet/re-consent 10/10; RUN524 Success Moments 34/34. Full `npm run verify:static` passes after synchronizing the release records and updating the affected UI contracts. Supported Node.js 24.15.0 dependency-backed TypeScript, lint and production build remain outstanding because this workspace has Node.js 22.16.0 and no installed dependencies. Production remains **NOT APPROVED**.
+
+See `docs/releases/release-0.338.185-run532.md`, `docs/UPGRADE-WORKLOG-0.338.185.md`, `docs/PROJECT_TRUTH.md` and `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md`.
+
+---
+
+# CURRENT BUILD CONTEXT — GreenHaven RUN528
+
+## Latest implementation — 0.338.181 platform-wide checkout hardening (29 November 2026)
+
+**Current source version:** `0.338.181`
+**Current migration closeout:** RUN447 / RUN443 retained; new PI earnings spend migration remains `REVIEW_REQUIRED / HOLD_VALIDATION`.
+
+RUN528 extends shared checkout orchestration to Marketplace GHC orders, Messaging Premium GHC, GHC community-creation/listing fees, and membership through its existing atomic purchase RPC. The membership transaction remains domain-owned and is not split into debit plus later entitlement grant. Server-owned catalog pricing and stable idempotency references are retained. PI earnings, GHC utility balance, and direct Pi Network wallet payments remain separate accounting/provider paths. The PI earnings debit is still a candidate migration requiring disposable PostgreSQL/Testnet rehearsal, payout lock-order review, ACL/RLS/advisor checks and concurrency/recovery tests. No migration was applied, no Testnet/Mainnet provider setting was enabled, and no production deployment occurred.
+
+**Verification:** platform checkout static contract 31 assertions; Pi payment scope 7/7; Success Moments 34/34; Marketplace transparency 12/12; release hygiene 17/17; migration inventory and clean migration naming passed. Full `npm run verify:static` passed after synchronizing the release metadata and updating legacy contracts to recognize the shared payment orchestrator. Node 24.15.0 dependency-backed typecheck/build and browser/device/Testnet acceptance remain outstanding. Production remains **NOT APPROVED**.
+
+See `docs/releases/release-0.338.181-run528.md`, `docs/UPGRADE-WORKLOG-0.338.181.md` and `docs/PROJECT_TRUTH.md`.
 
 ---
 

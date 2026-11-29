@@ -1,4 +1,3 @@
-- [RUN530 Success Moments visual refinement](RUN530-SUCCESS-MOMENTS-VISUAL-REFINEMENT-2026-11-29.md) — premium emerald confirmation card, refined hierarchy and compact-phone layout; existing server-confirmed event and accessibility safeguards preserved.
 - [RUN518 Restore service_role SELECT grants](RUN518-SERVICE-ROLE-SELECT-GRANTS-2026-11-29.md) — Testnet permission-denied 503s; SELECT-only grants on 27 REST-read tables (migration, operator-applied).
 - [RUN517 Preserve first payout failure code](RUN517-PRESERVE-FIRST-PAYOUT-FAILURE-CODE-2026-11-28.md) — blocked retries no longer overwrite the real failure stage (migration required).
 - [RUN516 Payout unstarted recovery](RUN516-PAYOUT-UNSTARTED-RECOVERY-2026-11-28.md) — payout failures that never reached Pi return the request to reserved instead of locking it as uncertain (migration required).

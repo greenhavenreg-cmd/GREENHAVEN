@@ -112,3 +112,8 @@
   .gh-wsheet { animation: none; }
   .gh-wstep-dot, .gh-wdetails > summary::after, .gh-wsheet button { transition: none; }
 }
+
+/* RUN532 — compact information disclosure in the balance-first wallet overview. */
+.gh-world-wallet details[open] > summary .details-chevron { transform: rotate(90deg); }
+.gh-world-wallet details > summary { -webkit-tap-highlight-color: transparent; }
+.gh-world-wallet details > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: .9rem; }

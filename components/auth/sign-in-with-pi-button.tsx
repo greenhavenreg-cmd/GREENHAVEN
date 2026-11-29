@@ -61,7 +61,7 @@ export function SignInWithPiButton({
         disabled={busy || (!configured && !inPiRuntime)}
         onClick={() => void onClick()}
         aria-busy={busy}
-        aria-label={busy ? "Connecting securely to Pi" : attempted ? "Try again to sign in" : label}
+        aria-label={busy ? "Connecting securely" : attempted ? "Try again to sign in" : label}
         className={
           className ||
           "group relative flex min-h-[76px] w-full items-center justify-center gap-3 overflow-hidden rounded-[26px] border border-amber-200/30 bg-gradient-to-r from-[#F8C944] via-[#FFE17A] to-[#F4B92F] px-6 py-4 text-base font-extrabold text-[#14251b] shadow-[0_12px_36px_rgba(245,194,66,0.22)] transition duration-300 hover:brightness-105 active:scale-[0.985] disabled:cursor-wait disabled:opacity-80"
@@ -77,17 +77,13 @@ export function SignInWithPiButton({
         </span>
         <span className="relative flex flex-col items-start leading-tight">
           <span>{busy ? "Connecting securely…" : attempted ? "Try again" : label}</span>
-          <span className="mt-1 text-[11px] font-semibold opacity-65">{busy ? "Waiting for Pi Browser" : "Fingerprint-secured Pi sign-in"}</span>
+          <span className="mt-1 text-[11px] font-semibold opacity-65">{busy ? "Securely connecting to your account" : "Secure account access"}</span>
         </span>
       </button>
-      {!configured && !inPiRuntime ? (
-        <p className="max-w-xs text-center text-[11px] text-white/40">
-          Pi Sign-in Client ID is not configured (NEXT_PUBLIC_PI_CLIENT_ID).
-        </p>
-      ) : null}
+
       {error ? (
-        <p className="max-w-xs text-center text-[12px] text-rose-300/90" role="alert">
-          {error}
+        <p className="max-w-xs text-center text-[12px] text-rose-200/90" role="alert">
+          We couldn’t complete sign-in. Please try again.
         </p>
       ) : null}
     </div>

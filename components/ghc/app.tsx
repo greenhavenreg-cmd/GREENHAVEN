@@ -24,6 +24,7 @@ import { BrandLogo } from "./brand-logo"
 import { ThemeApplier } from "./theme-applier"
 import { NetworkResilience } from "./network-resilience"
 import { DailyClaimPrompt } from "./daily-claim-prompt"
+import { DailyWelcomeMoment } from "./daily-welcome-moment"
 import { SkipToContent } from "./skip-to-content"
 import { AccessibilityAnnouncer } from "./accessibility-announcer"
 import { AccessibleStatus } from "./accessible-status"
@@ -1531,6 +1532,11 @@ export function GHConnectApp() {
       data-nav-in-flow="true"
     >
       <DailyClaimPrompt />
+      <DailyWelcomeMoment
+        active={ready && activeTab === "home"}
+        userId={String(profile?.id || IdentityService.getCurrentUserId() || "")}
+        displayName={(profile as unknown as { displayName?: string; username?: string } | null)?.displayName || (profile as unknown as { username?: string } | null)?.username || "there"}
+      />
       <NetworkResilience />
       <PaymentRecoveryListener />
       {/* Main content — tap reveals bottom nav when it was auto-hidden */}

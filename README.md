@@ -1,13 +1,13 @@
 # GreenHaven — Current Project Candidate
 
-## RUN530 — Success Moments visual refinement
+## RUN532 — Wallet and Welcome Experience Refinement
 
-The Success Moments experience now uses a composed emerald confirmation card with a restrained inset frame, refined seal scale and typography, and responsive short-screen handling. The shared event contract, server-confirmed triggers, GHC/Pi amount semantics, incoming-funds banner, queue/deduplication, accessibility and reduced-motion behaviour are preserved. No payment flow, ledger, database migration, provider setting or financial authority was changed. See `docs/releases/release-0.338.183-run530.md`.
+RUN532 reorganizes the wallet around the authoritative available-balance hero, with primary actions and a concise recent-activity preview for transfers, received credits, pending entries and payment records. Full history remains accessible through the existing history workflow; GHC and Pi records stay on separate rails. Secondary information is moved behind an expandable insights area or existing titled wallet destinations. The welcome presentation is neutral: provider-specific authentication remains behind the sign-in UI, with no provider branding or technical diagnostics displayed. An authenticated daily welcome moment appears when a user reaches Home, once per local calendar day per account. No authentication, authorization, ledger, payout, withdrawal, payment or database behaviour was changed.
 
-**Package:** `gh-connect@0.338.183`
-**Current source version:** `0.338.183`
-**Candidate:** RUN530 — Success Moments visual refinement
-**Parent baseline:** user-supplied RUN529 (`0.338.182`) archive
+**Package:** `gh-connect@0.338.185`
+**Current source version:** `0.338.185`
+**Candidate:** RUN532 — Wallet and Welcome Experience Refinement
+**Parent baseline:** user-designated RUN529 archive (`0.338.182`); prior RUN530/RUN531 derivatives were not used as source authority
 **Status:** Source candidate only. Production remains **NOT APPROVED**.
 
 ## RUN506 — Direct-call control state and accessibility

@@ -9,11 +9,6 @@ const required = new Set([
   // Only current operating documents are mandatory. Historical reports may be
   // archived or omitted from a clean release bundle without breaking the build.
   'docs/INDEX.md',
-  'docs/RUN530-SUCCESS-MOMENTS-VISUAL-REFINEMENT-2026-11-29.md',
-  'docs/releases/release-0.338.183-run530.md',
-  'docs/releases/release-0.338.182-run529.md',
-  'docs/UPGRADE-WORKLOG-0.338.183.md',
-  'docs/UPGRADE-WORKLOG-0.338.182.md',
   'docs/CURRENT-SOURCE-OF-TRUTH-2026-11-26.md',
   'docs/CURRENT-SOURCE-OF-TRUTH-2026-11-27.md',
   'docs/CURRENT-SOURCE-OF-TRUTH-2026-11-28.md',
@@ -39,6 +34,9 @@ const required = new Set([
   'docs/releases/release-0.338.180-run527.md',
   'docs/releases/release-0.338.181-run528.md',
   'docs/releases/release-0.338.182-run529.md',
+  'docs/releases/release-0.338.185-run532.md',
+  'docs/UPGRADE-WORKLOG-0.338.185.md',
+  'docs/UPGRADE-WORKLOG-0.338.182.md',
   'docs/UPGRADE-WORKLOG-0.338.181.md',
   'docs/UPGRADE-WORKLOG-0.338.180.md',
   'docs/RUN516-PAYOUT-UNSTARTED-RECOVERY-2026-11-28.md',

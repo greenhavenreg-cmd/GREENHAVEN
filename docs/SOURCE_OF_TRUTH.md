@@ -1,7 +1,7 @@
-> **Current candidate authority (29 November 2026):** The current generated working candidate is `gh-connect@0.338.183` / RUN530 Success Moments visual refinement, based on the user-supplied RUN529 (`0.338.182`) project archive. The success confirmation surface now uses a restrained, responsive emerald card with improved hierarchy and compact-viewport handling. RUN524 event validation, server-confirmed triggers, GHC/Pi accounting separation, transaction details, notification banner behaviour, accessibility and reduced-motion safeguards remain intact. No payment/ledger logic, migration, provider setting or production deployment changed. Focused visual contract 19 assertions, Success Moments regression 34/34 and both Success Moments/incoming-funds unit tests pass. Full `npm run verify:static` passes; Node 24.15.x dependency-backed build and browser/device acceptance remain outstanding. Production remains NOT APPROVED. See `docs/releases/release-0.338.183-run530.md` and `docs/PROJECT_TRUTH.md`.
+> **Current candidate authority (29 November 2026):** The current generated working candidate is `gh-connect@0.338.185` / RUN532 Wallet and Welcome Experience Refinement, derived from the user-designated RUN529 (`0.338.182`) archive. The wallet is balance-first with a recent activity preview and separate GHC/Pi history rails; secondary wallet knowledge and insight surfaces are demoted behind titled destinations. The sign-in presentation is provider-neutral while the existing authentication implementation and server authority remain unchanged. A per-account daily welcome moment appears after authenticated Home is reached. No migration or financial/authentication behaviour was changed. Node 24.15.0 dependency-backed build and browser/device/Testnet acceptance remain outstanding. Production remains NOT APPROVED. See `docs/releases/release-0.338.185-run532.md` and `docs/PROJECT_TRUTH.md`.
 
-**Current package identity:** `gh-connect@0.338.183`  
-**Current source version:** `0.338.183`
+**Current package identity:** `gh-connect@0.338.185`  
+**Current source version:** `0.338.185`
 
 ---
 

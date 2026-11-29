@@ -10,7 +10,7 @@ const utility = readFileSync(join(root, "components/ghc/ghc-utility-panel.tsx"),
 const route = readFileSync(join(root, "app/api/economy/utility/route.ts"), "utf8")
 const catalog = readFileSync(join(root, "app/api/economy/catalog/route.ts"), "utf8")
 const checks = [
-  ["wallet boost shortcut routes to the real Spend GHC panel", /label="Spend GHC"/.test(wallet) && /setShowUtilityPanel\(true\)/.test(wallet)],
+  ["wallet Spend GHC destination remains reachable through the organized More tools grid", /id === "utility"/.test(wallet) && /setShowUtilityPanel\(true\)/.test(wallet) && /label: "Spend GHC"/.test(tools)],
   ["wallet primary actions remain parent-wired and accessible", /onSend=\{\(\) =>/.test(wallet) && /onRequest=\{\(\) =>/.test(wallet) && /onReceive=\{\(\) =>/.test(wallet)],
   ["wallet tools expose explicit destinations", /if \(id === "utility"\)/.test(wallet) && /if \(id === "tx"\)/.test(wallet) && /if \(id === "methods"\)/.test(wallet) && /ghc-wallet-limits/.test(wallet) && /ghc-wallet-security/.test(wallet)],
   ["utility catalog has explicit retry on load failure", /setLoadError\(/.test(utility) && /Try again/.test(utility) && /Refresh GHC utility catalog/.test(utility)],
