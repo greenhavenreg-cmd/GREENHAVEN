@@ -30,7 +30,7 @@ const checks = [
   ['shared expanded app header is semantic and not a nested banner landmark', /<header[\s\S]*?id=\"gh-main-header\"/.test(header) && !/role=\"banner\"/.test(header)],
   ['collapsed duplicate header controls are hidden and inert', /aria-hidden={!compact \|\| hidden}/.test(header) && /inert={!compact \|\| hidden}/.test(header) && /inert={compact}/.test(header)],
   ['community scroll content drives shared header collapse', /onScroll=\{onHeaderScroll\}/.test(communitiesScreen) && /CollapsingAppHeader/.test(communitiesScreen)],
-  ['global bottom navigation is removed from accessibility and focus when hidden', /aria-hidden={bottomNavHidden \|\| showCreateHub}/.test(appShell) && /inert={bottomNavHidden \|\| showCreateHub}/.test(appShell)],
+  ['global bottom navigation remains accessible and is inert only under the create hub', /aria-hidden={showCreateHub}/.test(appShell) && /inert={showCreateHub}/.test(appShell) && /flexBasis: "var\(--gh-bottom-nav-height\)"/.test(appShell)],
   ['global bottom navigation exposes current page and safe-area spacing', /aria-current={isActive \? \"page\" : undefined}/.test(appShell) && /env\(safe-area-inset-bottom/.test(appShell)],
   ['chat access requires active community membership', /community\.isJoined/.test(hub) && /chatState\?\.chatMember/.test(hub)],
   ['chat access requires chat to be enabled', /chatState\?\.enabled/.test(hub)],

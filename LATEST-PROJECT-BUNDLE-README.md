@@ -1,5 +1,16 @@
 # GreenHaven — Current Project Bundle
 
+**Package:** `gh-connect@0.338.188`  
+**Candidate:** RUN535 — Cross-screen Scroll Stability & Navigation Repair  
+**Baseline candidate:** RUN534 (`0.338.187`); ultimately derived from the user-designated RUN529 archive (`0.338.182`)  
+**Date:** 30 November 2026  
+**Status:** Source candidate only; production NOT APPROVED.
+
+RUN535 stabilizes the mobile shell and navigation geometry, removes competing scroll-driven show/hide updates, applies stable small-viewport sizing, and reduces expensive mobile backdrop compositing. No business, financial, authentication, curation, database or migration behaviour changed. See `docs/releases/release-0.338.188-run535.md`.
+
+The records below are historical bundle notes and must not override the current candidate pointer above.
+
+---
 **Package:** `gh-connect@0.338.177`  
 **Candidate:** RUN524 — Success moments ("The Haven Seal") for confirmed payments, withdrawals, registration and sign-in; RUN523 — Payments scope re-authorized before Pi payments; RUN522 — Premium wallet finish and payout re-consent after upgrades; RUN521 — Pi create rejection reason in diagnostics; RUN520 — Payout failure auto refund and stale reconciliation; RUN519 — Pi create rejection recovery; RUN518 — Server-role read grants; RUN516 — Payout unstarted recovery; RUN515 — Media upload fix; RUN514 — One-line post actions, compact stories, shared Testnet A2U gate (RUN506 detail below)  
 **Baseline archive:** `GREENHAVEN-0.338.176-RUN505-CONVERSATION-INBOX-OUTAGE-INTEGRITY-2026-11-28.zip`  

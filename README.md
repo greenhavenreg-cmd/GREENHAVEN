@@ -1,4 +1,35 @@
-# GreenHaven — Current Project Candidate
+# GreenHaven GH-CONNECT — RUN535 Scroll Stability & Navigation Repair
+
+**Package:** `gh-connect@0.338.188`
+**Baseline:** RUN534 (`0.338.187`) review candidate
+**Candidate:** RUN535 — Scroll Stability & Navigation Repair
+**Current source version:** `0.338.188`
+**Status:** Source candidate only; production remains **NOT APPROVED**.
+
+## Summary
+
+RUN535 addresses a cross-screen mobile scroll instability in the application shell. The previous shell changed the bottom navigation's flex height to zero while scrolling and also restored it on pointer-down. A touch-scroll gesture therefore triggered competing show/hide updates that resized the main content viewport during momentum scrolling. Multiple nested scroll handlers and a shared custom event added further competing visibility signals.
+
+The repair keeps the bottom navigation's layout footprint constant, removes scroll-driven hide/show behaviour and its dead event producers, removes pointer-down reveal behaviour, uses a stable small viewport height (`100svh`) for the primary shell on mobile browsers, reduces expensive live backdrop sampling on mobile, and adds hysteresis plus animation-frame cleanup to the shared collapsing-header hook.
+
+No business, financial, authentication, wallet, curation, ledger, database or migration logic is changed.
+
+## Verification
+
+`npm run verify:static` passed in this workspace, including the new RUN535 scroll-stability contract and existing regression suite. The complete production build and device-level Android/Pi Browser acceptance must still be run under Node.js 24.15.0.
+
+## RUN534 — Curation Reward Consent and Interaction Reliability
+
+RUN534 audits the curation path end-to-end and corrects two misleading behaviours. The live Testnet database confirms that direct curation GHC issuance is intentionally locked by the Daily-Claim-only policy; only balance-funded redistribution is supported as a possible GHC movement path. A curation upvote now requires an explicit, per-vote opt-in before any wallet-funded redistribution can run. The opt-in clearly discloses the exact amount deducted from the voter’s available GHC balance. Curation tray dismissal now responds to outside taps, Escape, and switching to like/comment/save/share, and its entrance is fade-only rather than book-like.
+
+**Package:** `gh-connect@0.338.187`
+**Current source version:** `0.338.187`
+**Candidate:** RUN534 — Curation Reward Consent and Interaction Reliability
+**Parent baseline:** RUN533 (`0.338.186`), derived from the user-designated RUN529 archive
+**Status:** Source candidate only. Production remains **NOT APPROVED**.
+
+---
+
 
 ## RUN533 — Registration Completion and Daily Welcome Sequencing
 

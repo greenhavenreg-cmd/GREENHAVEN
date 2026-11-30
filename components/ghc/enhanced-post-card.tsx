@@ -299,7 +299,7 @@ function EnhancedPostCardInner({
   // Fetching it once per feed card caused an N+1 request storm and the value
   // was not rendered here; keep feed cards lean and defer that request.
 
-  const handleCuration = async (choice: "upvote" | "downvote") => {
+  const handleCuration = async (choice: "upvote" | "downvote", contributeGhc = false) => {
     if (curationBusy) return
     // Own posts cannot be curated (server also rejects; fail fast for clearer UX).
     if (isOwn || isSelfCuration(IdentityService.getCurrentUserId(), post.authorId)) {
@@ -318,7 +318,7 @@ function EnhancedPostCardInner({
     lastCurationAtRef.current = Date.now()
     setCurationBusy(true)
     try {
-      const res = await socialSetCuration(post.id, choice, rewardPercentage)
+      const res = await socialSetCuration(post.id, choice, rewardPercentage, contributeGhc)
       if (!res.ok) {
         try {
           const code = String(res.error || res.reason || "")
@@ -372,9 +372,11 @@ function EnhancedPostCardInner({
             ? required > 0
               ? `Vote saved. Your wallet needs ${formatGhcAmount(required)} GHC to fund this contribution.`
               : "Vote saved. Fund your GHC wallet to make a curation contribution."
-            : rewardReason.includes("DISABLED") || rewardReason.includes("DAILY_CLAIM_ONLY")
-              ? "Vote saved. Curation reward issuance is gated; no GHC was created."
-              : "Vote saved. No GHC movement was recorded for this vote."
+            : rewardReason.includes("DISABLED") || rewardReason.includes("DAILY_CLAIM_ONLY") || rewardReason.includes("ISSUANCE_POLICY_LOCKED")
+              ? "Vote saved. Direct GHC rewards are disabled by the current Daily Claim issuance policy."
+              : redReason.includes("CURATION_REDISTRIBUTE_DISABLED")
+                ? "Vote saved. Balance-funded curation contributions are currently switched off."
+                : "Vote saved. No GHC movement was recorded for this vote."
           try { window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message, type: "success" } })) } catch { /* */ }
         }
         broadcastPostEngagement({
@@ -1196,13 +1198,13 @@ function EnhancedPostCardInner({
         downCount={downvoteCount}
         weight={rewardPercentage}
         onWeight={setRewardPercentage}
-        onVote={(c) => {
+        onVote={(c, contributeGhc) => {
           if (curationRosterLongPressRef.current) {
             curationRosterLongPressRef.current = false
             return
           }
           setShowReactions(false)
-          void handleCuration(c)
+          void handleCuration(c, contributeGhc)
         }}
         pressProps={(kind) => ({
           onPointerDown: (e) => { if (e.button === 0) startCurationRosterLongPress(kind) },

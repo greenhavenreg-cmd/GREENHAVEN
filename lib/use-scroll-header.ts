@@ -1,74 +1,59 @@
 "use client"
 
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 export interface ScrollHeaderState {
-  /** True when past threshold — show compact sticky bar */
+  /** True after the scroll position crosses the compact threshold. */
   compact: boolean
-  /** True while user is scrolling down (header can hide) */
+  /** Kept for shared header compatibility; the expanded header is not directionally hidden. */
   hidden: boolean
-  /** Current scrollTop for optional parallax */
-  scrollTop: number
   onScroll: (e: React.UIEvent<HTMLElement>) => void
   scrollRef: React.RefObject<HTMLDivElement | null>
 }
 
 /**
- * Shared scroll-linked header behaviour (profile-class).
- * - Near top: expanded header visible
- * - Scroll down past threshold: compact bar appears, expanded can hide
- * - Scroll up: compact stays until near top again
+ * Stable scroll-linked header behaviour.
+ * Uses a small enter/exit hysteresis band to avoid toggling at a single pixel
+ * boundary during touch momentum, browser viewport changes and rubber-banding.
+ * Navigation visibility is intentionally not controlled from this hook.
  */
 export function useScrollHeader(options?: {
-  /** px before compact mode (default 48) */
   threshold?: number
-  /** hide expanded header while scrolling down (default true) */
-  hideOnScrollDown?: boolean
 }): ScrollHeaderState {
-  const threshold = options?.threshold ?? 48
-  const hideOnScrollDown = options?.hideOnScrollDown !== false
+  const threshold = Math.max(24, options?.threshold ?? 48)
   const [compact, setCompact] = useState(false)
-  const [hidden, setHidden] = useState(false)
-  const [scrollTop, setScrollTop] = useState(0)
-  const lastY = useRef(0)
+  const compactRef = useRef(false)
   const frameRef = useRef<number | null>(null)
+  const pendingTargetRef = useRef<HTMLElement | null>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
-  const onScroll = useCallback(
-    (e: React.UIEvent<HTMLElement>) => {
-      const target = e.currentTarget
-      const y = target.scrollTop
-      if (frameRef.current !== null) return
-      frameRef.current = window.requestAnimationFrame(() => {
-        frameRef.current = null
-        const currentY = target.scrollTop
-        const delta = currentY - lastY.current
-        const maxScroll = Math.max(0, target.scrollHeight - target.clientHeight)
-        const nearBottom = maxScroll > 0 && currentY >= maxScroll - 96
-        const nearTop = currentY <= threshold
+  const onScroll = useCallback((e: React.UIEvent<HTMLElement>) => {
+    pendingTargetRef.current = e.currentTarget
+    if (frameRef.current !== null) return
+    frameRef.current = window.requestAnimationFrame(() => {
+      frameRef.current = null
+      const target = pendingTargetRef.current
+      if (!target) return
+      const currentY = Math.max(0, target.scrollTop)
+      const enterCompactAt = threshold
+      const leaveCompactAt = Math.max(0, threshold - 20)
+      const nextCompact = compactRef.current
+        ? currentY > leaveCompactAt
+        : currentY >= enterCompactAt
 
-        setScrollTop(currentY)
-        setCompact(currentY > threshold)
+      if (nextCompact !== compactRef.current) {
+        compactRef.current = nextCompact
+        setCompact(nextCompact)
+      }
 
-        if (hideOnScrollDown && Math.abs(delta) > 10) {
-          const shouldHide = !nearTop && !nearBottom && delta > 0 && currentY > threshold + 28
-          const shouldReveal = nearTop || nearBottom || delta < -8
-          if (shouldHide) setHidden(true)
-          else if (shouldReveal) setHidden(false)
+    })
+  }, [threshold])
 
-          if (shouldHide || shouldReveal) {
-            try {
-              window.dispatchEvent(new CustomEvent("ghc:bottom-nav-visibility", {
-                detail: { hidden: shouldHide, source: "scroll-header" },
-              }))
-            } catch { /* */ }
-          }
-        }
-        lastY.current = currentY
-      })
-    },
-    [threshold, hideOnScrollDown],
-  )
+  useEffect(() => () => {
+    if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current)
+    frameRef.current = null
+    pendingTargetRef.current = null
+  }, [])
 
-  return { compact, hidden, scrollTop, onScroll, scrollRef }
+  return { compact, hidden: false, onScroll, scrollRef }
 }

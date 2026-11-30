@@ -1,3 +1,42 @@
+# Current project truth — 0.338.188 RUN535 (2026-11-30)
+
+**Current package candidate:** `gh-connect@0.338.188`.
+**Current source version:** `0.338.188`.
+**Parent baseline:** RUN534 (`0.338.187`), ultimately derived from user-designated RUN529 (`0.338.182`).
+**Current status:** **NOT APPROVED** (source candidate only).
+
+## RUN535 — Cross-screen scroll and navigation stability
+
+- The previous app shell auto-hid the bottom navigation by setting its height, flex-basis and max-height to zero while the main content was scrolling. The main content then changed height, altering scroll geometry during momentum scrolling.
+- A `pointerdown` on the main content immediately revealed the navigation again; the scroll handler could hide it on the next frame. This created a direct touch-scroll show/hide/resize feedback loop. Nested scroll handlers and a shared custom event added competing visibility signals.
+- RUN535 removes scroll- and typing-driven bottom-navigation visibility changes and keeps the navigation's flex footprint invariant. The nav is no longer collapsed or reinserted during scroll.
+- The primary mobile app shell uses the stable small viewport (`100svh`) instead of dynamic viewport height, preventing Android browser toolbar expansion/collapse from resizing the shell while a user scrolls.
+- The shared collapsing-header hook uses a 20px enter/exit hysteresis band, coalesces scroll work to one animation frame, avoids per-frame scroll-position React state updates, and cancels a pending frame on unmount.
+- Mobile app chrome uses opaque surfaces rather than repeatedly compositing large live backdrop blurs.
+- No business, wallet, payment, authentication, curation, ledger, database, migration, or server-authority logic changed.
+
+## RUN535 verification
+
+The RUN535 scroll-stability contract passes 11/11. Full `npm run verify:static` passed across the complete repository regression suite. Node.js 22.16.0 is available in this workspace; the project requires Node.js 24.15.0 and dependencies are not installed, so full typecheck/lint/production build and Android/Pi Browser device acceptance remain outstanding.
+
+## RUN534 — Curation reward consent and interaction reliability
+
+- Live Testnet read-only inspection confirms the curation write RPC, `ghc_curation_reward_credit`, and `ghc_curation_redistribute` exist. The live direct-credit function returns `GHC_ISSUANCE_POLICY_LOCKED`; the database Daily-Claim-only issuance guard is intentional and remains unchanged.
+- Live aggregate counts at audit time: 2 curation votes, 2 curation activity events, 0 curation reward claims, 0 curation reward ledger rows, and 0 curation redistribution ledger rows. This confirms that voting has been recorded but no GHC was earned or transferred through curation in the inspected Testnet state.
+- Balance-funded redistribution is a transfer of existing GHC from voter to post author, not issuance. RUN534 changes the API to require explicit per-vote `contributeGhc: true` consent before this transfer path can run. The client defaults consent to false; the UI discloses the percentage-scaled amount and that it will be deducted from available balance. No client-supplied amount or balance is trusted.
+- Direct vote-based GHC issuance remains disabled. No Daily Claim policy, ledger trigger, reward formula, redistribution SQL function, eligibility rule, or feature flag was enabled or weakened.
+- Curation tray now closes on outside tap, Escape, and when the user switches to like/comment/save/share. The entrance is fade-only; no book-like translate/scale motion remains.
+- API responses distinguish the Daily-Claim-only direct-issuance policy, server redistribution feature flag, consent state, and whether a funded contribution was actually attempted/recorded.
+- No SQL migration or database mutation was introduced. Supabase inspection was read-only.
+
+## RUN534 verification
+
+RUN534 curation consent/dismissal contract: 12/12; RUN473 curation audit contract: passed; post-curation dashboard: 12/12; post-curation production phases: 12/12; Phase 27 curation/scroll contract: 12/12. Full `npm run verify:static` is recorded separately below after release metadata synchronization. Node.js 22.16.0 is present; the project requires Node.js 24.15.0 for full TypeScript/lint/Next.js production build acceptance.
+
+No Git push, Vercel deployment, environment-variable change, SQL migration, GHC credit, debit, or redistribution was performed. Production remains **NOT APPROVED**.
+
+---
+
 # Current project truth — 0.338.186 RUN533 (2026-11-29)
 
 **Current package candidate:** `gh-connect@0.338.186`.

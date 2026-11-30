@@ -4,12 +4,12 @@ const app = readFileSync('components/ghc/app.tsx', 'utf8')
 const css = readFileSync('app/globals.css', 'utf8')
 const panel = readFileSync('components/ghc/post-reward/post-reward-panel.tsx', 'utf8')
 const checks = [
-  ['scroll capture resolves the actual nested scroll owner', /e\.target instanceof HTMLElement/.test(app) && /candidates\.find/.test(app)],
-  ['scroll-down content direction hides navigation', /delta > 0 && y > 48/.test(app)],
-  ['scroll-up content direction restores navigation', /delta < 0/.test(app)],
-  ['hidden in-flow navigation collapses its minimum height', /minHeight: bottomNavHidden \|\| showCreateHub \? 0/.test(app)],
-  ['hidden navigation releases the content bottom inset', /data-nav-hidden="true"[\s\S]*?--gh-screen-bottom-inset/.test(css)],
-  ['hidden navigation is removed from pointer interaction', /pointer-events: none !important/.test(css)],
+  ['scroll handlers no longer control global navigation visibility', !/onTabScrollHideNav|ghc:bottom-nav-visibility/.test(app)],
+  ['bottom navigation retains a fixed flex footprint', /flexBasis: "var\(--gh-bottom-nav-height\)"/.test(app) && /minHeight: "var\(--gh-bottom-nav-height\)"/.test(app)],
+  ['main content pointer-down does not reveal or resize navigation', !/onPointerDown=\{\(\) => \{\s*if \(bottomNavHidden\)/.test(app)],
+  ['primary shell uses stable small viewport sizing', /height:\s*100svh/.test(css)],
+  ['mobile shell chrome avoids live backdrop blur', /@media \(max-width: 767px\)[\s\S]*?backdrop-filter:\s*none !important/.test(css)],
+  ['header hook uses hysteresis and animation-frame cleanup', /leaveCompactAt/.test(readFileSync('lib/use-scroll-header.ts', 'utf8')) && /cancelAnimationFrame/.test(readFileSync('lib/use-scroll-header.ts', 'utf8'))],
   ['curation analytics are not fetched for every feed card', !/useEffect\(\(\) => \{ void refreshAnalytics\(\); \}/.test(panel) && /if \(open\) void refreshAnalytics/.test(panel)],
   ['analytics requests are bounded and cancellable', /setTimeout\(\(\) => controller\.abort\(\), 10_000\)/.test(panel) && /requestRef\.current\?\.abort\(\)/.test(panel)],
   ['stale analytics responses cannot overwrite current post data', /sequence !== sequenceRef\.current/.test(panel)],

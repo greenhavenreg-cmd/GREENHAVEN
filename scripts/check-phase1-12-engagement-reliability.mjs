@@ -22,9 +22,9 @@ const checks = [
   ["feed rehydrates when profile identity becomes available or changes", /\[refreshFeedAndSync, feedPreferenceOwnerId\]/.test(feed)],
   ["floating daily claim has a synchronous duplicate-submit guard", /claimInFlightRef = useRef\(false\)/.test(prompt) && /claimInFlightRef\.current = true/.test(prompt)],
   ["daily feed card and reward sheet both guard duplicate claim submissions", (reward.match(/claimInFlightRef = useRef\(false\)/g) || []).length === 2 && (reward.match(/claimInFlightRef\.current = true/g) || []).length === 2],
-  ["upvote tap submits an authoritative upvote directly", /voteBtn\("upvote"\)/.test(card) && /onVote=\{\(c\) => \{[\s\S]*?void handleCuration\(c\)/.test(card)],
-  ["downvote tap submits an authoritative downvote directly", /voteBtn\("downvote"\)/.test(card) && /onVote\(c\)/.test(card)],
-  ["vote clicks do not open the reaction picker or bubble into post navigation", /setShowReactions\(false\)[\s\S]*?void handleCuration\(c\)/.test(card) && /e\.stopPropagation\(\)/.test(card) && !/setCurationReactionKind\("positive"\)[\s\S]{0,100}setShowReactions\(\(visible\) => !visible\)/.test(card)],
+  ["upvote tap submits an authoritative upvote directly", /voteBtn\("upvote"\)/.test(card) && /onVote=\{\(c, contributeGhc\) => \{[\s\S]*?void handleCuration\(c, contributeGhc\)/.test(card)],
+  ["downvote tap submits an authoritative downvote directly", /voteBtn\("downvote"\)/.test(card) && /onVote\(c, up && contributeGhc\)/.test(card)],
+  ["vote clicks do not open the reaction picker or bubble into post navigation", /setShowReactions\(false\)[\s\S]*?void handleCuration\(c, contributeGhc\)/.test(card) && /e\.stopPropagation\(\)/.test(card) && !/setCurationReactionKind\("positive"\)[\s\S]{0,100}setShowReactions\(\(visible\) => !visible\)/.test(card)],
   ["long press still opens voter roster without submitting an accidental vote", /pressProps\(up \? "upvotes" : "downvotes"\)/.test(card) && /startCurationRosterLongPress\(kind\)/.test(card) && /curationRosterLongPressRef\.current/.test(card)],
   ["vote counts and selection reset from canonical props between post cards", /setUpvoteCount\(safeCommunityCount\(propUp\)\)[\s\S]*?setDownvoteCount\(safeCommunityCount\(propDown\)\)[\s\S]*?setCurationChoice\(propViewerChoice/.test(card)],
 ]

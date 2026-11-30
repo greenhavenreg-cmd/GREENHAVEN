@@ -67,6 +67,12 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "INVALID_REWARD_PERCENTAGE" }, { status: 400 })
   }
   const rewardPercentage = Math.round(rawPercentage * 100) / 100
+  if (body.contributeGhc !== undefined && typeof body.contributeGhc !== "boolean") {
+    return NextResponse.json({ ok: false, error: "INVALID_CONTRIBUTION_CONSENT" }, { status: 400 })
+  }
+  // A curation vote must never spend a member's wallet balance by implication.
+  // Redistribution requires an explicit per-vote consent from the client.
+  const contributeGhc = body.contributeGhc === true
 
   if (!socialDbConfigured()) {
     const nd = nonDurableWriteResponse("Post curation", {
@@ -251,6 +257,7 @@ export async function POST(
   // Stage 4: optional balance-funded redistribution (flagged; no mint)
   let redistribute: Record<string, unknown> | undefined
   if (
+    contributeGhc &&
     curationRedistributeEnabled() &&
     finalChoice === "upvote" &&
     rewardPercentage > 0
@@ -286,10 +293,17 @@ export async function POST(
     }
   }
 
+  const redistributionEnabled = curationRedistributeEnabled()
   return NextResponse.json({
     ok: true,
     durable: true,
     contentRewardUpdated: Boolean(redistribute?.credited) || Boolean(reward?.credited),
+    curationRewardPolicy: {
+      directVoteCreditEnabled: false,
+      issuancePolicy: "DAILY_CLAIM_ONLY",
+      balanceFundedRedistributionEnabled: redistributionEnabled,
+      contributionConsentProvided: contributeGhc,
+    },
     redistribute,
     choice: finalChoice,
     upvoteCount: data.upvoteCount ?? 0,
@@ -298,10 +312,10 @@ export async function POST(
     reward,
     funding: {
       enabled: curationRedistributeEnabled(),
-      balanceFunded: true,
+      balanceFunded: Boolean(redistribute?.attempted),
       contributionRecorded: Boolean(redistribute?.credited),
       contentRewardRecorded: Boolean((redistribute as Record<string, unknown> | undefined)?.contentRewardRecorded),
-      reason: redistribute?.reason || null,
+      reason: redistribute?.reason || (!redistributionEnabled ? "CURATION_REDISTRIBUTE_DISABLED" : !contributeGhc ? "CONTRIBUTION_CONSENT_NOT_PROVIDED" : finalChoice !== "upvote" ? "NO_REWARD_FOR_NON_UPVOTE" : null),
     },
   })
 }

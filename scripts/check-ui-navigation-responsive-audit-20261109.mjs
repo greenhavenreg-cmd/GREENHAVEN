@@ -39,7 +39,7 @@ const checks = [
   ['hotkeys ignore modal workflows and IME composition', hotkeys.includes("target.closest('[role=\"dialog\"], [aria-modal=\"true\"]')") && hotkeys.includes('e.isComposing')],
   ['slash shortcut focuses search without forcing page scroll', hotkeys.includes('search.focus({ preventScroll: true })')],
   ['compose shortcut dispatches canonical app event', hotkeys.includes('ghc:open-compose')],
-  ['hidden bottom navigation is inert and aria-hidden', /aria-hidden={bottomNavHidden \|\| showCreateHub}\s+inert={bottomNavHidden \|\| showCreateHub}/.test(app)],
+  ['bottom navigation is inert only while the create hub overlays it', /aria-hidden={showCreateHub}\s+inert={showCreateHub}/.test(app)],
   ['active bottom navigation destination remains announced', app.includes('aria-current={isActive ? "page" : undefined}')],
   ['bottom navigation controls preserve touch target and safe-area gutters', css.includes('.gh-bottom-nav button') && css.includes('safe-area-inset-left') && css.includes('safe-area-inset-right')],
   ['new independent UI audit is registered in build and static verification', ['prebuild:checks','verify:static'].every((key) => pkg.scripts[key]?.includes('check-ui-navigation-responsive-audit-20261109.mjs'))],

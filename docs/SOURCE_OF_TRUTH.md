@@ -1,7 +1,8 @@
-> **Current candidate authority (29 November 2026):** The current generated candidate is `gh-connect@0.338.186` / RUN533 Registration Completion and Daily Welcome Sequencing, based on RUN532 (`0.338.185`) and ultimately the user-designated RUN529 project archive. Server-confirmed onboarding completion now advances the current auth lifecycle immediately; optional in-memory domain service readiness cannot veto durable completion. A 15-second request timeout provides a retry path for stalled registration. The daily GHC claim entry point is suppressed while the daily welcome moment is open and returns after dismissal. Existing auth verification, wallet/reward authority and ledger paths remain unchanged. No migration, Supabase mutation, Git push or Vercel deployment occurred. Production remains NOT APPROVED. See `docs/UPGRADE-WORKLOG-0.338.186.md` and `docs/PROJECT_TRUTH.md`.
+> **Current generated candidate (30 November 2026):** `gh-connect@0.338.188` / RUN535 Scroll Stability and Navigation Repair, derived from the RUN534 candidate and ultimately from the user-designated RUN529 archive. RUN535 removes the scroll-driven bottom-navigation collapse/reveal feedback loop, stabilizes the mobile shell to `100svh`, adds hysteresis and animation-frame cleanup to the shared header hook, and reduces mobile backdrop compositing. No financial, authentication, curation, database or migration logic changed. Static scroll-stability contract: 11/11; full `npm run verify:static` passed. Full supported-runtime build and device acceptance remain outstanding. RUN535 is a generated candidate, not a replacement for the user's designated source of truth; production remains NOT APPROVED. RUN447 / RUN443 migration closeout remains preserved historical evidence. The coordinated RUN385 programme remains documented in `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md`. Older release records in this file are legacy documents and must not override the latest candidate record.
 
-**Current package identity:** `gh-connect@0.338.186`  
-**Current source version:** `0.338.186`
+**Current package identity:** `gh-connect@0.338.188`  
+**Current source version:** `0.338.188`
+
 
 ---
 

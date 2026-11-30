@@ -644,7 +644,8 @@ export async function socialSetCommunityRole(
 export async function socialSetCuration(
   postId: string,
   choice: "upvote" | "downvote" | "neutral",
-  rewardPercentage = 100
+  rewardPercentage = 100,
+  contributeGhc = false
 ): Promise<{
   ok: boolean
   durable?: boolean
@@ -656,6 +657,7 @@ export async function socialSetCuration(
   reward?: { credited?: boolean; amount?: number; reason?: string; status?: string }
   redistribute?: { credited?: boolean; amount?: number; reason?: string; availableBalanceAfter?: number; requiredBalance?: number; contentRewardRecorded?: boolean }
   funding?: { enabled?: boolean; balanceFunded?: boolean; contributionRecorded?: boolean; contentRewardRecorded?: boolean; reason?: string | null }
+  curationRewardPolicy?: { directVoteCreditEnabled?: boolean; issuancePolicy?: string; balanceFundedRedistributionEnabled?: boolean; contributionConsentProvided?: boolean }
 }> {
   const id = String(postId || "").trim()
   if (!id) return { ok: false, error: "INVALID_ID" }
@@ -683,11 +685,12 @@ export async function socialSetCuration(
       contentRewardRecorded?: boolean
       reason?: string | null
     }
+    curationRewardPolicy?: { directVoteCreditEnabled?: boolean; issuancePolicy?: string; balanceFundedRedistributionEnabled?: boolean; contributionConsentProvided?: boolean }
   }
   try {
     const result = await json<CurationResult>(`/api/social/posts/${encodeURIComponent(id)}/curation`, {
       method: "POST",
-      body: JSON.stringify({ choice, rewardPercentage }),
+      body: JSON.stringify({ choice, rewardPercentage, contributeGhc }),
     })
     if (result?.ok && result.durable !== false) {
       try {

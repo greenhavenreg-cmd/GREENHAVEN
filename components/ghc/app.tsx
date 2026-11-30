@@ -10,7 +10,7 @@ import { notificationSystem, NOTIFICATIONS_CHANGED_EVENT } from "@/lib/notificat
 import { hydrateAccountNotificationPreferences } from "@/lib/domains/notification-domain"
 import { APP_RELEASE_VERSION, APP_RELEASE_SUMMARY } from "@/lib/app-release"
 
-import { useState, useCallback, useMemo, memo, useEffect, lazy, Suspense, startTransition, useRef, type ReactNode, type UIEvent } from "react"
+import { useState, useCallback, useMemo, memo, useEffect, lazy, Suspense, startTransition, useRef, type ReactNode } from "react"
 import { useGHCShell, useGHCProfile, useGHCDiscovery, useGHCMessaging } from "@/contexts/ghc-context"
 import type { Candidate } from "@/lib/ghc-types"
 import { usePiAuth } from "@/contexts/pi-auth-context"
@@ -303,46 +303,6 @@ function scrollActiveTabToTop(tab: string) {
   }
 }
 
-/**
- * Shared scroll → bottom-nav visibility.
- * Hysteresis + near-bottom ignore prevents end-of-list vibration loops.
- */
-function onTabScrollHideNav(e: UIEvent<HTMLElement>) {
-  // Scroll events do not bubble, but onScrollCapture can observe nested feed scrollers.
-  // currentTarget is often only the non-scrolling tab wrapper; resolve the real scroll owner.
-  const target = e.target instanceof HTMLElement ? e.target : null
-  const candidates: HTMLElement[] = []
-  let node: HTMLElement | null = target
-  while (node && node !== e.currentTarget) {
-    candidates.push(node)
-    node = node.parentElement
-  }
-  candidates.push(e.currentTarget)
-  const el = candidates.find((candidate) => {
-    const overflowY = typeof window !== "undefined" ? window.getComputedStyle(candidate).overflowY : ""
-    return candidate.scrollHeight > candidate.clientHeight + 2 &&
-      (overflowY === "auto" || overflowY === "scroll" || candidate.classList.contains("gh-premium-feed-scroll") || candidate.classList.contains("gh-scroll-root"))
-  })
-  if (!el) return
-  const y = Math.max(0, el.scrollTop)
-  const prev = Number(el.dataset.scrollY || 0)
-  const delta = y - prev
-  el.dataset.scrollY = String(y)
-  if (Math.abs(delta) < 12) return
-  const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight)
-  // At the true end of a list, reveal navigation and avoid rubber-band oscillation.
-  if (maxScroll > 0 && y >= maxScroll - 72) {
-    window.dispatchEvent(new CustomEvent("ghc:bottom-nav-visibility", { detail: { hidden: false } }))
-    return
-  }
-  // Finger swipe up (content moves upward / scrollTop increases): hide chrome.
-  // Finger swipe down (content moves downward / scrollTop decreases): restore chrome.
-  if (delta > 0 && y > 48) {
-    window.dispatchEvent(new CustomEvent("ghc:bottom-nav-visibility", { detail: { hidden: true } }))
-  } else if (delta < 0) {
-    window.dispatchEvent(new CustomEvent("ghc:bottom-nav-visibility", { detail: { hidden: false } }))
-  }
-}
 
 export function GHConnectApp() {
   // One realtime bootstrap for the whole application. Remote events invalidate the
@@ -762,17 +722,6 @@ export function GHConnectApp() {
   const [marketplaceResponseAt, setMarketplaceResponseAt] = useState<number | null>(null)
   const [marketplaceResponseAction, setMarketplaceResponseAction] = useState<string | null>(null)
   const [marketplaceBucket, setMarketplaceBucket] = useState<"browse" | "orders" | "saved" | "sell" | "mine" | "cart" | null>(null)
-  /** Auto-hide bottom nav while scrolling down; reveal on scroll-up or tap */
-  const [bottomNavHidden, setBottomNavHidden] = useState(false)
-  useEffect(() => {
-    const onTyping = (e: Event) => {
-      const detail = (e as CustomEvent<{ active?: boolean }>).detail
-      setBottomNavHidden(Boolean(detail?.active))
-    }
-    window.addEventListener("ghc:message-typing", onTyping as EventListener)
-    return () => window.removeEventListener("ghc:message-typing", onTyping as EventListener)
-  }, [])
-
   /** Single place that dismisses every full-screen overlay so cross-screen navigation never stacks or hides. */
   const closeAllOverlays = useCallback(() => {
     setSettingsOpen(false)
@@ -806,7 +755,6 @@ export function GHConnectApp() {
     setShowCreateHub(false)
     setPollOpen(false)
     setChallengeOpen(false)
-    setBottomNavHidden(false)
     try { window.dispatchEvent(new CustomEvent("ghc:close-compose")) } catch { /* */ }
   }, [])
   const closeSettings = useCallback(() => {
@@ -822,7 +770,6 @@ export function GHConnectApp() {
     setEcosystemOpen(false)
     setWalletOpen(true)
     setShowCreateHub(false)
-    setBottomNavHidden(false)
     try { window.dispatchEvent(new CustomEvent("ghc:close-compose")) } catch { /* */ }
   }, [])
   const closeWallet = useCallback(() => {
@@ -842,8 +789,7 @@ export function GHConnectApp() {
       setWalletOpen(false)
       setMarketplaceOpen(false)
       setShowCreateHub(false)
-      setBottomNavHidden(false)
-      setEcosystemFocus(focus)
+        setEcosystemFocus(focus)
       setEcosystemOpen(true)
     }
     window.addEventListener("ghc:open-ecosystem", openEco)
@@ -879,8 +825,7 @@ export function GHConnectApp() {
       setWalletNotificationTarget(null)
       setEcosystemOpen(false)
       setShowCreateHub(false)
-      setBottomNavHidden(false)
-      setMarketplaceListingId(listingId)
+        setMarketplaceListingId(listingId)
       setMarketplaceOrderId(orderId)
       setMarketplaceResponseAt(responseAt)
       setMarketplaceResponseAction(responseAction)
@@ -1040,7 +985,6 @@ export function GHConnectApp() {
     setShowCreateHub(false)
     setPollOpen(false)
     setChallengeOpen(false)
-    setBottomNavHidden(false)
     try {
       window.dispatchEvent(new CustomEvent("ghc:tab-change", { detail: activeTab }))
       window.dispatchEvent(new CustomEvent("ghc:close-compose"))
@@ -1049,13 +993,8 @@ export function GHConnectApp() {
     }
   }, [activeTab])
 
-  // Bottom nav auto-hide driven by scroll direction (from useScrollHeader + tab scroll shells)
+  // Shell navigation is stable during scroll; only the create hub overlays it.
   useEffect(() => {
-    const onVis = (e: Event) => {
-      const hidden = (e as CustomEvent<{ hidden?: boolean }>).detail?.hidden
-      if (typeof hidden === "boolean") setBottomNavHidden(hidden)
-    }
-    window.addEventListener("ghc:bottom-nav-visibility", onVis)
     const onCreateHub = () => setShowCreateHub(true)
     const onOpenCompose = (event: Event) => {
       const detail = (event as CustomEvent<{ mode?: unknown }>).detail || {}
@@ -1072,7 +1011,6 @@ export function GHConnectApp() {
     window.addEventListener("ghc:open-poll", onPoll)
     window.addEventListener("ghc:open-challenge", onChallenge)
     return () => {
-      window.removeEventListener("ghc:bottom-nav-visibility", onVis)
       window.removeEventListener("ghc:open-create-hub", onCreateHub)
       window.removeEventListener("ghc:open-compose", onOpenCompose as EventListener)
       window.removeEventListener("ghc:close-compose", onCloseCompose)
@@ -1528,7 +1466,6 @@ export function GHConnectApp() {
     <GlobalHotkeys />
     <div
       className="gh-app-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground max-w-[var(--gh-content-max,28rem)] mx-auto relative w-full"
-      data-nav-hidden={bottomNavHidden ? "true" : "false"}
       data-nav-in-flow="true"
     >
       <DailyClaimPrompt />
@@ -1545,14 +1482,11 @@ export function GHConnectApp() {
         tabIndex={-1}
         aria-label={getShellMessage("mainContent", regional.locale)}
         className="relative z-0 min-h-0 flex-1 overflow-hidden bg-background"
-        onPointerDown={() => {
-          if (bottomNavHidden) setBottomNavHidden(false)
-        }}
       >
         {/* Content fills the flex area above the nav. Modest pb only for last-item breathing room. */}
         {visitedTabs.has("home") && (
         <div data-gh-tab-panel="home" aria-hidden={activeTab !== "home"} inert={activeTab !== "home"} className="gh-tab-panel absolute inset-0 transition-opacity duration-200 ease-out" style={{ opacity: activeTab === "home" ? 1 : 0, pointerEvents: activeTab === "home" ? "auto" : "none", contentVisibility: activeTab === "home" ? "visible" : "hidden", contain: "layout paint style" }}>
-          <div className="h-full min-h-0 overflow-hidden" onScrollCapture={onTabScrollHideNav}>
+          <div className="h-full min-h-0 overflow-hidden">
             <ScreenBoundary label="Feed" onReset={() => resetScreen("home")}>
               <Suspense fallback={<TabScreenFallback label="Feed" />}>
                 <EnhancedFeedScreen key={screenResetKeys.home || 0} onCompose={() => setShowCreateHub(true)} />
@@ -1576,7 +1510,6 @@ export function GHConnectApp() {
         <div data-gh-tab-panel="matches" aria-hidden={activeTab !== "matches"} inert={activeTab !== "matches"} className="gh-tab-panel absolute inset-0 transition-opacity duration-200 ease-out" style={{ opacity: activeTab === "matches" ? 1 : 0, pointerEvents: activeTab === "matches" ? "auto" : "none", contentVisibility: activeTab === "matches" ? "visible" : "hidden", contain: "layout paint style" }}>
           <div
             className="gh-scroll-root gh-scroll-stable h-full touch-pan-y scrollbar-hide"
-            onScroll={onTabScrollHideNav}
           >
             <ScreenBoundary label="Matches" onReset={() => resetScreen("matches")}>
               <Suspense fallback={<TabScreenFallback label="Matches" />}>
@@ -1590,7 +1523,6 @@ export function GHConnectApp() {
         <div data-gh-tab-panel="communities" aria-hidden={activeTab !== "communities"} inert={activeTab !== "communities"} className="gh-tab-panel absolute inset-0 transition-opacity duration-200 ease-out" style={{ opacity: activeTab === "communities" ? 1 : 0, pointerEvents: activeTab === "communities" ? "auto" : "none", contentVisibility: activeTab === "communities" ? "visible" : "hidden", contain: "layout paint style" }}>
           <div
             className="gh-scroll-root gh-scroll-stable h-full touch-pan-y scrollbar-hide"
-            onScroll={onTabScrollHideNav}
           >
             <ScreenBoundary label="Community" onReset={() => resetScreen("communities")}>
               <Suspense fallback={<TabScreenFallback label="Community" />}>
@@ -1615,7 +1547,6 @@ export function GHConnectApp() {
         <div data-gh-tab-panel="profile" aria-hidden={activeTab !== "profile"} inert={activeTab !== "profile"} className="gh-tab-panel absolute inset-0 transition-opacity duration-200 ease-out" style={{ opacity: activeTab === "profile" ? 1 : 0, pointerEvents: activeTab === "profile" ? "auto" : "none", contentVisibility: activeTab === "profile" ? "visible" : "hidden", contain: "layout paint style" }}>
           <div
             className="gh-scroll-root gh-scroll-stable h-full min-h-0 touch-pan-y scrollbar-hide"
-            onScroll={onTabScrollHideNav}
           >
             <ScreenBoundary label="Profile" onReset={() => resetScreen("profile")}>
               <Suspense fallback={<TabScreenFallback label="Profile" />}>
@@ -1635,24 +1566,20 @@ export function GHConnectApp() {
         initialMode={globalComposeMode}
       />
 
-      {/* Bottom navigation — fixed to bottom edge so main can use full height.
-          Auto-hides on scroll-down (translate off-screen); tap or scroll-up reveals.
-          Hairline border only — no heavy shadow overlay. */}
+      {/* Bottom navigation — stable flex sibling with an invariant footprint.
+          It never collapses or reappears in response to scroll/touch events. */}
       <nav
-        className={`gh-bottom-nav relative z-40 flex w-full shrink-0 items-end border-t border-border/50 bg-card/95 backdrop-blur-md px-1 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pt-1 transition-[max-height,opacity,transform] duration-200 ease-out sm:px-2 ${
-          bottomNavHidden || showCreateHub ? "max-h-0 overflow-hidden opacity-0 pointer-events-none border-transparent" : "max-h-[4.75rem] opacity-100"
+        className={`gh-bottom-nav relative z-40 flex w-full shrink-0 items-end border-t border-border/50 bg-card/95 backdrop-blur-md px-1 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pt-1 sm:px-2 transition-opacity duration-150 ease-out ${
+          showCreateHub ? "opacity-0 pointer-events-none" : "opacity-100"
         }`}
         aria-label={getShellMessage("mainNavigation", regional.locale)}
         role="navigation"
-        aria-hidden={bottomNavHidden || showCreateHub}
-        inert={bottomNavHidden || showCreateHub}
+        aria-hidden={showCreateHub}
+        inert={showCreateHub}
         style={{
-          minHeight: bottomNavHidden || showCreateHub ? 0 : "var(--gh-bottom-nav-height)",
-          height: bottomNavHidden || showCreateHub ? 0 : undefined,
-          flexBasis: bottomNavHidden || showCreateHub ? 0 : undefined,
-          paddingTop: bottomNavHidden || showCreateHub ? 0 : undefined,
-          paddingBottom: bottomNavHidden || showCreateHub ? 0 : undefined,
-          /* Crisp edge — no soft gradient “shadow band” above the bar */
+          minHeight: "var(--gh-bottom-nav-height)",
+          flexBasis: "var(--gh-bottom-nav-height)",
+          /* Keep the shell geometry invariant while content scrolls. */
           boxShadow: "none",
         }}
       >

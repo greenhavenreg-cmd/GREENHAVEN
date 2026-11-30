@@ -329,12 +329,6 @@ export function MessageInput({
     composer.style.height = `${nextHeight}px`
     composer.style.overflowY = composer.scrollHeight > 120 ? "auto" : "hidden"
   }, [messageText])
-  const emitTypingUi = (active: boolean) => {
-    try {
-      window.dispatchEvent(new CustomEvent("ghc:message-typing", { detail: { active } }))
-    } catch { /* */ }
-  }
-
 
   const handleEmojiSelect = useCallback((emoji: string) => {
     onMessageChange(messageText + emoji)
@@ -407,8 +401,6 @@ export function MessageInput({
           ref={composerRef}
           value={messageText}
           onChange={(e) => onMessageChange(e.target.value)}
-          onFocus={() => emitTypingUi(true)}
-          onBlur={() => emitTypingUi(false)}
           onKeyDown={handleKeyPress}
           placeholder={disabled ? "Messaging unavailable…" : "Type a message…"}
           disabled={disabled}

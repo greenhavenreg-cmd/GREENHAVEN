@@ -27,7 +27,7 @@ const checks = [
   ["vote button tap calls like, never curation", /onLike\?\.\(\)/.test(bar) && /Tap = social like/.test(card)],
   ["vote button hold opens curation after 450ms", /CURATION_HOLD_MS = 450/.test(bar) && /openCuration/.test(bar) && /onContextMenu/.test(bar)],
   ["quality chip is the keyboard route into curation", /aria-label=\{`Community curation, quality/.test(bar)],
-  ["curation panel keeps upvote, downvote, weight and server-confirmed votes", /voteBtn\("upvote"\)/.test(bar) && /voteBtn\("downvote"\)/.test(bar) && /aria-label="Vote weight"/.test(bar) && /void handleCuration\(c\)/.test(card)],
+  ["curation panel keeps upvote, downvote, weight and server-confirmed votes", /voteBtn\("upvote"\)/.test(bar) && /voteBtn\("downvote"\)/.test(bar) && /aria-label="Vote weight"/.test(bar) && /void handleCuration\(c, contributeGhc\)/.test(card)],
   ["vote, quality, comment, save and share share one non-wrapping line", /gh-post-action-line flex min-w-0 flex-nowrap/.test(bar) && /aria-label="Respond to post"/.test(bar)],
   ["reaction tray closes itself", /setTimeout\(\(\) => setShowReactions\(false\), 6000\)/.test(card)],
   ["story rail uses compact 88x128 cards", /h-\[128px\] w-\[88px\]/.test(r("components/ghc/profile-story-section.tsx"))],

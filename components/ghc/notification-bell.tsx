@@ -647,18 +647,12 @@ export function NotificationBell({
   const openPanel = () => {
     setOpen(true)
     refresh()
-    try {
-      window.dispatchEvent(new CustomEvent("ghc:message-typing", { detail: { active: true } }))
-    } catch { /* hide bottom chrome while panel open */ }
   }
 
   const closePanel = () => {
     setOpen(false)
     setExpandedId(null)
     setThreadKey(null)
-    try {
-      window.dispatchEvent(new CustomEvent("ghc:message-typing", { detail: { active: false } }))
-    } catch { /* */ }
     dispatchCloseTransientUI({ reason: "notification-close" })
   }
 

@@ -1,17 +1,20 @@
-# CURRENT BUILD CONTEXT — GreenHaven RUN533
+# CURRENT BUILD CONTEXT — GreenHaven RUN535
 
-## Latest implementation — 0.338.186 Registration and Welcome Recovery (29 November 2026)
+## Latest implementation — 0.338.188 Scroll Stability and Navigation Repair (30 November 2026)
 
-**Current source version:** `0.338.186`
-**Parent baseline:** RUN532 / `0.338.185`, derived from user-designated RUN529.
+**Current source version:** `0.338.188`
+**Parent baseline:** RUN534 / `0.338.187`, ultimately derived from user-designated RUN529.
+**Current migration closeout:** RUN447 / RUN443 retained; RUN535 introduces no SQL migration.
 
-RUN533 repairs the final registration action and the authenticated onboarding gate. The server-confirmed `/api/auth/onboarding-complete` result is now authoritative; an optional in-memory domain service cannot reject an already durable completion. The final request has a 15-second abort timeout, and successful server confirmation transitions the current Pi auth lifecycle from `required` to `complete` so users enter the app without a second sign-in. The unauthenticated welcome screen uses a restrained horizontal logo and compact fingerprint-style sign-in affordance while preserving the existing auth handlers. The daily welcome modal suppresses the daily GHC claim FAB, hint and sheet until the welcome is dismissed. The reward remains accessible afterward through the existing entry point.
+RUN535 corrects a cross-screen mobile scroll instability. Previously, the bottom navigation was collapsed to zero height while scrolling, and a pointer-down on the main content immediately restored it. Scroll handlers could hide it again, causing a show/hide/layout-resize feedback loop. Multiple nested scroll listeners and message-typing events also competed to control the same navigation state. RUN535 removes those scroll-driven visibility changes and keeps the nav's flex footprint constant. The main mobile app shell now uses stable `100svh` sizing to avoid Android browser-toolbar-driven dynamic viewport resizes. The shared header hook adds hysteresis, avoids per-frame scroll state updates, and cancels pending animation frames on unmount. Mobile chrome no longer uses expensive live backdrop blur sampling.
 
-No auth verification, wallet/ledger/reward authority, database schema, migration or payment behaviour was weakened or changed. No database migration was introduced. No deployment occurred.
+No business, wallet, payment, authentication, curation, ledger, database or migration logic changed. No migration was applied and no remote deployment occurred.
 
-**Verification:** RUN533 source contract 12/12. Full dependency-backed TypeScript, lint, Next.js build, browser/Pi Browser acceptance and live Testnet registration checks remain outstanding. Production remains **NOT APPROVED**.
+**Verification:** RUN535 scroll stability contract 10/10. Full `npm run verify:static` passed, including the RUN535 contract and all legacy regression gates. Node.js 22.16.0 is available; Node.js 24.15.0 and installed dependencies are required for full TypeScript, lint and Next.js build acceptance. Android/Pi Browser device acceptance remains outstanding.
 
-See `docs/UPGRADE-WORKLOG-0.338.186.md`, `docs/PROJECT_TRUTH.md` and `docs/releases/release-0.338.186-run533.md`.
+The RUN385 coordinated programme remains documented in `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md`.
+
+See `docs/UPGRADE-WORKLOG-0.338.188.md`, `docs/PROJECT_TRUTH.md` and `docs/releases/release-0.338.188-run535.md`.
 
 ---
 

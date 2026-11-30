@@ -234,24 +234,6 @@ export function MessageScreen() {
     return () => document.removeEventListener("visibilitychange", onVis)
   }, [selectedId, markConversationRead])
 
-  // Full-thread focus: hide bottom navigation while a conversation is open
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    try {
-      window.dispatchEvent(
-        new CustomEvent("ghc:bottom-nav-visibility", {
-          detail: { hidden: Boolean(selectedId) },
-        }),
-      )
-    } catch { /* */ }
-    return () => {
-      try {
-        window.dispatchEvent(new CustomEvent("ghc:bottom-nav-visibility", { detail: { hidden: false } }))
-      } catch { /* */ }
-    }
-  }, [selectedId])
-
-
   useEffect(() => {
     if (!selectedId) return
     let cancelled = false
