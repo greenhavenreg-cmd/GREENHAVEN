@@ -1,6 +1,19 @@
-# CURRENT BUILD CONTEXT — GreenHaven RUN535
+# CURRENT BUILD CONTEXT — GreenHaven RUN536
 
-## Latest implementation — 0.338.188 Scroll Stability and Navigation Repair (30 November 2026)
+## Latest implementation — 0.338.189 Curation Contribution TypeScript Repair (30 November 2026)
+
+**Current source version:** `0.338.189`
+**Parent baseline:** RUN535 / `0.338.188`, ultimately derived from user-designated RUN529.
+
+RUN536 fixes the TypeScript error reported by Vercel after all 502 prebuild checks and the optimized Next.js compile succeeded. The shared curation vote handler previously referenced `up`, which was scoped only inside the vote-button renderer. It now derives direction from its own `c` argument, so only an upvote combined with explicit contribution consent can request the existing balance-funded contribution path. No GHC issuance policy, balance, ledger, API authority or server settlement behavior changed. Five redundant image lint suppressions reported as unused by Vercel were removed.
+
+**Verification:** RUN534 curation consent/dismissal contract 13/13; prebuild manifest discovery 502/502. Full dependency-backed TypeScript/Next.js build not run in this workspace because dependencies are absent. The user's Vercel log confirms prebuild 502/502 and Next.js compilation passed before the single TS2304 error.
+
+See `docs/UPGRADE-WORKLOG-0.338.189.md` and `docs/PROJECT_TRUTH.md`.
+
+---
+
+## Previous implementation — 0.338.188 RUN535 Scroll Stability and Navigation Repair (30 November 2026)
 
 **Current source version:** `0.338.188`
 **Parent baseline:** RUN534 / `0.338.187`, ultimately derived from user-designated RUN529.

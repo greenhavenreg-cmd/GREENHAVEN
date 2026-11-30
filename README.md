@@ -1,12 +1,14 @@
-# GreenHaven GH-CONNECT — RUN535 Scroll Stability & Navigation Repair
+# GreenHaven GH-CONNECT — RUN536 Curation Contribution TypeScript Repair
 
-**Package:** `gh-connect@0.338.188`
-**Baseline:** RUN534 (`0.338.187`) review candidate
-**Candidate:** RUN535 — Scroll Stability & Navigation Repair
-**Current source version:** `0.338.188`
+**Package:** `gh-connect@0.338.189`
+**Baseline:** RUN535 (`0.338.188`) review candidate
+**Candidate:** RUN536 — Curation Contribution TypeScript Repair
+**Current source version:** `0.338.189`
 **Status:** Source candidate only; production remains **NOT APPROVED**.
 
 ## Summary
+
+RUN536 repairs the TypeScript error reported by Vercel after the preceding candidate passed all 502 prebuild checks and Next.js compilation. The curation vote handler now derives direction from its own choice argument (`c === "upvote"`) rather than referencing a variable scoped inside the vote-button renderer. Explicit contribution consent remains required; no financial authority or GHC issuance policy changed. See `docs/UPGRADE-WORKLOG-0.338.189.md`.
 
 RUN535 addresses a cross-screen mobile scroll instability in the application shell. The previous shell changed the bottom navigation's flex height to zero while scrolling and also restored it on pointer-down. A touch-scroll gesture therefore triggered competing show/hide updates that resized the main content viewport during momentum scrolling. Multiple nested scroll handlers and a shared custom event added further competing visibility signals.
 

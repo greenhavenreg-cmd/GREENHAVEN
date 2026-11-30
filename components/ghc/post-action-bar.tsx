@@ -135,7 +135,9 @@ export function PostActionBar({
       burstTimer.current = setTimeout(() => setBurst(null), 800)
     }
     setPending(c)
-    onVote(c, up && contributeGhc)
+    // The vote handler is shared by upvote and downvote buttons; derive direction
+    // from its own argument rather than the `up` variable scoped inside voteBtn.
+    onVote(c, c === "upvote" && contributeGhc)
     setContributeGhc(false)
   }
 

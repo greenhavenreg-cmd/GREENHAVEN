@@ -17,6 +17,7 @@ const checks = [
   ['curation tray dismisses on outside tap and Escape', /document\.addEventListener\("pointerdown", onPointerDown, true\)/.test(ui) && /event\.key === "Escape"/.test(ui)],
   ['curation tray dismisses before switching to comment/save/share/like', /closeCuration\(\); onComment\(\)/.test(ui) && /closeCuration\(\); buzz\(8\); setSavePulse/.test(ui) && /closeCuration\(\)\s+buzz\(6\)/.test(ui) && /closeCuration\(\)\s+buzz\(8\)/.test(ui)],
   ['curation tray animation is fade-only and reduced-motion safe', /@keyframes gh-pab-panel \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/.test(css) && /gh-pab-panel/.test(css)],
+  ['vote handler derives contribution direction from its own choice argument', /onVote\(c, c === \"upvote\" && contributeGhc\)/.test(ui) && !/onVote\(c, up && contributeGhc\)/.test(ui)],
   ['no client-authoritative reward formula or balance mutation added', !/ghc_transactions|ghc_spendable_balance|INSERT INTO/i.test(ui + card + client)],
 ]
 let passed = 0

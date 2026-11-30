@@ -173,6 +173,10 @@ const required = new Set([
   'docs/releases/RELEASE-MANIFEST-0.330.7.md',
   'docs/releases/RELEASE-MANIFEST-0.338.55.md',
   'docs/releases/release-0.338.188-run535.md',
+  'docs/UPGRADE-WORKLOG-0.338.188.md',
+  'docs/releases/release-0.338.189-run536.md',
+  'docs/releases/run535-vercel-env-template-repair.md',
+
   'docs/security/DEPENDENCY-REMEDIATION-STATUS-RUN320.md',
   'docs/security/RUN337-NPM-AUDIT-44237574920.json',
   'docs/security/RUN365-AUDIT-AND-FIX-2026-11-19.md',

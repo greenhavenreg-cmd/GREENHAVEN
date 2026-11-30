@@ -147,7 +147,6 @@ function CountUp({ value, decimals, unit }: { value: number; decimals: number; u
       <span className="sr-only">{`${unit ? `${unit} ` : ""}${fmt(value)}`}</span>
       <span aria-hidden="true">
         {isGhc ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img className="ghm-amount-coin" src={brandAssets.ghcCoinMedium} alt="" width={64} height={64} decoding="async" draggable={false} />
         ) : unit ? (
           <span className="ghm-amount-unit">{unit}</span>
@@ -192,7 +191,6 @@ function SealEmblem({ emblem }: { emblem: SuccessMoment["emblem"] }) {
       <Seal />
       {emblem === "coin" ? (
         <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="ghm-coin" src={brandAssets.ghcCoinLogo} alt="" width={128} height={128} decoding="async" draggable={false} aria-hidden="true" />
           <i className="ghm-coin-shine" aria-hidden="true" />
           <span className="ghm-badge" aria-hidden="true">
@@ -202,7 +200,6 @@ function SealEmblem({ emblem }: { emblem: SuccessMoment["emblem"] }) {
           </span>
         </>
       ) : (
-        // eslint-disable-next-line @next/next/no-img-element
         <img className="ghm-logo-mark" src={brandAssets.greenHavenMarkDark} alt="" width={652} height={522} decoding="async" draggable={false} aria-hidden="true" />
       )}
     </div>
@@ -274,8 +271,7 @@ function BannerView({
             {m.amountUnit === "GHC" ? null : <path className="ghm-mini-mark" d="M15 25 L21.5 31.5 L33 18" pathLength={100} />}
           </svg>
           {m.amountUnit === "GHC" ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className="ghm-mini-coin" src={brandAssets.ghcCoinMedium} alt="" width={64} height={64} decoding="async" draggable={false} />
+              <img className="ghm-mini-coin" src={brandAssets.ghcCoinMedium} alt="" width={64} height={64} decoding="async" draggable={false} />
           ) : null}
         </span>
         <span className="ghm-banner-text">
@@ -468,7 +464,6 @@ export function SuccessMomentHost() {
           Continue
         </button>
       ) : null}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="ghm-signature" src={brandAssets.greenHavenLockupDark} alt="" width={1182} height={193} decoding="async" draggable={false} aria-hidden="true" />
     </div>
   )

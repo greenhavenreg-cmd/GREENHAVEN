@@ -1,7 +1,30 @@
-# Current project truth — 0.338.188 RUN535 (2026-11-30)
+# Current project truth — 0.338.189 RUN536 (2026-11-30)
 
-**Current package candidate:** `gh-connect@0.338.188`.
-**Current source version:** `0.338.188`.
+**Current package candidate:** `gh-connect@0.338.189`.
+**Current source version:** `0.338.189`.
+**Parent baseline:** RUN535 / `0.338.188`, derived from the user-designated RUN529 archive.
+**Current status:** **NOT APPROVED** (source candidate only).
+
+## RUN536 — Vercel curation contribution TypeScript repair
+
+- Vercel's supplied deployment log confirms all 502/502 prebuild checks passed and Next.js 15.5.26 compiled successfully before TypeScript failed at `components/ghc/post-action-bar.tsx:138` with `TS2304: Cannot find name 'up'`.
+- The `up` identifier was local to `voteBtn()` and unavailable in the sibling `vote()` handler. The handler now uses `c === "upvote"`, deriving direction from its own argument.
+- The existing `contributeGhc` explicit-consent boolean remains required; downvotes cannot request a GHC contribution, and no client balance or amount authority was introduced.
+- Removed five unused `@next/next/no-img-element` eslint suppressions reported by Vercel. They were warnings, not the build blocker.
+- No financial policy, API, wallet, ledger, authentication, database or migration behavior changed.
+
+## RUN536 verification
+
+RUN534 curation consent/dismissal contract: 13/13. Prebuild check manifest: 502/502 discovered in dry-run. The complete dependency-backed TypeScript/Next.js build has not been run in this workspace because `node_modules` is absent. The user's Vercel log establishes that the previous candidate's prebuild and compile passed and identifies the repaired TS2304 error. Full Vercel deployment remains unverified.
+
+No Git push, Vercel deployment, Supabase mutation or migration application was performed. Production remains **NOT APPROVED**.
+
+---
+
+# Previous project truth — 0.338.188 RUN535 (2026-11-30)
+
+**Current package candidate at RUN535:** `gh-connect@0.338.188`.
+**Current source version at RUN535:** `0.338.188`.
 **Parent baseline:** RUN534 (`0.338.187`), ultimately derived from user-designated RUN529 (`0.338.182`).
 **Current status:** **NOT APPROVED** (source candidate only).
 
