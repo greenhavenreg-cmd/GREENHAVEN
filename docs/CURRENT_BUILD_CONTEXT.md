@@ -157,3 +157,7 @@ Conversation list reads no longer hide failures in durable member lists, convers
 ## RUN506 — Direct-call control state and accessibility
 
 Direct-call microphone/camera state is reset when a new call ID becomes active. Toggle state is exposed via `aria-pressed`, and call-phase changes use a polite live region. No signaling, authorization, financial authority or migration behavior changed. This is a client-side UX/accessibility improvement only; live call transport and production acceptance remain operator gates.
+
+## RUN535 Vercel prebuild follow-up — 30 November 2026
+
+A deployment stopped at prebuild 27/502 because the root credential-free `.env.example` was absent from the deployed source tree. Restored the canonical safe template, retained fail-closed generic defaults and the separate Testnet Preview activation profile, and improved the RUN451 missing-file diagnostic. RUN449 passed 6/6, RUN451 passed 5/5, and RUN299 Vercel build contract passed 20/20. The GitHub source must include this restored file and script change before retrying Vercel.

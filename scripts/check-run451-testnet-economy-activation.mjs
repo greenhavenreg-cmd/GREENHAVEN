@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /** RUN451: explicit Testnet Preview activation for rewards, referrals, curation, commerce and payout rails. */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 const profile = readFileSync('config/testnet-payments.env.example', 'utf8')
+assert.equal(existsSync('.env.example'), true, 'Required credential-free .env.example template is missing from the deployment source tree; restore and commit it before building.')
 const root = readFileSync('.env.example', 'utf8')
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
 const required = [
