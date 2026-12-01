@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, startTransition, memo } from "react"
 import { secureUUID } from "@/lib/secure-id"
 import { startDirectCallFromThread } from "@/lib/messaging/call-bridge"
+import { readCallHistory, type CallHistoryEntry } from "@/lib/calls/call-history"
 import { recordVoiceNote, isVoiceNoteSupported } from "@/lib/messaging/voice-note-recorder"
 import { useGHCMessaging, useGHC } from "@/contexts/ghc-context"
 import { useRegionalContext } from "@/contexts/regional-context"
@@ -25,14 +26,13 @@ import {
   EmptyMessagesState,
 } from "./message-components"
 import type { Conversation, MatchEntry, Message } from "@/lib/ghc-types"
-import { Users, MessageCircle, ArrowRight, ShieldCheck, Sparkles, Search, Images, X, FileText, AudioLines, Info } from "lucide-react"
+import { Users, MessageCircle, ArrowRight, ShieldCheck, Sparkles, Search, Images, X, FileText, AudioLines, Info, Inbox, UserRound, MailOpen, UserPlus, Archive, Phone, Video } from "lucide-react"
 import { LazyImage } from "./lazy-image"
 import { navigateTo } from "@/lib/navigation/navigate"
 import { isDurableMessagingEnabled } from "@/lib/messaging/durable-flag"
 import { apiTouchConversationPresence, apiEnsureConversationMember } from "@/lib/messaging/server-messaging-sync"
 import { buildRelationshipOutcome } from "@/lib/relationship-outcomes"
 import { FilterSummary } from "./filtering/filter-summary"
-import { FilterPanel } from "./filtering/filter-panel"
 import { GroupInvitesPanel } from "./group-invites-panel"
 import { matchesFilterQuery } from "@/lib/filtering/filter-utils"
 import { plural } from "@/lib/ui/plural"
@@ -66,6 +66,8 @@ function isCommunityConversation(c: Conversation): boolean {
 }
 
 export function MessageScreen() {
+  const [callHistory, setCallHistory] = useState<CallHistoryEntry[]>([])
+  const [callHistorySource, setCallHistorySource] = useState<"device" | "server">("device")
   const regional = useRegionalContext()
   const msg = useCallback((key: Parameters<typeof getProductMessage>[0]) => getProductMessage(key, regional.locale), [regional.locale])
   const messaging = useGHCMessaging()
@@ -78,6 +80,7 @@ export function MessageScreen() {
     friends,
     candidates,
     following,
+    followers,
     blockedUsers,
   } = useGHC() as unknown as {
     deleteMessage?: (conversationId: string, messageId: string, deleteForEveryone?: boolean) => Promise<void>
@@ -86,6 +89,7 @@ export function MessageScreen() {
     friends?: unknown[]
     candidates?: unknown[]
     following?: Array<Record<string, unknown> | string>
+    followers?: string[]
     blockedUsers?: string[]
   }
   const ghc = {
@@ -107,6 +111,7 @@ export function MessageScreen() {
     blockedUsers: Array.isArray(blockedUsers) ? blockedUsers : [],
     candidates: Array.isArray(candidates) ? candidates : [],
     following: Array.isArray(following) ? following : [],
+    followers: Array.isArray(followers) ? followers : [],
     refreshConversations: (messaging as { refreshConversations?: () => Promise<unknown> }).refreshConversations,
     loadConversations: (messaging as { loadConversations?: () => Promise<unknown> }).loadConversations,
   }
@@ -120,7 +125,6 @@ export function MessageScreen() {
   /** Debounced query for filtering — keeps typing responsive on long inboxes */
   const [queryDebounced, setQueryDebounced] = useState("")
   const [filter, setFilter] = useState<InboxFilter>("all")
-  const [relationshipExpanded, setRelationshipExpanded] = useState(false)
   const [inboxRefreshing, setInboxRefreshing] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState("")
@@ -498,6 +502,27 @@ export function MessageScreen() {
       null
     )
   }, [list, conversations, selectedId])
+
+  const selectedIsCommunity = selected ? isCommunityConversation(selected) : false
+
+  useEffect(() => {
+    if (!conversationDetailsOpen || !selected?.participantId || selectedIsCommunity || selected.conversationType === "group") return
+    let active = true
+    const peerId = selected.participantId
+    setCallHistorySource("device")
+    setCallHistory(readCallHistory().filter((entry) => entry.peerUserId === peerId).slice(0, 8))
+    const controller = new AbortController()
+    void fetch(`/api/messaging/calls/history?peer=${encodeURIComponent(peerId)}`, { credentials: "include", cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => null)
+        if (!response.ok || !payload?.ok || !Array.isArray(payload.history)) return
+        if (!active) return
+        setCallHistory(payload.history as CallHistoryEntry[])
+        setCallHistorySource("server")
+      })
+      .catch(() => undefined)
+    return () => { active = false; controller.abort() }
+  }, [conversationDetailsOpen, selected?.participantId, selected?.conversationType, selectedIsCommunity])
 
   const createGroupFromSelectedDm = async () => {
     if (!selected || groupCreateBusy || !groupTitle.trim()) return
@@ -900,6 +925,7 @@ export function MessageScreen() {
                     kind: "voice",
                     isFriend: friends.has(peerId),
                     isMatch: matches.has(peerId),
+                    isMutualFollow: new Set(ghc.following.map((entry) => typeof entry === "string" ? entry : String(entry.userId || entry.id || ""))).has(peerId) && new Set(ghc.followers).has(peerId),
                     isBlocked: (ghc.blockedUsers || []).map(String).includes(peerId),
                   }).then((r) => {
                     if (!r.ok && r.message) {
@@ -928,6 +954,7 @@ export function MessageScreen() {
                     kind: "video",
                     isFriend: friends.has(peerId),
                     isMatch: matches.has(peerId),
+                    isMutualFollow: new Set(ghc.following.map((entry) => typeof entry === "string" ? entry : String(entry.userId || entry.id || ""))).has(peerId) && new Set(ghc.followers).has(peerId),
                     isBlocked: (ghc.blockedUsers || []).map(String).includes(peerId),
                   }).then((r) => {
                     if (!r.ok && r.message) {
@@ -966,6 +993,22 @@ export function MessageScreen() {
                 <p className="text-sm text-foreground">{selected.conversationType === "group" || isCommunity ? `${Array.isArray(selected.memberIds || selected.members) ? (selected.memberIds || selected.members || []).length : 0} participant IDs available in this conversation` : "You and one other participant"}</p>
                 <p className="mt-1 text-xs text-muted-foreground">Private participant details are only shown where the current conversation data provides them.</p>
               </section>
+              {!isCommunity && selected.conversationType !== "group" ? (
+                <section className="rounded-2xl border border-border bg-card p-4">
+                  <div className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground"><Phone size={16} /> Recent calls</div>
+                  {callHistory.length ? <div className="space-y-2">
+                    {callHistory.map((entry) => <div key={entry.callId} className="flex items-center justify-between gap-3 text-xs">
+                      <div className="flex min-w-0 items-center gap-2">
+                        {entry.kind === "video" ? <Video size={15} className="shrink-0 text-muted-foreground" /> : <Phone size={15} className="shrink-0 text-muted-foreground" />}
+                        <span className="truncate text-foreground">{entry.direction === "incoming" ? "Incoming" : "Outgoing"} {entry.kind === "video" ? "video" : "voice"} · {entry.reason === "rejected" ? "declined" : entry.reason === "timeout" ? "missed" : entry.reason === "busy" ? "busy" : entry.reason === "permission_denied" || entry.reason === "unsupported" || entry.reason === "network" ? "failed" : "ended"}</span>
+                      </div>
+                      <span className="shrink-0 text-muted-foreground">{entry.durationMs ? `${Math.floor(entry.durationMs / 60000).toString().padStart(2, "0")}:${(Math.floor(entry.durationMs / 1000) % 60).toString().padStart(2, "0")}` : "—"} · {new Date(entry.endedAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</span>
+                    </div>)}
+                    <p className="text-[10px] text-muted-foreground">{callHistorySource === "server" ? "Synced across your signed-in devices · retained call records may expire after 30 days" : "Showing this device’s saved history while server history is unavailable"}</p>
+                  </div> : <p className="text-xs text-muted-foreground">No recent calls for this conversation.</p>}
+                  {!callHistory.length ? <p className="mt-2 text-[10px] text-muted-foreground">{callHistorySource === "server" ? "Synced call history is up to date." : "Server history is unavailable; device history is shown when available."}</p> : null}
+                </section>
+              ) : null}
               <section className="rounded-2xl border border-border bg-card p-4">
                 <div className="mb-2 flex items-center gap-2 text-sm font-bold text-foreground"><Info size={16} /> Conversation activity</div>
                 <div className="flex items-center justify-between py-1.5 text-xs"><span className="text-muted-foreground">Messages currently loaded</span><strong className="text-foreground">{messages.length}</strong></div>
@@ -1369,11 +1412,11 @@ export function MessageScreen() {
           </p>
         ) : null}
       </div>
-      <header className="shrink-0 border-b border-border/50 bg-card/95 px-3 pb-1.5 pt-[max(0.25rem,env(safe-area-inset-top))] backdrop-blur-md">
+      <header className="shrink-0 border-b border-border/50 bg-card px-3 pb-1 pt-[max(0.2rem,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h1 className="gh-type-title font-bold tracking-tight text-foreground">{msg("messagesTitle")}</h1>
-            <p className="text-[11px] leading-tight text-muted-foreground">
+            <h1 className="text-[15px] font-bold leading-tight tracking-tight text-foreground">{msg("messagesTitle")}</h1>
+            <p className="text-[10px] leading-tight text-muted-foreground">
               {msg("messagesSubtitle")}
             </p>
           </div>
@@ -1407,38 +1450,12 @@ export function MessageScreen() {
             </div>
           ) : null}
         </div>
-        <div className="mt-1.5">
+        <div className="mt-1">
           <ConversationSearchBar searchQuery={query} onSearchChange={setQuery} />
         </div>
 
-        <section className="mt-1.5 rounded-xl border border-border/50 bg-background/55 px-2.5 py-2" aria-label="Relationship action centre">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" aria-hidden="true">
-              {relationshipOutcome.tone === "attention" ? <MessageCircle size={14} /> : relationshipOutcome.tone === "progress" ? <Sparkles size={14} /> : <ShieldCheck size={14} />}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[11px] font-bold text-foreground">{relationshipOutcome.title}</p>
-              <p className="truncate text-[10px] text-muted-foreground">{relationshipOutcome.badge}</p>
-            </div>
-            <button type="button" onClick={() => relationshipOutcome.action === "requests" ? setFilter("requests") : relationshipOutcome.action === "unread" ? setFilter("unread") : relationshipOutcome.action === "communities" ? setFilter("communities") : navigateTo("discover")} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-[var(--gh-green)] px-2.5 text-[10px] font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2">
-              {relationshipOutcome.actionLabel}<ArrowRight size={11} aria-hidden />
-            </button>
-            <button type="button" onClick={() => setRelationshipExpanded((value) => !value)} aria-expanded={relationshipExpanded} aria-label={relationshipExpanded ? "Hide relationship guidance" : "Show relationship guidance"} className="gh-hit-44 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted">
-              <Info size={15} aria-hidden="true" />
-            </button>
-          </div>
-          {relationshipExpanded ? <p className="mt-2 border-t border-border/50 pt-2 text-[11px] leading-relaxed text-muted-foreground">{relationshipOutcome.detail}</p> : null}
-        </section>
-
-        <FilterPanel
-          className="mt-3"
-          title="Refine your inbox"
-          description="Choose which conversations to show."
-          resultCount={list.length}
-          activeCount={Number(filter !== "all") + Number(Boolean(query.trim()))}
-        >
         <div
-          className="flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-border/50 bg-muted/40 p-1 scrollbar-hide"
+          className="mt-1.5 flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="tablist"
           aria-label="Inbox filters"
           onKeyDown={(e) => {
@@ -1455,32 +1472,39 @@ export function MessageScreen() {
             setFilter(order[next])
           }}
         >
-          {filters.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              role="tab"
-              aria-selected={filter === f.id}
-              onClick={() => setFilter(f.id)}
-              className={`flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-full px-3 py-1.5 text-[10.5px] font-bold transition active:scale-[0.98] ${
-                filter === f.id
-                  ? "bg-card text-foreground shadow-sm ring-1 ring-border/60"
-                  : "text-muted-foreground hover:bg-card/50 hover:text-foreground"
-              }`}
-            >
-              {f.id === "communities" ? <Users size={12} aria-hidden /> : null}
-              {f.label}
-              {typeof f.count === "number" && f.count > 0 ? (
-                <span className="tabular-nums text-emerald-700 dark:text-emerald-300">
-                  {f.count}
-                </span>
-              ) : null}
-            </button>
-          ))}
+          {filters.map((f) => {
+            const FilterIcon = f.id === "all" ? Inbox
+              : f.id === "dms" ? UserRound
+              : f.id === "unread" ? MailOpen
+              : f.id === "requests" ? UserPlus
+              : f.id === "communities" ? Users : Archive
+            return (
+              <button
+                key={f.id}
+                type="button"
+                role="tab"
+                aria-selected={filter === f.id}
+                aria-label={`${f.label}${typeof f.count === "number" && f.count > 0 ? `, ${f.count}` : ""}`}
+                onClick={() => setFilter(f.id)}
+                className={`inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3 text-[10.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 ${
+                  filter === f.id
+                    ? "border-emerald-700/20 bg-[var(--gh-green)] text-white"
+                    : "border-border/60 bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                <FilterIcon size={13} aria-hidden />
+                <span>{f.label}</span>
+                {typeof f.count === "number" && f.count > 0 ? (
+                  <span className={`min-w-[1rem] rounded-full px-1 text-center text-[10px] tabular-nums ${filter === f.id ? "bg-white/20 text-white" : "bg-muted text-foreground"}`}>
+                    {f.count}
+                  </span>
+                ) : null}
+              </button>
+            )
+          })}
         </div>
-
         <FilterSummary
-          className="mt-2"
+          className="mt-1"
           items={[
             ...(filter !== "all" ? [{ id: "inbox", label: `Inbox: ${filter}`, onRemove: () => setFilter("all") }] : []),
             ...(query.trim() ? [{ id: "query", label: `Search: ${query.trim()}`, onRemove: () => setQuery("") }] : []),
@@ -1488,7 +1512,6 @@ export function MessageScreen() {
           onClearAll={() => { setFilter("all"); setQuery("") }}
           ariaLabel="Active message filters"
         />
-        </FilterPanel>
       </header>
 
       <div
@@ -1520,6 +1543,18 @@ export function MessageScreen() {
           })()
         }}
       >
+        <section className="mx-3 mb-2 mt-2 flex min-w-0 items-center gap-2 rounded-xl border border-border/50 bg-card px-2.5 py-2" aria-label="Relationship action centre">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" aria-hidden="true">
+            {relationshipOutcome.tone === "attention" ? <MessageCircle size={14} /> : relationshipOutcome.tone === "progress" ? <Sparkles size={14} /> : <ShieldCheck size={14} />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[11px] font-bold text-foreground">{relationshipOutcome.title}</p>
+            <p className="truncate text-[10px] text-muted-foreground">{relationshipOutcome.detail}</p>
+          </div>
+          <button type="button" onClick={() => relationshipOutcome.action === "requests" ? setFilter("requests") : relationshipOutcome.action === "unread" ? setFilter("unread") : relationshipOutcome.action === "communities" ? setFilter("communities") : navigateTo("discover")} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-2 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-emerald-300 dark:hover:bg-emerald-950/50">
+            {relationshipOutcome.actionLabel}<ArrowRight size={11} aria-hidden />
+          </button>
+        </section>
         <GroupInvitesPanel />
         {inboxRefreshing ? (
           <p className="px-3 py-1.5 text-center text-[11px] font-medium text-muted-foreground">Refreshing inbox…</p>

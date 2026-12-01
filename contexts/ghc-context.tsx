@@ -366,10 +366,11 @@ export interface GHCContextType {
       startTime: number
       endTime: number
       location?: string
+      virtualLink?: string
       category?: "meeting" | "social" | "workshop" | "discussion" | "celebration"
     }
   ) => Promise<boolean>
-  rsvpCommunityEvent: (communityId: string, eventId: string) => Promise<boolean>
+  rsvpCommunityEvent: (communityId: string, eventId: string, status?: "going" | "declined") => Promise<boolean>
   createBoardPost: (
     communityId: string,
     body: string,
@@ -6371,13 +6372,8 @@ const dismissMatchCelebration = useCallback(() => {
         } catch {
           /* */
         }
-        // Server membership (idempotent) so first message is not FORBIDDEN
-        try {
-          const { apiEnsureConversationMember } = await import("@/lib/messaging/server-messaging-sync")
-          await apiEnsureConversationMember(stamped.id, stamped.groupName || stamped.participantName)
-        } catch {
-          /* */
-        }
+        // The creator is a Community member, not automatically a Chat member.
+        // Chat creation/join remains an explicit action in the Chat workflow.
         analytics.trackEvent(
           "group_created",
           { groupId: newGroup.id, category: formData.category, privacy: formData.privacy },
@@ -6401,218 +6397,99 @@ const dismissMatchCelebration = useCallback(() => {
 
   const joinCommunity = useCallback(
     async (communityId: string): Promise<boolean> => {
+      const id = String(communityId || "").trim()
+      if (!id) return false
       try {
-        const conv = state.conversations.find((c) => c.id === communityId)
-        const privacy = (conv?.privacy || "public") as string
-        if (privacy === "invite-only") {
-          const req = await domains.community.requestJoin(communityId)
-          if (!req.ok) {
-            addToast(req.error, "error")
-            return false
-          }
-          setState((s) => ({
-            ...s,
-            conversations: s.conversations.map((c) =>
-              c.id === communityId
-                ? {
-                    ...c,
-                    pendingJoinRequests: req.data.pendingRequests,
-                  }
-                : c
-            ),
-          }))
-          // Durable pending membership: POST /api/communities/:id/join → gh_community_join
-          // (non-public → status "pending"). Never toast "Joined" for a request-only path.
-          try {
-            const { socialJoinCommunity } = await import("@/lib/social/client")
-            const durable = await socialJoinCommunity(communityId)
-            if (durable.ok === false || durable.durable === false) {
-              addToast(
-                durable.error || "Could not send join request to the server",
-                "error"
-              )
-              return false
-            }
-            if (String(durable.status || "") === "active") {
-              addToast("Joined community", "success")
-              try {
-                const { reportPioneerActivity } = await import("@/lib/engagement/pioneer-activity-client")
-                reportPioneerActivity("community_joined")
-              } catch { /* */ }
-              return true
-            }
-          } catch {
-            addToast("Could not reach the server to send join request", "error")
-            return false
-          }
+        // The authenticated server RPC is the sole membership authority. Do not
+        // optimistically add the user before we know whether the result is active
+        // membership or a pending approval request.
+        const { socialJoinCommunity } = await import("@/lib/social/client")
+        const durable = await socialJoinCommunity(id)
+        if (durable.ok === false || durable.durable === false) {
+          addToast(durable.error || "Could not join this community", "error")
+          return false
+        }
+        const status = String(durable.status || "").toLowerCase()
+        if (status === "pending" || durable.pendingApproval === true) {
+          // Pending applicants are not members and must not be added to the
+          // manager-facing pendingJoinRequests cache or the Chat participant list.
           addToast("Join request sent — waiting for approval", "info")
           return true
         }
-        const result = await domains.community.joinCommunity(communityId)
-        if (!result.ok) {
-          // Seed/demo communities may not be in conversations yet — admit locally only in hybrid
-          if (!conv) {
-            setState((s) => {
-              const existing = s.conversations.find((c) => c.id === communityId)
-              if (existing) {
-                return {
-                  ...s,
-                  conversations: s.conversations.map((c) =>
-                    c.id === communityId
-                      ? {
-                          ...c,
-                          members: Array.from(
-                            new Set([
-                              ...(c.members || []),
-                              IdentityService.getCurrentUserId() || "current-user",
-                            ])
-                          ),
-                        }
-                      : c
-                  ),
-                }
-              }
-              return s
-            })
-            markJoined(communityId)
-            addToast("Joined on this device only — server not confirmed", "error")
-            return true
-          }
-          addToast(result.error, "error")
+        if (status !== "active" && durable.isMember !== true) {
+          addToast("The server did not confirm membership. Please refresh and try again.", "error")
           return false
         }
-        let durableOk: boolean | null = null
-        const online = typeof navigator === "undefined" ? true : navigator.onLine !== false
-        if (online) {
-          try {
-            const { socialJoinCommunity } = await import("@/lib/social/client")
-            const durable = await socialJoinCommunity(communityId)
-            if (durable.ok === false || durable.durable === false) {
-              addToast(
-                durable.error || "Could not join community on the server",
-                "error"
-              )
-              return false
-            }
-            durableOk = true
-          } catch {
-            addToast("Could not reach the server to join this community", "error")
-            return false
-          }
-        } else {
-          durableOk = false
-          addToast("You're offline — join will sync when online", "info")
-        }
-        setState((s) => {
-          const memberId = IdentityService.getCurrentUserId() || "current-user"
-          const next: Conversation[] = s.conversations.map((c) => {
-            if (c.id !== communityId) return c
-            const groupRoles: NonNullable<Conversation["groupRoles"]> = {
-              ...(c.groupRoles || {}),
-              [memberId]: "member",
-            }
-            const memberList = Array.from(
-              new Set([...(result.data.members || []), memberId, ...(c.members || [])])
-            )
-            return {
-              ...c,
-              members: memberList,
-              groupRoles,
-              kind: (c as { kind?: string }).kind || "community",
-              isCommunity: true,
-              communityId: (c as { communityId?: string }).communityId || communityId,
-              conversationType: "group" as const,
-            }
-          })
-          const row = next.find((c) => c.id === communityId)
-          if (row) {
-            try {
-              persistCommunityConversation(row)
-            } catch {
-              /* */
-            }
-          }
-          return { ...s, conversations: next }
-        })
-        markJoined(communityId)
+        const memberId = IdentityService.getCurrentUserId() || "current-user"
+        setState((current) => ({
+          ...current,
+          conversations: current.conversations.map((conversation) => {
+            if (conversation.id !== id) return conversation
+            const groupRoles = { ...(conversation.groupRoles || {}), [memberId]: "member" }
+            const members = Array.from(new Set([...(conversation.members || []), memberId]))
+            const updated = { ...conversation, members, groupRoles, kind: "community", isCommunity: true, communityId: id, conversationType: "group" as const }
+            try { persistCommunityConversation(updated) } catch { /* cache is optional */ }
+            return updated
+          }),
+        }))
+        markJoined(id)
+        // Community membership and realtime Chat membership are intentionally
+        // separate. Chat access is granted only through its own chat workflow.
+        addToast("Joined community", "success")
         try {
-          const { apiEnsureConversationMember } = await import("@/lib/messaging/server-messaging-sync")
-          await apiEnsureConversationMember(communityId)
-        } catch {
-          /* */
-        }
-        if (durableOk !== false) {
-          addToast("Joined community", "success")
-          try {
-            const { reportMissionProgress } = await import("@/lib/missions/progress")
-            const m = await reportMissionProgress("join_community", { communityId })
-            if (m.ok && m.grantedGhc && m.grantedGhc > 0) {
-              addToast(m.message || `Mission · ₲ ${m.grantedGhc}`, "success")
-            } else if (m.ok && m.completed) {
-              addToast(m.message || "Mission progress saved", "info")
-            }
-          } catch { /* */ }
-        }
-        analytics.trackEvent("community_joined", { communityId }, state.profile.displayName)
+          const { reportMissionProgress } = await import("@/lib/missions/progress")
+          const mission = await reportMissionProgress("join_community", { communityId: id })
+          if (mission.ok && mission.grantedGhc && mission.grantedGhc > 0) addToast(mission.message || `Mission · ₲ ${mission.grantedGhc}`, "success")
+          else if (mission.ok && mission.completed) addToast(mission.message || "Mission progress saved", "info")
+        } catch { /* mission reporting is non-blocking */ }
+        analytics.trackEvent("community_joined", { communityId: id }, state.profile.displayName)
         return true
-      } catch (err) {
-        errorLogger.logError(err instanceof Error ? err : new Error(String(err)))
-        addToast("Could not join community", "error")
+      } catch (error) {
+        errorLogger.logError(error instanceof Error ? error : new Error(String(error)))
+        addToast("Could not reach the server to join this community", "error")
         return false
       }
     },
-    [state.conversations, state.profile.displayName, addToast, domains]
+    [addToast, state.profile.displayName]
   )
 
   const leaveCommunity = useCallback(
     async (communityId: string): Promise<boolean> => {
+      const id = String(communityId || "").trim()
+      if (!id) return false
       try {
-        const result = await domains.community.leaveCommunity(communityId)
-        if (!result.ok) {
-          addToast(result.error, "error")
+        const { socialLeaveCommunity } = await import("@/lib/social/client")
+        const durable = await socialLeaveCommunity(id)
+        if (durable.ok === false || durable.durable === false) {
+          addToast(durable.error || "Could not leave this community on the server", "error")
           return false
         }
-        try {
-          const { socialLeaveCommunity } = await import("@/lib/social/client")
-          const durable = await socialLeaveCommunity(communityId)
-          if (durable.ok === false) {
-            addToast(
-              durable.error || "Left locally — server leave not confirmed",
-              "info"
-            )
-          }
-        } catch {
-          addToast("Left locally — server leave not confirmed", "info")
-        }
-        setState((s) => {
-          const next: Conversation[] = s.conversations.map((c) =>
-            c.id === communityId
-              ? {
-                  ...c,
-                  members: result.data.members,
-                }
-              : c
-          )
-          const row = next.find((c) => c.id === communityId)
-          if (row) {
-            try {
-              persistCommunityConversation(row)
-            } catch {
-              /* */
+        const memberId = IdentityService.getCurrentUserId() || "current-user"
+        setState((current) => ({
+          ...current,
+          conversations: current.conversations.map((conversation) => {
+            if (conversation.id !== id) return conversation
+            const groupRoles = { ...(conversation.groupRoles || {}) }
+            delete groupRoles[memberId]
+            const updated = {
+              ...conversation,
+              members: (conversation.members || []).filter((userId) => userId !== memberId),
+              groupRoles,
             }
-          }
-          return { ...s, conversations: next }
-        })
-        markLeft(communityId)
-        addToast("Left community", "info")
+            try { persistCommunityConversation(updated) } catch { /* cache is optional */ }
+            return updated
+          }),
+        }))
+        markLeft(id)
+        addToast("Left community", "success")
         return true
-      } catch (err) {
-        errorLogger.logError(err instanceof Error ? err : new Error(String(err)))
-        addToast("Could not leave community", "error")
+      } catch (error) {
+        errorLogger.logError(error instanceof Error ? error : new Error(String(error)))
+        addToast("Could not reach the community server", "error")
         return false
       }
     },
-    [addToast, domains]
+    [addToast]
   )
 
   const findDurableCommunityInvitationId = useCallback(async (communityId: string): Promise<string | null> => {
@@ -6708,130 +6585,63 @@ const dismissMatchCelebration = useCallback(() => {
   const approveCommunityJoinRequest = useCallback(
     async (communityId: string, userId: string): Promise<boolean> => {
       try {
-        const result = await domains.community.approveJoinRequest(communityId, userId)
-        if (!result.ok) {
-          addToast(result.error || "Could not approve", "error")
+        const { socialDecideJoinRequest } = await import("@/lib/social/client")
+        const durable = await socialDecideJoinRequest(communityId, userId, true)
+        if (durable.ok === false || durable.durable === false || durable.status !== "active") {
+          addToast(durable.error || "Could not approve this request on the server", "error")
           return false
         }
-        let durableOk: boolean | null = null
-        const online = typeof navigator === "undefined" ? true : navigator.onLine !== false
-        if (online) {
-          try {
-            const { socialDecideJoinRequest } = await import("@/lib/social/client")
-            const durable = await socialDecideJoinRequest(communityId, userId, true)
-            if (durable.ok === false || durable.durable === false) {
-              addToast(
-                durable.error || "Could not approve join on the server",
-                "error"
-              )
-              return false
-            }
-            durableOk = true
-          } catch {
-            addToast("Could not reach the server to approve this request", "error")
-            return false
-          }
-        } else {
-          durableOk = false
-          addToast("You're offline — approval will sync when online", "info")
-        }
-        const communityName =
-          (state.conversations.find((c) => c.id === communityId))?.groupName ||
-          (state.conversations.find((c) => c.id === communityId))?.participantName ||
-          "community"
-        setState((s) => ({
-          ...s,
-          conversations: s.conversations.map((c) =>
-            c.id === communityId
-              ? {
-                  ...c,
-                  members: result.data.members,
-                  pendingJoinRequests: result.data.pendingJoinRequests,
-                }
-              : c
-          ),
+        const communityName = state.conversations.find((conversation) => conversation.id === communityId)?.groupName || "community"
+        setState((current) => ({
+          ...current,
+          conversations: current.conversations.map((conversation) => conversation.id !== communityId ? conversation : ({
+            ...conversation,
+            members: Array.from(new Set([...(conversation.members || []), userId])),
+            groupRoles: { ...(conversation.groupRoles || {}), [userId]: "member" },
+            pendingJoinRequests: (conversation.pendingJoinRequests || []).filter((id) => id !== userId),
+          })),
         }))
         try {
-          emitCommunityNotification({
-            subtype: "join_accepted",
-            communityId,
-            communityName,
-            userId,
-            actorName: state.profile.displayName || "Admin",
-            referenceId: `join_accepted:${communityId}:${userId}`,
-          })
-        } catch { /* */ }
-        if (durableOk !== false) {
-          addToast("Join request approved", "success")
-        }
+          emitCommunityNotification({ subtype: "join_accepted", communityId, communityName, userId, actorName: state.profile.displayName || "Admin", referenceId: `join_accepted:${communityId}:${userId}` })
+        } catch { /* secondary notification only */ }
+        addToast("Join request approved", "success")
         return true
       } catch {
-        addToast("Could not approve request", "error")
+        addToast("Could not reach the server to approve this request", "error")
         return false
       }
     },
-    [addToast, domains, state.conversations, state.profile.displayName]
+    [addToast, state.conversations, state.profile.displayName]
   )
 
   const declineCommunityJoinRequest = useCallback(
     async (communityId: string, userId: string): Promise<boolean> => {
       try {
-        const result = await domains.community.declineJoinRequest(communityId, userId)
-        if (!result.ok) {
-          addToast(result.error || "Could not decline", "error")
+        const { socialDecideJoinRequest } = await import("@/lib/social/client")
+        const durable = await socialDecideJoinRequest(communityId, userId, false)
+        if (durable.ok === false || durable.durable === false || durable.status !== "rejected") {
+          addToast(durable.error || "Could not decline this request on the server", "error")
           return false
         }
-        let durableOk: boolean | null = null
-        const online = typeof navigator === "undefined" ? true : navigator.onLine !== false
-        if (online) {
-          try {
-            const { socialDecideJoinRequest } = await import("@/lib/social/client")
-            const durable = await socialDecideJoinRequest(communityId, userId, false)
-            if (durable.ok === false || durable.durable === false) {
-              addToast(
-                durable.error || "Could not decline join on the server",
-                "error"
-              )
-              return false
-            }
-            durableOk = true
-          } catch {
-            addToast("Could not reach the server to decline this request", "error")
-            return false
-          }
-        } else {
-          durableOk = false
-          addToast("You're offline — decline will sync when online", "info")
-        }
-        const communityName =
-          (state.conversations.find((c) => c.id === communityId))?.groupName || "community"
-        setState((s) => ({
-          ...s,
-          conversations: s.conversations.map((c) =>
-            c.id === communityId
-              ? { ...c, pendingJoinRequests: result.data.pendingJoinRequests }
-              : c
-          ),
+        const communityName = state.conversations.find((conversation) => conversation.id === communityId)?.groupName || "community"
+        setState((current) => ({
+          ...current,
+          conversations: current.conversations.map((conversation) => conversation.id !== communityId ? conversation : ({
+            ...conversation,
+            pendingJoinRequests: (conversation.pendingJoinRequests || []).filter((id) => id !== userId),
+          })),
         }))
         try {
-          emitCommunityNotification({
-            subtype: "join_declined",
-            communityId,
-            communityName,
-            userId,
-            referenceId: `join_declined:${communityId}:${userId}`,
-          })
-        } catch { /* */ }
-        if (durableOk !== false) {
-          addToast("Join request declined", "info")
-        }
+          emitCommunityNotification({ subtype: "join_declined", communityId, communityName, userId, referenceId: `join_declined:${communityId}:${userId}` })
+        } catch { /* secondary notification only */ }
+        addToast("Join request declined", "info")
         return true
       } catch {
-        addToast("Could not decline request", "error")
+        addToast("Could not reach the server to decline this request", "error")
         return false
       }
     },
-    [addToast, domains, state.conversations]
+    [addToast, state.conversations]
   )
 
   const inviteCommunityMember = useCallback(
@@ -7329,11 +7139,6 @@ const dismissMatchCelebration = useCallback(() => {
       }
     ): Promise<boolean> => {
       try {
-        const result = await domains.community.reportCommunityContent(communityId, input)
-        if (!result.ok) {
-          addToast(result.error || "Could not submit report", "error")
-          return false
-        }
         const durableResponse = await fetch(`/api/communities/${encodeURIComponent(communityId)}/platform`, {
           method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({ action: "report_create", ...input }),
@@ -7350,7 +7155,7 @@ const dismissMatchCelebration = useCallback(() => {
         return false
       }
     },
-    [addToast, domains]
+    [addToast]
   )
 
   const createCommunityAnnouncement = useCallback(
@@ -7359,11 +7164,6 @@ const dismissMatchCelebration = useCallback(() => {
       input: { title: string; content: string; type?: "info" | "important" | "celebration" | "maintenance" }
     ): Promise<boolean> => {
       try {
-        const result = await domains.community.createAnnouncement(communityId, input)
-        if (!result.ok) {
-          addToast(result.error || "Could not announce", "error")
-          return false
-        }
         const durableResponse = await fetch(`/api/communities/${encodeURIComponent(communityId)}/platform`, {
           method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({ action: "announcement_create", ...input }),
@@ -7404,7 +7204,7 @@ const dismissMatchCelebration = useCallback(() => {
         return false
       }
     },
-    [addToast, domains, state.conversations, state.profile.displayName]
+    [addToast, state.conversations, state.profile.displayName]
   )
 
   const createCommunityEvent = useCallback(
@@ -7416,18 +7216,14 @@ const dismissMatchCelebration = useCallback(() => {
         startTime: number
         endTime: number
         location?: string
+        virtualLink?: string
         category?: "meeting" | "social" | "workshop" | "discussion" | "celebration"
       }
     ): Promise<boolean> => {
       try {
-        const result = await domains.community.createEvent(communityId, input)
-        if (!result.ok) {
-          addToast(result.error || "Could not create event", "error")
-          return false
-        }
         const durableResponse = await fetch(`/api/communities/${encodeURIComponent(communityId)}/platform`, {
           method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ action: "event_create", title: input.title, description: input.description, startsAt: new Date(input.startTime).toISOString(), endsAt: new Date(input.endTime).toISOString(), location: input.location, category: input.category }),
+          body: JSON.stringify({ action: "event_create", title: input.title, description: input.description, startsAt: new Date(input.startTime).toISOString(), endsAt: new Date(input.endTime).toISOString(), location: input.location, virtualLink: input.virtualLink, category: input.category }),
         })
         const durablePayload = await durableResponse.json().catch(() => ({}))
         if (!durableResponse.ok || durablePayload?.durable !== true || !durablePayload?.event) {
@@ -7450,15 +7246,15 @@ const dismissMatchCelebration = useCallback(() => {
         return false
       }
     },
-    [addToast, domains]
+    [addToast]
   )
 
   const rsvpCommunityEvent = useCallback(
-    async (communityId: string, eventId: string): Promise<boolean> => {
+    async (communityId: string, eventId: string, status: "going" | "declined" = "going"): Promise<boolean> => {
       try {
         const durableResponse = await fetch(`/api/communities/${encodeURIComponent(communityId)}/platform`, {
           method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ action: "event_rsvp", eventId, status: "going" }),
+          body: JSON.stringify({ action: "event_rsvp", eventId, status }),
         })
         const durablePayload = await durableResponse.json().catch(() => ({}))
         if (!durableResponse.ok || durablePayload?.durable !== true) {
@@ -7471,15 +7267,16 @@ const dismissMatchCelebration = useCallback(() => {
             if (c.id !== communityId) return c
             const events = ((c.events || []) as any[]).map((e) => {
               if (e.id !== eventId) return e
-              const attendees = Array.from(
-                new Set([...(e.attendees || []), IdentityService.getCurrentUserId() || "current-user"]),
-              )
-              return { ...e, attendees, rsvpCount: attendees.length }
+              const userId = IdentityService.getCurrentUserId() || "current-user"
+              const attendees = status === "going"
+                ? Array.from(new Set([...(e.attendees || []), userId]))
+                : (e.attendees || []).filter((attendee: string) => attendee !== userId)
+              return { ...e, attendees, rsvpStatus: status === "going" ? "going" : null, rsvpCount: attendees.length }
             })
             return { ...c, events }
           }),
         }))
-        addToast("You're attending", "success")
+        addToast(status === "going" ? "You're attending" : "Attendance cancelled", "success")
         return true
       } catch {
         return false

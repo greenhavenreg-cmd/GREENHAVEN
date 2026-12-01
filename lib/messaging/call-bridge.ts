@@ -4,7 +4,6 @@
 
 import { getDirectCallController, resolveCallRelationship } from "@/lib/calls/direct-call-controller"
 import type { CallKind } from "@/lib/calls/call-types"
-import { pushCallHistory } from "@/lib/calls/call-history"
 
 export async function startDirectCallFromThread(opts: {
   localUserId: string
@@ -42,24 +41,6 @@ export async function startDirectCallFromThread(opts: {
   if (!result.ok) {
     return { ok: false, message: result.message || "Unable to start call." }
   }
-
-  // Record attempt when session ends (listener once)
-  const unsub = ctrl.subscribe((s) => {
-    if (!s) return
-    if (s.phase === "ended" || s.phase === "failed" || s.phase === "rejected" || s.phase === "busy") {
-      pushCallHistory({
-        callId: s.callId,
-        peerUserId: opts.peerUserId,
-        peerName: opts.peerName,
-        kind: opts.kind,
-        direction: "outgoing",
-        endedAt: s.endedAt || Date.now(),
-        reason: s.endReason,
-        note: s.errorMessage,
-      })
-      unsub()
-    }
-  })
 
 
   return { ok: true }

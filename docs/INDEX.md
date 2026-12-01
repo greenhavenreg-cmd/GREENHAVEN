@@ -1,3 +1,5 @@
+- [RUN543 Community production readiness](UPGRADE-WORKLOG-0.338.196.md) — server-authoritative membership, Chat boundary, outgoing join requests, event/resource publishing and RSVP cancellation.
+- [RUN542 Communities experience refinement](UPGRADE-WORKLOG-0.338.195.md) — compact directory navigation, collapsible facets, detail-hub density and long-list rendering.
 - [RUN518 Restore service_role SELECT grants](RUN518-SERVICE-ROLE-SELECT-GRANTS-2026-11-29.md) — Testnet permission-denied 503s; SELECT-only grants on 27 REST-read tables (migration, operator-applied).
 - [RUN517 Preserve first payout failure code](RUN517-PRESERVE-FIRST-PAYOUT-FAILURE-CODE-2026-11-28.md) — blocked retries no longer overwrite the real failure stage (migration required).
 - [RUN516 Payout unstarted recovery](RUN516-PAYOUT-UNSTARTED-RECOVERY-2026-11-28.md) — payout failures that never reached Pi return the request to reserved instead of locking it as uncertain (migration required).
@@ -145,3 +147,7 @@ Older RUN, PHASE, PASS and worklog records are historical evidence, not current 
 - [RUN453 upgrade worklog](UPGRADE-WORKLOG-0.338.165.md) — shared app-shell viewport fallback and navigation touch-target reliability.
 
 - RUN505 conversation inbox outage integrity: `RUN505-CONVERSATION-INBOX-OUTAGE-INTEGRITY-2026-11-28.md` and `UPGRADE-WORKLOG-0.338.176.md`.
+
+## Latest implementation
+
+- [RUN541 Direct voice/video calling foundation](UPGRADE-WORKLOG-0.338.194.md) — direct call authorization, WebRTC/ICE recovery, media controls and TURN operator prerequisites.

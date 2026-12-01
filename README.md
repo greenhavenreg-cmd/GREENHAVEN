@@ -1,26 +1,40 @@
-> Latest generated review candidate: `gh-connect@0.338.191` / RUN538 (30 November 2026), derived from RUN537. This candidate refines Messaging and Discovery layouts and removes a misleading legacy community fallback, while retaining prior navigation and Community scroll fixes. It is not deployed and does not replace the user-designated source of truth unless accepted.
+> Latest generated review candidate: `gh-connect@0.338.196` / RUN543 (1 December 2026), derived from RUN542. It refines Communities navigation, mobile layout and long-list rendering. It is not deployed and does not replace the user-designated RUN529 source of truth unless accepted.
 
-# GreenHaven GH-CONNECT — RUN538 Messaging and Discovery Refinement
+# GreenHaven GH-CONNECT — RUN543 Community Production Readiness
 
-**Package:** `gh-connect@0.338.191`
-**Baseline:** RUN537 (`0.338.190`) review candidate
-**Candidate:** RUN538 — Messaging and Discovery Refinement
-**Current source version:** `0.338.191`
+**Package candidate:** `gh-connect@0.338.196`  
+**Candidate:** RUN543 — Community Production Readiness  
+**Baseline:** RUN542 (`0.338.195`)  
+**Current source version:** `0.338.196`
+
+RUN543 builds on RUN542 with server-authoritative active-versus-pending join handling, explicit separation between Community membership and Chat membership, a durable outgoing join-request inbox with cancellation, verified manager event/resource publishing forms, future-date validation, and server-confirmed RSVP cancellation. It also narrows Community conversation classification so ordinary named group chats do not appear as Communities. Existing directory navigation, moderation, invitations, pagination, and stable scrolling remain preserved. Community-wide group calls remain out of scope pending an SFU architecture.
+
+Focused RUN543 source contract: 26/26. Full static verification, dependency-backed build and Android/Pi Browser acceptance remain pending. See `docs/UPGRADE-WORKLOG-0.338.196.md`.
+
+---
+
+> Latest generated review candidate: `gh-connect@0.338.194` / RUN541 (1 December 2026), derived from RUN540. It strengthens direct voice/video calling but remains gated until TURN infrastructure and server-only credentials are configured. It is not deployed and does not replace the user-designated RUN529 source of truth unless accepted.
+
+# GreenHaven GH-CONNECT — RUN541 Direct Voice/Video Calling Foundation
+
+**Package candidate:** `gh-connect@0.338.194`  
+**Candidate:** RUN541 — Direct Voice/Video Calling Foundation
+
+**Package:** `gh-connect@0.338.194`
+**Baseline:** RUN540 (`0.338.193`) review candidate
+**Candidate:** RUN541 — Direct Voice/Video Calling Foundation
+**Current source version:** `0.338.194`
 **Status:** Source candidate only; production remains **NOT APPROVED**.
 
 ## Summary
 
-RUN538 provides a separate visual refinement pass for Messaging and Discovery. The Messaging relationship summary is compact and expandable, inbox filters scroll horizontally, and Discovery guidance/header controls occupy less vertical space while retaining keyboard and touch accessibility. The legacy discovery adapter no longer labels people with several interests as communities. See `docs/UPGRADE-WORKLOG-0.338.191.md`.
+RUN541 improves direct voice/video call eligibility, WebRTC signaling recovery, microphone/camera permission cleanup, camera switching, connected-call duration and server-synced call history with device-local fallback. Live media remains disabled until a real Coturn relay and server-side Vercel credentials are configured. No deployment or secret mutation was performed. See `docs/UPGRADE-WORKLOG-0.338.194.md`.
 
-RUN535 addresses a cross-screen mobile scroll instability in the application shell. The previous shell changed the bottom navigation's flex height to zero while scrolling and also restored it on pointer-down. A touch-scroll gesture therefore triggered competing show/hide updates that resized the main content viewport during momentum scrolling. Multiple nested scroll handlers and a shared custom event added further competing visibility signals.
-
-The repair keeps the bottom navigation's layout footprint constant, removes scroll-driven hide/show behaviour and its dead event producers, removes pointer-down reveal behaviour, uses a stable small viewport height (`100svh`) for the primary shell on mobile browsers, reduces expensive live backdrop sampling on mobile, and adds hysteresis plus animation-frame cleanup to the shared collapsing-header hook.
-
-No business, financial, authentication, wallet, curation, ledger, database or migration logic is changed.
+Focused RUN541 source contract: 18/18. Full static verification, dependency-backed build, two-device TURN/WebRTC tests and Android/Pi Browser acceptance remain pending. RUN540's compact Messages header remains part of this candidate.
 
 ## Verification
 
-`npm run verify:static` passed in this workspace, including the new RUN535 scroll-stability contract and existing regression suite. The complete production build and device-level Android/Pi Browser acceptance must still be run under Node.js 24.15.0.
+`npm run verify:static` did not complete: the run exceeded the five-minute execution limit during later regression checks. Earlier checks, including release integrity, passed. The complete production build and device-level Android/Pi Browser acceptance must still be run under Node.js 24.15.0.
 
 ## RUN534 — Curation Reward Consent and Interaction Reliability
 
@@ -146,7 +160,7 @@ The GHC membership purchase now reuses one spend reference per tier and period u
 
 ## Verification and release boundary
 
-The full network/DB-independent static suite passed 63/63 suites. RUN461 focused contract: 21/21. RUN460 referral hardening: 8/8. RUN450 economy journey: 17/17. Phase 11 wallet cross-feature reconciliation: 32/32. Prebuild checks stop because the `typescript` dependency is absent. The complete dependency-backed static suite, Node 24.15+ typecheck/lint/build, browser/device and live Testnet acceptance remain outstanding because the available runtime is Node 22.16.0 and dependencies are absent. No migrations, database writes, provider transactions, Git pushes or deployments were performed. Production remains NOT APPROVED.
+The full network/DB-independent static suite passed 63/63 suites. RUN461 focused contract: 21/21. RUN460 referral hardening: 8/8. RUN450 economy journey: 18/18. Phase 11 wallet cross-feature reconciliation: 32/32. Prebuild checks stop because the `typescript` dependency is absent. The complete dependency-backed static suite, Node 24.15+ typecheck/lint/build, browser/device and live Testnet acceptance remain outstanding because the available runtime is Node 22.16.0 and dependencies are absent. No migrations, database writes, provider transactions, Git pushes or deployments were performed. Production remains NOT APPROVED.
 
 
 ## RUN507 — Root bundle metadata reconciliation

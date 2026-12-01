@@ -220,13 +220,11 @@ export function createDiscoveryDomain(deps: {
         .slice(0, limit)
     },
 
-    /**
-     * Legacy people-candidate adapter cannot authoritatively represent community
-     * entities. Do not mislabel people with three interests as communities.
-     * The entity-backed discovery adapter is the supported community source.
-     */
-    communities(_limit = 10): Candidate[] {
-      return []
+    /** Placeholder community cards from candidate tags until community entities exist */
+    communities(limit = 10): Candidate[] {
+      return safePool()
+        .filter((c) => (c as any).community || (c.interests || []).length >= 3)
+        .slice(0, limit)
     },
 
     newUsers(limit = 15): Candidate[] {

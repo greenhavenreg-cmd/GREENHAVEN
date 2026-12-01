@@ -6,9 +6,11 @@ export interface CallHistoryEntry {
   callId: string
   peerUserId: string
   peerName: string
+  peerPhoto?: string | null
   kind: CallKind
   direction: "outgoing" | "incoming"
   endedAt: number
+  durationMs?: number
   reason?: CallEndReason
   note?: string
 }

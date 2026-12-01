@@ -146,7 +146,6 @@ export function DiscoveryGridScreen() {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [isOffline, setIsOffline] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const [discoveryGuidanceOpen, setDiscoveryGuidanceOpen] = useState(false)
   const [onlineOnly, setOnlineOnly] = useState(false)
   useEffect(() => {
     try {
@@ -544,12 +543,12 @@ export function DiscoveryGridScreen() {
 
   return (
     <div className="gh-discovery-shell gh-world-discovery flex h-full min-h-0 flex-col bg-background text-foreground contain-content" role="region" aria-label={t("discoveryIntroTitle")}>
-      <header className="gh-page-header-slim gh-world-discovery-header border-b border-border/50 bg-card px-3 py-1.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="min-w-0 shrink-0">
+      <header className="gh-page-header-slim gh-world-discovery-header border-b border-border/50 bg-card/95 backdrop-blur-md">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
             <h1 className="gh-type-title font-bold tracking-tight text-foreground">{t("discover")}</h1>
           </div>
-          <div className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-border/60 bg-muted/40 px-2.5">
+          <div className="flex min-h-9 min-w-0 flex-[1.4] items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-3 py-1.5 shadow-sm">
             <Search size={14} className="shrink-0 text-muted-foreground" aria-hidden />
             <input
               value={query}
@@ -571,7 +570,7 @@ export function DiscoveryGridScreen() {
           </div>
           <button
             type="button"
-            className="gh-icon-btn gh-hit-44 h-11 w-11 shrink-0 border border-border/40"
+            className="gh-icon-btn h-10 w-10 shrink-0 border border-border/40"
             aria-label={filtersOpen ? `${t("connectionFilters")}: ${t("cancel")}` : t("connectionFilters")}
             aria-expanded={filtersOpen}
             title={t("connectionFilters")}
@@ -588,7 +587,7 @@ export function DiscoveryGridScreen() {
               }
               setOnlineOnly((v) => !v)
             }}
-            className={`gh-icon-btn gh-hit-44 h-11 w-11 shrink-0 rounded-xl border ring-1 ${
+            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ${
               onlineOnly && adapted.presenceKnown
                 ? "bg-emerald-100 text-emerald-900 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-100"
                 : "bg-muted/40 text-muted-foreground ring-border/60"
@@ -600,26 +599,26 @@ export function DiscoveryGridScreen() {
                 : "Presence is not available until the server reports it"
             }
           >
-            <span className="sr-only">{adapted.presenceKnown ? (onlineOnly ? "Online only enabled" : "Show online people only") : "Presence unavailable"}</span>
-            <span aria-hidden="true" className={`h-2 w-2 rounded-full ${onlineOnly && adapted.presenceKnown ? "bg-emerald-500" : "bg-muted-foreground/50"}`} />
+            {adapted.presenceKnown ? (onlineOnly ? "Online only · on" : "Online only") : "Presence offline"}
           </button>
         </div>
       </header>
-      <div className="gh-discovery-intro gh-world-discovery-intro px-3 pt-1.5">
-        <button type="button" onClick={() => setDiscoveryGuidanceOpen((value) => !value)} aria-expanded={discoveryGuidanceOpen} className="flex min-h-9 w-full items-center justify-between gap-2 rounded-xl border border-border/50 bg-muted/25 px-3 text-left">
-          <span className="flex min-w-0 items-center gap-2"><span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" /><span className="truncate text-[11px] font-semibold text-foreground">{MATCH_CLARITY.discoverIntroTitle}</span></span>
-          <span className="shrink-0 text-[10px] font-semibold text-muted-foreground">{discoveryGuidanceOpen ? "Less" : "About"}</span>
-        </button>
-        {discoveryGuidanceOpen ? <p className="px-2 pb-1 pt-2 text-[11px] leading-relaxed text-muted-foreground">{MATCH_CLARITY.discoverIntroBody}</p> : null}
+      <div className="gh-discovery-intro gh-world-discovery-intro px-3 pt-2.5">
+        <div className="gh-reference-panel gh-reference-soft-green px-4 py-3">
+          <p className="text-[13px] font-bold tracking-tight text-foreground">{MATCH_CLARITY.discoverIntroTitle}</p>
+          <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+            {MATCH_CLARITY.discoverIntroBody}
+          </p>
+        </div>
       </div>
 
 
-      <section className="mx-3 mt-1.5 rounded-xl border border-border/50 bg-card px-3 py-2" aria-label={t("discoveryOutcome")}>
+      <section className="mx-3 mt-2 rounded-2xl border border-border/60 bg-card px-3.5 py-3 shadow-sm" aria-label={t("discoveryOutcome")}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{t("discoveryOutcome")}</p>
-            <p className="mt-0.5 text-[11px] font-bold text-foreground">{discoveryOutcome.title}</p>
-            <p className="text-[10px] leading-snug text-muted-foreground">{discoveryOutcome.detail}</p>
+            <p className="mt-1 text-[13px] font-bold text-foreground">{discoveryOutcome.title}</p>
+            <p className="mt-0.5 text-[11px] leading-5 text-muted-foreground">{discoveryOutcome.detail}</p>
           </div>
           <span className={`mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full ${discoveryOutcome.state === "ready" ? "bg-emerald-500" : discoveryOutcome.state === "attention" ? "bg-amber-500" : "bg-muted-foreground/40"}`} aria-hidden />
         </div>
@@ -661,7 +660,7 @@ export function DiscoveryGridScreen() {
       ) : null}
 
       <div
-        className="flex gap-1 overflow-x-auto px-3 pb-1.5 scrollbar-hide"
+        className="flex gap-1.5 overflow-x-auto px-3 pb-2 scrollbar-hide"
         role="tablist"
         aria-label={t("discover")}
         onKeyDown={(e) => {
@@ -687,8 +686,8 @@ export function DiscoveryGridScreen() {
             onClick={() => setCategory(cat.id)}
             className={
               category === cat.id
-                ? "shrink-0 rounded-lg bg-primary px-2.5 py-1 text-[10.5px] font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                : "shrink-0 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1 text-[10.5px] font-medium text-muted-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                ? "shrink-0 rounded-full bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                : "shrink-0 rounded-full border border-border/60 bg-muted/30 px-3 py-1.5 text-[11px] font-medium text-muted-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             }
           >
             {t(cat.label)}

@@ -10,10 +10,9 @@ import { useState, useCallback, useEffect, useRef } from "react"
 import { useDialogA11y } from "@/hooks/use-dialog-a11y"
 import { BrandLogo } from "./brand-logo"
 import { useSessionLock } from "@/contexts/session-lock-context"
-import { IdentityService } from "@/lib/identity/identity-service"
 import { PIN_MAX_LEN, PIN_MIN_LEN } from "@/lib/session-security"
 import { usePiAuth } from "@/contexts/pi-auth-context"
-import { Delete, Lock, ShieldCheck } from "lucide-react"
+import { Lock, ShieldCheck } from "lucide-react"
 
 type Mode = "unlock" | "setup" | "confirm"
 
@@ -128,19 +127,6 @@ function PinSheet({
   const activePin = phase === "confirm" ? confirmPin : pin
   const setActivePin = phase === "confirm" ? setConfirmPin : setPin
 
-  const pushDigit = useCallback(
-    (d: string) => {
-      setError(null)
-      setActivePin((p) => (p.length >= PIN_MAX_LEN ? p : p + d))
-    },
-    [setActivePin]
-  )
-
-  const backspace = useCallback(() => {
-    setError(null)
-    setActivePin((p) => p.slice(0, -1))
-  }, [setActivePin])
-
   const submit = useCallback(async () => {
     if (busy) return
     if (mode === "setup" && phase === "enter") {
@@ -192,9 +178,9 @@ function PinSheet({
   const dialogRef = useDialogA11y<HTMLDivElement>(true)
 
   return (
-    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="gh-pin-sheet-title" className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[#050a08] px-6">
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="gh-pin-sheet-title" className="relative flex min-h-dvh flex-col items-center justify-center overflow-y-auto overscroll-contain bg-[#050a08] px-6 py-8">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.14)_0%,transparent_60%)]" />
-      <div className="relative z-10 flex w-full max-w-sm flex-col items-center text-center">
+      <div className="relative z-10 my-auto flex w-full max-w-sm flex-col items-center text-center">
         <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30">
           {mode === "setup" ? <ShieldCheck size={28} /> : <Lock size={28} />}
         </div>
@@ -205,41 +191,40 @@ function PinSheet({
           <p className="mt-2 text-[12px] font-semibold text-emerald-300/90">Confirm your PIN</p>
         ) : null}
 
-        {/* Dots */}
-        <div className="mt-8 flex items-center gap-2.5" aria-hidden>
-          {Array.from({ length: Math.max(PIN_MIN_LEN, activePin.length || PIN_MIN_LEN) }).map(
-            (_, i) => (
-              <span
-                key={i}
-                className={`h-3 w-3 rounded-full transition ${
-                  i < activePin.length
-                    ? "bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.5)]"
-                    : "bg-white/15"
-                }`}
-              />
-            )
-          )}
-        </div>
-
-        {/* Hidden input for accessibility / hardware keyboards */}
+        {/* Native device input: the operating system supplies the only keyboard. */}
+        <label htmlFor="gh-device-pin" className="mt-8 block w-full text-left text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">
+          {mode === "setup" && phase === "confirm" ? "Confirm device PIN" : mode === "setup" ? "Create device PIN" : "Device PIN"}
+        </label>
         <input
+          id="gh-device-pin"
           ref={inputRef}
           type="password"
           inputMode="numeric"
-          autoComplete="one-time-code"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          enterKeyHint="done"
           pattern="[0-9]*"
+          minLength={PIN_MIN_LEN}
           maxLength={PIN_MAX_LEN}
           value={activePin}
           onChange={(e) => {
-            const v = e.target.value.replace(/\D/g, "").slice(0, PIN_MAX_LEN)
+            const v = e.target.value.replace(/[^0-9]/g, "").slice(0, PIN_MAX_LEN)
             setError(null)
             setActivePin(v)
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter") void submit()
+            if (e.key === "Enter") {
+              e.preventDefault()
+              void submit()
+            }
           }}
-          className="sr-only"
-          aria-label="PIN"
+          className="mt-2 h-14 w-full rounded-2xl border border-white/15 bg-white/[0.07] px-4 text-center text-xl font-semibold tracking-[0.55em] text-white outline-none transition placeholder:tracking-normal placeholder:text-white/25 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
+          placeholder={`Enter ${PIN_MIN_LEN}–${PIN_MAX_LEN} digits`}
+          aria-label="Device PIN"
+          aria-describedby="gh-device-pin-hint"
+          aria-invalid={Boolean(error)}
+          required
         />
 
         {error ? (
@@ -247,38 +232,9 @@ function PinSheet({
             {error}
           </p>
         ) : (
-          <p className="mt-4 text-[11px] text-white/30">Digits only · stays on this device</p>
+          <p id="gh-device-pin-hint" className="mt-4 text-[11px] text-white/35">Use your phone keyboard · digits only · stays on this device</p>
         )}
 
-        {/* Keypad */}
-        <div className="mt-6 grid w-full max-w-[240px] grid-cols-3 gap-3">
-          {["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"].map((key) => {
-            if (key === "") return <div key="empty" />
-            if (key === "del") {
-              return (
-                <button
-                  key="del"
-                  type="button"
-                  onClick={backspace}
-                  className="flex h-14 items-center justify-center rounded-2xl text-white/70 transition hover:bg-white/10 active:scale-95"
-                  aria-label="Delete"
-                >
-                  <Delete size={22} />
-                </button>
-              )
-            }
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => pushDigit(key)}
-                className="flex h-14 items-center justify-center rounded-2xl bg-white/[0.06] text-lg font-bold text-white ring-1 ring-white/10 transition hover:bg-white/10 active:scale-95"
-              >
-                {key}
-              </button>
-            )
-          })}
-        </div>
 
         <button
           type="button"

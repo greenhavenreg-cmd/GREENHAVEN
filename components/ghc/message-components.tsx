@@ -905,12 +905,12 @@ export function ChatHeader({
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   return (
-    <div className="flex items-center justify-between border-b border-border bg-card px-4 py-3">
+    <div className="flex min-h-14 items-center justify-between border-b border-border bg-card px-2 py-2 sm:px-3">
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-muted-foreground transition hover:bg-muted active:scale-95"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-muted-foreground transition hover:bg-muted active:scale-95"
           aria-label="Back to inbox"
         >
           ←
@@ -918,13 +918,13 @@ export function ChatHeader({
         <button
           type="button"
           onClick={onOpenProfile}
-          className="flex min-w-0 items-center gap-3 text-left transition active:scale-[0.98]"
+          className="flex min-w-0 items-center gap-2 text-left transition active:scale-[0.98]"
         >
           <div className="relative shrink-0">
             <LazyImage
               src={participantPhoto || "/placeholder.svg?width=80&height=80"}
               alt=""
-              className="h-12 w-12 rounded-full object-cover shadow-sm ring-1 ring-black/5"
+              className="h-10 w-10 rounded-full object-cover shadow-sm ring-1 ring-black/5"
             />
             {isOnline && (
               <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-card bg-emerald-500" />
@@ -941,12 +941,12 @@ export function ChatHeader({
         </button>
       </div>
 
-      <div className="relative flex items-center gap-0.5">
+      <div className="relative flex shrink-0 items-center gap-0">
         {onDetails && (
           <button
             type="button"
             onClick={onDetails}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
             aria-label="Conversation information and settings"
             title="Conversation information"
           >
@@ -957,7 +957,7 @@ export function ChatHeader({
           <button
             type="button"
             onClick={onSharedMedia}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
             aria-label="View shared media"
             title="Shared media"
           >
@@ -968,7 +968,7 @@ export function ChatHeader({
           <button
             type="button"
             onClick={onSearch}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
             aria-label="Search recent messages"
             title="Search recent messages"
           >
@@ -979,7 +979,7 @@ export function ChatHeader({
           <button
             type="button"
             onClick={onCall}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition hover:bg-emerald-50 hover:text-emerald-700 active:scale-95"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-emerald-50 hover:text-emerald-700 active:scale-95"
             aria-label="Voice call"
             title="Voice call"
           >
@@ -990,7 +990,7 @@ export function ChatHeader({
           <button
             type="button"
             onClick={onVideo}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition hover:bg-emerald-50 hover:text-emerald-700 active:scale-95"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-emerald-50 hover:text-emerald-700 active:scale-95"
             aria-label="Video call"
             title="Video call"
           >

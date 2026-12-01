@@ -585,7 +585,7 @@ export async function socialCreateCommunity(input: {
 
 export async function socialJoinCommunity(
   communityId: string
-): Promise<{ ok: boolean; durable: boolean; status?: string; error?: string }> {
+): Promise<{ ok: boolean; durable: boolean; status?: string; isMember?: boolean; pendingApproval?: boolean; error?: string }> {
   return json(`/api/communities/${encodeURIComponent(communityId)}/join`, {
     method: "POST",
     body: JSON.stringify({}),

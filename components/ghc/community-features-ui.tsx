@@ -130,13 +130,19 @@ export function PollCard({
 }
 
 // Events Component
-export function EventCard({ event, onAttend }: { event: ScheduledEvent; onAttend?: (attending: boolean) => void }) {
-  const [isAttending, setIsAttending] = useState(false)
+export function EventCard({ event, onAttend }: { event: ScheduledEvent & { rsvpStatus?: string | null }; onAttend?: (attending: boolean) => Promise<boolean> | boolean | void }) {
+  const [isAttending, setIsAttending] = useState(event.rsvpStatus === "going")
+  const [busy, setBusy] = useState(false)
   const safeVirtualLink = safeCommunityResourceUrl(event.virtualLink)
 
-  const handleAttend = () => {
-    setIsAttending(!isAttending)
-    onAttend?.(!isAttending)
+  const handleAttend = async () => {
+    if (busy || !onAttend) return
+    const next = !isAttending
+    setBusy(true)
+    try {
+      const result = await onAttend(next)
+      if (result !== false) setIsAttending(next)
+    } finally { setBusy(false) }
   }
 
   return (
@@ -190,13 +196,14 @@ export function EventCard({ event, onAttend }: { event: ScheduledEvent; onAttend
 
       <button type="button"
         onClick={handleAttend}
+        disabled={busy || !onAttend}
         className={`min-h-10 w-full rounded-xl px-3 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
           isAttending
             ? "bg-emerald-600 text-white hover:bg-emerald-700"
             : "border border-emerald-300 bg-background text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300"
         }`}
       >
-        {isAttending ? "✓ Attending" : "Attend"}
+        {busy ? "Saving…" : isAttending ? "✓ Attending · Cancel" : "Attend"}
       </button>
     </div>
   )
@@ -220,7 +227,13 @@ export function PinnedResourceCard({ resource, onRemove }: { resource: PinnedRes
       </span>
       <div className="flex-1 min-w-0">
         <h3 className="font-semibold text-sm text-foreground">{resource.title}</h3>
-        <p className="text-xs text-muted-foreground mt-1">{resource.description}</p>
+        {resource.description ? <p className="text-xs text-muted-foreground mt-1">{resource.description}</p> : null}
+        {typeof resource.content === "string" && resource.content.trim() ? (
+          <details className="mt-2 rounded-lg border border-border/70 bg-background/70 px-2.5 py-2">
+            <summary className="cursor-pointer text-xs font-semibold text-foreground">Read guide</summary>
+            <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground">{resource.content.slice(0, 20000)}</p>
+          </details>
+        ) : null}
         {safeResourceUrl && (
           <a
             href={safeResourceUrl}

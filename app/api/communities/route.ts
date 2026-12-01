@@ -11,7 +11,6 @@ import { nonDurableReadResponse, nonDurableWriteResponse } from "@/lib/server/pr
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
 import { feesRequireSettlement, quoteCommunityCreateFee } from "@/lib/server/fees/pilot-fee-policy"
 import { settlePilotFee } from "@/lib/server/fees/settle-pilot-fee"
-import { ensureCommunityConversation } from "@/lib/server/messaging/message-store"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -247,11 +246,7 @@ export async function POST(request: Request) {
       { status: 409 }
     )
   }
-  // Chat channel + membership so the creator can message immediately
-  await ensureCommunityConversation({
-    communityId: String(row.id),
-    ownerId: auth.userId,
-    title: name,
-  })
+  // Community creation grants Community membership only. Chat is a separate,
+  // explicit owner-created surface and is not provisioned or joined here.
   return NextResponse.json({ ok: true, durable: true, community: row })
 }

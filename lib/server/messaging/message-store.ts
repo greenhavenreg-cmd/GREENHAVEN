@@ -70,17 +70,6 @@ const memMessages = new Map<string, DurableMessage[]>() // convId -> messages
 const memPresence = new Map<string, { lastSeenAt: number; onlineUntil: number; typingConversationId?: string; typingUntil?: number }>()
 
 
-function communityIdVariants(id: string): string[] {
-  const c = String(id || "").trim()
-  if (!c) return []
-  const out = new Set<string>([c])
-  if (c.startsWith("community:")) out.add(c.slice("community:".length))
-  else out.add(`community:${c}`)
-  if (c.startsWith("group:")) out.add(c.slice("group:".length))
-  else out.add(`group:${c}`)
-  return [...out]
-}
-
 function dbConfigured() {
   return hasPrivilegedDatabase()
 }
@@ -626,118 +615,11 @@ export async function setConversationContext(input: {
   return { ok: true, durable: false }
 }
 
-/** Ensure a community/group conversation exists and owner is a member. */
-export async function ensureCommunityConversation(input: {
-  communityId: string
-  ownerId: string
-  title?: string | null
-}): Promise<{ ok: true; conversationId: string } | { ok: false; error: string }> {
-  const cid = String(input.communityId || "").trim()
-  const uid = String(input.ownerId || "").trim()
-  if (!cid || !uid) return { ok: false, error: "INVALID_INPUT" }
-
-  if (await isMember(cid, uid)) {
-    return { ok: true, conversationId: cid }
-  }
-
-  const now = Date.now()
-  if (dbConfigured()) {
-    await rest("gh_conversations", {
-      method: "POST",
-      prefer: "resolution=merge-duplicates,return=representation",
-      body: JSON.stringify({
-        id: cid,
-        kind: "community",
-        title: input.title ? String(input.title).slice(0, 120) : null,
-        created_by: uid,
-        updated_at: new Date(now).toISOString(),
-      }),
-    })
-    const mem = await rest("gh_conversation_members", {
-      method: "POST",
-      prefer: "resolution=merge-duplicates",
-      body: JSON.stringify({
-        conversation_id: cid,
-        gh_user_id: uid,
-        role: "owner",
-      }),
-    })
-    if (!mem.ok && mem.status !== 409) {
-      if (isProd()) console.error("[messaging] ensure community membership failed", mem.status)
-      return { ok: false, error: "MEMBERSHIP_WRITE_FAILED" }
-    }
-  } else if (isProd()) {
-    return { ok: false, error: "STORE_UNAVAILABLE" }
-  }
-
-  const set = memMembers.get(cid) || new Set<string>()
-  set.add(uid)
-  memMembers.set(cid, set)
-  if (!memConv.has(cid)) {
-    memConv.set(cid, {
-      id: cid,
-      kind: "community",
-      title: input.title || null,
-      createdBy: uid,
-      createdAt: now,
-      updatedAt: now,
-      lastMessageAt: null,
-      lastMessagePreview: null,
-      memberIds: [uid],
-    })
-  }
-  return { ok: true, conversationId: cid }
-}
-
-/** Add an active member to a community conversation (idempotent). */
-export async function ensureCommunityMember(input: {
-  communityId: string
-  userId: string
-  role?: "owner" | "member" | "admin"
-}): Promise<{ ok: true } | { ok: false; error: string }> {
-  const cid = String(input.communityId || "").trim()
-  const uid = String(input.userId || "").trim()
-  if (!cid || !uid) return { ok: false, error: "INVALID_INPUT" }
-  for (const vid of communityIdVariants(cid)) {
-    if (await isMember(vid, uid)) return { ok: true }
-  }
-
-  if (dbConfigured()) {
-    const exists = await rest<Array<{ id: string }>>(
-      `gh_conversations?id=eq.${encodeURIComponent(cid)}&select=id&limit=1`
-    )
-    if (exists.ok && Array.isArray(exists.data) && exists.data.length === 0) {
-      await rest("gh_conversations", {
-        method: "POST",
-        prefer: "resolution=merge-duplicates",
-        body: JSON.stringify({
-          id: cid,
-          kind: "community",
-          created_by: uid,
-          updated_at: new Date().toISOString(),
-        }),
-      })
-    }
-    const mem = await rest("gh_conversation_members", {
-      method: "POST",
-      prefer: "resolution=merge-duplicates",
-      body: JSON.stringify({
-        conversation_id: cid,
-        gh_user_id: uid,
-        role: input.role || "member",
-      }),
-    })
-    if (!mem.ok && mem.status !== 409) {
-      return { ok: false, error: "MEMBERSHIP_WRITE_FAILED" }
-    }
-  } else if (isProd()) {
-    return { ok: false, error: "STORE_UNAVAILABLE" }
-  }
-  const set = memMembers.get(cid) || new Set<string>()
-  set.add(uid)
-  memMembers.set(cid, set)
-  return { ok: true }
-}
+/**
+ * Community Chat membership is managed only by the dedicated
+ * gh_community_chat_create / gh_community_chat_join / gh_community_chat_review
+ * RPCs. Generic message persistence must never provision or grant it.
+ */
 
 export async function listMessages(input: {
   conversationId: string
@@ -996,36 +878,8 @@ export async function appendMessage(input: {
   if (input.mediaAttachments && Array.isArray(input.mediaAttachments) && input.mediaAttachments.length && !mediaAttachments.length) {
     return { ok: false, error: "INVALID_ATTACHMENTS" }
   }
-  if (!(await isMember(cid, uid))) {
-    // Heal incomplete community/group membership (creator or re-join after social create).
-    if (dbConfigured()) {
-      const convRow = await rest<Array<{ id: string; kind: string; created_by: string }>>(
-        `gh_conversations?id=eq.${encodeURIComponent(cid)}&select=id,kind,created_by&limit=1`
-      )
-      const row = convRow.ok && Array.isArray(convRow.data) ? convRow.data[0] : null
-      const kind = String(row?.kind || "")
-      const isGroupish =
-        kind === "community" ||
-        kind === "group" ||
-        !row ||
-        cid.startsWith("comm_") ||
-        cid.startsWith("community") ||
-        cid.startsWith("group_")
-      if (isGroupish) {
-        // Always try to attach the sender; ensureCommunity* is idempotent.
-        await ensureCommunityConversation({
-          communityId: cid,
-          ownerId: String(row?.created_by || uid),
-        })
-        await ensureCommunityMember({ communityId: cid, userId: uid, role: "member" })
-      }
-    } else {
-      // In-memory store (non-prod): add sender so local tests work.
-      await ensureCommunityMember({ communityId: cid, userId: uid, role: "member" })
-    }
-    if (!(await isMember(cid, uid))) return { ok: false, error: "FORBIDDEN" }
-  }
-
+  // Idempotent replay may return the caller's exact previously committed
+  // message, but it must never create or repair Chat membership as a side effect.
   // Idempotent replay must return an already-persisted message even if privacy changed
   // between the original send and the client's retry; this never creates a new message.
   if (clientMessageId && dbConfigured()) {
@@ -1039,6 +893,8 @@ export async function appendMessage(input: {
       return { ok: true, message: prior, idempotent: true }
     }
   }
+
+  if (!(await isMember(cid, uid))) return { ok: false, error: "FORBIDDEN" }
 
   if (cid.startsWith("dm_")) {
     const peerId = (await listMemberIds(cid)).find((memberId) => memberId !== uid)

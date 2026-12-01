@@ -148,6 +148,7 @@ const reviewRequired = new Set([
   '20261105160001_pi_wallet_authorization_explicit_consent_only.sql',
   '20261105170001_phase3_earnings_ledger_integrity_hardening.sql',
   '20261126090001_run429_durable_community_invitations.sql',
+  '20261201170300_run543_community_outgoing_join_requests.sql',
 ])
 
 const notes = {
@@ -281,6 +282,7 @@ const notes = {
   '20261118194252_testnet_a2u_network_fence.sql': 'RUN352 Testnet-only network fence for Pi A2U payout ledgers. Applied to GH Connect Supabase Testnet on 2026-11-18; sets Pi Testnet defaults, NOT NULL, and CHECK constraints on earnings payout requests, cashback A2U payouts, and A2U executions. Keep REVIEW_REQUIRED for every other target; do not replay on Testnet or apply to Mainnet. This is a database boundary, not payout authorization or production approval.',
   '20261125120000_run396_pi_payout_history_rpc.sql': 'Run #396 adds a read-only owner-scoped Pi payout history RPC for the Wallet UI. REVIEW_REQUIRED: validate clean replay, fixed search_path, service_role-only execution, row ownership isolation, bounded result count and no sensitive destination/idempotency leakage on disposable PostgreSQL before target-history reconciliation and explicit Testnet approval. Does not alter balances or payout state.',
   '20261126090001_run429_durable_community_invitations.sql': 'RUN429 adds durable community invitations using the canonical gh_communities/gh_community_members domain. REVIEW_REQUIRED: validate clean replay on disposable PostgreSQL, exact Testnet migration-history reconciliation, service_role-only RPC ACLs, RLS deny-client behavior, reciprocal block checks, duplicate/expiry/idempotency semantics, member-count invariants, notification dedupe and two-account invite/accept/decline tests. Acceptance grants Community membership only; Chat remains a separate grant. Not applied to any Supabase project; do not apply to Mainnet.',
+  '20261201170300_run543_community_outgoing_join_requests.sql': 'RUN543 outgoing Community join-request list and cancellation RPCs. REVIEW_REQUIRED: validate pending/approved/cancel race behavior, owner scoping, role/ACL/search_path, and exact gh_community_members constraints on disposable PostgreSQL and Testnet. The functions are called only by authenticated server routes and execution is service_role-only. Do not apply until migration history is reconciled.',
 }
 
 function classify(file) {

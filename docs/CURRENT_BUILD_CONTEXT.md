@@ -1,19 +1,59 @@
-> Latest generated review candidate: `gh-connect@0.338.191` / RUN538 (30 November 2026), derived from RUN537. This candidate refines Messaging and Discovery layouts and removes a misleading legacy community fallback, while retaining the prior navigation and Community scroll fixes. It is not deployed and does not replace the user-designated source of truth unless accepted.
+# CURRENT BUILD CONTEXT — GreenHaven RUN543
 
-# CURRENT BUILD CONTEXT — GreenHaven RUN538
+## Latest implementation — 0.338.196 Community Production Readiness
 
-## Latest implementation — 0.338.191 Messaging and Discovery Refinement (30 November 2026)
+RUN543 corrects active-versus-pending join state, separates Community membership from Chat membership, adds outgoing join-request cancellation, wires event/resource manager forms to durable APIs, and makes RSVP cancellation server-confirmed. RUN542 directory and rendering improvements remain included.
 
-**Current source version:** `0.338.191`
-**Parent baseline:** RUN535 / `0.338.188`, ultimately derived from user-designated RUN529.
+Community-wide group calling is not implemented; RUN541 calling remains one-to-one and TURN-gated. A group call needs a dedicated SFU and group participant/session security model.
 
-RUN538 gives Messaging and Discovery their own visual refinement pass. The Messaging relationship summary is now compact and expandable, and inbox filters are horizontally scrollable. Discovery search/filter/presence controls, introductory guidance, outcome summary and category chips use less vertical space while retaining keyboard and touch accessibility. The legacy people-candidate discovery adapter no longer invents community results from interest tags; entity-backed discovery remains the supported source.
-
-**Verification:** full `npm run verify:static` passed, including the RUN538 refinement contract (12/12), the touch-target expansion contract, RUN301 release-gate hardening (20/20), and the existing regression suite. Dependency-backed TypeScript/Next.js build and device tests remain unverified because dependencies are absent; the current shell has Node.js 22.16.0 while the project requires Node.js 24.15.0.
-
-See `docs/UPGRADE-WORKLOG-0.338.191.md` and `docs/PROJECT_TRUTH.md`.
+**Verification:** RUN543 focused contract 26/26. Full static suite, dependency-backed build and device acceptance remain pending. See `docs/UPGRADE-WORKLOG-0.338.196.md`.
 
 ---
+
+# CURRENT BUILD CONTEXT — GreenHaven RUN541
+
+## Latest implementation — 0.338.194 Direct Voice/Video Calling
+
+The direct-call pipeline now has stronger server-side relationship checks, reliable ICE candidate ordering, incoming-call watcher recovery, correct ringing/accepted state transitions, permission-failure cleanup, camera switching, call duration and local call-attempt history. Existing authenticated APIs, Supabase RPCs and TURN HMAC credential design are preserved.
+
+**Not yet live:** the deployment still needs a provisioned Coturn relay and server-side `GH_CALLS_ENABLED`, `GH_CALL_TURN_URLS`, and `GH_CALL_TURN_SHARED_SECRET` configuration. No deployment or secret mutation has been performed. Foreground incoming-call polling is present; background push ringing is not implemented.
+
+**Verification:** RUN541 focused checks 18/18. Full static suite/build/device acceptance remain pending. See `docs/UPGRADE-WORKLOG-0.338.194.md`.
+
+---
+
+> Latest generated review candidate: `gh-connect@0.338.194` / RUN541 (1 December 2026), derived from RUN540. This candidate strengthens direct voice/video calling, server-side relationship checks, ICE recovery and call controls. It is not deployed and does not replace the user-designated RUN529 source of truth unless accepted.
+
+# CURRENT BUILD CONTEXT — GreenHaven RUN540
+
+## Latest implementation — 0.338.193 Messages Header Refinement (1 December 2026)
+
+**Current source version:** `0.338.193`
+**Parent baseline:** RUN535 / `0.338.188`, ultimately derived from user-designated RUN529.
+
+RUN540 compacts the Messages fixed header, retains persistent search, replaces the large filter workspace with a horizontally scrollable icon-led filter strip, and moves relationship guidance into the scrollable inbox. All six filter states, counts, accessible labels, tab semantics and keyboard navigation remain available. No messaging API, authorization, delivery, wallet or financial behavior changed.
+
+**Verification:** focused RUN540 contract 11/11 and project-truth checks 11/11. The full static suite ran for five minutes and timed out during later regression checks; it did not complete. Dependency-backed build and Android/Pi Browser visual acceptance remain pending.
+
+RUN536 fixes the TypeScript error reported by Vercel after all 502 prebuild checks and the optimized Next.js compile succeeded. The shared curation vote handler previously referenced `up`, which was scoped only inside the vote-button renderer. It now derives direction from its own `c` argument, so only an upvote combined with explicit contribution consent can request the existing balance-funded contribution path. No GHC issuance policy, balance, ledger, API authority or server settlement behavior changed. Five redundant image lint suppressions reported as unused by Vercel were removed.
+
+**Verification:** RUN534 curation consent/dismissal contract 13/13; prebuild manifest discovery 502/502. Full dependency-backed TypeScript/Next.js build not run in this workspace because dependencies are absent. The user's Vercel log confirms prebuild 502/502 and Next.js compilation passed before the single TS2304 error.
+
+See `docs/UPGRADE-WORKLOG-0.338.193.md` and `docs/PROJECT_TRUTH.md`.
+
+---
+
+
+
+## RUN540 — Messages header refinement (1 December 2026)
+
+- Slimmed the fixed Messages header and removed the permanently expanded relationship action card from the header area.
+- Kept search immediately available and replaced the large filter workspace with a compact, horizontally scrollable row of icon-led filter chips.
+- Preserved all six inbox filters, unread/request/archive counts, accessible text labels, tab semantics, keyboard navigation and active-filter clearing.
+- Moved relationship guidance into the scrollable inbox as a compact row so it no longer competes with the search and filter controls for fixed screen space.
+- No messaging data, authorization, delivery, conversation state, server API, database or migration behavior changed.
+
+**Verification:** RUN540 focused source contract 11/11. Full static suite and dependency-backed Next.js build are pending. Physical Android/Pi Browser visual acceptance remains outstanding.
 
 ## Previous implementation — 0.338.188 RUN535 Scroll Stability and Navigation Repair (30 November 2026)
 
@@ -59,7 +99,7 @@ See `docs/releases/release-0.338.185-run532.md`, `docs/UPGRADE-WORKLOG-0.338.185
 
 RUN528 extends shared checkout orchestration to Marketplace GHC orders, Messaging Premium GHC, GHC community-creation/listing fees, and membership through its existing atomic purchase RPC. The membership transaction remains domain-owned and is not split into debit plus later entitlement grant. Server-owned catalog pricing and stable idempotency references are retained. PI earnings, GHC utility balance, and direct Pi Network wallet payments remain separate accounting/provider paths. The PI earnings debit is still a candidate migration requiring disposable PostgreSQL/Testnet rehearsal, payout lock-order review, ACL/RLS/advisor checks and concurrency/recovery tests. No migration was applied, no Testnet/Mainnet provider setting was enabled, and no production deployment occurred.
 
-**Verification:** platform checkout static contract 31 assertions; Pi payment scope 7/7; Success Moments 34/34; Marketplace transparency 12/12; release hygiene 17/17; migration inventory and clean migration naming passed. Full `npm run verify:static` passed after synchronizing the release metadata and updating legacy contracts to recognize the shared payment orchestrator. Node 24.15.0 dependency-backed typecheck/build and browser/device/Testnet acceptance remain outstanding. Production remains **NOT APPROVED**.
+**Verification:** platform checkout static contract 31 assertions; Pi payment scope 7/7; Success Moments 34/34; Marketplace transparency 12/12; release hygiene 18/18; migration inventory and clean migration naming passed. Full `npm run verify:static` passed after synchronizing the release metadata and updating legacy contracts to recognize the shared payment orchestrator. Node 24.15.0 dependency-backed typecheck/build and browser/device/Testnet acceptance remain outstanding. Production remains **NOT APPROVED**.
 
 See `docs/releases/release-0.338.181-run528.md`, `docs/UPGRADE-WORKLOG-0.338.181.md` and `docs/PROJECT_TRUTH.md`.
 
@@ -79,7 +119,7 @@ Messaging presence now reports `durable: true` only when the database write actu
 No database migration, Pi authentication/payment, GHC ledger, withdrawal, membership, referral, rewards, or curation economics changed. No vote-to-mint or client-side financial authority was introduced.
 
 **Current source version:** `0.338.175` (source candidate; parent RUN503 / `0.338.174`).
-**Verification:** RUN504 focused contract 15/15; full `npm run verify:static` passes 63/63 suites. Release hygiene passes 17/17; project truth 11/11; migration inventory contains 246 synchronized SQL source files. Supported-runtime prebuild, dependency-backed typecheck, lint, production build and browser/device/Testnet acceptance remain outstanding because this workspace has Node.js 22.16.0 while the project requires `^24.15.0`, and dependencies are not installed. No migration was applied, no database was mutated, no Git push or Vercel deployment occurred, and no provider transaction was made. Production remains **NOT APPROVED**.
+**Verification:** RUN504 focused contract 15/15; full `npm run verify:static` passes 63/63 suites. Release hygiene passes 18/18; project truth 11/11; migration inventory contains 246 synchronized SQL source files. Supported-runtime prebuild, dependency-backed typecheck, lint, production build and browser/device/Testnet acceptance remain outstanding because this workspace has Node.js 22.16.0 while the project requires `^24.15.0`, and dependencies are not installed. No migration was applied, no database was mutated, no Git push or Vercel deployment occurred, and no provider transaction was made. Production remains **NOT APPROVED**.
 
 See `docs/RUN504-NOTIFICATION-OUTAGE-PRESENCE-DURABILITY-2026-11-28.md`, `docs/UPGRADE-WORKLOG-0.338.175.md` and `docs/CURRENT-SOURCE-OF-TRUTH-2026-11-28.md`.
 

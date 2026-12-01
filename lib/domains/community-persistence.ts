@@ -14,12 +14,9 @@ const JOINED_KEY = "ghc.community.joinedIds"
 function isCommunityRow(c: Conversation | null | undefined): boolean {
   if (!c) return false
   const any = c as Conversation & { kind?: string; communityId?: string }
-  return (
-    any.kind === "community" ||
-    Boolean(any.communityId) ||
-    c.conversationType === "group" ||
-    Boolean(c.groupName)
-  )
+  // A group conversation or display name is not sufficient proof of a
+  // Community domain record. Keep ordinary group chats out of this cache.
+  return any.kind === "community" || Boolean(any.communityId)
 }
 
 export function loadPersistedCommunities(): Conversation[] {

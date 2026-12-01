@@ -34,6 +34,7 @@ import {
   Share2,
   RefreshCw,
   Search,
+  Plus,
 } from "lucide-react"
 import { shareText } from "@/lib/pi-native"
 import { LazyImage } from "./lazy-image"
@@ -219,6 +220,7 @@ export function PremiumCommunityHub({
   onTransitionLifecycle,
   onReportCommunity,
   onCreateEvent,
+  onCreateResource,
   onRsvp,
   onApproveRequest,
   onRejectRequest,
@@ -258,8 +260,9 @@ export function PremiumCommunityHub({
     targetId: string
     reason: "spam" | "harassment" | "hate" | "misinformation" | "impersonation" | "safety" | "other"
   }) => void
-  onCreateEvent?: (input: { title: string; startsAt: number; location?: string; isOnline?: boolean }) => void
-  onRsvp?: (eventId: string) => void
+  onCreateEvent?: (input: { title: string; description: string; startsAt: number; endsAt: number; location?: string; virtualLink?: string; category?: "meeting" | "social" | "workshop" | "discussion" | "celebration" }) => Promise<boolean> | boolean
+  onCreateResource?: (input: { title: string; description: string; type: "document" | "link" | "guide" | "template" | "media"; url?: string; content?: string }) => Promise<boolean>
+  onRsvp?: (eventId: string, attending: boolean) => Promise<boolean> | boolean
   onApproveRequest?: (userId: string) => void
   onRejectRequest?: (userId: string) => void
   onDeclineRequest?: (userId: string) => void
@@ -463,6 +466,22 @@ export function PremiumCommunityHub({
   const [announceOpen, setAnnounceOpen] = useState(false)
   const [announceTitle, setAnnounceTitle] = useState("")
   const [announceBody, setAnnounceBody] = useState("")
+  const [eventComposerOpen, setEventComposerOpen] = useState(false)
+  const [eventBusy, setEventBusy] = useState(false)
+  const [eventTitle, setEventTitle] = useState("")
+  const [eventDescription, setEventDescription] = useState("")
+  const [eventStart, setEventStart] = useState("")
+  const [eventEnd, setEventEnd] = useState("")
+  const [eventLocation, setEventLocation] = useState("")
+  const [eventVirtualLink, setEventVirtualLink] = useState("")
+  const [eventCategory, setEventCategory] = useState<"meeting" | "social" | "workshop" | "discussion" | "celebration">("meeting")
+  const [resourceComposerOpen, setResourceComposerOpen] = useState(false)
+  const [resourceBusy, setResourceBusy] = useState(false)
+  const [resourceTitle, setResourceTitle] = useState("")
+  const [resourceDescription, setResourceDescription] = useState("")
+  const [resourceType, setResourceType] = useState<"document" | "link" | "guide" | "template" | "media">("link")
+  const [resourceUrl, setResourceUrl] = useState("")
+  const [resourceContent, setResourceContent] = useState("")
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({})
   const [expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({})
   const [safetyTick, setSafetyTick] = useState<number>(0)
@@ -758,7 +777,7 @@ export function PremiumCommunityHub({
     <div className="gh-world-community flex h-full min-h-0 flex-col bg-background text-foreground">
       {/* Cover + identity kit */}
       <header className="shrink-0 border-b border-border/50 bg-card">
-        <div className="relative h-28 overflow-hidden bg-gradient-to-br from-[var(--gh-balance-from)] via-teal-700 to-[var(--gh-balance-to)] sm:h-32">
+        <div className="relative h-24 overflow-hidden bg-gradient-to-br from-[var(--gh-balance-from)] via-teal-700 to-[var(--gh-balance-to)] sm:h-28">
           {coverSrc ? (
             <>
               <LazyImage
@@ -831,7 +850,7 @@ export function PremiumCommunityHub({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 px-3 py-2">
+        <div className="flex min-h-10 items-center gap-2 px-3 py-1.5">
           <div className="min-w-0 flex-1">
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-1">
@@ -943,7 +962,7 @@ export function PremiumCommunityHub({
 
         {/* Board (content) vs Chat — structured spaces */}
         <div
-          className="flex gap-1 overflow-x-auto px-3 pb-2 scrollbar-hide"
+          className="flex gap-1 overflow-x-auto px-3 pb-1.5 scrollbar-hide"
           role="tablist"
           aria-label="Community spaces"
           onKeyDown={(e) => {
@@ -981,7 +1000,7 @@ export function PremiumCommunityHub({
                   }
                   setTab(t.id)
                 }}
-                className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none motion-reduce:transform-none ${
+                className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none motion-reduce:transform-none ${
                   selected
                     ? isChat
                       ? "bg-[var(--gh-green)] text-white shadow-sm shadow-emerald-700/20"
@@ -999,7 +1018,7 @@ export function PremiumCommunityHub({
         </div>
       </header>
 
-      <div role="region" aria-label={`${community.name} community content`} tabIndex={0} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-3 scrollbar-hide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 [touch-action:pan-y]">
+      <div role="region" aria-label={`${community.name} community content`} tabIndex={0} className="gh-scroll-stable min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-2 scrollbar-hide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 [touch-action:pan-y]">
         {/* Join with eyes open */}
         {showJoinConfirm && !community.isJoined && (
           <div className="mb-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-3 dark:border-amber-900 dark:bg-amber-950/40">
@@ -1669,6 +1688,36 @@ export function PremiumCommunityHub({
 
         {tab === "events" && (
           <div className="space-y-4">
+            {isMod && onCreateEvent ? (
+              <section className="rounded-2xl border border-border bg-card p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div><h2 className="text-sm font-bold text-foreground">Community events</h2><p className="text-[11px] text-muted-foreground">Create a scheduled gathering for members</p></div>
+                  <button type="button" onClick={() => setEventComposerOpen((open) => !open)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground"><Plus size={14} /> {eventComposerOpen ? "Close" : "Create event"}</button>
+                </div>
+                {eventComposerOpen ? (
+                  <form className="mt-3 grid gap-2" onSubmit={async (event) => {
+                    event.preventDefault()
+                    if (eventBusy || !onCreateEvent || !eventTitle.trim() || !eventStart || !eventEnd) return
+                    const startsAt = new Date(eventStart).getTime()
+                    const endsAt = new Date(eventEnd).getTime()
+                    if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt) || endsAt <= startsAt || startsAt <= Date.now()) return
+                    setEventBusy(true)
+                    try {
+                      const ok = await onCreateEvent({ title: eventTitle.trim(), description: eventDescription.trim(), startsAt, endsAt, location: eventLocation.trim() || undefined, virtualLink: eventVirtualLink.trim() || undefined, category: eventCategory })
+                      if (ok) { setEventTitle(""); setEventDescription(""); setEventStart(""); setEventEnd(""); setEventLocation(""); setEventVirtualLink(""); setEventComposerOpen(false) }
+                    } finally { setEventBusy(false) }
+                  }}>
+                    <input required maxLength={120} value={eventTitle} onChange={(event) => setEventTitle(event.target.value)} placeholder="Event title" aria-label="Event title" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
+                    <textarea maxLength={5000} value={eventDescription} onChange={(event) => setEventDescription(event.target.value)} placeholder="What should members know?" aria-label="Event description" rows={3} className="rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+                    <div className="grid grid-cols-2 gap-2"><label className="grid gap-1 text-[11px] text-muted-foreground">Starts<input required type="datetime-local" value={eventStart} onChange={(event) => setEventStart(event.target.value)} className="min-h-10 min-w-0 rounded-xl border border-border bg-background px-2 text-xs text-foreground" /></label><label className="grid gap-1 text-[11px] text-muted-foreground">Ends<input required type="datetime-local" value={eventEnd} onChange={(event) => setEventEnd(event.target.value)} className="min-h-10 min-w-0 rounded-xl border border-border bg-background px-2 text-xs text-foreground" /></label></div>
+                    <input maxLength={300} value={eventLocation} onChange={(event) => setEventLocation(event.target.value)} placeholder="Location (optional)" aria-label="Event location" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
+                    <input maxLength={2048} type="url" value={eventVirtualLink} onChange={(event) => setEventVirtualLink(event.target.value)} placeholder="Virtual meeting link (HTTPS, optional)" aria-label="Virtual meeting link" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
+                    <select value={eventCategory} onChange={(event) => setEventCategory(event.target.value as typeof eventCategory)} aria-label="Event category" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm"><option value="meeting">Meeting</option><option value="social">Social</option><option value="workshop">Workshop</option><option value="discussion">Discussion</option><option value="celebration">Celebration</option></select>
+                    <button type="submit" disabled={eventBusy || !eventTitle.trim() || !eventStart || !eventEnd} className="min-h-11 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{eventBusy ? "Publishing…" : "Publish event"}</button>
+                  </form>
+                ) : null}
+              </section>
+            ) : null}
             <p className="text-[12px] leading-relaxed text-muted-foreground">
               Events and activities are how this community meets offline and online — not just another chat thread.
             </p>
@@ -1684,7 +1733,7 @@ export function PremiumCommunityHub({
               ) : (
                 <div className="mt-2 space-y-2">
                   {upcoming.map((e) => (
-                    <EventCard key={e.id} event={e} onAttend={onRsvp ? () => onRsvp(e.id) : undefined} />
+                    <EventCard key={e.id} event={e} onAttend={onRsvp ? (attending) => onRsvp(e.id, attending) : undefined} />
                   ))}
                 </div>
               )}
@@ -2020,8 +2069,27 @@ export function PremiumCommunityHub({
         {tab === "resources" && (
           <div className="space-y-3">
             <section className="rounded-2xl border border-border bg-card p-4" aria-label="Community resources">
-              <h2 className="flex items-center gap-2 text-sm font-bold text-foreground"><Pin size={15} /> Community resources</h2>
-              <p className="mt-1 text-[11px] text-muted-foreground">Guides, links and shared materials published for this community.</p>
+              <div className="flex items-center justify-between gap-2"><div><h2 className="flex items-center gap-2 text-sm font-bold text-foreground"><Pin size={15} /> Community resources</h2><p className="mt-1 text-[11px] text-muted-foreground">Guides, links and shared materials published for this community.</p></div>
+                {isMod && onCreateResource ? <button type="button" onClick={() => setResourceComposerOpen((open) => !open)} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground"><Plus size={14} /> Add</button> : null}
+              </div>
+              {isMod && onCreateResource && resourceComposerOpen ? (
+                <form className="mt-3 grid gap-2" onSubmit={async (event) => {
+                  event.preventDefault()
+                  if (resourceBusy || !resourceTitle.trim() || (!resourceUrl.trim() && !resourceContent.trim())) return
+                  setResourceBusy(true)
+                  try {
+                    const ok = await onCreateResource({ title: resourceTitle.trim(), description: resourceDescription.trim(), type: resourceType, url: resourceUrl.trim() || undefined, content: resourceContent.trim() || undefined })
+                    if (ok) { setResourceTitle(""); setResourceDescription(""); setResourceUrl(""); setResourceContent(""); setResourceComposerOpen(false) }
+                  } finally { setResourceBusy(false) }
+                }}>
+                  <input required maxLength={120} value={resourceTitle} onChange={(event) => setResourceTitle(event.target.value)} placeholder="Resource title" aria-label="Resource title" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
+                  <textarea maxLength={1500} value={resourceDescription} onChange={(event) => setResourceDescription(event.target.value)} placeholder="Short description" aria-label="Resource description" rows={2} className="rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+                  <select value={resourceType} onChange={(event) => setResourceType(event.target.value as typeof resourceType)} aria-label="Resource type" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm"><option value="link">Link</option><option value="guide">Guide</option><option value="document">Document</option><option value="template">Template</option><option value="media">Media</option></select>
+                  <input maxLength={2048} type="url" value={resourceUrl} onChange={(event) => setResourceUrl(event.target.value)} placeholder="https://… (optional)" aria-label="Resource URL" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
+                  <textarea maxLength={20000} value={resourceContent} onChange={(event) => setResourceContent(event.target.value)} placeholder="Or add the guide content here" aria-label="Resource content" rows={4} className="rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+                  <button type="submit" disabled={resourceBusy || !resourceTitle.trim() || (!resourceUrl.trim() && !resourceContent.trim())} className="min-h-11 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{resourceBusy ? "Publishing…" : "Publish resource"}</button>
+                </form>
+              ) : null}
               {Array.isArray((community as any).resources) && (community as any).resources.length > 0 ? (
                 <div className="mt-3 space-y-2">
                   {((community as any).resources as any[]).slice(0, 50).map((resource) => (

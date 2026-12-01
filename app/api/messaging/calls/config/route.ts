@@ -19,7 +19,9 @@ export async function GET(request: Request) {
   const turnUrls = list(process.env.GH_CALL_TURN_URLS)
   const stunUrls = list(process.env.GH_CALL_STUN_URLS)
   const sharedSecret = process.env.GH_CALL_TURN_SHARED_SECRET || ""
-  const enabled = process.env.GH_CALLS_ENABLED === "true" && turnUrls.length > 0 && Boolean(sharedSecret)
+  const validTurnUrls = turnUrls.length > 0 && turnUrls.every((value) => /^turns?:[^\s]+$/i.test(value))
+  const validStunUrls = stunUrls.every((value) => /^stuns?:[^\s]+$/i.test(value))
+  const enabled = process.env.GH_CALLS_ENABLED === "true" && validTurnUrls && validStunUrls && sharedSecret.length >= 32
   if (!enabled) {
     return NextResponse.json({ ok: true, enabled: false, reason: "CALL_TRANSPORT_NOT_CONFIGURED" }, { headers: { "Cache-Control": "no-store" } })
   }

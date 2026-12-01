@@ -1,28 +1,85 @@
-> Latest generated review candidate: `gh-connect@0.338.191` / RUN538 (30 November 2026), derived from RUN537. This candidate refines Messaging and Discovery layouts and removes a misleading legacy community fallback, while retaining the prior navigation and Community scroll fixes. It is not deployed and does not replace the user-designated source of truth unless accepted.
+> Latest generated review candidate: `gh-connect@0.338.196` / RUN543 (1 December 2026), derived from RUN542 (`0.338.195`). It refines the Communities directory/detail experience and long-list rendering. It is not deployed and does not replace the user-designated RUN529 source of truth unless accepted.
 
-# Current project truth — 0.338.191 RUN538 (2026-11-30)
+# Current project truth — 0.338.196 RUN543 (2026-12-01)
 
-**Current package candidate:** `gh-connect@0.338.191`.
-**Current source version:** `0.338.191`.
+**Current package candidate:** `gh-connect@0.338.196`  
+**Current source version:** `0.338.196`
+
+## RUN543 — Community production readiness
+
+RUN543 adds server-authoritative active-versus-pending join handling; removes automatic Chat membership on Community join; excludes ordinary named group chats from the Community directory; adds an authenticated outgoing-request inbox and atomic cancellation RPC; adds manager-only event and resource publishing workflows; and supports server-confirmed RSVP cancellation. RUN542 compact directory navigation and rendering improvements remain included.
+
+**Calling boundary:** RUN541 provides 1:1 calls only. Community-wide group calls remain unimplemented pending a dedicated SFU-backed group session and participant authorization architecture. No fake group-call controls are exposed.
+
+**Verification:** RUN543 focused source contract 26/26. Full static suite, dependency-backed build and Android/Pi Browser acceptance remain outstanding. See `docs/UPGRADE-WORKLOG-0.338.196.md`.
+
+---
+
+> Latest generated review candidate: `gh-connect@0.338.194` / RUN541 (1 December 2026), derived from the available RUN540 archive. This candidate strengthens direct voice/video calling, call authorization, ICE/media recovery and call controls. It is not deployed and does not replace the user-designated RUN529 source of truth unless accepted.
+
+# Current project truth — 0.338.194 RUN541 (2026-12-01)
+
+**Current package candidate:** `gh-connect@0.338.194`  
+**Current source version:** `0.338.194`
+
+## RUN541 — Direct voice/video calling foundation
+
+RUN541 builds on the existing direct-call architecture. It adds server-side connection eligibility checks, correct ringing/accepted UI phases, ICE candidate buffering, recovery of incoming-call polling after terminal calls, improved microphone/camera permission failure handling, camera switching, connected-call duration, authenticated server-synced call history with device-local fallback, compact call header controls, and stricter TURN URI/shared-secret validation.
+
+**Live media remains operator-gated.** `GH_CALLS_ENABLED` must remain false until a real Coturn-compatible TURN relay is provisioned and the server-only `GH_CALL_TURN_URLS` and `GH_CALL_TURN_SHARED_SECRET` values are configured. No relay, Vercel secret, Supabase migration, or deployment was provisioned by this candidate. Foreground incoming-call polling is implemented; background/closed-app push ringing is not.
+
+**Verification:** RUN541 focused source contract 18/18. Full static verification, dependency-backed build, two-device WebRTC/TURN tests and Android/Pi Browser acceptance remain outstanding. See `docs/UPGRADE-WORKLOG-0.338.194.md`.
+
+---
+
+# Current project truth — 0.338.193 RUN540 (2026-12-01)
+
+**Current package candidate:** `gh-connect@0.338.193`.
+**Current source version:** `0.338.193`.
 **Parent baseline:** RUN535 / `0.338.188`, derived from the user-designated RUN529 archive.
 **Current status:** **NOT APPROVED** (source candidate only).
 
+## RUN539 — Native device keyboard for device PIN entry
 
-## RUN538 — Messaging and Discovery refinement
+- Removed the custom numeric keypad from the device-lock/setup screen.
+- Replaced the screen-reader-only PIN field with a visible masked input configured with `inputMode="numeric"`, digit-only input normalization, bounded length and autocomplete disabled.
+- Setup, confirmation and unlock now use the operating system keyboard; the on-screen submit action and hardware Enter key remain available.
+- The lock surface can scroll when the mobile keyboard reduces the visible viewport.
+- Existing `configurePin`, `unlockWithPin`, Pi re-authentication fallback and session-lock state transitions remain unchanged.
+- No withdrawal PIN, wallet, GHC, database, migration or server authorization logic changed.
 
-- Messaging relationship action centre condensed to a compact, expandable status/action row.
-- Inbox filter tabs now form a horizontally scrollable strip, retaining keyboard navigation, counts, and filter behaviour.
-- Discovery search/filter/presence controls, guidance, outcome summary and category tabs were compacted to return vertical space to content.
-- Removed the legacy discovery-domain behaviour that surfaced ordinary people as communities merely because they had three interests. The entity-backed discovery adapter remains the supported community source.
-- No messaging authorization, privacy, message delivery, read receipt, identity, database, migration, wallet, GHC ledger or payout behavior changed.
+**Verification:** RUN539 focused source contract 11/11. RUN539 full static verification was not completed; the release metadata synchronization was still pending at that point. Dependency-backed TypeScript/Next.js build and physical Android/Pi Browser keyboard acceptance remain outstanding.
 
-## RUN538 verification
+No Git push, Vercel deployment, Supabase mutation or migration application was performed. Production remains **NOT APPROVED**.
 
-`npm run verify:static` passed in full. The focused RUN538 contract passed 12/12, touch-target contract passed, and RUN301 release-gate checks passed 20/20. Dependency-backed TypeScript/Next.js build and Android/Pi Browser tests were not run: `node_modules` is absent and the available shell is Node.js 22.16.0 rather than the required Node.js 24.15.0. No Git push, Vercel deployment, Supabase mutation or migration application was performed. Production remains **NOT APPROVED**.
+---
 
-## Previous implementation — RUN536 Vercel curation contribution TypeScript repair
 
-The previous candidate repaired the out-of-scope `up` identifier in `PostActionBar.vote()` by deriving direction from its handler argument. Explicit contribution consent and all financial authority boundaries remained intact. This historical repair is retained in the source tree and worklog.
+
+## RUN540 — Messages header refinement (1 December 2026)
+
+- Slimmed the fixed Messages header and removed the permanently expanded relationship action card from the header area.
+- Kept search immediately available and replaced the large filter workspace with a compact, horizontally scrollable row of icon-led filter chips.
+- Preserved all six inbox filters, unread/request/archive counts, accessible text labels, tab semantics, keyboard navigation and active-filter clearing.
+- Moved relationship guidance into the scrollable inbox as a compact row so it no longer competes with the search and filter controls for fixed screen space.
+- No messaging data, authorization, delivery, conversation state, server API, database or migration behavior changed.
+
+**Verification:** RUN540 focused source contract 11/11. Full static suite and dependency-backed Next.js build are pending. Physical Android/Pi Browser visual acceptance remains outstanding.
+
+## RUN536 — Vercel curation contribution TypeScript repair
+
+- Vercel's supplied deployment log confirms all 502/502 prebuild checks passed and Next.js 15.5.26 compiled successfully before TypeScript failed at `components/ghc/post-action-bar.tsx:138` with `TS2304: Cannot find name 'up'`.
+- The `up` identifier was local to `voteBtn()` and unavailable in the sibling `vote()` handler. The handler now uses `c === "upvote"`, deriving direction from its own argument.
+- The existing `contributeGhc` explicit-consent boolean remains required; downvotes cannot request a GHC contribution, and no client balance or amount authority was introduced.
+- Removed five unused `@next/next/no-img-element` eslint suppressions reported by Vercel. They were warnings, not the build blocker.
+- No financial policy, API, wallet, ledger, authentication, database or migration behavior changed.
+
+## RUN536 verification
+
+RUN534 curation consent/dismissal contract: 13/13. Prebuild check manifest: 502/502 discovered in dry-run. The complete dependency-backed TypeScript/Next.js build has not been run in this workspace because `node_modules` is absent. The user's Vercel log establishes that the previous candidate's prebuild and compile passed and identifies the repaired TS2304 error. Full Vercel deployment remains unverified.
+
+No Git push, Vercel deployment, Supabase mutation or migration application was performed. Production remains **NOT APPROVED**.
+
 ---
 
 # Previous project truth — 0.338.188 RUN535 (2026-11-30)
@@ -130,7 +187,7 @@ Focused wallet/welcome presentation contract: 12/12. Neutral sign-in UX: 3/3. RU
 
 ## RUN529 verification
 
-Platform checkout static contract: 31 assertions passed. Pi payment scope: 7/7. Success Moments regression: 34/34. Marketplace order transparency: 12/12. Release hygiene: 17/17. Dependency lock integrity, clean migration naming and migration inventory checks passed. Full Node 24.15.0 dependency-backed typecheck/build, Testnet rehearsal and browser/device acceptance remain outstanding.
+Platform checkout static contract: 31 assertions passed. Pi payment scope: 7/7. Success Moments regression: 34/34. Marketplace order transparency: 12/12. Release hygiene: 18/18. Dependency lock integrity, clean migration naming and migration inventory checks passed. Full Node 24.15.0 dependency-backed typecheck/build, Testnet rehearsal and browser/device acceptance remain outstanding.
 
 
 ## Canonical navigation
@@ -161,7 +218,7 @@ Discover → Events opens the authenticated Events directory backed by `/api/eco
 
 ## Verification status
 
-RUN504 focused source contract: **15/15**. The full network/database-independent static suite passes **63/63 suites**. Release hygiene passes **17/17**, project truth **11/11**, documentation hygiene passes, and the migration inventory contains **246/246** synchronized source files.
+RUN504 focused source contract: **15/15**. The full network/database-independent static suite passes **63/63 suites**. Release hygiene passes **18/18**, project truth **11/11**, documentation hygiene passes, and the migration inventory contains **246/246** synchronized source files.
 
 The repository requires Node.js `^24.15.0`; the available runtime is Node.js 22.16.0. Dependencies are not installed. A supported-runtime clean install, TypeScript, lint, and Next.js production build, browser/mobile acceptance and live Testnet verification have not been certified here. The source migration inventory is not evidence of applied migrations and does not establish that any migration is applied to Testnet or Mainnet.
 

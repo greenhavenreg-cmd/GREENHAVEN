@@ -301,8 +301,10 @@ function isCommunityConv(c: {
   participantName?: string
 }): boolean {
   if (c.conversationType !== "group") return false
-  if (c.kind === "community" || c.communityId) return true
-  return !!(c.groupName || c.participantName)
+  // A display name is not proof that a group conversation is a Community.
+  // Require an explicit domain marker to avoid leaking ordinary group chats
+  // into the Communities directory.
+  return c.kind === "community" || Boolean(c.communityId)
 }
 
 export function CommunitiesScreen() {
@@ -398,6 +400,10 @@ export function CommunitiesScreen() {
   const [remoteDirectory, setRemoteDirectory] = useState<CommunityRow[]>([])
   const [durableInvitations, setDurableInvitations] = useState<CommunityRow[]>([])
   const [invitationsUnavailable, setInvitationsUnavailable] = useState(false)
+  const [outgoingJoinRequests, setOutgoingJoinRequests] = useState<Array<{ communityId: string; communityName: string; description?: string; category?: string; requestedAt: number }>>([])
+  const [outgoingRequestsLoading, setOutgoingRequestsLoading] = useState(false)
+  const [outgoingRequestsUnavailable, setOutgoingRequestsUnavailable] = useState(false)
+  const [cancellingRequestId, setCancellingRequestId] = useState<string | null>(null)
   const [directoryLoading, setDirectoryLoading] = useState(true)
   const [directoryDurable, setDirectoryDurable] = useState<boolean | null>(null)
   const [directoryError, setDirectoryError] = useState<string | null>(null)
@@ -651,6 +657,53 @@ export function CommunitiesScreen() {
 
 
   useEffect(() => {
+    if (directory !== "discover") return
+    const controller = new AbortController()
+    const identity = communityIdentityId
+    setOutgoingRequestsLoading(true)
+    setOutgoingRequestsUnavailable(false)
+    void fetch("/api/communities/requests", { credentials: "include", cache: "no-store", signal: controller.signal })
+      .then(async (response) => ({ response, payload: await response.json().catch(() => ({})) }))
+      .then(({ response, payload }) => {
+        if (controller.signal.aborted || activeCommunityIdentityRef.current !== identity) return
+        if (!response.ok || payload?.durable !== true) {
+          setOutgoingRequestsUnavailable(true)
+          return
+        }
+        const rows = Array.isArray(payload.requests) ? payload.requests : []
+        setOutgoingJoinRequests(rows.filter((row: any) => row && typeof row.communityId === "string").map((row: any) => ({
+          communityId: String(row.communityId), communityName: String(row.communityName || "Community"),
+          description: typeof row.description === "string" ? row.description : undefined,
+          category: typeof row.category === "string" ? row.category : undefined,
+          requestedAt: Math.max(0, Number(row.requestedAt) || 0),
+        })))
+      })
+      .catch(() => { if (!controller.signal.aborted) setOutgoingRequestsUnavailable(true) })
+      .finally(() => { if (!controller.signal.aborted) setOutgoingRequestsLoading(false) })
+    return () => controller.abort()
+  }, [directory, communityIdentityId, directoryTick])
+
+  const cancelOutgoingJoinRequest = useCallback(async (communityId: string) => {
+    if (cancellingRequestId) return
+    setCancellingRequestId(communityId)
+    try {
+      const response = await fetch("/api/communities/requests", {
+        method: "DELETE", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ communityId }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok || payload?.durable !== true) {
+        addToast(payload?.error === "NO_PENDING_REQUEST" ? "This request is no longer pending" : "Could not cancel the request. Refresh and try again.", "error")
+        return
+      }
+      setOutgoingJoinRequests((rows) => rows.filter((row) => row.communityId !== communityId))
+      addToast("Join request cancelled", "success")
+    } catch {
+      addToast("Could not reach the community server", "error")
+    } finally { setCancellingRequestId(null) }
+  }, [addToast, cancellingRequestId])
+
+  useEffect(() => {
     if (!selectedCommunityId) return
     let cancelled = false
     const requestIdentity = communityIdentityId
@@ -742,6 +795,8 @@ export function CommunitiesScreen() {
     directoryGoodKeyRef.current = null
     setDurableInvitations([])
     setInvitationsUnavailable(false)
+    setOutgoingJoinRequests([])
+    setOutgoingRequestsUnavailable(false)
     setDirectoryOffset(0)
     setDirectoryLoading(true)
     setDirectoryTick((value) => value + 1)
@@ -959,38 +1014,23 @@ export function CommunitiesScreen() {
       }
       const ok = await joinCommunity(row.id)
       if (ok) {
-        // Domain join / request succeeded. Toast authority is in joinCommunity
-        // (Joined vs Request sent vs device-only) — never blanket "Joined" for pending.
-        try {
-          // Prefer My so the community is visible without hunting the Discover list.
-          setDirectory("my")
-        } catch { /* */ }
-        if (communityLocalCacheAllowed()) {
-          const meId = IdentityService.getCurrentUserId()
-          const after = resolveMembershipState(
-            {
-              ...row,
-              members: Array.from(new Set([...(row.members || []), meId].filter(Boolean))),
-            },
-            meId
-          )
-          if (after === "member" || after === "owner" || after === "admin" || after === "moderator") {
-            setLocalJoined((prev) => (prev.includes(row.id) ? prev : [...prev, row.id]))
-          }
-        }
+        const requestOnly = normalizeCommunityPrivacy(row.privacy) !== "public"
         setHubKey((k) => k + 1)
         setJoinPickerRow(null)
         setJoinGate(null)
-        // Open hub so Board/Chat are one step away after membership
-        setSelectedCommunityId(row.id)
-        setDirectory("my")
-        setStatusMsg("You're in — open Board or Chat to participate")
-        window.setTimeout(() => setStatusMsg(null), 2800)
-        try {
-          addToast("Welcome to the community", "success")
-        } catch {
-          /* */
+        if (requestOnly) {
+          setDirectory("discover")
+          setDirectoryTick((value) => value + 1)
+          setStatusMsg("Your request is pending approval")
+        } else {
+          setDirectory("my")
+          if (communityLocalCacheAllowed()) {
+            setLocalJoined((previous) => previous.includes(row.id) ? previous : [...previous, row.id])
+          }
+          setSelectedCommunityId(row.id)
+          setStatusMsg("Membership confirmed — open Board or request Chat access")
         }
+        window.setTimeout(() => setStatusMsg(null), 2800)
         return true
       }
       setJoinError(userFacingJoinError("join_failed"))
@@ -1220,14 +1260,47 @@ export function CommunitiesScreen() {
           }}
           boardPosts={boardPostsFor(selected)}
           events={selected.events || []}
-          onRsvp={async (eventId) => {
-            if (rsvpCommunityEvent) await rsvpCommunityEvent(selected.id, eventId)
-            setHubKey((k) => k + 1)
+          onCreateResource={async (input) => {
+            try {
+              const response = await fetch(`/api/communities/${encodeURIComponent(selected.id)}/platform`, {
+                method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify({ action: "resource_upsert", ...input }),
+              })
+              const payload = await response.json().catch(() => ({}))
+              if (!response.ok || payload?.durable !== true || !payload?.resource) {
+                addToast(payload?.error || "Resource could not be published", "error")
+                return false
+              }
+              setPlatformSnapshots((previous) => {
+                const snapshot = previous[selected.id] || {}
+                return { ...previous, [selected.id]: { ...snapshot, resources: [payload.resource, ...(Array.isArray(snapshot.resources) ? snapshot.resources.filter((item: any) => item.id !== payload.resource.id) : [])] } }
+              })
+              addToast("Resource published", "success")
+              setHubKey((k) => k + 1)
+              return true
+            } catch {
+              addToast("Resource could not be published. Check your connection and retry.", "error")
+              return false
+            }
+          }}
+          onRsvp={async (eventId, attending) => {
+            if (!rsvpCommunityEvent) return false
+            const ok = await rsvpCommunityEvent(selected.id, eventId, attending ? "going" : "declined")
+            if (ok) setHubKey((k) => k + 1)
+            return ok
           }}
           onCreateEvent={
             createCommunityEvent
               ? async (input) => {
-                  const ok = await createCommunityEvent(selected.id, input)
+                  const ok = await createCommunityEvent(selected.id, {
+                    title: input.title,
+                    description: input.description,
+                    startTime: input.startsAt,
+                    endTime: input.endsAt,
+                    location: input.location,
+                    virtualLink: input.virtualLink,
+                    category: input.category,
+                  })
                   if (ok) setHubKey((k) => k + 1)
                   return ok
                 }
@@ -1461,8 +1534,7 @@ export function CommunitiesScreen() {
         }
         secondary={
           <FilterPanel
-            title="Explore communities"
-            description="Search your spaces or discover communities by topic, access and activity."
+            title="Community search"
             resultCount={visibleGroups.length}
             activeCount={Number(Boolean(searchQuery.trim())) + Number(directory === "discover" && categoryFilter !== "all") + Number(directory === "discover" && privacyFilter !== "all") + Number((directory === "my" || directory === "managed") && communityAttentionFilter !== "all")}
             persistentContent={<div className="relative">
@@ -1476,7 +1548,7 @@ export function CommunitiesScreen() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={msg("searchCommunity")}
                 aria-label={msg("searchCommunity")}
-                className="min-h-10 w-full rounded-xl border border-border bg-card py-2 pl-9 pr-10 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
+                className="min-h-9 w-full rounded-xl border border-border bg-card py-1.5 pl-9 pr-10 text-[13px] text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
               />
               {searchQuery ? (
                 <button
@@ -1497,68 +1569,7 @@ export function CommunitiesScreen() {
               ...((directory === "my" || directory === "managed") && communityAttentionFilter !== "all" ? [{ id: "attention", label: `Attention: ${communityAttentionFilter}`, onRemove: () => setCommunityAttentionFilter("all") }] : []),
             ]} onClearAll={() => { setSearchQuery(""); setCategoryFilter("all"); setPrivacyFilter("all"); setCommunityAttentionFilter("all") }} />
 
-            <div
-              className="mt-1 flex gap-1 rounded-xl border border-border/50 bg-muted/50 p-0.5"
-              role="tablist"
-              aria-label="Community directory"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={directory === "my"}
-                onClick={() => changeDirectory("my")}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                  directory === "my"
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Users size={14} aria-hidden />
-                {msg("myCommunities")} ({myCommunities.length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={directory === "managed"}
-                onClick={() => changeDirectory("managed")}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                  directory === "managed"
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Shield size={14} aria-hidden />
-                Managed ({managedCommunities.length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={directory === "invitations"}
-                onClick={() => changeDirectory("invitations")}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                  directory === "invitations"
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <MailOpen size={14} aria-hidden />
-                Invitations ({invitationCommunities.length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={directory === "discover"}
-                onClick={() => changeDirectory("discover")}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                  directory === "discover"
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Compass size={14} aria-hidden />
-                {msg("discover")} ({discoverCommunities.length})
-              </button>
-            </div>
+
 
             {directory === "discover" ? (
               <>
@@ -1639,6 +1650,86 @@ export function CommunitiesScreen() {
           </FilterPanel>
         }
       />
+      <div className="mx-3 mt-1 flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-border/50 bg-muted/50 p-1 scrollbar-hide" role="tablist" aria-label="Community directory" data-community-directory-tabs="true" onKeyDown={(event) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
+        event.preventDefault()
+        const tabs: DirectoryTab[] = ["my", "managed", "invitations", "discover"]
+        const current = tabs.indexOf(directory)
+        const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length
+        changeDirectory(tabs[next])
+        const target = event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]
+        target?.focus()
+      }}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={directory === "my"}
+                tabIndex={directory === "my" ? 0 : -1}
+                onClick={() => changeDirectory("my")}
+                className={`flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  directory === "my"
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Users size={14} aria-hidden />
+                {msg("myCommunities")} ({myCommunities.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={directory === "managed"}
+                tabIndex={directory === "managed" ? 0 : -1}
+                onClick={() => changeDirectory("managed")}
+                className={`flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  directory === "managed"
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Shield size={14} aria-hidden />
+                Managed ({managedCommunities.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={directory === "invitations"}
+                tabIndex={directory === "invitations" ? 0 : -1}
+                onClick={() => changeDirectory("invitations")}
+                className={`flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  directory === "invitations"
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <MailOpen size={14} aria-hidden />
+                Invitations ({invitationCommunities.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={directory === "discover"}
+                tabIndex={directory === "discover" ? 0 : -1}
+                onClick={() => changeDirectory("discover")}
+                className={`flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  directory === "discover"
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Compass size={14} aria-hidden />
+                {msg("discover")} ({discoverCommunities.length})
+              </button>
+      </div>
+
+      {directory === "discover" && (outgoingRequestsLoading || outgoingRequestsUnavailable || outgoingJoinRequests.length > 0) ? (
+        <section className="mx-3 mt-2 rounded-xl border border-border/70 bg-card p-3" aria-label="Your pending community join requests">
+          <div className="flex items-center justify-between gap-2"><h2 className="text-xs font-bold text-foreground">Your pending requests</h2><span className="text-[10px] text-muted-foreground">{outgoingJoinRequests.length}</span></div>
+          {outgoingRequestsLoading ? <p className="mt-2 text-[11px] text-muted-foreground">Checking request status…</p> : outgoingRequestsUnavailable ? <p className="mt-2 text-[11px] text-muted-foreground">Request status is temporarily unavailable. Your pending requests have not been changed.</p> : outgoingJoinRequests.length ? (
+            <ul className="mt-2 space-y-2">{outgoingJoinRequests.map((request) => <li key={request.communityId} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-muted/40 px-2.5 py-2"><div className="min-w-0"><p className="truncate text-xs font-semibold text-foreground">{request.communityName}</p><p className="text-[10px] text-muted-foreground">Waiting for a community manager</p></div><button type="button" disabled={cancellingRequestId === request.communityId} onClick={() => void cancelOutgoingJoinRequest(request.communityId)} className="min-h-9 shrink-0 rounded-lg border border-border px-2.5 text-[10px] font-bold text-foreground disabled:opacity-50">{cancellingRequestId === request.communityId ? "Cancelling…" : "Cancel"}</button></li>)}</ul>
+          ) : <p className="mt-2 text-[11px] text-muted-foreground">You have no pending join requests.</p>}
+        </section>
+      ) : null}
 
       <div className="sr-only" role="status" aria-live="polite">
         {statusMsg || (directoryLoading ? "Loading communities" : "")}
@@ -1666,7 +1757,7 @@ export function CommunitiesScreen() {
         className="gh-scroll-stable min-h-0 flex-1 overflow-y-auto overscroll-y-contain scrollbar-hide" style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y" }}
         onScroll={onHeaderScroll}
       >
-        <div className="mx-auto max-w-2xl space-y-3 px-3 pb-8 pt-3 sm:px-5" role="region" aria-label="Community directory">
+        <div className="mx-auto max-w-2xl space-y-2.5 px-3 pb-8 pt-2 sm:px-5" role="region" aria-label="Community directory">
           {directory === "my" && myCommunities.length > 0 ? (
             <section className="rounded-[1.35rem] border border-border/60 bg-card p-3.5 shadow-sm" aria-label="Community action center">
               <div className="flex items-start justify-between gap-3">
@@ -1702,14 +1793,10 @@ export function CommunitiesScreen() {
             </section>
           ) : null}
 
-          <div className="rounded-2xl border border-emerald-200/60 bg-gradient-to-br from-emerald-50 to-teal-50/40 p-3.5 dark:border-emerald-900/40 dark:from-emerald-950/40 dark:to-teal-950/20">
-            <p className="flex items-center gap-1.5 text-[13px] font-bold text-emerald-900 dark:text-emerald-100">
-              <Sparkles size={14} aria-hidden />
-              {workflow("board")}
-            </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-emerald-800/80 dark:text-emerald-200/70">
-              {workflow("boardPostsEvents")}
-            </p>
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-200/60 bg-emerald-50/70 px-3 py-2 dark:border-emerald-900/40 dark:bg-emerald-950/25">
+            <Sparkles size={14} className="shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden />
+            <p className="min-w-0 truncate text-[11px] font-semibold text-emerald-900 dark:text-emerald-100">{workflow("board")}</p>
+            <span className="hidden min-w-0 truncate text-[10px] text-emerald-800/75 dark:text-emerald-200/70 sm:inline">{workflow("boardPostsEvents")}</span>
           </div>
 
           {directoryLoading ? (

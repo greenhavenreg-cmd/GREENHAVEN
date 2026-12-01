@@ -121,7 +121,7 @@ export async function POST(request: Request, ctx: Ctx) {
       const location = boundedText(body.location, 300)
       const virtualLink = body.virtualLink == null || body.virtualLink === "" ? "" : safeHttpsUrl(body.virtualLink)
       const category = String(body.category || "meeting")
-      if (!title || description == null || location == null || virtualLink == null || !Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt || !["meeting", "social", "workshop", "discussion", "celebration"].includes(category)) {
+      if (!title || description == null || location == null || virtualLink == null || !Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || startsAt.getTime() <= Date.now() || endsAt <= startsAt || !["meeting", "social", "workshop", "discussion", "celebration"].includes(category)) {
         return NextResponse.json({ ok: false, error: "INVALID_EVENT" }, { status: 400, headers: NO_STORE })
       }
       fn = "gh_community_event_create"
