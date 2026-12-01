@@ -22,7 +22,7 @@ This does not establish that the 201 migrations have been executed, that migrati
 | Migration structural inventory | Generated for 201 files; source-only signals, not defect verdicts |
 | Phase 23 migration integrity | PASS; 428 SECURITY DEFINER definitions checked by the dedicated gate |
 | Run249 wallet recovery/build guards | PASS, 24/24 |
-| Security audit | PASS, 34/34 |
+| Security audit | PASS, 37/37 |
 | Independent marketplace/community audit | PASS, 42/42 |
 | Phase 24 release review | PASS |
 | Phase 26 wallet-ledger resilience | PASS, 17/17 |

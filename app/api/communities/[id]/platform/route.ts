@@ -4,6 +4,7 @@ import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
 import { nonDurableReadResponse, nonDurableWriteResponse } from "@/lib/server/production-guard"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
 import { sanitizeCommunityId } from "@/lib/server/community/community-integrity"
+import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 
@@ -64,6 +65,8 @@ const ALLOWED = new Set([
 export async function GET(request: Request, ctx: Ctx) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401, headers: NO_STORE })
+  const rate = await checkDurableRateLimit(`community-platform:${auth.userId}`, 90, 60_000, { onUnavailable: "deny" })
+  if (!rate.ok) return NextResponse.json({ ok: false, error: durableRateLimitCode(rate), retryAfterSec: rate.retryAfterSec }, { status: durableRateLimitStatus(rate), headers: { ...NO_STORE, "Retry-After": String(rate.retryAfterSec) } })
   const { id } = await ctx.params
   const communityId = sanitizeCommunityId(id)
   if (!communityId || !/^[a-zA-Z0-9_-]{1,160}$/.test(communityId)) return NextResponse.json({ ok: false, error: "INVALID_ID" }, { status: 400, headers: NO_STORE })

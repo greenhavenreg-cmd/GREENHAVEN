@@ -20,10 +20,18 @@ export async function GET(request: Request, ctx: Ctx) {
   const communityId = sanitizeCommunityId(id)
   if (!communityId) return NextResponse.json({ ok: false, error: "INVALID_ID" }, { status: 400, headers: NO_STORE })
   const url = new URL(request.url)
-  const rawLimit = Number(url.searchParams.get("limit") || "50")
-  const rawOffset = Number(url.searchParams.get("offset") || "0")
-  const limit = Number.isSafeInteger(rawLimit) ? Math.min(100, Math.max(1, rawLimit)) : 50
-  const offset = Number.isSafeInteger(rawOffset) ? Math.min(5000, Math.max(0, rawOffset)) : 0
+  const limitRaw = url.searchParams.get("limit") ?? "50"
+  const offsetRaw = url.searchParams.get("offset") ?? "0"
+  if (!/^\d{1,3}$/.test(limitRaw) || !/^\d{1,5}$/.test(offsetRaw)) {
+    return NextResponse.json({ ok: false, error: "INVALID_PAGINATION" }, { status: 400, headers: NO_STORE })
+  }
+  const rawLimit = Number(limitRaw)
+  const rawOffset = Number(offsetRaw)
+  if (!Number.isSafeInteger(rawLimit) || rawLimit < 1 || rawLimit > 100 || !Number.isSafeInteger(rawOffset) || rawOffset > 5000) {
+    return NextResponse.json({ ok: false, error: "INVALID_PAGINATION" }, { status: 400, headers: NO_STORE })
+  }
+  const limit = rawLimit
+  const offset = rawOffset
   if (!socialDbConfigured()) return NextResponse.json({ ok: false, error: "STORE_UNAVAILABLE" }, { status: 503, headers: NO_STORE })
   const result = await socialRpc("gh_community_member_directory", { p_community_id: communityId, p_viewer_id: auth.userId, p_limit: limit, p_offset: offset })
   const data = result.data as { ok?: boolean; error?: string; members?: unknown[]; total?: number; hasMore?: boolean } | null

@@ -4,6 +4,7 @@ import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
 import { sanitizeCommunityId } from "@/lib/server/community/community-integrity"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
+import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -13,6 +14,8 @@ const noStore = { "Cache-Control": "no-store, private", Vary: "Cookie, Authoriza
 export async function GET(request: Request, ctx: Ctx) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return NextResponse.json({ ok:false,error:"AUTH_REQUIRED" },{status:401,headers:noStore})
+  const rate = await checkDurableRateLimit(`community-chat-state:${auth.userId}`, 90, 60_000, { onUnavailable: "deny" })
+  if (!rate.ok) return NextResponse.json({ ok: false, error: durableRateLimitCode(rate), retryAfterSec: rate.retryAfterSec }, { status: durableRateLimitStatus(rate), headers: { ...noStore, "Retry-After": String(rate.retryAfterSec) } })
   const { id } = await ctx.params
   const communityId = sanitizeCommunityId(id)
   if (!communityId || !/^[a-zA-Z0-9_-]{1,160}$/.test(communityId)) return NextResponse.json({ok:false,error:"INVALID_ID"},{status:400,headers:noStore})

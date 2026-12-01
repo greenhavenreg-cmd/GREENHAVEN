@@ -4,6 +4,7 @@ import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
 import { nonDurableReadResponse } from "@/lib/server/production-guard"
 import { hydratePublicProfileIdentity } from "@/lib/server/identity/public-profile-hydration"
 import { sanitizeCommunityId } from "@/lib/server/community/community-integrity"
+import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -18,6 +19,9 @@ function parseLimit(value: string | null): number | null {
 export async function GET(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401, headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization" } })
+
+  const rate = await checkDurableRateLimit(`community-posts:${auth.userId}`, 90, 60_000, { onUnavailable: "deny" })
+  if (!rate.ok) return NextResponse.json({ ok: false, error: durableRateLimitCode(rate), retryAfterSec: rate.retryAfterSec }, { status: durableRateLimitStatus(rate), headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization", "Retry-After": String(rate.retryAfterSec) } })
 
   const { id } = await ctx.params
   const communityId = sanitizeCommunityId(id)

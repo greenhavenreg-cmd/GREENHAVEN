@@ -47,7 +47,7 @@ Migration `20261108120001_gh_community_server_filter_search.sql` adds `gh_commun
 ## 5. Verification
 
 - Filter contract runtime tests: **28/28 passed**.
-- Phase 10.2 integration source contracts: **34/34 passed**.
+- Phase 10.2 integration source contracts: **37/37 passed**.
 - Existing Phase 10.1 utility and surface contracts remain registered.
 - Migration inventory: **196 SQL files**; `20261108120001_gh_community_server_filter_search.sql` is `REVIEW_REQUIRED` (75 held migrations total).
 

@@ -27,7 +27,7 @@ const checks = [
   ['marketplace browse supports responsive listing columns', marketplace.includes('min-[640px]:grid-cols-3') && marketplace.includes('min-[960px]:grid-cols-4')],
   ['marketplace filter controls preserve currency-safe price contract', marketplace.includes('these currencies are never compared as one scale')],
   ['marketplace detail and browse headers share visual system', marketplace.includes('gh-marketplace-detail-header') && css.includes('.gh-marketplace-detail-header')],
-  ['community directory has a bounded readable content column', communities.includes('max-w-2xl space-y-3 px-3 pb-8 pt-3 sm:px-5')],
+  ['community directory has a bounded readable content column', communities.includes('max-w-2xl space-y-2.5 px-3 pb-8 pt-2 sm:px-5')],
   ['community scroll root remains touch-scrollable and stable', communities.includes('gh-scroll-stable min-h-0 flex-1 overflow-y-auto') && communities.includes('WebkitOverflowScrolling: "touch"')],
   ['community sections receive additional responsive breathing room', css.includes('.gh-world-community .gh-scroll-stable > * + *')],
   ['community surface continues to use shared collapsing header', communities.includes('<CollapsingAppHeader')],

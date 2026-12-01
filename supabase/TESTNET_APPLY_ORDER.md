@@ -1,7 +1,7 @@
 # GreenHaven Testnet migration review order
 
 **Generated from:** `supabase/migrations/*.sql` and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
-**Current source inventory:** 253 migrations.
+**Current source inventory:** 254 migrations.
 
 > **This is a review order, not permission to apply.** It does not prove remote migration history, database compatibility, or Testnet/Mainnet readiness. Never run `supabase db push` while any pending migration is held for review, approval, validation, or marked proposal. Supabase CLI does not enforce these classifications.
 
@@ -277,6 +277,7 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 251 | `20261129130001_platform_checkout_pi_internal_spend.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 252 | `20261129140001_platform_checkout_internal_refunds.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 253 | `20261201170300_run543_community_outgoing_join_requests.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 254 | `20261201170400_run544_durable_community_polls.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 
 ## Classification meanings
 

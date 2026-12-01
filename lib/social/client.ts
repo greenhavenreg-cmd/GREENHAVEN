@@ -532,19 +532,20 @@ export async function socialDeleteComment(
   )
 }
 
-export async function socialListCommunities(opts: number | { limit?: number; q?: string; category?: string; offset?: number } = 50): Promise<{
+export async function socialListCommunities(opts: number | { limit?: number; q?: string; category?: string; offset?: number; signal?: AbortSignal } = 50): Promise<{
   ok: boolean
   durable: boolean
   communities: unknown[]
   pagination?: Record<string, unknown>
 }> {
-  const options = typeof opts === "number" ? { limit: opts } : opts
+  const options: { limit?: number; q?: string; category?: string; offset?: number; signal?: AbortSignal } = typeof opts === "number" ? { limit: opts } : opts
   const params = new URLSearchParams({ limit: String(options.limit ?? 50) })
   if (options.q) params.set("q", options.q)
   if (options.category) params.set("category", options.category)
   if (options.offset != null) params.set("offset", String(options.offset))
   const data = await json<{ communities?: unknown[]; pagination?: Record<string, unknown> }>(
-    `/api/communities?${params.toString()}`
+    `/api/communities?${params.toString()}`,
+    options.signal ? { signal: options.signal } : undefined,
   )
   return {
     ok: data.ok !== false,

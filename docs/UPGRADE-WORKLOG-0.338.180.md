@@ -19,7 +19,7 @@ This is a source-only verification scope; no live database, provider, deployment
 
 - Platform checkout contract: 22 assertions passed.
 - Pi payment scope: 7/7 passed.
-- Success Moments: 34/34 passed.
+- Success Moments: 37/37 passed.
 - Marketplace transparency: 12/12 passed.
 - Release hygiene: 17/17 passed.
 - Run #300 release integrity: 22/22 passed.

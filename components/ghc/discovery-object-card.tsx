@@ -78,7 +78,8 @@ export function DiscoveryObjectCard({
   }
 
   if (isEventCandidate(candidate)) {
-    const when = candidate.startsAt ? new Date(candidate.startsAt).toLocaleString() : "Date TBA"
+    const startsAtMs = candidate.startsAt ? Date.parse(candidate.startsAt) : NaN
+    const when = Number.isFinite(startsAtMs) ? new Date(startsAtMs).toLocaleString() : "Date TBA"
     return (
       <article className="rounded-[1.25rem] border border-border/50 bg-card p-3.5 shadow-[var(--gh-card-shadow)]" aria-label={`Event ${candidate.displayName}`}>
         <h3 className="text-sm font-semibold text-foreground">{candidate.displayName}</h3>

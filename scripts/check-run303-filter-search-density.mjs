@@ -34,7 +34,7 @@ test('membership benefit search remains immediately accessible', /persistentCont
 test('rewards ledger search remains immediately accessible', /persistentContent={<label className="flex min-w-0 items-center gap-2/.test(rewards))
 test('GHC transaction search remains immediately accessible', wallet.includes('Search GHC transactions by description or reference') && wallet.includes('persistentContent='))
 test('Pi payment search remains immediately accessible', wallet.includes('Search Pi payment records') && wallet.includes('persistentContent='))
-test('message inbox search remains outside the filter tray', messages.indexOf('<ConversationSearchBar') < messages.indexOf('<FilterPanel'))
+test('message inbox search remains outside the filter tray', messages.includes('<ConversationSearchBar') && !messages.includes('<FilterPanel'))
 test('match discovery facets use the shared compact filter workspace', matches.includes('title="Refine your matches"') && matches.includes('<FilterPanel'))
 test('discovery suggestion chips use a single compact horizontal strip', search.includes('overflow-x-auto whitespace-nowrap') && search.includes('!isFocused'))
 test('search suggestions are height-bounded and independently scrollable', search.includes('max-h-36') && search.includes('overflow-y-auto overscroll-contain'))

@@ -13,6 +13,7 @@ import type {
 } from "./share-types"
 import { isBlocked, isSoftDeleted } from "./social-graph"
 import { domainEvents } from "./realtime/event-bus"
+import { isCommunityMessagingConversation } from "./messaging/conversation-classification"
 
 function id() {
   return securePrefixedId("share")
@@ -60,9 +61,7 @@ export function isConversationMember(c: Conversation | undefined, userId: string
 }
 
 export function isCommunityConversation(c: Conversation | undefined): boolean {
-  if (!c || c.conversationType !== "group") return false
-  const any = c as { kind?: string; communityId?: string; groupName?: string }
-  return any.kind === "community" || Boolean(any.communityId) || Boolean(any.groupName)
+  return isCommunityMessagingConversation(c)
 }
 
 function findPost(posts: Post[], postId: string) {

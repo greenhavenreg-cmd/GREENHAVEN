@@ -378,8 +378,12 @@ export function CommunitiesScreen() {
   const [hubKey, setHubKey] = useState<number>(0)
   const [platformSnapshots, setPlatformSnapshots] = useState<Record<string, any>>({})
   const [platformLoading, setPlatformLoading] = useState(false)
+  const [communityPollsById, setCommunityPollsById] = useState<Record<string, any[]>>({})
+  const [communityPollsReady, setCommunityPollsReady] = useState<Record<string, boolean>>({})
+  const [communityPollsUnavailable, setCommunityPollsUnavailable] = useState<Record<string, boolean>>({})
   const [joinPickerRow, setJoinPickerRow] = useState<CommunityRow | null>(null)
   const [joinBusy, setJoinBusy] = useState(false)
+  const joinBusyRef = useRef(false)
   const [joinError, setJoinError] = useState<string | null>(null)
   const [localJoined, setLocalJoined] = useState<string[]>(() => {
     if (typeof window === "undefined") return []
@@ -419,38 +423,41 @@ export function CommunitiesScreen() {
 
   useEffect(() => {
     let cancelled = false
+    const controller = new AbortController()
     const requestIdentity = communityIdentityId
     if (!requestIdentity || requestIdentity === "anonymous") {
       setDurableInvitations([])
       setInvitationsUnavailable(false)
       return
     }
-    void fetch("/api/communities/invitations", { credentials: "include", cache: "no-store" })
+    void fetch("/api/communities/invitations", { credentials: "include", cache: "no-store", signal: controller.signal })
       .then(async (response) => ({ ok: response.ok, payload: await response.json().catch(() => null) }))
       .then(({ ok, payload }) => {
-        if (cancelled || activeCommunityIdentityRef.current !== requestIdentity) return
+        if (cancelled || controller.signal.aborted || activeCommunityIdentityRef.current !== requestIdentity) return
         if (!ok || payload?.ok !== true || payload?.durable !== true || !Array.isArray(payload.invitations)) {
           throw new Error("COMMUNITY_INVITATIONS_UNAVAILABLE")
         }
         const viewerId = IdentityService.getCurrentUserId() || ""
-        const rows: CommunityRow[] = payload.invitations.flatMap((invite: any) => {
-          const id = typeof invite?.communityId === "string" ? invite.communityId : ""
+        const rows: CommunityRow[] = payload.invitations.slice(0, 100).flatMap((invite: any) => {
+          const id = typeof invite?.communityId === "string" ? invite.communityId.trim().slice(0, 180) : ""
           const invitationId = typeof invite?.id === "string" ? invite.id : ""
-          if (!id || !/^ginv_[a-f0-9]{32}$/i.test(invitationId)) return []
+          if (!/^[a-zA-Z0-9_-]{1,180}$/.test(id) || !/^ginv_[a-f0-9]{32}$/i.test(invitationId)) return []
+          const safeName = typeof invite.communityName === "string" ? invite.communityName.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100) : ""
+          const cover = typeof invite.coverImage === "string" && invite.coverImage.length <= 2048 && (invite.coverImage.startsWith("https://") || (invite.coverImage.startsWith("/") && !invite.coverImage.startsWith("//"))) ? invite.coverImage : undefined
           return [{
             id,
             conversationType: "group" as const,
-            groupName: String(invite.communityName || "Community"),
-            participantName: String(invite.communityName || "Community"),
+            groupName: safeName || "Community",
+            participantName: safeName || "Community",
             participantId: String(invite.createdBy || ""),
             lastMessage: "Community invitation",
             lastMessageTime: Number(invite.createdAt) || 0,
             members: [],
             createdBy: String(invite.createdBy || invite.invitedBy || ""),
-            description: String(invite.description || invite.purpose || ""),
+            description: typeof (invite.description || invite.purpose) === "string" ? String(invite.description || invite.purpose).replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 500) : "",
             privacy: String(invite.privacy || "invite-only"),
             category: String(invite.category || "general"),
-            groupPhoto: typeof invite.coverImage === "string" ? invite.coverImage : undefined,
+            groupPhoto: cover,
             kind: "community",
             communityId: id,
             invitedMembers: viewerId ? [viewerId] : [],
@@ -463,11 +470,10 @@ export function CommunitiesScreen() {
         setInvitationsUnavailable(false)
       })
       .catch(() => {
-        if (cancelled || activeCommunityIdentityRef.current !== requestIdentity) return
-        setDurableInvitations([])
+        if (cancelled || controller.signal.aborted || activeCommunityIdentityRef.current !== requestIdentity) return
         setInvitationsUnavailable(true)
       })
-    return () => { cancelled = true }
+    return () => { cancelled = true; controller.abort() }
   }, [communityIdentityId, directoryTick])
 
   useEffect(() => {
@@ -490,13 +496,17 @@ export function CommunitiesScreen() {
     reloadDirectory()
   }, { minIntervalMs: 15_000 })
 
+  const directoryRequestRef = useRef(0)
   useEffect(() => {
     let cancelled = false
+    const controller = new AbortController()
+    const requestId = ++directoryRequestRef.current
     if (directoryOffset === 0) { setDirectoryLoading(true); setDirectoryLoadingMore(false); setDirectoryHasMore(false) }
     else setDirectoryLoadingMore(true)
     setDirectoryError(null)
     const hardTimeout = typeof window !== "undefined" ? window.setTimeout(() => {
       if (!cancelled) {
+        controller.abort()
         if (directoryOffset === 0) setDirectoryLoading(false)
         else setDirectoryLoadingMore(false)
         setDirectoryError((prev) => prev || "Directory is taking longer than expected. Pull to retry.")
@@ -506,37 +516,45 @@ export function CommunitiesScreen() {
     const debounce = window.setTimeout(() => {
       void import("@/lib/social/client")
       .then(async ({ socialListCommunities }) => {
-        const filtered = await socialListCommunities({ limit: 100, offset: directoryOffset, q: searchQuery.trim() || undefined, category: directory === "discover" && categoryFilter !== "all" ? categoryFilter : undefined })
+        const filtered = await socialListCommunities({ limit: 100, offset: directoryOffset, q: searchQuery.trim() || undefined, category: directory === "discover" && categoryFilter !== "all" ? categoryFilter : undefined, signal: controller.signal })
+        if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError")
         if (!filterActive || filtered.ok) return { ...filtered, serverFiltered: true }
         // Older deployments without the Phase 10.2 RPC retain a bounded fallback; the UI discloses this.
-        const fallback = await socialListCommunities(100)
+        const fallback = await socialListCommunities({ limit: 100, signal: controller.signal })
         return { ...fallback, serverFiltered: false }
       })
       .then((res) => {
-        if (cancelled || activeCommunityIdentityRef.current !== communityIdentityId) return
+        if (cancelled || controller.signal.aborted || requestId !== directoryRequestRef.current || activeCommunityIdentityRef.current !== communityIdentityId) return
         if (!res.ok) throw new Error("Community directory unavailable")
         setDirectoryServerFilterAvailable(res.serverFiltered)
         const rows: CommunityRow[] = []
         for (const raw of res.communities || []) {
           if (!raw || typeof raw !== "object") continue
           const r = raw as Record<string, unknown>
-          const id = String(r.id || "").trim()
-          const name = String(r.name || "").trim()
-          if (!id || !name) continue
-          const createdBy = String(r.createdBy || r.created_by || "").trim()
-          const cover = String(r.coverImage || r.cover_image || r.photo || "").trim()
-          const memberCount = Number(r.memberCount || r.member_count || 0) || 0
+          const id = String(r.id || "").trim().slice(0, 180)
+          const name = typeof r.name === "string" ? r.name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100) : ""
+          if (!/^[a-zA-Z0-9_-]{1,180}$/.test(id) || !name) continue
+          if (rows.some((existing) => existing.id === id)) continue
+          const createdBy = String(r.createdBy || r.created_by || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 180)
+          const rawCover = String(r.coverImage || r.cover_image || r.photo || "").trim()
+          const cover = rawCover.length <= 2048 && !/[\\\u0000-\u001f\u007f\s]/.test(rawCover) && (rawCover.startsWith("https://") || (rawCover.startsWith("/") && !rawCover.startsWith("//"))) ? rawCover : ""
+          const rawMemberCount = Number(r.memberCount ?? r.member_count ?? 0)
+          const memberCount = Number.isFinite(rawMemberCount) ? Math.max(0, Math.min(100_000_000, Math.floor(rawMemberCount))) : 0
           const viewerIsMember = r.viewerIsMember === true || r.viewer_is_member === true
           const viewerRole = String(r.viewerRole || r.viewer_role || (viewerIsMember ? "member" : "")).trim()
           let membersFromRemote = Array.isArray(r.members)
-            ? (r.members as unknown[]).map(String).filter(Boolean)
+            ? Array.from(new Set((r.members as unknown[]).filter((value): value is string => typeof value === "string").map((value) => value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 180)).filter(Boolean))).slice(0, 100)
             : createdBy
               ? [createdBy]
               : []
-          const groupRoles: Record<string, string> =
-            r.groupRoles && typeof r.groupRoles === "object"
-              ? { ...(r.groupRoles as Record<string, string>) }
-              : {}
+          const rawGroupRoles = r.groupRoles && typeof r.groupRoles === "object" && !Array.isArray(r.groupRoles)
+            ? r.groupRoles as Record<string, unknown>
+            : {}
+          const groupRoles: Record<string, string> = Object.fromEntries(Object.entries(rawGroupRoles).slice(0, 100).flatMap(([key, value]) => {
+            const safeKey = key.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 180)
+            const safeRole = typeof value === "string" && ["owner", "admin", "moderator", "member"].includes(value.toLowerCase()) ? value.toLowerCase() : ""
+            return safeKey && safeRole ? [[safeKey, safeRole]] : []
+          }))
           // Phase 3: trust server viewerIsMember enrichment for My tab.
           const meHint = IdentityService.getCurrentUserId() || ""
           if (viewerIsMember && meHint) {
@@ -566,10 +584,10 @@ export function CommunitiesScreen() {
             createdBy,
             description: r.description != null ? String(r.description) : undefined,
             privacy: r.privacy != null ? String(r.privacy) : "public",
-            category: r.category != null ? String(r.category) : undefined,
-            tags: Array.isArray(r.tags) ? r.tags.map(String) : undefined,
-            rules: Array.isArray(r.rules) ? r.rules.map(String) : r.rules != null ? String(r.rules) : undefined,
-            welcomeMessage: r.welcomeMessage != null ? String(r.welcomeMessage) : r.welcome_message != null ? String(r.welcome_message) : undefined,
+            category: typeof r.category === "string" ? r.category.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 40) : undefined,
+            tags: Array.isArray(r.tags) ? Array.from(new Set(r.tags.filter((value): value is string => typeof value === "string").map((value) => value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 64)).filter(Boolean))).slice(0, 20) : undefined,
+            rules: Array.isArray(r.rules) ? r.rules.filter((value): value is string => typeof value === "string").map((value) => value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 300)).filter(Boolean).slice(0, 20) : r.rules != null ? String(r.rules).replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 2000) : undefined,
+            welcomeMessage: typeof (r.welcomeMessage ?? r.welcome_message) === "string" ? String(r.welcomeMessage ?? r.welcome_message).replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 500) : undefined,
             kind: "community",
             communityId: id,
           })
@@ -607,7 +625,7 @@ export function CommunitiesScreen() {
         }
       })
       .catch(() => {
-        if (!cancelled && activeCommunityIdentityRef.current === communityIdentityId) {
+        if (!cancelled && !controller.signal.aborted && requestId === directoryRequestRef.current && activeCommunityIdentityRef.current === communityIdentityId) {
           const keepKnownList = directoryOffset === 0 && directoryGoodKeyRef.current === `${communityIdentityId}|${directory}|${categoryFilter}|${searchQuery.trim()}`
           if (directoryOffset === 0 && !keepKnownList) { setRemoteDirectory([]); directoryGoodKeyRef.current = null }
           if (!keepKnownList) setDirectoryDurable(false)
@@ -620,6 +638,7 @@ export function CommunitiesScreen() {
     }, 250)
     return () => {
       cancelled = true
+      controller.abort()
       window.clearTimeout(debounce)
       if (hardTimeout != null) window.clearTimeout(hardTimeout)
     }
@@ -705,20 +724,23 @@ export function CommunitiesScreen() {
 
   useEffect(() => {
     if (!selectedCommunityId) return
-    let cancelled = false
+    const controller = new AbortController()
     const requestIdentity = communityIdentityId
     setPlatformLoading(true)
-    void fetch(`/api/communities/${encodeURIComponent(selectedCommunityId)}/platform`, { credentials: "include", cache: "no-store" })
+    void fetch(`/api/communities/${encodeURIComponent(selectedCommunityId)}/platform`, { credentials: "include", cache: "no-store", signal: controller.signal })
       .then(async (r) => ({ ok: r.ok, payload: await r.json().catch(() => ({})) }))
       .then(({ ok, payload }) => {
-        if (cancelled || activeCommunityIdentityRef.current !== requestIdentity) return
+        if (controller.signal.aborted || activeCommunityIdentityRef.current !== requestIdentity) return
         if (ok && payload?.durable === true && payload?.community) {
-          setPlatformSnapshots((prev) => ({ ...prev, [selectedCommunityId]: payload.community }))
+          setPlatformSnapshots((prev) => {
+            const entries = Object.entries(prev).filter(([key]) => key !== selectedCommunityId).slice(-29)
+            return Object.fromEntries([...entries, [selectedCommunityId, payload.community]])
+          })
         }
       })
       .catch(() => {})
-      .finally(() => { if (!cancelled && activeCommunityIdentityRef.current === requestIdentity) setPlatformLoading(false) })
-    return () => { cancelled = true }
+      .finally(() => { if (!controller.signal.aborted && activeCommunityIdentityRef.current === requestIdentity) setPlatformLoading(false) })
+    return () => controller.abort()
   }, [selectedCommunityId, hubKey, communityIdentityId])
   useEffect(() => {
     const onRefresh = (e: Event) => {
@@ -968,6 +990,93 @@ export function CommunitiesScreen() {
       })()
     : null
 
+  const loadCommunityPolls = useCallback(async (communityId: string, signal?: AbortSignal) => {
+    const requestIdentity = communityIdentityId
+    const cacheKey = `${requestIdentity}:${communityId}`
+    try {
+      const response = await fetch(`/api/communities/${encodeURIComponent(communityId)}/polls`, { credentials: "include", cache: "no-store", signal })
+      const payload = await response.json().catch(() => null)
+      if (signal?.aborted || activeCommunityIdentityRef.current !== requestIdentity || communityIdentityId !== requestIdentity) return false
+      if (!response.ok || payload?.durable !== true || !Array.isArray(payload.polls)) {
+        // Keep the last confirmed poll snapshot; an outage is not an empty poll list.
+        setCommunityPollsUnavailable((current) => ({ ...current, [cacheKey]: true }))
+        setCommunityPollsReady((current) => ({ ...current, [cacheKey]: true }))
+        return false
+      }
+      const safePolls = payload.polls.filter((poll: any) => poll && typeof poll === "object" && typeof poll.id === "string" && poll.id.length <= 180).slice(0, 30)
+      setCommunityPollsById((current) => {
+        const entries = Object.entries(current).filter(([key]) => key !== cacheKey).slice(-29)
+        return Object.fromEntries([...entries, [cacheKey, safePolls]])
+      })
+      setCommunityPollsUnavailable((current) => ({ ...current, [cacheKey]: false }))
+      setCommunityPollsReady((current) => ({ ...current, [cacheKey]: true }))
+      return true
+    } catch {
+      if (!signal?.aborted && activeCommunityIdentityRef.current === requestIdentity && communityIdentityId === requestIdentity) {
+        setCommunityPollsUnavailable((current) => ({ ...current, [cacheKey]: true }))
+        setCommunityPollsReady((current) => ({ ...current, [cacheKey]: true }))
+      }
+      return false
+    }
+  }, [communityIdentityId])
+
+  const selectedPollCacheKey = selected ? `${communityIdentityId}:${selected.id}` : ""
+
+  useEffect(() => {
+    setCommunityPollsById({})
+    setCommunityPollsReady({})
+    setCommunityPollsUnavailable({})
+  }, [communityIdentityId])
+
+  useEffect(() => {
+    if (!selected?.id || !isJoined(selected)) return
+    const controller = new AbortController()
+    const cacheKey = `${communityIdentityId}:${selected.id}`
+    setCommunityPollsReady((current) => ({ ...current, [cacheKey]: false }))
+    setCommunityPollsUnavailable((current) => ({ ...current, [cacheKey]: false }))
+    void loadCommunityPolls(selected.id, controller.signal)
+    return () => controller.abort()
+  }, [selected?.id, isJoined, communityIdentityId, loadCommunityPolls])
+
+  const publishCommunityPoll = useCallback(async (communityId: string, input: { question: string; options: string[]; closesAt: number }) => {
+    try {
+      const response = await fetch(`/api/communities/${encodeURIComponent(communityId)}/polls`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(input),
+      })
+      const payload = await response.json().catch(() => null)
+      if (!response.ok || payload?.durable !== true || !payload?.poll) {
+        addToast(payload?.error || "Poll could not be published", "error")
+        return false
+      }
+      await loadCommunityPolls(communityId)
+      addToast("Poll published", "success")
+      return true
+    } catch {
+      addToast("Poll could not be published. Check your connection and retry.", "error")
+      return false
+    }
+  }, [addToast, loadCommunityPolls])
+
+  const voteCommunityPoll = useCallback(async (communityId: string, pollId: string, optionId: string) => {
+    try {
+      const response = await fetch(`/api/communities/${encodeURIComponent(communityId)}/polls`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ action: "vote", pollId, optionId }),
+      })
+      const payload = await response.json().catch(() => null)
+      if (!response.ok || payload?.durable !== true) {
+        addToast(payload?.error === "ALREADY_VOTED" ? "You have already voted" : payload?.error === "POLL_CLOSED" ? "This poll is closed" : "Vote could not be saved", "error")
+        return false
+      }
+      await loadCommunityPolls(communityId)
+      return true
+    } catch {
+      addToast("Vote could not be saved. Check your connection and retry.", "error")
+      return false
+    }
+  }, [addToast, loadCommunityPolls])
+
   /** Open join-reason picker; membership only after authoritative join succeeds */
   const beginJoin = (row: CommunityRow) => {
     const me = IdentityService.getCurrentUserId()
@@ -997,6 +1106,8 @@ export function CommunitiesScreen() {
       addToast("Joining is temporarily unavailable", "error")
       return false
     }
+    if (joinBusyRef.current) return false
+    joinBusyRef.current = true
     setJoinBusy(true)
     setJoinError(null)
     try {
@@ -1042,6 +1153,7 @@ export function CommunitiesScreen() {
       addToast(msg, "error")
       return false
     } finally {
+      joinBusyRef.current = false
       setJoinBusy(false)
     }
   }
@@ -1260,6 +1372,11 @@ export function CommunitiesScreen() {
           }}
           boardPosts={boardPostsFor(selected)}
           events={selected.events || []}
+          polls={joined ? communityPollsById[selectedPollCacheKey] || [] : []}
+          pollsLoading={joined && communityPollsReady[selectedPollCacheKey] !== true && communityPollsUnavailable[selectedPollCacheKey] !== true}
+          pollsUnavailable={joined && communityPollsUnavailable[selectedPollCacheKey] === true}
+          onCreatePoll={joined && communityPollsReady[selectedPollCacheKey] === true && communityPollsUnavailable[selectedPollCacheKey] !== true ? (input) => publishCommunityPoll(selected.id, input) : undefined}
+          onVotePoll={joined && communityPollsReady[selectedPollCacheKey] === true && communityPollsUnavailable[selectedPollCacheKey] !== true ? (pollId, optionId) => voteCommunityPoll(selected.id, pollId, optionId) : undefined}
           onCreateResource={async (input) => {
             try {
               const response = await fetch(`/api/communities/${encodeURIComponent(selected.id)}/platform`, {
@@ -1548,7 +1665,7 @@ export function CommunitiesScreen() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={msg("searchCommunity")}
                 aria-label={msg("searchCommunity")}
-                className="min-h-9 w-full rounded-xl border border-border bg-card py-1.5 pl-9 pr-10 text-[13px] text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
+                className="min-h-10 w-full rounded-xl border border-border bg-card py-1.5 pl-9 pr-10 text-[13px] text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
               />
               {searchQuery ? (
                 <button

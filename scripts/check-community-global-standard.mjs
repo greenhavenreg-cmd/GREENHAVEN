@@ -6,7 +6,7 @@ const join=read('app/api/communities/[id]/join/route.ts')
 const requests=read('app/api/communities/[id]/requests/route.ts')
 const roles=read('app/api/communities/[id]/roles/route.ts')
 const storyReactions=read('app/api/social/stories/[id]/reactions/route.ts')
-const ensure=read('app/api/messaging/conversations/[conversationId]/ensure-member/route.ts')
+const ensureRoute='app/api/messaging/conversations/[conversationId]/ensure-member/route.ts'
 const api=read('app/api/communities/[id]/chat/route.ts')
 const migration=read('supabase/migrations/20261031010001_gh_community_chat_governance.sql')
 const checks=[
@@ -16,7 +16,7 @@ const checks=[
  ['chat supports member-open and owner-approval privacy',/members','approval/.test(migration)&&/chat_privacy/.test(migration)],
  ['chat membership is explicit opt-in',/Join community chat/.test(hub)&&/Request to join chat/.test(hub)],
  ['owner can create chat with entry policy',/Create · Members join/.test(hub)&&/Create · Approval/.test(hub)],
- ['messaging ensure-member cannot create community chat',!/ensureCommunityConversation/.test(ensure)&&/gh_community_chat_join/.test(ensure)],
+ ['legacy ensure-member route is removed and explicit Community Chat join remains canonical',!existsSync(ensureRoute)&&/gh_community_chat_join/.test(api)],
  ['community governance APIs use bounded JSON',/readBoundedJson/.test(api) && /readBoundedJson/.test(requests) && /readBoundedJson/.test(roles)],
  ['story reactions use bounded JSON',/readBoundedJson/.test(storyReactions)],
  ['board and realtime chat have separate homes',/Realtime chat stays in Messages/.test(hub)],

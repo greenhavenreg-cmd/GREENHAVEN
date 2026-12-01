@@ -149,9 +149,11 @@ const reviewRequired = new Set([
   '20261105170001_phase3_earnings_ledger_integrity_hardening.sql',
   '20261126090001_run429_durable_community_invitations.sql',
   '20261201170300_run543_community_outgoing_join_requests.sql',
+  '20261201170400_run544_durable_community_polls.sql',
 ])
 
 const notes = {
+  '20261201170400_run544_durable_community_polls.sql': 'RUN544: adds atomic Community-scoped poll creation, active-member-only poll listing, one-vote-per-member validation, option membership validation and close-time enforcement. REVIEW_REQUIRED and unapplied: validate SQL against the exact target schema on disposable PostgreSQL 17, test transaction rollback, poll option JSON parsing, concurrent duplicate voting, membership-leave races, closed-poll rejection, RLS and service_role-only ACLs, then reconcile target migration history before Testnet application. No Supabase database has been changed.',
   '20261129130001_platform_checkout_pi_internal_spend.sql': 'RUN528 candidate: introduces a service-role-only, append-only PI earnings debit for platform checkout. HOLD_VALIDATION until SQL is rehearsed against the exact Testnet schema, the earnings lock order is verified against payout reserve/release/settle operations, RLS/ACL/advisors are checked, and double-spend/idempotency/concurrency/recovery tests pass. Does not activate Pi Network payments or Mainnet.',
   '20261124110000_run384_research_foreign_key_indexes.sql': 'RUN442: applied to Testnet jhlsjnmfpakvibuuoygx under generated history version 20261126153605. All 17 expected FK/index contracts were verified valid; all eight affected tables were empty before application. Original source timestamp remains unrecorded; do not replay or run db push until migration-history reconciliation. REVIEW_REQUIRED for other targets.',
   '20261124120000_run384_server_rest_table_grants.sql': 'RUN442: applied to Testnet jhlsjnmfpakvibuuoygx under generated history version 20261126153609. All 13 exact service_role grant contracts were verified; RLS remains enabled, anon/authenticated remain denied, and service_role DELETE is not granted. Original source timestamp remains unrecorded; do not replay or run db push until migration-history reconciliation. REVIEW_REQUIRED for other targets.',

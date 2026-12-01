@@ -33,7 +33,7 @@ ok('14 ChatHeader onCall retained', /onCall=/.test(msg))
 ok('15 ChatHeader onVideo retained', /onVideo=/.test(msg))
 ok('16 voice support detector', /isVoiceNoteSupported/.test(voice))
 ok('17 MessageInput Mic import present', /Mic/.test(input))
-ok('18 call history still used', /pushCallHistory/.test(bridge))
+ok('18 call history is persisted by the controller and exposed in the thread UI', /pushCallHistory/.test(ctrl) && /readCallHistory/.test(msg))
 ok('19 attach still max 4 files', /slice\(0, 4\)/.test(msg))
 ok('20 message body counter 8000', /8000/.test(input))
 

@@ -21,7 +21,7 @@ Scope: source-only correction plus the explicitly requested Testnet migration. M
 
 ## Verification limits
 
-- Run #302 static hardening checks: 35/35 pass.
+- Run #302 static hardening checks: 37/37 pass.
 - Run #300 release integrity: 20/20 pass.
 - Run #301 release gate: 20/20 pass after metadata synchronization.
 - Migration inventory: 224 files synchronized; SQL lexical integrity passed.

@@ -22,7 +22,14 @@ export async function GET(request: Request) {
     if (!auth) {
       return NextResponse.json(
         { ok: false, error: "AUTH_REQUIRED" },
-        { status: 401, headers: { "Cache-Control": "no-store" } }
+        { status: 401, headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization" } }
+      )
+    }
+    const rl = await checkDurableRateLimit(`conversation-list:${auth.userId}`, 90, 60_000, { onUnavailable: "deny" })
+    if (!rl.ok) {
+      return NextResponse.json(
+        { ok: false, error: durableRateLimitCode(rl), retryAfterSec: rl.retryAfterSec },
+        { status: durableRateLimitStatus(rl), headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization", "Retry-After": String(rl.retryAfterSec) } },
       )
     }
     const url = new URL(request.url)
@@ -40,7 +47,7 @@ export async function GET(request: Request) {
         durable: isMessagingStoreDurable(),
         conversations: items,
       },
-      { headers: { "Cache-Control": "no-store" } }
+      { headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization" } }
     )
   } catch (err) {
     console.error(
@@ -49,7 +56,7 @@ export async function GET(request: Request) {
     )
     return NextResponse.json(
       { ok: false, error: "LIST_FAILED" },
-      { status: 500, headers: { "Cache-Control": "no-store" } }
+      { status: 500, headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization" } }
     )
   }
 }

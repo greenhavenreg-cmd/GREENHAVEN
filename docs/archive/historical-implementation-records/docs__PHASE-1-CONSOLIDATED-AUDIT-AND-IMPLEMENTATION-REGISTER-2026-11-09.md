@@ -110,7 +110,7 @@ Rules:
 | `check-migration-source-manifest.mjs` | PASS 199/199 | Migration source inventory/manifests synchronized |
 | `check-repository-consistency.mjs` | PASS 6/6 | Package/lock identity, runtime declarations, ESM, imports and script targets are consistent |
 | `check-sql-lexical-integrity.mjs` | PASS | 199 files are lexically balanced; not PostgreSQL parser or execution proof |
-| `check-security-audit-20261109.mjs` | PASS 34/34 | Selected security source assertions pass |
+| `check-security-audit-20261109.mjs` | PASS 37/37 | Selected security source assertions pass |
 
 These checks were executed with Node 22.16.0 only where the scripts support that runtime. They must not be represented as a full CI, typecheck, lint or production-build pass.
 
@@ -137,7 +137,7 @@ These checks were executed with Node 22.16.0 only where the scripts support that
 
 ### 3.5 Economy and payments
 
-**Verified at source-contract level:** selected financial security checks 34/34, atomic ledger guards, payout/receipt-fencing and related source contracts are registered in the source suite; the migration inventory is synchronized.
+**Verified at source-contract level:** selected financial security checks 37/37, atomic ledger guards, payout/receipt-fencing and related source contracts are registered in the source suite; the migration inventory is synchronized.
 
 **Open:** PostgreSQL concurrency and ledger invariants; Testnet Pi identity/payment/withdrawal journeys; exact provider receipt and txid matching; remote migration/RLS/grant validation; recovery after uncertain provider outcomes; actual reservation/balance reconciliation. GHC/bank payout paths and any Pi operation lacking its complete external evidence must remain disabled. Source assertions are not evidence of real settlement.
 

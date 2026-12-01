@@ -30,7 +30,8 @@ import { Users, MessageCircle, ArrowRight, ShieldCheck, Sparkles, Search, Images
 import { LazyImage } from "./lazy-image"
 import { navigateTo } from "@/lib/navigation/navigate"
 import { isDurableMessagingEnabled } from "@/lib/messaging/durable-flag"
-import { apiTouchConversationPresence, apiEnsureConversationMember } from "@/lib/messaging/server-messaging-sync"
+import { apiTouchConversationPresence, apiListMessages } from "@/lib/messaging/server-messaging-sync"
+import { isCommunityMessagingConversation } from "@/lib/messaging/conversation-classification"
 import { buildRelationshipOutcome } from "@/lib/relationship-outcomes"
 import { FilterSummary } from "./filtering/filter-summary"
 import { GroupInvitesPanel } from "./group-invites-panel"
@@ -40,7 +41,7 @@ import { plural } from "@/lib/ui/plural"
 const MESSAGE_WINDOW = 40
 const WINDOW_STEP = 24
 
-type InboxFilter = "all" | "dms" | "unread" | "requests" | "communities" | "archived"
+type InboxFilter = "all" | "dms" | "groups" | "unread" | "requests" | "communities" | "archived"
 type PeerPresence = { userId: string; online: boolean; lastSeenAt: number | null; isTyping: boolean }
 
 function formatLastSeen(lastSeenAt: number | null | undefined): string {
@@ -54,15 +55,41 @@ function formatLastSeen(lastSeenAt: number | null | undefined): string {
 }
 
 function isCommunityConversation(c: Conversation): boolean {
-  const any = c as Conversation & {
-    kind?: string
-    communityId?: string
-    isCommunity?: boolean
+  return isCommunityMessagingConversation(c)
+}
+
+function messageDraftStorageKey(conversationId: string): string {
+  const accountId = IdentityService.getCurrentUserId() || "anonymous"
+  return `ghc.message-draft.v2.${encodeURIComponent(accountId)}.${encodeURIComponent(conversationId)}`
+}
+
+function mapOlderMessage(raw: Record<string, unknown>): Message | null {
+  const id = String(raw.id || raw.message_id || "").trim()
+  if (!id) return null
+  const created = raw.createdAt ?? raw.created_at
+  const createdAt = typeof created === "number" && Number.isFinite(created) ? created : Date.parse(String(created || ""))
+  const status = String(raw.status || "sent")
+  const media = Array.isArray(raw.mediaAttachments) ? raw.mediaAttachments : []
+  return {
+    id, senderId: String(raw.senderId || raw.sender_id || ""), text: String(raw.body || raw.text || ""),
+    createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
+    status: (["sending", "sent", "delivered", "read", "failed", "deleted"].includes(status) ? status : "sent") as Message["status"],
+    isEdited: Boolean(raw.editedAt || raw.edited_at),
+    editedAt: raw.editedAt || raw.edited_at ? Date.parse(String(raw.editedAt || raw.edited_at)) : undefined,
+    deletedAt: raw.deletedAt || raw.deleted_at ? Date.parse(String(raw.deletedAt || raw.deleted_at)) : undefined,
+    isDeleted: Boolean(raw.deletedAt || raw.deleted_at || status === "deleted"),
+    replyTo: typeof raw.replyTo === "string" ? raw.replyTo : typeof raw.reply_to_message_id === "string" ? raw.reply_to_message_id : undefined,
+    mediaAttachments: media.slice(0, 4).flatMap((item) => {
+      if (!item || typeof item !== "object") return []
+      const a = item as Record<string, unknown>
+      const url = String(a.url || "")
+      if (!url || url.startsWith("blob:") || url.startsWith("data:")) return []
+      const type = String(a.type || "file")
+      return [{ id: String(a.id || ""), type: (["image", "gif", "file", "voice", "video"].includes(type) ? type : "file") as NonNullable<Message["mediaAttachments"]>[number]["type"], url, fileName: typeof a.fileName === "string" ? a.fileName : undefined, mimeType: typeof a.mimeType === "string" ? a.mimeType : undefined, size: typeof a.size === "number" ? a.size : undefined, duration: typeof a.duration === "number" ? a.duration : undefined }]
+    }),
+    reactionCounts: raw.reactionCounts && typeof raw.reactionCounts === "object" ? raw.reactionCounts as Record<string, number> : {},
+    viewerReactions: Array.isArray(raw.viewerReactions) ? raw.viewerReactions.filter((v): v is string => typeof v === "string") : [],
   }
-  if (any.kind === "community" || any.isCommunity === true || Boolean(any.communityId)) return true
-  if (c.conversationType === "group" && Boolean(c.groupName)) return true
-  if (String(c.participantName || "").startsWith("Community")) return true
-  return false
 }
 
 export function MessageScreen() {
@@ -71,6 +98,7 @@ export function MessageScreen() {
   const regional = useRegionalContext()
   const msg = useCallback((key: Parameters<typeof getProductMessage>[0]) => getProductMessage(key, regional.locale), [regional.locale])
   const messaging = useGHCMessaging()
+  const currentIdentityId = IdentityService.getCurrentUserId()
   const { conversations: rawConversations, sendMessage, sendMediaMessage,
     loadConversationMessages, markConversationRead } = messaging
   const {
@@ -132,6 +160,13 @@ export function MessageScreen() {
   const lastScreenSendRef = useRef<{ key: string; at: number }>({ key: "", at: 0 })
   const [sending, setSending] = useState(false)
   const [windowSize, setWindowSize] = useState(MESSAGE_WINDOW)
+  const [olderMessages, setOlderMessages] = useState<Message[]>([])
+  const [olderConversationId, setOlderConversationId] = useState<string | null>(null)
+  const [olderHasMore, setOlderHasMore] = useState(false)
+  const [olderLoading, setOlderLoading] = useState(false)
+  const [olderError, setOlderError] = useState("")
+  const olderScrollRef = useRef<{ height: number; top: number } | null>(null)
+  const olderRequestRef = useRef<AbortController | null>(null)
   const [isOffline, setIsOffline] = useState(false)
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
   const [replyToId, setReplyToId] = useState<string | null>(null)
@@ -242,17 +277,23 @@ export function MessageScreen() {
   useEffect(() => {
     if (!selectedId) return
     let cancelled = false
+    olderRequestRef.current?.abort()
+    olderRequestRef.current = null
+    setOlderConversationId(selectedId)
+    setOlderMessages([])
+    setOlderHasMore(false)
+    setOlderError("")
+    setOlderLoading(false)
+    olderScrollRef.current = null
     ;(async () => {
       try {
-        await loadConversationMessages?.(selectedId)
+        const result = await loadConversationMessages?.(selectedId)
+        if (!cancelled && result?.ok) setOlderHasMore(result.count >= 80)
       } catch {
-        /* */
+        if (!cancelled) setOlderError("Could not load the conversation history.")
       }
-      if (cancelled) return
     })()
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true; olderRequestRef.current?.abort() }
   }, [selectedId, loadConversationMessages])
 
   useEffect(() => {
@@ -301,7 +342,7 @@ export function MessageScreen() {
       }
       pendingOpenRef.current = null
       startTransition(() => {
-        if (kind === "community" || kind === "group") {
+        if (kind === "community") {
           setFilter("communities")
         }
         if (contextType || orderId || listingId) {
@@ -348,7 +389,7 @@ export function MessageScreen() {
     if (!id) return
     pendingOpenRef.current = null
     startTransition(() => {
-      if (String(pending.kind || "").toLowerCase() === "community" || String(pending.kind || "").toLowerCase() === "group") {
+      if (String(pending.kind || "").toLowerCase() === "community") {
         setFilter("communities")
       }
       setSelectedId(id)
@@ -362,22 +403,22 @@ export function MessageScreen() {
   useEffect(() => {
     if (!selectedId || typeof window === "undefined") return
     try {
-      const saved = window.localStorage.getItem(`ghc.message-draft.${selectedId}`) || ""
+      const saved = window.localStorage.getItem(messageDraftStorageKey(selectedId)) || ""
       setDraft(saved)
       setDraftConversationId(selectedId)
     } catch {
       setDraftConversationId(selectedId)
     }
-  }, [selectedId])
+  }, [selectedId, currentIdentityId])
 
   useEffect(() => {
     if (!selectedId || draftConversationId !== selectedId || typeof window === "undefined") return
-    const key = `ghc.message-draft.${selectedId}`
+    const key = messageDraftStorageKey(selectedId)
     try {
       if (draft.trim()) window.localStorage.setItem(key, draft)
       else window.localStorage.removeItem(key)
     } catch { /* storage is best-effort */ }
-  }, [draft, selectedId, draftConversationId])
+  }, [draft, selectedId, draftConversationId, currentIdentityId])
 
   const requestCount = useMemo(
     () => conversations.filter((c) => c && !c.isArchived && Boolean((c as Conversation & { isRequest?: boolean }).isRequest)).length,
@@ -394,6 +435,11 @@ export function MessageScreen() {
 
   const communityConversationCount = useMemo(
     () => conversations.filter((c) => c && !c.isArchived && isCommunityConversation(c)).length,
+    [conversations],
+  )
+
+  const groupConversationCount = useMemo(
+    () => conversations.filter((c) => c && !c.isArchived && !isCommunityConversation(c) && (c.conversationType === "group" || (c as Conversation & { kind?: string }).kind === "group")).length,
     [conversations],
   )
 
@@ -482,7 +528,9 @@ export function MessageScreen() {
     } else if (filter === "communities") {
       rows = rows.filter(isCommunityConversation)
     } else if (filter === "dms") {
-      rows = rows.filter((c) => !isCommunityConversation(c))
+      rows = rows.filter((c) => !isCommunityConversation(c) && c.conversationType !== "group" && (c as Conversation & { kind?: string }).kind !== "group")
+    } else if (filter === "groups") {
+      rows = rows.filter((c) => !isCommunityConversation(c) && (c.conversationType === "group" || (c as Conversation & { kind?: string }).kind === "group"))
     }
     if (q) {
       rows = rows.filter((c) => matchesFilterQuery(q, c.participantName, c.groupName, c.lastMessage))
@@ -568,9 +616,10 @@ export function MessageScreen() {
 
   const groupCandidates = useMemo(() => {
     const byId = new Map<string, { id: string; name: string }>()
+    const blocked = new Set((ghc.blockedUsers || []).map(String))
     for (const item of [...ghc.friends, ...ghc.candidates]) {
       const id = typeof item === "string" ? item.trim() : String((item as any)?.userId || (item as any)?.id || (item as any)?.ghUserId || "").trim()
-      if (!id || id === selected?.participantId || (ghc.blockedUsers || []).map(String).includes(id)) continue
+      if (!id || id === selected?.participantId || blocked.has(id)) continue
       const name = typeof item === "string" ? item : String((item as any)?.name || (item as any)?.displayName || (item as any)?.username || id)
       byId.set(id, { id, name: name.slice(0, 120) })
     }
@@ -578,9 +627,49 @@ export function MessageScreen() {
   }, [ghc.friends, ghc.candidates, ghc.blockedUsers, selected?.participantId])
 
   const allMessages: Message[] = useMemo(() => {
-    const raw = selected?.messages
-    return Array.isArray(raw) ? raw : []
-  }, [selected])
+    const raw = Array.isArray(selected?.messages) ? selected.messages : []
+    const byId = new Map<string, Message>()
+    if (olderConversationId === selectedId) {
+      for (const message of olderMessages) byId.set(message.id, message)
+    }
+    for (const message of raw) byId.set(message.id, message)
+    return [...byId.values()].sort((a, b) => a.createdAt - b.createdAt)
+  }, [selected?.messages, olderMessages, olderConversationId, selectedId])
+
+  const fetchOlderMessages = useCallback(async () => {
+    if (!selectedId || olderLoading || !olderHasMore || !allMessages.length) return
+    const oldest = allMessages[0]
+    olderRequestRef.current?.abort()
+    const controller = new AbortController()
+    olderRequestRef.current = controller
+    setOlderLoading(true)
+    setOlderError("")
+    const scroller = bottomRef.current?.parentElement
+    if (scroller) olderScrollRef.current = { height: scroller.scrollHeight, top: scroller.scrollTop }
+    try {
+      const response = await apiListMessages(selectedId, { limit: 80, before: oldest.createdAt, beforeId: oldest.id, signal: controller.signal })
+      if (!response.httpOk || response.ok !== true || !Array.isArray(response.messages)) throw new Error(response.error || "HISTORY_UNAVAILABLE")
+      const page = response.messages.map((row: Record<string, unknown>) => mapOlderMessage(row)).filter(Boolean) as Message[]
+      const existingIds = new Set(allMessages.map((message) => message.id))
+      const addedCount = page.reduce((count, message) => count + (existingIds.has(message.id) ? 0 : 1), 0)
+      setOlderMessages((current) => {
+        const byId = new Map<string, Message>(current.map((message): [string, Message] => [message.id, message]))
+        for (const message of page) byId.set(message.id, message)
+        return [...byId.values()].sort((a, b) => a.createdAt - b.createdAt)
+      })
+      setOlderHasMore(page.length >= 80 && addedCount > 0)
+      if (addedCount > 0) setWindowSize((size) => size + addedCount)
+      else { setOlderHasMore(false); olderScrollRef.current = null }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setOlderError(error instanceof Error ? error.message : "Could not load earlier messages")
+        olderScrollRef.current = null
+      }
+    } finally {
+      if (olderRequestRef.current === controller) olderRequestRef.current = null
+      if (!controller.signal.aborted) setOlderLoading(false)
+    }
+  }, [selectedId, olderLoading, olderHasMore, allMessages])
 
   const stopTyping = useCallback(() => {
     if (typingIdleTimerRef.current) {
@@ -593,8 +682,9 @@ export function MessageScreen() {
   }, [selectedId])
 
   const handleDraftChange = useCallback((value: string) => {
-    setDraft(value)
-    if (!selectedId || !value.trim()) {
+    const boundedValue = value.slice(0, 8000)
+    setDraft(boundedValue)
+    if (!selectedId || !boundedValue.trim()) {
       stopTyping()
       return
     }
@@ -667,6 +757,7 @@ export function MessageScreen() {
       return
     }
     const controller = new AbortController()
+    setServerSearchResults(null); setServerSearchTotal(0)
     setServerSearchLoading(true); setServerSearchError("")
     const timer = window.setTimeout(async () => {
       try {
@@ -714,12 +805,20 @@ export function MessageScreen() {
   useEffect(() => {
     if (!selectedId) return
     const id = requestAnimationFrame(() => {
+      const scroller = bottomRef.current?.parentElement
+      const previous = olderScrollRef.current
+      if (scroller && previous) {
+        scroller.scrollTop = previous.top + (scroller.scrollHeight - previous.height)
+        olderScrollRef.current = null
+        return
+      }
       bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" })
     })
     return () => cancelAnimationFrame(id)
   }, [selectedId, messages.length])
 
   const openThread = useCallback((id: string) => {
+    olderRequestRef.current?.abort()
     stopTyping()
     startTransition(() => {
       setSelectedId(id)
@@ -733,23 +832,10 @@ export function MessageScreen() {
       setWindowSize(MESSAGE_WINDOW)
       markedRef.current = null
     })
-    // Heal community/group membership before the user tries to send
-    try {
-      const conv = (rawConversations || []).find((c) => c.id === id)
-      const groupish =
-        conv?.conversationType === "group" ||
-        (conv as { kind?: string; isCommunity?: boolean; communityId?: string } | undefined)?.kind === "community" ||
-        Boolean((conv as { communityId?: string } | undefined)?.communityId) ||
-        id.startsWith("comm_")
-      if (groupish) {
-        void apiEnsureConversationMember(id, conv?.groupName || conv?.participantName).catch(() => {})
-      }
-    } catch {
-      /* */
-    }
-  }, [stopTyping, rawConversations])
+  }, [stopTyping])
 
   const closeThread = useCallback(() => {
+    olderRequestRef.current?.abort()
     stopTyping()
     startTransition(() => {
       setSelectedId(null)
@@ -878,6 +964,8 @@ export function MessageScreen() {
 
   if (selected) {
     const isCommunity = isCommunityConversation(selected)
+    const isGroup = selected.conversationType === "group" || (selected as Conversation & { kind?: string }).kind === "group"
+    const canDirectCall = !isCommunity && !isGroup
 
     return (
       <div className="gh-world-messages gh-messages-shell relative flex h-full min-h-0 flex-col bg-background text-foreground contain-content" role="region" aria-label="Conversation thread">
@@ -888,6 +976,7 @@ export function MessageScreen() {
           isTyping={presenceSynced ? Boolean(peerPresence?.isTyping) : Boolean(selected.isTyping)}
           lastSeenLabel={presenceSynced ? formatLastSeen(peerPresence?.lastSeenAt) : "Last seen unavailable"}
           isCommunity={isCommunity}
+          isGroup={isGroup}
           onBack={closeThread}
           onSearch={() => {
             setMessageSearchOpen((open) => !open)
@@ -895,8 +984,7 @@ export function MessageScreen() {
           }}
           onSharedMedia={() => setSharedMediaOpen(true)}
           onDetails={() => setConversationDetailsOpen(true)}
-          onOpenProfile={() => {
-            if (isCommunity) return
+          onOpenProfile={canDirectCall ? () => {
             try {
               window.dispatchEvent(
                 new CustomEvent("ghc:open-profile", {
@@ -906,11 +994,10 @@ export function MessageScreen() {
             } catch {
               /* */
             }
-          }}
+          } : undefined}
           onCall={
-            isCommunity
-              ? undefined
-              : () => {
+            canDirectCall
+              ? () => {
                   const me = String((ghc as { profile?: { id?: string }; currentUserId?: string }).currentUserId || (ghc as { profile?: { id?: string } }).profile?.id || "")
                   const peerId = String(selected.participantId || "")
                   if (!me || !peerId) return
@@ -934,12 +1021,11 @@ export function MessageScreen() {
                       } catch { /* */ }
                     }
                   })
-                }
+                } : undefined
           }
           onVideo={
-            isCommunity
-              ? undefined
-              : () => {
+            canDirectCall
+              ? () => {
                   const me = String((ghc as { profile?: { id?: string }; currentUserId?: string }).currentUserId || (ghc as { profile?: { id?: string } }).profile?.id || "")
                   const peerId = String(selected.participantId || "")
                   if (!me || !peerId) return
@@ -963,7 +1049,7 @@ export function MessageScreen() {
                       } catch { /* */ }
                     }
                   })
-                }
+                } : undefined
           }
         />
         {conversationDetailsOpen ? (
@@ -1162,15 +1248,18 @@ export function MessageScreen() {
           aria-relevant="additions"
           style={{ WebkitOverflowScrolling: "touch", contentVisibility: "auto" }}
         >
-          {allMessages.length > windowSize && (
-            <button
-              type="button"
-              onClick={() => setWindowSize((w) => Math.min(allMessages.length, w + WINDOW_STEP))}
-              className="mx-auto mb-2 block rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground"
-            >
-              Load earlier ({allMessages.length - windowSize} more)
+          {allMessages.length > windowSize ? (
+            <button type="button" onClick={() => setWindowSize((w) => Math.min(allMessages.length, w + WINDOW_STEP))} className="mx-auto mb-2 block rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground">
+              Show earlier loaded messages ({allMessages.length - windowSize} more)
             </button>
-          )}
+          ) : olderHasMore ? (
+            <div className="mb-2 flex flex-col items-center gap-1.5">
+              <button type="button" onClick={() => void fetchOlderMessages()} disabled={olderLoading} className="rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground disabled:opacity-60">
+                {olderLoading ? "Loading earlier messages…" : "Load earlier messages"}
+              </button>
+              {olderError ? <p className="text-[11px] text-destructive" role="alert">{olderError}</p> : null}
+            </div>
+          ) : null}
           {visibleMessages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center px-6 text-center">
               <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-950/40">
@@ -1396,6 +1485,7 @@ export function MessageScreen() {
   const filters: { id: InboxFilter; label: string; count?: number }[] = [
     { id: "all", label: msg("all") },
     { id: "dms", label: msg("directMessages") },
+    { id: "groups", label: "Groups", count: groupConversationCount },
     { id: "unread", label: msg("unread"), count: unreadCount },
     { id: "requests", label: msg("requests"), count: requestCount },
     { id: "communities", label: msg("communities") },
@@ -1415,7 +1505,7 @@ export function MessageScreen() {
       <header className="shrink-0 border-b border-border/50 bg-card px-3 pb-1 pt-[max(0.2rem,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h1 className="text-[15px] font-bold leading-tight tracking-tight text-foreground">{msg("messagesTitle")}</h1>
+            <h1 className="gh-type-title text-[15px] font-bold leading-tight tracking-tight text-foreground">{msg("messagesTitle")}</h1>
             <p className="text-[10px] leading-tight text-muted-foreground">
               {msg("messagesSubtitle")}
             </p>
@@ -1451,7 +1541,7 @@ export function MessageScreen() {
           ) : null}
         </div>
         <div className="mt-1">
-          <ConversationSearchBar searchQuery={query} onSearchChange={setQuery} />
+          <ConversationSearchBar searchQuery={query} onSearchChange={(value) => setQuery(value.slice(0, 120))} />
         </div>
 
         <div
@@ -1459,7 +1549,7 @@ export function MessageScreen() {
           role="tablist"
           aria-label="Inbox filters"
           onKeyDown={(e) => {
-            const order: InboxFilter[] = ["all", "dms", "unread", "requests", "communities", "archived"]
+            const order: InboxFilter[] = ["all", "dms", "groups", "unread", "requests", "communities", "archived"]
             if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return
             e.preventDefault()
             const idx = order.indexOf(filter)
@@ -1475,6 +1565,7 @@ export function MessageScreen() {
           {filters.map((f) => {
             const FilterIcon = f.id === "all" ? Inbox
               : f.id === "dms" ? UserRound
+              : f.id === "groups" ? Users
               : f.id === "unread" ? MailOpen
               : f.id === "requests" ? UserPlus
               : f.id === "communities" ? Users : Archive
@@ -1560,7 +1651,14 @@ export function MessageScreen() {
           <p className="px-3 py-1.5 text-center text-[11px] font-medium text-muted-foreground">Refreshing inbox…</p>
         ) : null}
         {list.length === 0 ? (
-          filter === "archived" ? (
+          queryDebounced.trim() ? (
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+              <Search size={28} className="mb-3 text-muted-foreground" aria-hidden="true" />
+              <p className="text-[14px] font-bold">No conversations found</p>
+              <p className="mt-1 max-w-xs text-[12px] text-muted-foreground">Try another name or message phrase, or clear your search to see the inbox again.</p>
+              <button type="button" onClick={() => setQuery("")} className="mt-3 rounded-full border border-border bg-card px-4 py-2 text-[12px] font-bold text-foreground">Clear search</button>
+            </div>
+          ) : filter === "archived" ? (
             <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
               <p className="text-[14px] font-bold">No archived conversations</p>
               <p className="mt-1 max-w-xs text-[12px] text-muted-foreground">Conversations you archive will stay here until you restore them.</p>
@@ -1606,6 +1704,13 @@ export function MessageScreen() {
                 Discover people
               </button>
             </div>
+          ) : filter === "groups" ? (
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+              <Users size={28} className="mb-3 text-muted-foreground" aria-hidden="true" />
+              <p className="text-[14px] font-bold">No group conversations yet</p>
+              <p className="mt-1 max-w-xs text-[12px] text-muted-foreground">Create a private group from your inbox when you are ready to coordinate with several people.</p>
+              <button type="button" onClick={() => setGroupCreateOpen(true)} className="mt-3 rounded-full bg-[var(--gh-green)] px-4 py-2 text-[12px] font-bold text-white">Create a group</button>
+            </div>
           ) : filter === "communities" ? (
             <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
               <p className="text-[14px] font-bold">No community chats yet</p>
@@ -1646,7 +1751,7 @@ export function MessageScreen() {
                   onArchive={ghc.archiveConversation}
                   onMute={ghc.muteConversation}
                   onOpenProfile={() => {
-                    if (isCommunityConversation(c)) return
+                    if (isCommunityConversation(c) || c.conversationType === "group" || (c as Conversation & { kind?: string }).kind === "group") return
                     try {
                       window.dispatchEvent(
                         new CustomEvent("ghc:open-profile", {

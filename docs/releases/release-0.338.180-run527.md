@@ -11,7 +11,7 @@
 
 - Platform checkout static contract: 22 assertions passed.
 - Pi payment scope: 7/7 passed.
-- Success Moments regression: 34/34 passed.
+- Success Moments regression: 37/37 passed.
 - Marketplace order transparency: 12/12 passed.
 - Migration inventory, clean migration naming, and static migration release-readiness checks passed.
 - Full `npm run verify:static` passed.

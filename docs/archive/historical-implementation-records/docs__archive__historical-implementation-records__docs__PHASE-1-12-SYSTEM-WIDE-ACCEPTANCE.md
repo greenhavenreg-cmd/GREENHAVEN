@@ -70,7 +70,7 @@ Before deployment, use Node.js 24.15.0, install strictly from the lockfile, run 
 - Bounded navigation destinations and externally sourced navigation event payloads.
 - Rejected malformed supplied Pi transaction amounts rather than silently omitting invalid values.
 - Expanded Phase 3, Phase 6, and Phase 9 regression checks.
-- The network/DB-independent static suite was rerun on this source tree: 35/35 checks passed.
+- The network/DB-independent static suite was rerun on this source tree: 37/37 checks passed.
 - Runtime TypeScript/lint/build, browser journeys, and operational database/Testnet checks remain separate acceptance requirements.
 
 

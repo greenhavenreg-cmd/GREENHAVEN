@@ -27,7 +27,7 @@ check("Community member directory is authenticated and server-paginated", /resol
 check("Join-request decisions use authenticated actor and server RPC", /resolveAuthenticatedUser/.test(communityRequests) && /gh_community_join_decide/.test(communityRequests))
 check("Community mutations remain gated by durable store availability", /socialDbConfigured\(\)/.test(communityPlatform) && /nonDurableWriteResponse/.test(communityPlatform))
 // Messages: inbox, requests, durability, idempotency and offline recovery.
-check("Inbox retains All, DMs, Unread, Requests, Communities and Archived filters", /type InboxFilter = "all" \| "dms" \| "unread" \| "requests" \| "communities" \| "archived"/.test(messagesUi))
+check("Inbox retains All, DMs, Groups, Unread, Requests, Communities and Archived filters", /type InboxFilter = "all" \| "dms" \| "groups" \| "unread" \| "requests" \| "communities" \| "archived"/.test(messagesUi))
 check("Message reads and writes require authenticated session", /resolveAuthenticatedUser/.test(messagesApi))
 check("Message reads and writes re-check conversation membership", /isMember\(cid, uid\)/.test(messageStore))
 check("Message writes preserve client-message idempotency", /client_message_id/.test(messageStore) && /clientMessageId/.test(messagesApi))

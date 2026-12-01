@@ -9,6 +9,7 @@ import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
 import { nonDurableReadResponse, nonDurableWriteResponse } from "@/lib/server/production-guard"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
+import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 import { feesRequireSettlement, quoteCommunityCreateFee } from "@/lib/server/fees/pilot-fee-policy"
 import { settlePilotFee } from "@/lib/server/fees/settle-pilot-fee"
 
@@ -23,6 +24,10 @@ export async function GET(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   // Listing public communities may be useful pre-auth; still prefer session when present
   // auth used for membership enrichment below
+  if (auth?.userId) {
+    const rate = await checkDurableRateLimit(`community-directory-list:${auth.userId}`, 60, 60_000, { onUnavailable: "deny" })
+    if (!rate.ok) return NextResponse.json({ ok: false, error: durableRateLimitCode(rate), retryAfterSec: rate.retryAfterSec }, { status: durableRateLimitStatus(rate), headers: { "Cache-Control": "no-store, private", "Retry-After": String(rate.retryAfterSec), Vary: "Cookie, Authorization" } })
+  }
 
   if (!socialDbConfigured()) {
     const nd = nonDurableReadResponse("Communities list", { communities: [] })
@@ -116,7 +121,7 @@ export async function GET(request: Request) {
       communities,
       ...(data?.pagination ? { pagination: data.pagination } : filtered ? { pagination: { limit, offset, returned: communities.length, filtering: "server-side" } } : {}),
     },
-    { headers: { "Cache-Control": "no-store" } }
+    { headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization" } }
   )
 }
 
@@ -167,9 +172,11 @@ export async function POST(request: Request) {
     )
   }
 
-  const privacy = ["public", "private", "invite-only"].includes(String(body.privacy || ""))
-    ? String(body.privacy)
-    : "public"
+  const requestedPrivacy = body.privacy == null || body.privacy === "" ? "public" : String(body.privacy)
+  if (!["public", "private", "invite-only"].includes(requestedPrivacy)) {
+    return NextResponse.json({ ok: false, error: "INVALID_PRIVACY" }, { status: 400 })
+  }
+  const privacy = requestedPrivacy
 
   // Prefer stable client/community id so chat membership and UI conversation share one key
   const clientId = String(body.id || body.conversationId || "").trim()

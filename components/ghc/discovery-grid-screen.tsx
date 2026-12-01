@@ -8,7 +8,7 @@ import { primaryRelationshipCta, discoverEmptyAfterFilters } from "@/lib/discove
  * Never manufactures candidates; production filters studio seeds.
  */
 
-import { useMemo, useState, useCallback, useEffect, startTransition } from "react"
+import { useMemo, useState, useCallback, useEffect, useRef, startTransition } from "react"
 import { useSectionRefresh } from "@/hooks/use-section-refresh"
 import { useGHCDiscovery } from "@/contexts/ghc-context"
 import { getBoundDomainServices } from "@/lib/domains/compat"
@@ -97,6 +97,12 @@ export function DiscoveryGridScreen() {
   const meId = IdentityService.getCurrentUserId()
   const profileIntents = resolveUserIntents(meId, ghc.profile as any)
   const [selectedIntents, setSelectedIntents] = useState<ConnectionIntentId[]>(() => profileIntents)
+  const actionInFlightRef = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    setLocalFollowing(new Set())
+    setSelectedIntents(resolveUserIntents(meId, ghc.profile as any))
+    actionInFlightRef.current.clear()
+  }, [meId])
   const updateProfile = ghc.updateProfile
   const addToast = ghc.addToast
   useSectionRefresh(
@@ -115,6 +121,14 @@ export function DiscoveryGridScreen() {
   )
 
   const [category, setCategory] = useState<DiscoveryCategory>("people")
+  const categoryTabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const categoryTabRefCallbacks = useRef<Record<string, (node: HTMLButtonElement | null) => void>>({})
+  const getCategoryTabRef = (id: DiscoveryCategory) => {
+    if (!categoryTabRefCallbacks.current[id]) {
+      categoryTabRefCallbacks.current[id] = (node) => { categoryTabRefs.current[id] = node }
+    }
+    return categoryTabRefCallbacks.current[id]
+  }
   const [useModernCard, setUseModernCard] = useState(true)
   const onIntentsChange = useCallback(
     async (ids: ConnectionIntentId[]) => {
@@ -126,7 +140,14 @@ export function DiscoveryGridScreen() {
         addToast?.("Connection preferences cannot be saved right now", "error")
         return
       }
-      const saved = await updateProfile({ connectionIntents: normalized })
+      let saved = false
+      try {
+        saved = await updateProfile({ connectionIntents: normalized })
+      } catch {
+        setSelectedIntents(previous)
+        addToast?.("Connection preferences could not be saved. Please retry.", "error")
+        return
+      }
       if (!saved) {
         // updateProfile may have queued the account change for reconnect. Keep the
         // current selection visible, but clearly distinguish it from server-confirmed state.
@@ -140,6 +161,7 @@ export function DiscoveryGridScreen() {
     [updateProfile, addToast, meId, selectedIntents],
   )
   const [query, setQuery] = useState("")
+  const updateQuery = useCallback((value: string) => setQuery(value.slice(0, 120)), [])
   const [pickerTarget, setPickerTarget] = useState<{ id: string; name?: string } | null>(null)
   const [connectError, setConnectError] = useState<string | null>(null)
   const [connectBusy, setConnectBusy] = useState(false)
@@ -229,7 +251,24 @@ export function DiscoveryGridScreen() {
     })
     const q = query.trim()
     if (q) {
-      list = list.filter((c) => matchesFilterQuery(q, c.displayName, c.subtitle, c.reasons?.map((reason) => reason.label).join(" ")))
+      list = list.filter((c) => {
+        const object = c as unknown as Record<string, unknown>
+        const tags = Array.isArray(object.tags) ? object.tags.filter((tag): tag is string => typeof tag === "string") : []
+        return matchesFilterQuery(
+          q,
+          c.displayName,
+          c.subtitle,
+          c.reasons?.map((reason) => reason.label).join(" "),
+          c.reasons?.map((reason) => reason.detail).join(" "),
+          ...tags,
+          typeof object.region === "string" ? object.region : "",
+          typeof object.locationLabel === "string" ? object.locationLabel : "",
+          typeof object.communityName === "string" ? object.communityName : "",
+          typeof object.serviceCategory === "string" ? object.serviceCategory : "",
+          typeof object.activityType === "string" ? object.activityType : "",
+          typeof object.privacy === "string" ? object.privacy : "",
+        )
+      })
     }
     // Phase gap-fill: only filter by presence when server-backed flags exist on candidates
     const presenceKnown = list.some(
@@ -288,7 +327,8 @@ export function DiscoveryGridScreen() {
       if (busyId) return
       setBusyId(id)
       try {
-        await ghc.swipe?.(id, "like")
+        if (typeof ghc.swipe !== "function") throw new Error("DISCOVERY_ACTION_UNAVAILABLE")
+        await ghc.swipe(id, "like")
         setStatusMsg("Interest sent for matching")
         ghc.addToast?.(
           "Liked for matching — mutual interest is an opportunity, not an automatic connection",
@@ -365,7 +405,8 @@ export function DiscoveryGridScreen() {
       if (busyId) return
       setBusyId(id)
       try {
-        await ghc.swipe?.(id, "pass")
+        if (typeof ghc.swipe !== "function") throw new Error("DISCOVERY_ACTION_UNAVAILABLE")
+        await ghc.swipe(id, "pass")
         setStatusMsg("Passed — we will show fewer similar profiles")
         ghc.addToast?.("Passed", "info")
         window.setTimeout(() => setStatusMsg(null), 2000)
@@ -390,18 +431,20 @@ export function DiscoveryGridScreen() {
         return
       }
       if (action === "message") {
-        startTransition(() => {
-          try {
-            ghc.startConversation?.(id, candidate.displayName, isPersonCandidate(candidate) ? (candidate.avatarUrl || undefined) : undefined)
-            window.dispatchEvent(new CustomEvent("ghc:navigate-tab", { detail: "messages" }))
-          } catch {
-            window.dispatchEvent(
-              new CustomEvent("ghc:start-chat", {
-                detail: { userId: id, name: candidate.displayName },
-              }),
-            )
-          }
-        })
+        if (typeof ghc.startConversation !== "function") {
+          ghc.addToast?.("Messaging is unavailable right now", "error")
+          return
+        }
+        setBusyId(id)
+        void ghc.startConversation(id, candidate.displayName, isPersonCandidate(candidate) ? (candidate.avatarUrl || undefined) : undefined)
+          .then((conversationId) => {
+            if (!conversationId) throw new Error("CONVERSATION_NOT_CREATED")
+            startTransition(() => {
+              window.dispatchEvent(new CustomEvent("ghc:navigate-tab", { detail: "messages" }))
+            })
+          })
+          .catch(() => ghc.addToast?.("Could not open this conversation. Please try again.", "error"))
+          .finally(() => setBusyId((current) => current === id ? null : current))
         return
       }
       if (action === "like") {
@@ -416,20 +459,23 @@ export function DiscoveryGridScreen() {
         onConnect(id, candidate.displayName)
         return
       }
-      if (action === "accept") {
-        void acceptUnifiedConnectionRequest(meId, id).then((r) => {
-          if (!r.ok) ghc.addToast?.(r.error || "Could not accept", "error")
-          else ghc.addToast?.("Connected", "success")
-        })
-        return
-      }
-      if (action === "decline") {
-        void declineUnifiedConnectionRequest(meId, id).then((r) => {
-          if (!r.ok) ghc.addToast?.(r.error || "Could not decline", "error")
-        })
+      if (action === "accept" || action === "decline") {
+        const lockKey = `${action}:${id}`
+        if (actionInFlightRef.current.has(lockKey)) return
+        actionInFlightRef.current.add(lockKey)
+        const operation = action === "accept" ? acceptUnifiedConnectionRequest(meId, id) : declineUnifiedConnectionRequest(meId, id)
+        void operation.then((r) => {
+          if (!r.ok) ghc.addToast?.(r.error || (action === "accept" ? "Could not accept" : "Could not decline"), "error")
+          else if (action === "accept") ghc.addToast?.("Connected", "success")
+          try { window.dispatchEvent(new CustomEvent("ghc:discover-soft-revalidate")) } catch { /* */ }
+        }).catch(() => ghc.addToast?.(action === "accept" ? "Could not accept this request. Please retry." : "Could not decline this request. Please retry.", "error"))
+          .finally(() => actionInFlightRef.current.delete(lockKey))
         return
       }
       if (action === "follow" || action === "unfollow") {
+        const lockKey = `follow:${id}`
+        if (actionInFlightRef.current.has(lockKey)) return
+        actionInFlightRef.current.add(lockKey)
         const follow = action === "follow"
         // Phase 1: prefer context followUser so session following[] updates and cards
         // leave the Discover pool / show Following — not a silent socialFollow side-path.
@@ -467,6 +513,7 @@ export function DiscoveryGridScreen() {
               })
               ghc.addToast?.(follow ? "Could not follow" : "Could not unfollow", "error")
             })
+            .finally(() => actionInFlightRef.current.delete(lockKey))
           return
         }
         void import("@/lib/social/client").then(({ socialFollow }) =>
@@ -493,7 +540,8 @@ export function DiscoveryGridScreen() {
               r.durable ? "success" : "info",
             )
           }),
-        )
+        ).catch(() => ghc.addToast?.(follow ? "Could not follow" : "Could not unfollow", "error"))
+          .finally(() => actionInFlightRef.current.delete(lockKey))
         return
       }
     },
@@ -551,8 +599,12 @@ export function DiscoveryGridScreen() {
           <div className="flex min-h-9 min-w-0 flex-[1.4] items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-3 py-1.5 shadow-sm">
             <Search size={14} className="shrink-0 text-muted-foreground" aria-hidden />
             <input
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => updateQuery(e.target.value)}
+              maxLength={120}
               placeholder={t("searchPeople")}
               className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
               aria-label={t("searchPeople")}
@@ -560,8 +612,8 @@ export function DiscoveryGridScreen() {
             {query ? (
               <button
                 type="button"
-                onClick={() => setQuery("")}
-                className="shrink-0 text-muted-foreground"
+                onClick={() => updateQuery("")}
+                className="gh-hit-44 shrink-0 text-muted-foreground"
                 aria-label={t("clearSearch")}
               >
                 <X size={13} />
@@ -673,15 +725,21 @@ export function DiscoveryGridScreen() {
           if (e.key === "ArrowLeft") next = (idx - 1 + DISCOVERY_CATEGORIES.length) % DISCOVERY_CATEGORIES.length
           if (e.key === "Home") next = 0
           if (e.key === "End") next = DISCOVERY_CATEGORIES.length - 1
-          setCategory(DISCOVERY_CATEGORIES[next].id)
+          const nextCategory = DISCOVERY_CATEGORIES[next].id
+          setCategory(nextCategory)
+          categoryTabRefs.current[nextCategory]?.focus()
         }}
       >
         {DISCOVERY_CATEGORIES.map((cat) => (
           <button
             key={cat.id}
+            ref={getCategoryTabRef(cat.id)}
+            id={`discovery-tab-${cat.id}`}
+            data-discovery-category={cat.id}
             type="button"
             role="tab"
             aria-selected={category === cat.id}
+            aria-controls="discovery-results"
             tabIndex={category === cat.id ? 0 : -1}
             onClick={() => setCategory(cat.id)}
             className={
@@ -695,7 +753,7 @@ export function DiscoveryGridScreen() {
         ))}
       </div>
 
-      <div className="gh-world-discovery-results min-h-0 flex-1 gh-scroll-root overflow-y-auto px-3 pb-24 pt-1">
+      <div id="discovery-results" role="tabpanel" aria-labelledby={`discovery-tab-${category}`} className="gh-world-discovery-results min-h-0 flex-1 gh-scroll-root overflow-y-auto px-3 pb-24 pt-1">
         {loading ? (
           <div className="space-y-3" aria-busy="true" aria-label="Loading discovery">
             {[1, 2, 3].map((i) => (
@@ -718,7 +776,7 @@ export function DiscoveryGridScreen() {
               label: "Try again",
               onClick: () => {
                 try {
-                  window.dispatchEvent(new CustomEvent("ghc:refresh-discovery"))
+                  window.dispatchEvent(new CustomEvent("ghc:discover-refresh", { detail: { reason: "manual" } }))
                 } catch {
                   /* */
                 }
@@ -728,15 +786,13 @@ export function DiscoveryGridScreen() {
         ) : (adapted.list.length === 0) ? (
           <EmptyState
             variant="discover"
-            title={
-              query.trim()
-                ? MATCH_CLARITY.emptySearchTitle
-                : emptyCopy.title || MATCH_CLARITY.emptyPeopleTitle
-            }
+            title={query.trim() ? `No ${category} match “${query.trim()}”` : emptyCopy.title || MATCH_CLARITY.emptyPeopleTitle}
             description={
               query.trim()
-                ? MATCH_CLARITY.emptySearchBody
-                : emptyCopy.description || MATCH_CLARITY.emptyPeopleBody
+                ? `Try a shorter search or clear it to see available ${category}.`
+                : selectedIntents.length || onlineOnly
+                  ? discoverEmptyAfterFilters()
+                  : emptyCopy.description || MATCH_CLARITY.emptyPeopleBody
             }
             action={{
               label: emptyCopy.primaryAction?.label || "Update connection goals",
@@ -753,12 +809,16 @@ export function DiscoveryGridScreen() {
               },
             }}
             secondaryAction={{
-              label: query.trim() ? "Clear search" : "Show filters",
+              label: query.trim() ? "Clear search" : selectedIntents.length || onlineOnly ? "Clear filters" : category === "communities" ? "Browse communities" : "Show filters",
               onClick: () => {
-                if (query.trim()) {
-                  setQuery("")
+                if (query.trim()) updateQuery("")
+                else if (selectedIntents.length || onlineOnly) {
+                  void onIntentsChange([])
+                  setOnlineOnly(false)
+                  setFiltersOpen(true)
+                } else if (category === "communities") {
+                  window.dispatchEvent(new CustomEvent("ghc:navigate", { detail: { tab: "communities" } }))
                 } else {
-                  onIntentsChange([])
                   setCategory("people")
                   setFiltersOpen(true)
                 }
@@ -774,10 +834,8 @@ export function DiscoveryGridScreen() {
             <div className="flex items-center justify-between gap-2 px-0.5">
               <p className="text-[11px] font-medium text-muted-foreground" aria-live="polite">
                 {adapted.list.length}{" "}
-                {category === "people"
-                  ? adapted.list.length === 1
-                    ? "person"
-                    : "people"
+                {isPersonCandidate(adapted.list[0])
+                  ? adapted.list.length === 1 ? "person" : "people"
                   : category}
                 {query.trim() ? ` matching “${query.trim()}”` : adapted.list.length === 1 ? " · match suggestion" : " · match suggestions"}
               </p>
@@ -866,7 +924,10 @@ export function DiscoveryGridScreen() {
                       idListIncludes((ghc as { following?: string[] }).following, id) ||
                       idListIncludes(ghc.profile?.following, id)
                     }
-                    onFollow={() => void onCardAction(localFollowing.has(id) ? "unfollow" : "follow", candidate)}
+                    onFollow={() => void onCardAction(
+                      (localFollowing.has(id) || idListIncludes((ghc as { following?: string[] }).following, id) || idListIncludes(ghc.profile?.following, id)) ? "unfollow" : "follow",
+                      candidate,
+                    )}
                     onViewProfile={() => onCardAction("view_profile", candidate)}
                     onLike={() => void onLike(id)}
                     onPass={() => void onPass(id)}
@@ -874,7 +935,8 @@ export function DiscoveryGridScreen() {
                     onBlock={() => {
                       void (async () => {
                         try {
-                          await ghc.blockUser?.(id)
+                          if (typeof ghc.blockUser !== "function") throw new Error("BLOCK_UNAVAILABLE")
+                          await ghc.blockUser(id)
                           setLocalFollowing((prev) => {
                             const n = new Set(prev)
                             n.delete(id)

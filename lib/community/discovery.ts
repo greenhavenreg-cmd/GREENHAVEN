@@ -7,11 +7,15 @@ export type CommunityPrivacyFilter = "all" | "public" | "request" | "invite"
 export type CommunityDiscoverSort = "recent" | "active" | "name"
 
 export function normalizeCommunityPrivacy(raw?: string | null): "public" | "request" | "invite" | "private" {
-  const p = String(raw || "public").toLowerCase()
+  // Missing values retain the legacy public default; unknown non-empty values
+  // fail closed so a malformed privacy label cannot expose a restricted space.
+  if (raw == null || String(raw).trim() === "") return "public"
+  const p = String(raw).trim().toLowerCase()
+  if (p === "public" || p === "open") return "public"
   if (p === "private" || p === "approval" || p === "request") return "request"
   if (p === "invite-only" || p === "invite") return "invite"
-  if (p === "private_closed") return "private"
-  return "public"
+  if (p === "private_closed" || p === "secret") return "private"
+  return "private"
 }
 
 export function communityPrivacyLabel(raw?: string | null): "Open join" | "Approval" | "Invite only" | "Private" {

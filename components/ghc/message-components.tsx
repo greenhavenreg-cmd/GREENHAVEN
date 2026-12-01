@@ -6,6 +6,7 @@ import type { Conversation } from "@/lib/ghc-types"
 import { timeAgo } from "@/lib/ghc-data"
 import { LazyImage } from "./lazy-image"
 import { downloadMedia } from "@/lib/media/download-media"
+import { isCommunityMessagingConversation, isGroupMessagingConversation } from "@/lib/messaging/conversation-classification"
 // Import for re-export: enhanced group message component available
 // Group chats use MessageScreen threads (conversationType/group). EnhancedGroupMessage is deprecated.
 // This file preserves private message components and maintains separation of concerns
@@ -142,15 +143,13 @@ function ConversationItemBase({
 }) {
   const hasUnread = conversation.unread || Boolean(conversation.unreadCount)
   const unreadCount = conversation.unreadCount || (conversation.unread ? 1 : 0)
-  const isCommunity =
-    conversation.conversationType === "group" ||
-    Boolean((conversation as { isCommunity?: boolean }).isCommunity) ||
-    (conversation as { kind?: string }).kind === "community"
+  const isCommunity = isCommunityMessagingConversation(conversation)
+  const isGroup = isGroupMessagingConversation(conversation)
   const displayName = (
     isCommunity
       ? conversation.groupName || conversation.participantName
-      : conversation.participantName || conversation.groupName
-  )?.trim() || (isCommunity ? "Community" : "Member")
+      : isGroup ? conversation.groupName || conversation.participantName : conversation.participantName || conversation.groupName
+  )?.trim() || (isCommunity ? "Community" : isGroup ? "Group" : "Member")
   const messagePreview = useMemo(() => {
     if (conversation.isTyping) return `${conversation.typingUser || conversation.participantName} is typing…`
     if (!conversation.lastMessage) return "Start a conversation"
@@ -174,10 +173,9 @@ function ConversationItemBase({
               }}
               className="block min-h-[44px] min-w-[44px] rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               aria-label={
-                conversation.conversationType === "group" ||
-                (conversation as { isCommunity?: boolean }).isCommunity ||
-                (conversation as { kind?: string }).kind === "community"
+                isCommunity
                   ? `Open community ${displayName}`
+                  : isGroup ? `Open group ${displayName}`
                   : `Open ${displayName}'s profile`
               }
             >
@@ -187,28 +185,21 @@ function ConversationItemBase({
                   conversation.participantPhoto
                 }
                 alt={
-                  conversation.conversationType === "group" ||
-                  (conversation as { isCommunity?: boolean }).isCommunity
-                    ? `${displayName} community`
-                    : `${displayName} profile photo`
+                  isCommunity ? `${displayName} community` : isGroup ? `${displayName} group` : `${displayName} profile photo`
                 }
                 className={
-                  conversation.conversationType === "group" ||
-                  (conversation as { isCommunity?: boolean }).isCommunity ||
-                  (conversation as { kind?: string }).kind === "community"
+                  isGroup || isCommunity
                     ? "h-12 w-12 rounded-xl bg-emerald-50 object-cover ring-1 ring-emerald-200/80"
                     : "h-12 w-12 rounded-full bg-muted object-cover ring-1 ring-border/50"
                 }
               />
             </button>
-            {conversation.conversationType === "group" ||
-            (conversation as { isCommunity?: boolean }).isCommunity ||
-            (conversation as { kind?: string }).kind === "community" ? (
+            {isGroup || isCommunity ? (
               <span
                 className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-md border-2 border-white bg-sky-500 text-[10px] font-bold text-white"
-                aria-label="Community"
+                aria-label={isCommunity ? "Community" : "Group"}
               >
-                C
+                {isCommunity ? "C" : "G"}
               </span>
             ) : (
               <span
@@ -226,13 +217,14 @@ function ConversationItemBase({
           >
             <div className="flex items-center gap-2">
               <p className={`min-w-0 flex-1 truncate text-[15px] text-foreground ${hasUnread ? "font-semibold" : "font-medium"}`}>
-                {(conversation.conversationType === "group" || (conversation as { isCommunity?: boolean }).isCommunity)
+                {isCommunity
                   ? `Community · ${displayName}`
+                  : isGroup ? `Group · ${displayName}`
                   : displayName}
                 {(conversation as { isRequest?: boolean }).isRequest ? (
                   <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">Request</span>
-                ) : conversation.conversationType === "group" || (conversation as { isCommunity?: boolean }).isCommunity ? (
-                  <span className="ml-1.5 rounded-full bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">Community</span>
+                ) : isCommunity || isGroup ? (
+                  <span className="ml-1.5 rounded-full bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">{isCommunity ? "Community" : "Group"}</span>
                 ) : (
                   <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">DM</span>
                 )}
@@ -886,6 +878,7 @@ export function ChatHeader({
   onBlock,
   onReport,
   isCommunity = false,
+  isGroup = false,
 }: {
   participantName: string
   participantPhoto: string
@@ -902,6 +895,7 @@ export function ChatHeader({
   onBlock?: () => void
   onReport?: () => void
   isCommunity?: boolean
+  isGroup?: boolean
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   return (
@@ -910,7 +904,7 @@ export function ChatHeader({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-muted-foreground transition hover:bg-muted active:scale-95"
+          className="gh-hit-44 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-muted-foreground transition hover:bg-muted active:scale-95"
           aria-label="Back to inbox"
         >
           ←
@@ -918,7 +912,9 @@ export function ChatHeader({
         <button
           type="button"
           onClick={onOpenProfile}
-          className="flex min-w-0 items-center gap-2 text-left transition active:scale-[0.98]"
+          disabled={!onOpenProfile || isCommunity || isGroup}
+          aria-label={isCommunity ? `Community ${participantName}` : isGroup ? `Group ${participantName}` : `Open ${participantName} profile`}
+          className="flex min-w-0 items-center gap-2 text-left transition active:scale-[0.98] disabled:cursor-default"
         >
           <div className="relative shrink-0">
             <LazyImage
@@ -932,7 +928,7 @@ export function ChatHeader({
           </div>
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-foreground">
-              {participantName.startsWith("Community ·") ? participantName : isCommunity ? `Community · ${participantName}` : participantName}
+              {participantName.startsWith("Community ·") || participantName.startsWith("Group ·") ? participantName : isCommunity ? `Community · ${participantName}` : isGroup ? `Group · ${participantName}` : participantName}
             </p>
             <p className={`text-[12px] ${isTyping ? "font-semibold text-emerald-600" : "text-muted-foreground"}`}>
               {isTyping ? "Typing…" : isOnline ? "Active now" : lastSeenLabel || "Offline"}
@@ -946,7 +942,7 @@ export function ChatHeader({
           <button
             type="button"
             onClick={onDetails}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
+            className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
             aria-label="Conversation information and settings"
             title="Conversation information"
           >
@@ -957,7 +953,7 @@ export function ChatHeader({
           <button
             type="button"
             onClick={onSharedMedia}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
+            className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
             aria-label="View shared media"
             title="Shared media"
           >
@@ -968,29 +964,29 @@ export function ChatHeader({
           <button
             type="button"
             onClick={onSearch}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
+            className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
             aria-label="Search recent messages"
             title="Search recent messages"
           >
             <Search size={19} strokeWidth={2} />
           </button>
         )}
-        {onCall && !isCommunity && (
+        {onCall && !isCommunity && !isGroup && (
           <button
             type="button"
             onClick={onCall}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-emerald-50 hover:text-emerald-700 active:scale-95"
+            className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-emerald-50 hover:text-emerald-700 active:scale-95"
             aria-label="Voice call"
             title="Voice call"
           >
             <Phone size={20} strokeWidth={2} />
           </button>
         )}
-        {onVideo && !isCommunity && (
+        {onVideo && !isCommunity && !isGroup && (
           <button
             type="button"
             onClick={onVideo}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-emerald-50 hover:text-emerald-700 active:scale-95"
+            className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-emerald-50 hover:text-emerald-700 active:scale-95"
             aria-label="Video call"
             title="Video call"
           >

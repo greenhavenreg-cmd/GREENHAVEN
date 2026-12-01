@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Bell, Calendar, CheckCircle2, ChevronRight, Clock, FileText, Heart, MapPin, MessageSquare, Pin, Share2, ThumbsUp, Trash2, Users, X } from "lucide-react"
 import type {
   Announcement,
@@ -59,15 +59,37 @@ export function PollCard({
   userVoted,
 }: {
   poll: Poll
-  onVote?: (optionId: string) => void
+  onVote?: (optionId: string) => Promise<boolean> | boolean
   userVoted?: string[]
 }) {
   const options = Array.isArray(poll.options)
     ? poll.options.filter((option) => option && typeof option.id === "string" && option.id.length <= 120 && typeof option.text === "string").slice(0, 20)
     : []
+  const [voteBusy, setVoteBusy] = useState(false)
+  const [localVotedOption, setLocalVotedOption] = useState<string | null>(null)
+  const [voteError, setVoteError] = useState(false)
+  useEffect(() => {
+    setLocalVotedOption(userVoted?.[0] || null)
+    setVoteError(false)
+  }, [poll.id, userVoted?.[0]])
   const totalVotes = safeCommunityCountTotal(options.map((option) => option.votes))
   const status = typeof poll.status === "string" && poll.status.length <= 40 ? poll.status : "unavailable"
-  const isActive = status === "active" && typeof onVote === "function"
+  const hasVoted = Boolean(localVotedOption || userVoted?.length)
+  const isActive = status === "active" && typeof onVote === "function" && !hasVoted
+  const submitVote = async (optionId: string) => {
+    if (!isActive || voteBusy || !onVote) return
+    setVoteBusy(true)
+    setVoteError(false)
+    try {
+      const result = await onVote(optionId)
+      if (result === true) setLocalVotedOption(optionId)
+      else setVoteError(true)
+    } catch {
+      setVoteError(true)
+    } finally {
+      setVoteBusy(false)
+    }
+  }
 
   return (
     <div className="bg-gradient-to-r from-blue-50 to-cyan-50 rounded-lg p-4 border border-blue-200">
@@ -83,13 +105,13 @@ export function PollCard({
         {options.map((option) => {
           const safeVotes = safeCommunityCount(option.votes)
           const percentage = totalVotes > 0 ? Math.min(100, Math.max(0, (safeVotes / totalVotes) * 100)) : 0
-          const userVotedThis = userVoted?.includes(option.id) === true
+          const userVotedThis = userVoted?.includes(option.id) === true || localVotedOption === option.id
 
           return (
             <button type="button"
               key={option.id}
-              onClick={() => isActive && onVote?.(option.id)}
-              disabled={!isActive}
+              onClick={() => void submitVote(option.id)}
+              disabled={!isActive || voteBusy}
               aria-pressed={userVotedThis}
               aria-label={`${option.text}, ${safeVotes} votes, ${Math.round(percentage)} percent${userVotedThis ? ", selected" : ""}`}
               className={`w-full text-left p-2 rounded-lg border transition ${
@@ -122,9 +144,12 @@ export function PollCard({
         })}
       </div>
 
-      {!isActive && (
+      {voteBusy ? <p className="mt-2 text-xs text-muted-foreground" role="status">Submitting vote…</p> : null}
+      {voteError ? <p className="mt-2 text-xs text-rose-700 dark:text-rose-300" role="alert">Vote was not saved. Refresh and try again.</p> : null}
+      {hasVoted ? <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-300" role="status">Your vote has been recorded.</p> : null}
+      {status !== "active" ? (
         <p className="text-xs text-muted-foreground mt-3 text-center">Poll is {status}</p>
-      )}
+      ) : null}
     </div>
   )
 }

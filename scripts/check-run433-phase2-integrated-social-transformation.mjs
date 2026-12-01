@@ -19,7 +19,7 @@ const checks = [
   ['Community events support create and RSVP actions', /onCreateEvent/.test(hub) && /onRsvp/.test(community)],
   ['Community moderation history is rendered from server governance state', /serverGovernanceLog/.test(hub) && /Recent moderation log/.test(hub)],
   ['Community chat remains a separate authorization grant from membership', /chatMember/.test(hub) && /Chat is optional and separate/.test(hub)],
-  ['Messages inbox includes All, DMs, Unread, Requests, Communities and Archived', /type InboxFilter = "all" \| "dms" \| "unread" \| "requests" \| "communities" \| "archived"/.test(messaging)],
+  ['Messages inbox includes All, DMs, Groups, Unread, Requests, Communities and Archived', /type InboxFilter = "all" \| "dms" \| "groups" \| "unread" \| "requests" \| "communities" \| "archived"/.test(messaging)],
   ['Conversation details and shared-media workspace are present', /conversationDetailsOpen/.test(messaging) && /sharedMediaOpen/.test(messaging)],
   ['Message search is server-backed and conversation scoped', /\/search\?q=/.test(messaging) && /membership-checked/.test(messaging)],
   ['Voice notes are capability-checked before recording', /isVoiceNoteSupported\(\)/.test(messaging) && /recordVoiceNote/.test(messaging)],

@@ -213,50 +213,42 @@ export async function listConversationsForUser(
       if (!convRes.ok || !Array.isArray(convRes.data)) throw new Error("CONVERSATIONS_UNAVAILABLE")
       {
         const out: DurableConversation[] = []
-        const memberRows = await rest<Array<{ conversation_id: string; gh_user_id: string; is_pinned?: boolean; is_archived?: boolean; muted_until?: string | null }>>(
-          `gh_conversation_members?conversation_id=in.(${inList})&gh_user_id=eq.${encodeURIComponent(uid)}&left_at=is.null&select=conversation_id,gh_user_id,is_pinned,is_archived,muted_until`
-        )
+        const conversationIds = convRes.data.map((row) => String(row.id || "")).filter(Boolean)
+        const [memberRows, allMemberRows, unreadResult] = await Promise.all([
+          rest<Array<{ conversation_id: string; gh_user_id: string; is_pinned?: boolean; is_archived?: boolean; muted_until?: string | null }>>(
+            `gh_conversation_members?conversation_id=in.(${inList})&gh_user_id=eq.${encodeURIComponent(uid)}&left_at=is.null&select=conversation_id,gh_user_id,is_pinned,is_archived,muted_until`
+          ),
+          rest<Array<{ conversation_id: string; gh_user_id: string }>>(
+            `gh_conversation_members?conversation_id=in.(${inList})&left_at=is.null&select=conversation_id,gh_user_id`
+          ),
+          conversationIds.length
+            ? rest<Array<{ conversation_id: string; unread_count: number | string }>>("rpc/gh_messaging_unread_counts", {
+                method: "POST",
+                body: JSON.stringify({ p_user_id: uid, p_conversation_ids: conversationIds }),
+              })
+            : Promise.resolve({ ok: true, status: 200, data: [] as Array<{ conversation_id: string; unread_count: number | string }> }),
+        ])
         if (!memberRows.ok || !Array.isArray(memberRows.data)) {
           throw new Error("CONVERSATION_PREFERENCES_UNAVAILABLE")
         }
-        const membersByConversation = new Map<string, string[]>()
-        if (memberRows.ok && Array.isArray(memberRows.data)) {
-          for (const member of memberRows.data) {
-            const list = membersByConversation.get(member.conversation_id) || []
-            list.push(member.gh_user_id)
-            membersByConversation.set(member.conversation_id, list)
-          }
-        }
-        const selfPrefs = new Map<string, { is_pinned: boolean; is_archived: boolean; muted_until: string | null }>()
-        if (memberRows.ok && Array.isArray(memberRows.data)) {
-          for (const m of memberRows.data) selfPrefs.set(m.conversation_id, {
-            is_pinned: Boolean(m.is_pinned),
-            is_archived: Boolean(m.is_archived),
-            muted_until: m.muted_until ? String(m.muted_until) : null,
-          })
-        }
-        const allMemberRows = await rest<Array<{ conversation_id: string; gh_user_id: string }>>(`gh_conversation_members?conversation_id=in.(${inList})&left_at=is.null&select=conversation_id,gh_user_id`)
         if (!allMemberRows.ok || !Array.isArray(allMemberRows.data)) {
           throw new Error("CONVERSATION_MEMBERSHIP_UNAVAILABLE")
         }
-        if (allMemberRows.ok && Array.isArray(allMemberRows.data)) {
-          membersByConversation.clear()
-          for (const member of allMemberRows.data) {
-            const list = membersByConversation.get(member.conversation_id) || []
-            list.push(member.gh_user_id)
-            membersByConversation.set(member.conversation_id, list)
-          }
-        }
-        const conversationIds = convRes.data.map((row) => String(row.id || "")).filter(Boolean)
-        const unreadResult = conversationIds.length
-          ? await rest<Array<{ conversation_id: string; unread_count: number | string }>>("rpc/gh_messaging_unread_counts", {
-              method: "POST",
-              body: JSON.stringify({ p_user_id: uid, p_conversation_ids: conversationIds }),
-            })
-          : { ok: true, status: 200, data: [] as Array<{ conversation_id: string; unread_count: number | string }> }
         if (!unreadResult.ok || !Array.isArray(unreadResult.data)) {
           throw new Error("CONVERSATION_UNREAD_COUNTS_UNAVAILABLE")
         }
+        const membersByConversation = new Map<string, string[]>()
+        for (const member of allMemberRows.data) {
+          const list = membersByConversation.get(member.conversation_id) || []
+          list.push(member.gh_user_id)
+          membersByConversation.set(member.conversation_id, list)
+        }
+        const selfPrefs = new Map<string, { is_pinned: boolean; is_archived: boolean; muted_until: string | null }>()
+        for (const m of memberRows.data) selfPrefs.set(m.conversation_id, {
+          is_pinned: Boolean(m.is_pinned),
+          is_archived: Boolean(m.is_archived),
+          muted_until: m.muted_until ? String(m.muted_until) : null,
+        })
         const unreadCounts = new Map<string, number>()
         if (unreadResult.ok && Array.isArray(unreadResult.data)) {
           for (const item of unreadResult.data) unreadCounts.set(item.conversation_id, Math.max(0, Number(item.unread_count) || 0))

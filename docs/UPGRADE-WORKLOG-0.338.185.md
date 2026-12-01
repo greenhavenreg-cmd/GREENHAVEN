@@ -13,6 +13,6 @@
 
 ## Verification and limitations
 
-Focused RUN532 wallet/welcome contract: 12/12. RUN400 neutral sign-in UX: 3/3. RUN522 wallet/re-consent: 10/10. RUN524 Success Moments: 34/34. The full `npm run verify:static` suite passes after synchronizing inherited release-context/worklog metadata and updating affected UI regression contracts. Node.js available here is 22.16.0, while the project requires Node.js 24.15.0; dependencies are not installed. Full dependency-backed TypeScript, lint and Next.js production build remain unverified. This is source-only verification scope.
+Focused RUN532 wallet/welcome contract: 12/12. RUN400 neutral sign-in UX: 3/3. RUN522 wallet/re-consent: 10/10. RUN524 Success Moments: 37/37. The full `npm run verify:static` suite passes after synchronizing inherited release-context/worklog metadata and updating affected UI regression contracts. Node.js available here is 22.16.0, while the project requires Node.js 24.15.0; dependencies are not installed. Full dependency-backed TypeScript, lint and Next.js production build remain unverified. This is source-only verification scope.
 
 No SQL migration was introduced or applied. No Supabase state, wallet ledger, payout, withdrawal, payment, authentication function, provider setting, GitHub remote or Vercel deployment was changed. Production remains **NOT APPROVED**.

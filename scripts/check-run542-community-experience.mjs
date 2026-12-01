@@ -11,7 +11,7 @@ const release = read('lib/app-release.ts')
 const pkg = JSON.parse(read('package.json'))
 const checks = [
   ['community directory search remains immediately available', /persistentContent=\{<div className="relative">[\s\S]*type="search"/.test(directory)],
-  ['community search uses a compact mobile control height', /min-h-9 w-full rounded-xl border border-border bg-card/.test(directory)],
+  ['community search uses a compact mobile control height', /min-h-10 w-full rounded-xl border border-border bg-card/.test(directory)],
   ['directory navigation is outside the collapsible filter workspace', directory.indexOf('data-community-directory-tabs="true"') > directory.indexOf('</FilterPanel>')],
   ['all four directory destinations remain available at a glance', ['my', 'managed', 'invitations', 'discover'].every((tab) => directory.includes(`directory === "${tab}"`))],
   ['directory tabs retain accessible tab semantics and keyboard navigation', /role="tablist"[\s\S]*onKeyDown=/.test(directory) && /role="tab"/.test(directory) && /ArrowLeft/.test(directory) && /ArrowRight/.test(directory)],
@@ -23,7 +23,7 @@ const checks = [
   ['community detail content retains one native scroll region', /gh-scroll-stable min-h-0 flex-1 overflow-y-auto/.test(hub)],
   ['community cards defer offscreen rendering for long lists', /content-visibility:auto/.test(card) && /contain-intrinsic-size:190px/.test(card)],
   ['community cards remain memoized to reduce list rerenders', /export const GroupCard = memo\(GroupCardContent\)/.test(card)],
-  ['release identity and focused gate are registered', pkg.version === '0.338.196' && /0\.338\.196/.test(release) && pkg.scripts['check:run542-community-experience'] === 'node scripts/check-run542-community-experience.mjs'],
+  ['release identity and focused gate are registered', pkg.version === '0.338.200' && /0\.338\.200/.test(release) && pkg.scripts['check:run542-community-experience'] === 'node scripts/check-run542-community-experience.mjs'],
 ]
 for (const [label, pass] of checks) { assert.ok(pass, label); console.log(`PASS ${label}`) }
 console.log(`RUN542 community experience: ${checks.length}/${checks.length} passed`)

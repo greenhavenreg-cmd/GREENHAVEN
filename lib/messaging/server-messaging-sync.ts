@@ -60,7 +60,7 @@ export async function apiSetConversationPrefs(
 
 export async function apiListMessages(
   conversationId: string,
-  opts?: { limit?: number; before?: string | number; beforeId?: string }
+  opts?: { limit?: number; before?: string | number; beforeId?: string; signal?: AbortSignal }
 ) {
   const q = new URLSearchParams()
   if (opts?.limit) q.set("limit", String(opts.limit))
@@ -68,7 +68,7 @@ export async function apiListMessages(
   if (opts?.beforeId) q.set("beforeId", opts.beforeId)
   const res = await fetch(
     `/api/messaging/conversations/${encodeURIComponent(conversationId)}/messages?${q}`,
-    { credentials: "include", cache: "no-store", headers: authHeaders() }
+    { credentials: "include", cache: "no-store", headers: authHeaders(), signal: opts?.signal }
   )
   const body = await res.json().catch(() => ({}))
   return { httpOk: res.ok, ...body }
@@ -182,21 +182,4 @@ export async function apiHeartbeatMessagingPresence() {
 }
 
 
-/** Ensure current user is a messaging member of a community/group conversation. */
-export async function apiEnsureConversationMember(
-  conversationId: string,
-  title?: string
-): Promise<{ httpOk: boolean; ok?: boolean; member?: boolean; error?: string }> {
-  const res = await fetch(
-    `/api/messaging/conversations/${encodeURIComponent(conversationId)}/ensure-member`,
-    {
-      method: "POST",
-      credentials: "include",
-      headers: authHeaders(),
-      body: JSON.stringify(title ? { title } : {}),
-      cache: "no-store",
-    }
-  )
-  const body = await res.json().catch(() => ({}))
-  return { httpOk: res.ok, ...body }
-}
+

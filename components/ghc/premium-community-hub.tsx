@@ -221,6 +221,10 @@ export function PremiumCommunityHub({
   onReportCommunity,
   onCreateEvent,
   onCreateResource,
+  onCreatePoll,
+  onVotePoll,
+  pollsLoading = false,
+  pollsUnavailable = false,
   onRsvp,
   onApproveRequest,
   onRejectRequest,
@@ -262,6 +266,10 @@ export function PremiumCommunityHub({
   }) => void
   onCreateEvent?: (input: { title: string; description: string; startsAt: number; endsAt: number; location?: string; virtualLink?: string; category?: "meeting" | "social" | "workshop" | "discussion" | "celebration" }) => Promise<boolean> | boolean
   onCreateResource?: (input: { title: string; description: string; type: "document" | "link" | "guide" | "template" | "media"; url?: string; content?: string }) => Promise<boolean>
+  onCreatePoll?: (input: { question: string; options: string[]; closesAt: number }) => Promise<boolean>
+  onVotePoll?: (pollId: string, optionId: string) => Promise<boolean>
+  pollsLoading?: boolean
+  pollsUnavailable?: boolean
   onRsvp?: (eventId: string, attending: boolean) => Promise<boolean> | boolean
   onApproveRequest?: (userId: string) => void
   onRejectRequest?: (userId: string) => void
@@ -411,12 +419,17 @@ export function PremiumCommunityHub({
   }, [community.id, loadCanonicalBoardPosts])
   const renderedBoardPosts = useMemo(() => {
     const byId = new Map<string, any>()
-    for (const post of boardPosts || []) byId.set(String(post.id), post)
+    for (const post of boardPosts || []) {
+      const id = String(post?.id || "")
+      if (id) byId.set(id, post)
+    }
     for (const post of canonicalBoardPosts) {
       const id = String(post.id || "")
       if (id) byId.set(id, { ...(byId.get(id) || {}), ...post, body: post.content || "", durable: true })
     }
-    return Array.from(byId.values()).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+    return Array.from(byId.values())
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+      .slice(0, 100)
   }, [boardPosts, canonicalBoardPosts])
   // Community membership is not chat membership. A member must explicitly join
   // the channel (or be approved) before the UI exposes any chat-opening action.
@@ -424,7 +437,15 @@ export function PremiumCommunityHub({
 
   const upcoming = useMemo(() => getUpcomingEvents(events).slice(0, 5), [events])
   const activePolls = useMemo(() => getActivePolls(polls).slice(0, 3), [polls])
-  const sortedAnnouncements = [...announcements].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+  const visiblePolls = useMemo(
+    () => [...polls].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)).slice(0, 10),
+    [polls],
+  )
+  const sortedAnnouncements = useMemo(
+    () => [...announcements]
+      .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)),
+    [announcements],
+  )
   const pinnedAnnouncements = sortedAnnouncements.filter((a) => a.pinned).slice(0, 3)
   const rules = (community.rules && community.rules.length > 0 ? community.rules : DEFAULT_RULES).slice(0, 8)
   const tags = community.tags?.length
@@ -438,11 +459,12 @@ export function PremiumCommunityHub({
     const requestId = ++roleCheckRequestRef.current
     setVerifiedCommunityRole(null)
     let active = true
+    const controller = new AbortController()
     if (!roleIdentityKey) {
       setVerifiedCommunityRole("guest")
-      return () => { active = false; roleCheckRequestRef.current += 1 }
+      return () => { active = false; controller.abort(); roleCheckRequestRef.current += 1 }
     }
-    void fetch(`/api/communities/${encodeURIComponent(community.id)}/roles`, { credentials: "include", cache: "no-store" })
+    void fetch(`/api/communities/${encodeURIComponent(community.id)}/roles`, { credentials: "include", cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const payload = await response.json().catch(() => null)
         if (!active || requestId !== roleCheckRequestRef.current) return
@@ -455,7 +477,7 @@ export function PremiumCommunityHub({
       .catch(() => {
         if (active && requestId === roleCheckRequestRef.current) setVerifiedCommunityRole("guest")
       })
-    return () => { active = false; roleCheckRequestRef.current += 1 }
+    return () => { active = false; controller.abort(); roleCheckRequestRef.current += 1 }
   }, [community.id, roleIdentityKey])
   // A locally cached role is display-only. Moderator controls require a fresh,
   // authenticated server decision; unavailable role checks fail closed.
@@ -482,6 +504,12 @@ export function PremiumCommunityHub({
   const [resourceType, setResourceType] = useState<"document" | "link" | "guide" | "template" | "media">("link")
   const [resourceUrl, setResourceUrl] = useState("")
   const [resourceContent, setResourceContent] = useState("")
+  const [pollComposerOpen, setPollComposerOpen] = useState(false)
+  const [pollBusy, setPollBusy] = useState(false)
+  const [pollCreateError, setPollCreateError] = useState(false)
+  const [pollQuestion, setPollQuestion] = useState("")
+  const [pollOptionDrafts, setPollOptionDrafts] = useState(["", ""])
+  const [pollDurationDays, setPollDurationDays] = useState("7")
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({})
   const [expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({})
   const [safetyTick, setSafetyTick] = useState<number>(0)
@@ -494,43 +522,82 @@ export function PremiumCommunityHub({
   const [memberDirectoryHasMore, setMemberDirectoryHasMore] = useState(false)
   const memberDirectoryLengthRef = useRef(0)
   const memberDirectoryLoadingRef = useRef(false)
+  const memberDirectoryRequestRef = useRef(0)
+  const memberDirectoryAbortRef = useRef<AbortController | null>(null)
 
   const loadMemberDirectory = useCallback(async (append = false) => {
     if (memberDirectoryLoadingRef.current) return
     memberDirectoryLoadingRef.current = true
+    const requestId = ++memberDirectoryRequestRef.current
+    const requestedCommunityId = community.id
+    memberDirectoryAbortRef.current?.abort()
+    const controller = new AbortController()
+    memberDirectoryAbortRef.current = controller
     setMemberDirectoryLoading(true)
     try {
       const offset = append ? memberDirectoryLengthRef.current : 0
-      const response = await fetch(`/api/communities/${encodeURIComponent(community.id)}/members?limit=50&offset=${offset}`, { credentials: "include", cache: "no-store" })
+      const response = await fetch(`/api/communities/${encodeURIComponent(requestedCommunityId)}/members?limit=50&offset=${offset}`, { credentials: "include", cache: "no-store", signal: controller.signal })
       const payload = await response.json().catch(() => null)
       if (!response.ok || !payload?.ok || payload.durable !== true || !Array.isArray(payload.members)) throw new Error("DIRECTORY_UNAVAILABLE")
-      const rows = payload.members.filter((row: any) => row && typeof row.id === "string").map((row: any) => ({ id: String(row.id), name: String(row.name || "GreenHaven member").slice(0, 120), photo: typeof row.photo === "string" ? row.photo : undefined, role: typeof row.role === "string" ? row.role : "member" }))
+      const seen = new Set<string>()
+      const rows = payload.members.flatMap((row: any) => {
+        const id = typeof row?.id === "string" ? row.id.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 180) : ""
+        if (!id || seen.has(id)) return []
+        seen.add(id)
+        let photo: string | undefined
+        if (typeof row.photo === "string" && row.photo.length <= 2048 && !/[\\\u0000-\u001f\u007f\s]/.test(row.photo)) {
+          if (row.photo.startsWith("/") && !row.photo.startsWith("//")) photo = row.photo
+          else {
+            try {
+              const parsedPhoto = new URL(row.photo)
+              if (parsedPhoto.protocol === "https:" && !parsedPhoto.username && !parsedPhoto.password) photo = parsedPhoto.toString()
+            } catch { /* invalid profile photo */ }
+          }
+        }
+        const name = typeof row.name === "string" ? row.name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) : ""
+        const rawRole = typeof row.role === "string" ? row.role.toLowerCase() : "member"
+        const role = ["owner", "admin", "moderator", "member"].includes(rawRole) ? rawRole : "member"
+        return [{ id, name: name || "GreenHaven member", photo, role }]
+      }).slice(0, 50)
+      if (controller.signal.aborted || requestId !== memberDirectoryRequestRef.current || requestedCommunityId !== community.id) return
       setServerMemberDirectory((current) => {
         let next = rows
         if (append) {
           const byId = new Map<string, (typeof rows)[number]>(current.map((row) => [row.id, row] as const))
           for (const row of rows) byId.set(row.id, row)
-          next = [...byId.values()]
+          next = [...byId.values()].slice(0, 5000)
         }
         memberDirectoryLengthRef.current = next.length
         return next
       })
-      setMemberDirectoryHasMore(Boolean(payload.hasMore))
+      setMemberDirectoryHasMore(payload.hasMore === true)
       setMemberDirectoryUnavailable(false)
     } catch {
-      setMemberDirectoryUnavailable(true)
+      if (!controller.signal.aborted && requestId === memberDirectoryRequestRef.current && requestedCommunityId === community.id) setMemberDirectoryUnavailable(true)
     } finally {
-      memberDirectoryLoadingRef.current = false
-      setMemberDirectoryLoading(false)
+      if (requestId === memberDirectoryRequestRef.current) {
+        memberDirectoryLoadingRef.current = false
+        setMemberDirectoryLoading(false)
+        if (memberDirectoryAbortRef.current === controller) memberDirectoryAbortRef.current = null
+      }
     }
   }, [community.id])
 
   useEffect(() => {
     if (tab !== "members") return
+    memberDirectoryAbortRef.current?.abort()
+    memberDirectoryRequestRef.current += 1
+    memberDirectoryLoadingRef.current = false
     memberDirectoryLengthRef.current = 0
     setServerMemberDirectory([])
     setMemberDirectoryHasMore(false)
     void loadMemberDirectory(false)
+    return () => {
+      memberDirectoryRequestRef.current += 1
+      memberDirectoryAbortRef.current?.abort()
+      memberDirectoryAbortRef.current = null
+      memberDirectoryLoadingRef.current = false
+    }
   }, [tab, community.id, loadMemberDirectory])
 
   useEffect(() => {
@@ -540,11 +607,12 @@ export function PremiumCommunityHub({
       return
     }
     let active = true
+    const controller = new AbortController()
     const loadGovernance = async () => {
       try {
         const [logResponse, reportResponse] = await Promise.all([
-          fetch(`/api/governance/moderation-log?communityId=${encodeURIComponent(community.id)}`, { cache: "no-store" }),
-          fetch(`/api/governance/reports?communityId=${encodeURIComponent(community.id)}`, { cache: "no-store" }),
+          fetch(`/api/governance/moderation-log?communityId=${encodeURIComponent(community.id)}`, { cache: "no-store", credentials: "include", signal: controller.signal }),
+          fetch(`/api/governance/reports?communityId=${encodeURIComponent(community.id)}`, { cache: "no-store", credentials: "include", signal: controller.signal }),
         ])
         const [logPayload, reportPayload] = await Promise.all([
           logResponse.json().catch(() => null), reportResponse.json().catch(() => null),
@@ -569,7 +637,7 @@ export function PremiumCommunityHub({
       } catch { /* session snapshot remains visible; server failures are not reported as durable */ }
     }
     void loadGovernance()
-    return () => { active = false }
+    return () => { active = false; controller.abort() }
   }, [community.id, isMod, safetyTick])
 
   const updateReportStatus = async (reportId: string, status: "reviewing" | "resolved" | "dismissed") => {
@@ -605,7 +673,7 @@ export function PremiumCommunityHub({
   const lifecycle = resolveLifecycle((community as any).lifecycle)
   const governanceModel = buildGovernanceModel({
     communityId: community.id,
-    role: community.role,
+    role: verifiedCommunityRole || "guest",
     lifecycle,
   })
   const healthSnapshot = buildHealthSnapshot({
@@ -826,9 +894,9 @@ export function PremiumCommunityHub({
             >
               <Share2 size={16} />
             </button>
-            {community.role && community.role !== "guest" && (
-              <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold capitalize ${ROLE_BADGE[community.role] || ROLE_BADGE.member}`}>
-                {community.role}
+            {verifiedCommunityRole && verifiedCommunityRole !== "guest" && (
+              <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold capitalize ${ROLE_BADGE[verifiedCommunityRole] || ROLE_BADGE.member}`}>
+                {verifiedCommunityRole}
               </span>
             )}
           </div>
@@ -1332,15 +1400,68 @@ export function PremiumCommunityHub({
               </section>
             )}
 
-            {activePolls.length > 0 && (
-              <section>
-                <h2 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-foreground">
-                  <BarChart3 size={14} className="text-sky-600" />
-                  Polls
-                </h2>
+            {(visiblePolls.length > 0 || pollsLoading || pollsUnavailable || (community.isJoined && Boolean(onCreatePoll))) && (
+              <section aria-labelledby="community-polls-heading" className="rounded-2xl border border-border bg-card p-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h2 id="community-polls-heading" className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <BarChart3 size={14} className="text-sky-600" />
+                    Community polls
+                  </h2>
+                  {community.isJoined && onCreatePoll && !pollsUnavailable ? (
+                    <button type="button" onClick={() => setPollComposerOpen((open) => !open)} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border px-3 text-[11px] font-semibold text-foreground hover:bg-muted">
+                      <Plus size={13} /> {pollComposerOpen ? "Close" : "Create poll"}
+                    </button>
+                  ) : null}
+                </div>
+                {pollsLoading ? <p className="py-4 text-center text-xs text-muted-foreground" role="status">Loading community polls…</p> : null}
+                {pollsUnavailable ? <p className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground" role="status">Community polls are temporarily unavailable. They are not being shown as an empty list.</p> : null}
+                {pollComposerOpen && onCreatePoll && !pollsUnavailable ? (
+                  <form className="mb-3 space-y-2 rounded-xl border border-border bg-muted/20 p-3" onSubmit={async (event) => {
+                    event.preventDefault()
+                    if (pollBusy) return
+                    const cleanOptions = pollOptionDrafts.map((option) => option.trim())
+                    const durationDays = Number(pollDurationDays)
+                    if (!pollQuestion.trim() || cleanOptions.length < 2 || cleanOptions.some((option) => !option) || new Set(cleanOptions.map((option) => option.toLocaleLowerCase())).size !== cleanOptions.length || ![1, 3, 7, 14, 30].includes(durationDays)) {
+                      setPollCreateError(true)
+                      return
+                    }
+                    setPollBusy(true)
+                    setPollCreateError(false)
+                    try {
+                      const ok = await onCreatePoll({ question: pollQuestion.trim(), options: cleanOptions, closesAt: Date.now() + durationDays * 24 * 60 * 60 * 1000 })
+                      if (ok) {
+                        setPollQuestion("")
+                        setPollOptionDrafts(["", ""])
+                        setPollDurationDays("7")
+                        setPollComposerOpen(false)
+                      } else {
+                        setPollCreateError(true)
+                      }
+                    } catch {
+                      setPollCreateError(true)
+                    } finally { setPollBusy(false) }
+                  }}>
+                    <label className="block text-[11px] font-semibold text-foreground" htmlFor="community-poll-question">Question</label>
+                    <input id="community-poll-question" required maxLength={500} value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} placeholder="Ask your community…" className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" />
+                    {pollOptionDrafts.map((option, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <input required maxLength={120} value={option} onChange={(event) => setPollOptionDrafts((current) => current.map((value, optionIndex) => optionIndex === index ? event.target.value : value))} aria-label={`Poll option ${index + 1}`} placeholder={`Option ${index + 1}`} className="min-h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm" />
+                        {pollOptionDrafts.length > 2 ? <button type="button" onClick={() => setPollOptionDrafts((current) => current.filter((_, optionIndex) => optionIndex !== index))} className="min-h-10 rounded-lg border border-border px-3 text-xs" aria-label={`Remove option ${index + 1}`}>Remove</button> : null}
+                      </div>
+                    ))}
+                    {pollOptionDrafts.length < 8 ? <button type="button" onClick={() => setPollOptionDrafts((current) => [...current, ""])} className="min-h-9 rounded-lg border border-dashed border-border px-3 text-xs font-semibold">+ Add option</button> : null}
+                    <label className="block text-[11px] font-semibold text-foreground" htmlFor="community-poll-duration">Poll closes after</label>
+                    <select id="community-poll-duration" value={pollDurationDays} onChange={(event) => setPollDurationDays(event.target.value)} className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm">
+                      <option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option>
+                    </select>
+                    {pollCreateError ? <p className="text-xs text-rose-700 dark:text-rose-300" role="alert">Check the question and options. Use 2–8 distinct, non-empty choices and try again.</p> : null}
+                    <button type="submit" disabled={pollBusy || !pollQuestion.trim() || pollOptionDrafts.some((option) => !option.trim())} className="min-h-10 w-full rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-50">{pollBusy ? "Publishing…" : "Publish poll"}</button>
+                  </form>
+                ) : null}
+                {!pollsLoading && !pollsUnavailable && visiblePolls.length === 0 ? <p className="py-4 text-center text-xs text-muted-foreground">No polls yet. {community.isJoined ? "Start a constructive conversation with a poll." : "Join this community to participate."}</p> : null}
                 <div className="space-y-2">
-                  {activePolls.map((p) => (
-                    <PollCard key={p.id} poll={p} />
+                  {visiblePolls.map((poll) => (
+                    <PollCard key={poll.id} poll={poll} onVote={onVotePoll ? (optionId) => onVotePoll(poll.id, optionId) : undefined} userVoted={(poll as any).votedOptionId ? [String((poll as any).votedOptionId)] : []} />
                   ))}
                 </div>
               </section>
@@ -1382,7 +1503,7 @@ export function PremiumCommunityHub({
               </ul>
             </section>
 
-            {pinnedAnnouncements.length === 0 && activePolls.length === 0 && upcoming.length === 0 && (
+            {pinnedAnnouncements.length === 0 && visiblePolls.length === 0 && upcoming.length === 0 && (
               <div className="rounded-2xl border border-dashed border-border bg-card px-4 py-8 text-center">
                 <Bell size={22} className="mx-auto text-muted-foreground/50" />
                 <p className="mt-2 text-sm font-semibold text-foreground">Community board</p>
@@ -1859,7 +1980,7 @@ export function PremiumCommunityHub({
                 const isOwnerRow = roleKey === "owner" || m.id === (community as { createdBy?: string }).createdBy
                 const canManage =
                   Boolean(onSetRole) &&
-                  (community.role === "owner" || community.role === "admin") &&
+                  (verifiedCommunityRole === "owner" || verifiedCommunityRole === "admin") &&
                   !isSelf &&
                   !isOwnerRow
                 return (
@@ -1966,7 +2087,7 @@ export function PremiumCommunityHub({
               </p>
               <div className="mt-3 flex flex-wrap gap-2 text-[10px] font-semibold">
                 <span className="rounded-full bg-white/80 px-2.5 py-1 ring-1 ring-border dark:bg-card">
-                  Role: {formatCommunityRole(community.role)}
+                  Role: {formatCommunityRole(verifiedCommunityRole || "guest")}
                 </span>
                 <span className="rounded-full bg-white/80 px-2.5 py-1 ring-1 ring-border dark:bg-card">
                   Pending joins: {pendingJoinRequests.length}
@@ -2142,7 +2263,7 @@ export function PremiumCommunityHub({
                 ))}
               </ol>
             </section>
-            {(community as any).stats && (community.role === "owner" || community.role === "admin") && (
+            {(community as any).stats && (verifiedCommunityRole === "owner" || verifiedCommunityRole === "admin") && (
               <section className="rounded-2xl border border-border bg-card p-4">
                 <h2 className="text-xs font-bold text-foreground">Owner snapshot (aggregate only)</h2>
                 <div className="mt-2 grid grid-cols-3 gap-2 text-center">
@@ -2457,7 +2578,7 @@ export function PremiumCommunityHub({
                   {community.isMuted ? "Unmute community" : "Mute community"}
                 </button>
               )}
-              {onLeave && community.isJoined && community.role !== "owner" && (
+              {onLeave && community.isJoined && verifiedCommunityRole !== "owner" && (
                 <button type="button" onClick={onLeave} className="min-h-10 rounded-xl border border-destructive/40 text-xs font-bold text-destructive">
                   Leave community
                 </button>
