@@ -13,7 +13,7 @@ const checks = [
   ['Plan comparison is derived from the canonical membership plan catalog', screen.includes('function buildMembershipCompareRows') && screen.includes('MEMBERSHIP_PLANS[tier].entitlements.includes(key)')],
   ['Comparison pricing follows the selected duration from the shared GHC catalog', screen.includes('getMembershipGhcPrice(tier, period)') && screen.includes('getMembershipPiPrice(tier, period)')],
   ['Comparison includes the selected term and bonus month', screen.includes('paid month${period === 1 ? "" : "s"} + 1 bonus month')],
-  ['Plan limits and multipliers come from the membership domain', screen.includes('MEMBERSHIP_PLANS[currentTier].mediaMaxPhotos') && screen.includes('MEMBERSHIP_PLANS[currentTier].dailyBoosts') && domain.includes('ghcDailyEarnMultiplier')],
+  ['Plan limits and multipliers come from the membership domain', screen.includes('getPlanFeatureRows(currentTier)') && screen.includes('plan.mediaMaxPhotos') && screen.includes('plan.dailyBoosts') && screen.includes('plan.ghcDailyEarnMultiplier') && domain.includes('ghcDailyEarnMultiplier')],
   ['Misleading claim that paid tiers have no boosts/priority has been removed', !screen.includes('No paid boosts or priority placement')],
   ['Active-plan action no longer advertises a broken immediate renewal', screen.includes('Explore VVIP') && screen.includes('Compare benefits') && !screen.includes('"Renew"')],
   ['Current-plan navigation points to a meaningful next action', screen.includes('membership-plan-vvip') && screen.includes('membership-compare-title')],

@@ -1,4 +1,6 @@
 import { addCalendarMonths, getMembershipGhcPrice, membershipPeriodForPaidMonths, type PaidMembershipMonths } from "@/lib/membership-pricing"
+import { MEMBERSHIP_TIER_ENTITLEMENTS, type EntitlementKey, type MembershipTierId } from "@/lib/membership-entitlement-catalog"
+export type { EntitlementKey, MembershipTierId } from "@/lib/membership-entitlement-catalog"
 import { humanizeMembershipError, MEMBERSHIP_DEFAULT_ERROR } from "@/lib/active-upgrades/membership"
 /**
  * Premium Membership domain — FREE | VIP | VVIP
@@ -19,36 +21,6 @@ function mapMembershipError(code: unknown, status?: number): string {
   const raw = String(code || "").trim()
   return raw || MEMBERSHIP_DEFAULT_ERROR
 }
-
-export type MembershipTierId = "free" | "vip" | "vvip"
-
-/** Entitlement keys — check via hasEntitlement(), not scattered UI conditionals */
-export type EntitlementKey =
-  | "badge_vip"
-  | "badge_vvip"
-  | "discovery_advanced_filters"
-  | "discovery_priority"
-  | "matching_enhanced_controls"
-  | "matching_advanced"
-  | "profile_customization"
-  | "profile_premium_presentation"
-  | "boost_post"
-  | "boost_profile"
-  | "story_analytics"
-  | "marketplace_enhanced_visibility"
-  | "marketplace_advanced_tools"
-  | "community_premium_tools"
-  | "community_advanced"
-  | "media_limits_elevated"
-  | "media_limits_max"
-  | "ghc_earning_boost"
-  | "ghc_earning_boost_high"
-  | "platform_fee_discount"
-  | "analytics_advanced"
-  | "creator_business_tools"
-  | "priority_support"
-  | "exclusive_experiences"
-  | "storage_elevated"
 
 export interface MembershipPlan {
   id: MembershipTierId
@@ -90,7 +62,7 @@ export const MEMBERSHIP_PLANS: Record<MembershipTierId, MembershipPlan> = {
     label: "Free",
     priceGhcMonthly: 0,
     priceGhcYearly: 0,
-    entitlements: [],
+    entitlements: [...MEMBERSHIP_TIER_ENTITLEMENTS.free],
     mediaMaxPhotos: 6,
     mediaMaxStoryMb: 20,
     dailyBoosts: 0,
@@ -102,21 +74,7 @@ export const MEMBERSHIP_PLANS: Record<MembershipTierId, MembershipPlan> = {
     label: "VIP",
     priceGhcMonthly: getMembershipGhcPrice("vip", 1).chargeGhc,
     priceGhcYearly: getMembershipGhcPrice("vip", 12).chargeGhc,
-    entitlements: [
-      "badge_vip",
-      "discovery_advanced_filters",
-      "matching_enhanced_controls",
-      "profile_customization",
-      "discovery_priority",
-      "boost_post",
-      "boost_profile",
-      "story_analytics",
-      "marketplace_enhanced_visibility",
-      "community_premium_tools",
-      "media_limits_elevated",
-      "ghc_earning_boost",
-      "priority_support",
-    ],
+    entitlements: [...MEMBERSHIP_TIER_ENTITLEMENTS.vip],
     mediaMaxPhotos: 12,
     mediaMaxStoryMb: 50,
     dailyBoosts: 3,
@@ -129,33 +87,7 @@ export const MEMBERSHIP_PLANS: Record<MembershipTierId, MembershipPlan> = {
     label: "VVIP",
     priceGhcMonthly: getMembershipGhcPrice("vvip", 1).chargeGhc,
     priceGhcYearly: getMembershipGhcPrice("vvip", 12).chargeGhc,
-    entitlements: [
-      "badge_vvip",
-      "badge_vip",
-      "discovery_advanced_filters",
-      "discovery_priority",
-      "matching_enhanced_controls",
-      "matching_advanced",
-      "profile_customization",
-      "profile_premium_presentation",
-      "boost_post",
-      "boost_profile",
-      "story_analytics",
-      "marketplace_enhanced_visibility",
-      "marketplace_advanced_tools",
-      "community_premium_tools",
-      "community_advanced",
-      "media_limits_elevated",
-      "media_limits_max",
-      "ghc_earning_boost",
-      "ghc_earning_boost_high",
-      "platform_fee_discount",
-      "analytics_advanced",
-      "creator_business_tools",
-      "priority_support",
-      "exclusive_experiences",
-      "storage_elevated",
-    ],
+    entitlements: [...MEMBERSHIP_TIER_ENTITLEMENTS.vvip],
     mediaMaxPhotos: 24,
     mediaMaxStoryMb: 100,
     dailyBoosts: 10,

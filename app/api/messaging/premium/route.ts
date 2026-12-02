@@ -22,7 +22,7 @@ import {
 } from "@/lib/server/economy/store"
 import { executePlatformInternalSpend } from "@/lib/server/payments/platform-checkout"
 import { allowMemoryServer, isDatabaseConfigured } from "@/lib/server/economy/http"
-import { checkMembershipTierAccess } from "@/lib/server/membership/membership-access"
+import { checkMembershipEntitlementAccess, checkMembershipTierAccess } from "@/lib/server/membership/membership-access"
 
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
@@ -45,6 +45,24 @@ export async function POST(request: Request) {
   const product = getMessagingPremiumProduct(productId)
   if (!product) {
     return NextResponse.json({ ok: false, error: "UNKNOWN_PRODUCT" }, { status: 400 })
+  }
+
+  // Product catalog feature privileges are authorization rules, not UI hints.
+  // Resolve them against the canonical server entitlement before any GHC debit.
+  if (product.requiresEntitlement) {
+    const access = await checkMembershipEntitlementAccess(auth.userId, product.requiresEntitlement)
+    if (!access.ok) {
+      return NextResponse.json(
+        { ok: false, error: access.error, message: "Membership privilege could not be verified. No GHC was charged." },
+        { status: access.status, headers: { "Cache-Control": "no-store" } },
+      )
+    }
+    if (!access.allowed) {
+      return NextResponse.json(
+        { ok: false, error: "MEMBERSHIP_REQUIRED", requiredEntitlement: product.requiresEntitlement, currentTier: access.tier, message: "This feature requires the matching active membership privilege. No GHC was charged." },
+        { status: 403, headers: { "Cache-Control": "no-store" } },
+      )
+    }
   }
 
   // Product catalog tier requirements are authorization rules, not UI hints.

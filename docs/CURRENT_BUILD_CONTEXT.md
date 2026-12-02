@@ -1,7 +1,15 @@
-# CURRENT BUILD CONTEXT — 0.338.212 RUN559 (2026-12-02)
+# CURRENT BUILD CONTEXT — 0.338.213 RUN560 (2026-12-02)
 
-**Current source version:** `0.338.212` (review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.212`. RUN547 (`0.338.200`) remains the user's accepted source archive; RUN558 (`0.338.211`) is the parent candidate. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
+**Current source version:** `0.338.213` (review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.213`. RUN547 (`0.338.200`) remains the user's accepted source archive; RUN559 (`0.338.212`) is the parent candidate. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
 
+
+## RUN560 Membership entitlement hardening and Rewards build regression repair
+
+- **Rewards type repair:** server achievement IDs are matched to `ACHIEVEMENT_CATALOG`; valid rows now include the full canonical `AchievementDefinition` (`icon`, `rarity`, `criterion`) and validated `unlockedAt`. Unknown IDs are ignored instead of receiving invented metadata.
+- **Membership privileges:** a server-only feature-level helper checks the durable entitlement against the shared pure `MEMBERSHIP_TIER_ENTITLEMENTS` catalogue; expired/inactive access is denied and store failures return 503. Business-page premium messaging requires the VVIP `creator_business_tools` privilege before any GHC spend. Basic messaging remains free.
+- **Benefit rollout truth:** all 25 entitlement keys have release states. Plan, comparison, purchase and success UI disclose availability; not-yet-enabled links are suppressed and purchase requires explicit acknowledgement.
+- **Regression matrix:** 120 source controls across twelve areas, including the exact Rewards type failure and Membership privileges; shared catalogue runtime test passes 30 invariants.
+- **Verification boundary:** see `docs/RUN560-MEMBERSHIP-ENTITLEMENT-HARDENING-2026-12-02.md`. Full `npm run verify:static` passed and the prebuild dry-run discovered 525 checks. Workspace Node 22.16.0 and absent dependencies prevent a supported Node 24 production build/typecheck/lint claim. RUN547 remains accepted; RUN560 is a review candidate; production remains NOT APPROVED.
 
 ## RUN559 Membership production second pass and Vercel build-root repair
 

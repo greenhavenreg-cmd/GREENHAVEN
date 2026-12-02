@@ -1,29 +1,22 @@
-# GreenHaven GH-CONNECT — RUN559 Membership Production Second Pass
+# GreenHaven GH-CONNECT — RUN560 Membership Entitlement Hardening
 
-**Package:** `gh-connect@0.338.212`  
-**Current source version:** `0.338.212`  
-**Review candidate:** RUN559, derived from RUN558 (`0.338.211`)  
-**Accepted source of truth:** RUN547 (`0.338.200`) until explicit user approval of a newer candidate.  
-production status: **NOT APPROVED**.
+**Package:** `gh-connect@0.338.213`  
+**Current source version:** `0.338.213`  
+**Review candidate:** RUN560, derived from RUN559 (`0.338.212`)  
+**Accepted source of truth:** RUN547 (`0.338.200`)  
+Production status: **NOT APPROVED**
 
-RUN559 hardens Membership status authority, lifecycle activity, purchase recovery confirmation, plan search and empty states, comparison accessibility, benefit disclosure and FAQ semantics. It aligns the package-level Vercel build entrypoint with the repository's preparation/build flow and adds a Next.js project-root guard with an actionable Root Directory diagnostic. RUN558 Rewards hardening and RUN557 Profile/Community hardening remain included.
+RUN560 repairs the exact Rewards TypeScript failure reported by Vercel: achievement rows now resolve against the canonical achievement catalogue and include the full required definition fields. It also consolidates Membership privileges into a pure shared catalogue, adds server-authoritative feature-level checks, and applies the VVIP `creator_business_tools` entitlement to optional business-page messaging before GHC spend. Basic messaging remains free. Every entitlement and numeric plan limit now has a rollout state shown in plan, comparison, purchase and success UI; unreleased links are suppressed and purchase requires explicit acknowledgement. Unsupported utility effects remain fail-closed until their durable activation paths are implemented.
 
-## Verification
+- RUN560 Membership privilege + Rewards type-contract + benefit rollout matrix: **120/120 source controls** across twelve areas; shared entitlement catalogue runtime test: **30 invariants**.
+- RUN559 Membership/build compatibility: 80/80.
+- RUN558 Rewards deep-hardening regression contract: 73/73.
+- RUN547 remains the accepted baseline; RUN560 is a review candidate only.
 
-- RUN559 Membership/build contract: **80/80** across eight areas with ten controls each.
-- Full `npm run verify:static`: **passed**.
-- RUN558 Rewards: **72/72**; RUN557 Profile/Community: **61/61**; RUN556 Profile Community/Dashboard: **20/20**.
-- Phase 9 Membership experience: **23/23**; Membership foundation: **18/18**; Membership consumer audit: **8/8**; Priority 4 Membership transformation: **31/31**; RUN472 purchase-attempt reference: passed.
-- Run #300 release integrity: **22/22**; Run #301 release-gate hardening: **20/20**; project truth: **11/11**; release hygiene: **17/17**; dependency-lock integrity and documentation hygiene passed.
-- Vercel root guard passed against the included root `app/page.tsx`; prebuild dry-run discovered **523** checks.
-- Membership TSX syntax transpilation reported zero syntax diagnostics.
+## Build and verification boundary
 
-## Vercel build failure interpretation
+The supplied Vercel run passed all 523 prebuild checks and compiled Next.js successfully, then failed semantic type checking in `components/ghc/rewards-centre-screen.tsx`. RUN560 fixes the incomplete achievement row at the canonical data boundary. Full `npm run verify:static` passed; prebuild dry-run discovered 525 checks. The local workspace has Node 22.16.0 and no installed dependencies; this project requires Node `^24.15.0`. A supported-runtime `next build`, dependency-backed typecheck/lint and live Testnet/device acceptance remain unverified. Please run the Vercel build on RUN560 to confirm the original type failure is resolved.
 
-The supplied log's deployed `vercel-build` script runs plain `next build`, then Next.js reports that it cannot find `app` or `pages`. This source archive contains `app/page.tsx` at the repository root. RUN559 changes `vercel-build` to validate the project root, clean stale Webpack cache, and invoke `npm run build` (which runs the normal prebuild lifecycle). If Vercel's configured Root Directory is a subfolder, set it to the repository root (`.`). The supplied deployment commit `ac534e6` has not been independently reconciled against this archive, so confirm that the deployment uses the intended source revision.
+No SQL migration was added or applied. No Supabase mutation, Git push, Vercel deployment or secret change was performed. Production remains **NOT APPROVED**.
 
-## Verification limits and release boundary
-
-The workspace uses Node 22.16.0; this project requires Node.js `24.15.0` (`^24.15.0`). Full prebuild execution, dependency-backed typecheck/lint, the Next.js production build, live Pi Testnet, two-account and device acceptance remain outstanding. The prebuild dry-run is not a full prebuild. No SQL migration was added or applied; no Git push, Vercel deployment, Supabase mutation or secret change was performed. RUN547 remains the accepted baseline; RUN559 is review-only and production remains **NOT APPROVED**.
-
-See `docs/RUN559-MEMBERSHIP-PRODUCTION-SECOND-PASS-2026-12-02.md`, `docs/UPGRADE-WORKLOG-0.338.212.md`, `docs/PROJECT_TRUTH.md` and `docs/SOURCE_OF_TRUTH.md`.
+See `docs/RUN560-MEMBERSHIP-ENTITLEMENT-HARDENING-2026-12-02.md`, `docs/UPGRADE-WORKLOG-0.338.213.md`, `docs/PROJECT_TRUTH.md` and `docs/SOURCE_OF_TRUTH.md`.

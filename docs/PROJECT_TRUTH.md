@@ -1,11 +1,17 @@
-# Current project truth — 0.338.212 RUN559 (2026-12-02)
+# Current project truth — 0.338.213 RUN560 (2026-12-02)
 
 **Current status:** **NOT APPROVED**
 
-**Current package candidate:** `gh-connect@0.338.212`  
-**Current source version:** `0.338.212`  
+**Current package candidate:** `gh-connect@0.338.213`  
+**Current source version:** `0.338.213`  
 **Authoritative user-supplied baseline:** RUN547 (`0.338.200`)  
-**Working parent candidate:** RUN558 (`0.338.211`)
+**Working parent candidate:** RUN559 (`0.338.212`)
+
+## RUN560 — Membership entitlement hardening and Rewards build regression repair
+
+RUN560 fixes the exact Rewards type-contract failure from the supplied Vercel log by resolving server achievement IDs against the canonical achievement catalogue and returning complete `AchievementDefinition` rows with validated unlock timestamps. It also introduces server-side feature-level membership privilege checks against durable entitlements and the shared pure tier-entitlement catalogue, and applies the VVIP `creator_business_tools` privilege to optional business-page messaging before any GHC debit. The Membership screen now labels every plan privilege by rollout state, suppresses links to not-yet-enabled destinations, and requires explicit acknowledgement before purchase. Unsupported utility effects remain fail-closed; basic messaging remains free.
+
+**Verification:** RUN560 source contract 120/120; shared entitlement catalogue runtime test 30 invariants; full `npm run verify:static` passed; prebuild dry-run 525 checks; compatibility, static, project-truth, release-hygiene, documentation-hygiene and dependency-lock checks are recorded in the RUN560 worklog. The workspace runs Node 22.16.0 and has no installed dependencies, while the project requires Node `^24.15.0`; a supported-runtime Next.js build/typecheck/lint and live Testnet/device acceptance remain outstanding. RUN547 remains the accepted baseline; RUN560 is a review candidate and production remains NOT APPROVED. No Git push, Vercel deployment, Supabase mutation, migration application or secret change was performed.
 
 ## RUN559 — Membership production second pass and Vercel build-root repair
 

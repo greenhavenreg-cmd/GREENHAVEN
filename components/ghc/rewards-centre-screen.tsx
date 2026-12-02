@@ -29,7 +29,7 @@ import {
   type ChallengeCard,
 } from "@/lib/domains/reward-challenges"
 import type { RewardRecord, RewardRule, GhcWalletSnapshot } from "@/lib/domains/economy-types"
-import type { AchievementDefinition } from "@/lib/domains/achievement-domain"
+import { ACHIEVEMENT_CATALOG, type AchievementDefinition } from "@/lib/domains/achievement-domain"
 import {
   getUserXp,
   xpProgress,
@@ -163,8 +163,12 @@ function normalizeRewardAchievementRows(value: unknown): UnlockedAchievementRow[
     const id = typeof row.achievementId === "string" ? row.achievementId.trim().slice(0, 120) : ""
     const unlockedAt = typeof row.unlockedAt === "number" ? row.unlockedAt : Date.parse(String(row.unlockedAt || ""))
     if (!id || /[\u0000-\u001f\u007f]/.test(id) || seen.has(id) || !Number.isFinite(unlockedAt) || unlockedAt <= 0) return []
+    const definition = ACHIEVEMENT_CATALOG.find((candidate) => candidate.id === id)
+    // Server unlocks may only hydrate against a canonical achievement definition.
+    // Never invent display metadata or cast an unknown identifier into the domain type.
+    if (!definition) return []
     seen.add(id)
-    return [{ id, title: id.replace(/_/g, " "), description: "Unlocked", unlockedAt }]
+    return [{ ...definition, unlockedAt }]
   }).sort((a, b) => b.unlockedAt - a.unlockedAt)
 }
 

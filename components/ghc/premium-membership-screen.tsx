@@ -25,6 +25,7 @@ import {
 import { GhcCoinIcon } from "./ghc-coin-icon"
 import { getBoundDomainServices } from "@/lib/domains/compat"
 import { getMembershipGhcPrice, getMembershipPiPrice, type PaidMembershipMonths } from "@/lib/membership-pricing"
+import { MEMBERSHIP_ENTITLEMENT_RELEASE_STATE, MEMBERSHIP_PLAN_FEATURE_RELEASE_STATE, type MembershipPlanFeatureKey } from "@/lib/membership-entitlement-catalog"
 import {
   MEMBERSHIP_PLANS,
   type MembershipTierId,
@@ -205,6 +206,43 @@ const NEXT_UPGRADES_FOR_FREE: EntitlementKey[] = [
   "boost_post",
 ]
 
+function entitlementAvailabilityLabel(key: EntitlementKey): string {
+  const state = MEMBERSHIP_ENTITLEMENT_RELEASE_STATE[key]
+  if (state === "available") return "Available now"
+  if (state === "limited") return "Limited integration"
+  return "Not enabled yet"
+}
+
+function entitlementComparisonValue(tier: MembershipTierId, key: EntitlementKey, availableLabel = "Included"): string {
+  if (!MEMBERSHIP_PLANS[tier].entitlements.includes(key)) return "—"
+  const state = MEMBERSHIP_ENTITLEMENT_RELEASE_STATE[key]
+  if (state === "available") return availableLabel
+  if (state === "limited") return `${availableLabel} · limited`
+  return `${availableLabel} · not enabled yet`
+}
+
+function planFeatureAvailabilityLabel(key: MembershipPlanFeatureKey): string {
+  const state = MEMBERSHIP_PLAN_FEATURE_RELEASE_STATE[key]
+  if (state === "available") return "Available now"
+  if (state === "limited") return "Limited integration"
+  return "Not enabled yet"
+}
+
+function planFeatureComparisonValue(tier: MembershipTierId, key: MembershipPlanFeatureKey, value: string): string {
+  return tier === "free" ? value : `${value} · ${planFeatureAvailabilityLabel(key)}`
+}
+
+function getPlanFeatureRows(tier: MembershipTierId): Array<{ key: MembershipPlanFeatureKey; label: string; value: string }> {
+  const plan = MEMBERSHIP_PLANS[tier]
+  const rows: Array<{ key: MembershipPlanFeatureKey; label: string; value: string }> = [
+    { key: "media_limits", label: "Media limits", value: `${plan.mediaMaxPhotos} profile photos · ${plan.mediaMaxStoryMb} MB story media` },
+  ]
+  if (plan.dailyBoosts > 0) rows.push({ key: "daily_boosts", label: "Daily boosts", value: String(plan.dailyBoosts) })
+  if (plan.ghcDailyEarnMultiplier > 1) rows.push({ key: "earning_multiplier", label: "GHC earning multiplier", value: `×${plan.ghcDailyEarnMultiplier} · capped` })
+  if (plan.platformFeeDiscountPct > 0) rows.push({ key: "platform_fee_discount", label: "Platform fee discount", value: `${plan.platformFeeDiscountPct}% where eligible` })
+  return rows
+}
+
 const TIER_ORDER: MembershipTierId[] = ["free", "vip", "vvip"]
 const TIER_RANK: Record<MembershipTierId, number> = { free: 0, vip: 1, vvip: 2 }
 
@@ -212,8 +250,7 @@ function buildMembershipCompareRows(period: PaidMembershipMonths) {
   const free = MEMBERSHIP_PLANS.free
   const vip = MEMBERSHIP_PLANS.vip
   const vvip = MEMBERSHIP_PLANS.vvip
-  const has = (tier: MembershipTierId, key: EntitlementKey) => MEMBERSHIP_PLANS[tier].entitlements.includes(key)
-  const yesNo = (tier: MembershipTierId, key: EntitlementKey) => has(tier, key) ? "Included" : "—"
+  const yesNo = (tier: MembershipTierId, key: EntitlementKey) => entitlementComparisonValue(tier, key)
   const price = (tier: "vip" | "vvip") => {
     const ghc = getMembershipGhcPrice(tier, period)
     const pi = getMembershipPiPrice(tier, period)
@@ -222,15 +259,15 @@ function buildMembershipCompareRows(period: PaidMembershipMonths) {
   return [
     { key: "price", category: "Plan & value", label: `${period} paid month${period === 1 ? "" : "s"} + 1 bonus month`, free: "Free", vip: price("vip"), vvip: price("vvip") },
     { key: "badge", category: "Profile", label: "Profile membership badge", free: "None", vip: yesNo("vip", "badge_vip"), vvip: yesNo("vvip", "badge_vvip") },
-    { key: "filters", category: "Discovery & matching", label: "Advanced discovery filters", free: "Standard", vip: yesNo("vip", "discovery_advanced_filters"), vvip: "Included + priority" },
-    { key: "matching", category: "Discovery & matching", label: "Matching controls", free: "Standard", vip: yesNo("vip", "matching_enhanced_controls"), vvip: "Advanced" },
-    { key: "boosts", category: "Growth & earnings", label: "Daily boosts", free: String(free.dailyBoosts), vip: String(vip.dailyBoosts), vvip: String(vvip.dailyBoosts) },
-    { key: "media", category: "Profile", label: "Profile photo limit", free: String(free.mediaMaxPhotos), vip: String(vip.mediaMaxPhotos), vvip: String(vvip.mediaMaxPhotos) },
-    { key: "stories", category: "Profile", label: "Story media limit", free: `${free.mediaMaxStoryMb} MB`, vip: `${vip.mediaMaxStoryMb} MB`, vvip: `${vvip.mediaMaxStoryMb} MB` },
-    { key: "earn", category: "Growth & earnings", label: "Activity earning multiplier", free: "×1 · standard cap", vip: `×${vip.ghcDailyEarnMultiplier} · capped`, vvip: `×${vvip.ghcDailyEarnMultiplier} · capped` },
-    { key: "fee", category: "Wallet & commerce", label: "Platform fee discount", free: "—", vip: `${vip.platformFeeDiscountPct}%`, vvip: `${vvip.platformFeeDiscountPct}%` },
-    { key: "community", category: "Communities", label: "Premium community tools", free: "Core access", vip: yesNo("vip", "community_premium_tools"), vvip: "Advanced" },
-    { key: "marketplace", category: "Wallet & commerce", label: "Marketplace tools", free: "Standard", vip: yesNo("vip", "marketplace_enhanced_visibility"), vvip: "Advanced" },
+    { key: "filters", category: "Discovery & matching", label: "Advanced discovery filters", free: "Standard", vip: yesNo("vip", "discovery_advanced_filters"), vvip: entitlementComparisonValue("vvip", "discovery_advanced_filters", "Included + priority") },
+    { key: "matching", category: "Discovery & matching", label: "Matching controls", free: "Standard", vip: yesNo("vip", "matching_enhanced_controls"), vvip: entitlementComparisonValue("vvip", "matching_advanced", "Advanced") },
+    { key: "boosts", category: "Growth & earnings", label: "Daily boosts", free: String(free.dailyBoosts), vip: planFeatureComparisonValue("vip", "daily_boosts", String(vip.dailyBoosts)), vvip: planFeatureComparisonValue("vvip", "daily_boosts", String(vvip.dailyBoosts)) },
+    { key: "media", category: "Profile", label: "Profile photo limit", free: String(free.mediaMaxPhotos), vip: planFeatureComparisonValue("vip", "media_limits", String(vip.mediaMaxPhotos)), vvip: planFeatureComparisonValue("vvip", "media_limits", String(vvip.mediaMaxPhotos)) },
+    { key: "stories", category: "Profile", label: "Story media limit", free: `${free.mediaMaxStoryMb} MB`, vip: planFeatureComparisonValue("vip", "media_limits", `${vip.mediaMaxStoryMb} MB`), vvip: planFeatureComparisonValue("vvip", "media_limits", `${vvip.mediaMaxStoryMb} MB`) },
+    { key: "earn", category: "Growth & earnings", label: "Activity earning multiplier", free: "×1 · standard cap", vip: planFeatureComparisonValue("vip", "earning_multiplier", `×${vip.ghcDailyEarnMultiplier} · capped`), vvip: planFeatureComparisonValue("vvip", "earning_multiplier", `×${vvip.ghcDailyEarnMultiplier} · capped`) },
+    { key: "fee", category: "Wallet & commerce", label: "Platform fee discount", free: "—", vip: planFeatureComparisonValue("vip", "platform_fee_discount", `${vip.platformFeeDiscountPct}%`), vvip: planFeatureComparisonValue("vvip", "platform_fee_discount", `${vvip.platformFeeDiscountPct}%`) },
+    { key: "community", category: "Communities", label: "Premium community tools", free: "Core access", vip: yesNo("vip", "community_premium_tools"), vvip: entitlementComparisonValue("vvip", "community_advanced", "Advanced") },
+    { key: "marketplace", category: "Wallet & commerce", label: "Marketplace tools", free: "Standard", vip: yesNo("vip", "marketplace_enhanced_visibility"), vvip: entitlementComparisonValue("vvip", "marketplace_advanced_tools", "Advanced") },
     { key: "creator", category: "Creator & business", label: "Creator / business tools", free: "Standard", vip: "—", vvip: yesNo("vvip", "creator_business_tools") },
     { key: "analytics", category: "Creator & business", label: "Advanced analytics", free: "—", vip: "—", vvip: yesNo("vvip", "analytics_advanced") },
     { key: "support", category: "Support", label: "Priority support", free: "Standard", vip: yesNo("vip", "priority_support"), vvip: yesNo("vvip", "priority_support") },
@@ -303,6 +340,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
   } | null>(null)
 
   const [confirmTier, setConfirmTier] = useState<Exclude<MembershipTierId, "free"> | null>(null)
+  const [rolloutAcknowledged, setRolloutAcknowledged] = useState(false)
   const [successStatus, setSuccessStatus] = useState<MembershipStatus | null>(null)
   const confirmDialogRef = useDialogA11y<HTMLDivElement>(Boolean(confirmTier), busy ? undefined : () => setConfirmTier(null))
   const successDialogOpen = Boolean(successStatus && (successStatus.tier === "vip" || successStatus.tier === "vvip"))
@@ -796,6 +834,10 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
   }
 
   const purchase = async (tier: MembershipTierId, method: "pi" | "ghc" = "ghc") => {
+    if (confirmTier && !rolloutAcknowledged) {
+      addToast("Review the benefit rollout statuses and acknowledge them before purchasing.", "info")
+      return
+    }
     if (!membershipAuthorityReady) {
       addToast("Confirm membership status before purchasing to prevent a duplicate charge.", "info")
       void handleRefreshMembership()
@@ -1168,26 +1210,20 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                 Your benefits
               </p>
               <ul className="space-y-1.5">
-                <li className="flex items-start gap-2 text-[12px] font-medium text-foreground">
-                  <Check size={14} className="mt-0.5 shrink-0 text-emerald-600" strokeWidth={2.5} />
-                  <span>{MEMBERSHIP_PLANS[currentTier].mediaMaxPhotos} profile photos · {MEMBERSHIP_PLANS[currentTier].mediaMaxStoryMb} MB story media</span>
-                </li>
-                <li className="flex items-start gap-2 text-[12px] font-medium text-foreground">
-                  <Check size={14} className="mt-0.5 shrink-0 text-emerald-600" strokeWidth={2.5} />
-                  <span>{MEMBERSHIP_PLANS[currentTier].dailyBoosts} daily boosts · ×{MEMBERSHIP_PLANS[currentTier].ghcDailyEarnMultiplier} activity earning multiplier (subject to caps)</span>
-                </li>
-                {MEMBERSHIP_PLANS[currentTier].platformFeeDiscountPct > 0 ? (
-                  <li className="flex items-start gap-2 text-[12px] font-medium text-foreground">
-                    <Check size={14} className="mt-0.5 shrink-0 text-emerald-600" strokeWidth={2.5} />
-                    <span>{MEMBERSHIP_PLANS[currentTier].platformFeeDiscountPct}% platform fee discount where eligible</span>
+                {getPlanFeatureRows(currentTier).map((feature) => (
+                  <li key={feature.key} className="flex flex-wrap items-center gap-2 text-[12px] font-medium text-foreground">
+                    <Check size={14} className="shrink-0 text-muted-foreground" strokeWidth={2.5} />
+                    <span className="min-w-0 flex-1">{feature.label}: {feature.value}</span>
+                    <span className="text-[10px] font-semibold text-muted-foreground">{planFeatureAvailabilityLabel(feature.key)}</span>
                   </li>
-                ) : null}
+                ))}
                 {MEMBERSHIP_PLANS[currentTier].entitlements.slice(0, 8).map((key) => {
                   const meta = ENTITLEMENT_META[key]
                   return (
-                    <li key={key} className="flex items-start gap-2 text-[12px] font-medium text-foreground">
+                    <li key={key} className="flex flex-wrap items-center gap-2 text-[12px] font-medium text-foreground">
                       <EntitlementIcon name={meta?.icon} />
-                      <span>{meta?.label || key}</span>
+                      <span className="min-w-0 flex-1">{meta?.label || key}</span>
+                      <span className="text-[10px] font-semibold text-muted-foreground">{entitlementAvailabilityLabel(key)}</span>
                     </li>
                   )
                 })}
@@ -1439,32 +1475,19 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                   </div>
 
                   <ul className="mt-3 space-y-1.5">
-                    <li className="flex items-start gap-2 text-[14px] text-muted-foreground">
-                      <Check size={14} className="mt-0.5 shrink-0 text-emerald-600" />
-                      Media: up to {plan.mediaMaxPhotos} photos · stories ~{plan.mediaMaxStoryMb}MB
-                    </li>
-                    <li className="flex items-start gap-2 text-[14px] text-muted-foreground">
-                      <Check size={14} className="mt-0.5 shrink-0 text-emerald-600" />
-                      Daily boosts: {plan.dailyBoosts}
-                    </li>
-                    {plan.ghcDailyEarnMultiplier > 1 && (
-                      <li className="flex items-start gap-2 text-[14px] text-muted-foreground">
-                        <Check size={14} className="mt-0.5 shrink-0 text-emerald-600" />
-                        GHC earn multiplier ×{plan.ghcDailyEarnMultiplier}
+                    {getPlanFeatureRows(tier).map((feature) => (
+                      <li key={feature.key} className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+                        <Check size={14} className="shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 flex-1">{feature.label}: {feature.value}</span>
+                        <span className="text-[10px] font-semibold">{planFeatureAvailabilityLabel(feature.key)}</span>
                       </li>
-                    )}
-                    {plan.platformFeeDiscountPct > 0 && (
-                      <li className="flex items-start gap-2 text-[14px] text-muted-foreground">
-                        <Check size={14} className="mt-0.5 shrink-0 text-emerald-600" />
-                        Platform fee discount {plan.platformFeeDiscountPct}%
-                      </li>
-                    )}
+                    ))}
                   </ul>
                   <ul id={`membership-benefits-${tier}`} className="mt-2 space-y-1.5">
                     {(expandedPlanBenefits[tier] ? plan.entitlements : plan.entitlements.slice(0, 5)).map((key) => {
                       const meta = ENTITLEMENT_META[key]
                       const label = meta?.label || key
-                      const clickable = !!meta?.link
+                      const clickable = !!meta?.link && MEMBERSHIP_ENTITLEMENT_RELEASE_STATE[key] !== "not_enabled"
                       return (
                         <li key={key}>
                           {clickable ? (
@@ -1485,6 +1508,9 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                               {label}
                             </span>
                           )}
+                          <span className="ml-6 inline-flex w-fit rounded-full border border-border/70 bg-muted/50 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                            {entitlementAvailabilityLabel(key)}
+                          </span>
                         </li>
                       )
                     })}
@@ -1513,7 +1539,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                       <button
                         type="button"
                         disabled={!canPurchaseTier(tier) || isOffline}
-                        onClick={() => setConfirmTier(tier)}
+                        onClick={() => { setRolloutAcknowledged(false); setConfirmTier(tier) }}
                         className="w-full min-h-12 rounded-full bg-[var(--gh-green)] py-3 text-sm font-black tracking-wide text-white shadow-md transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
                       >
                         {!membershipAuthorityReady ? "Confirm account status first" : TIER_RANK[tier] < TIER_RANK[currentTier] ? `${plan.label} is below your current tier` : isOffline ? "Connect to continue" : `Review ${plan.label}`}
@@ -1617,14 +1643,32 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                 <p className="text-[10px] text-muted-foreground">List {getMembershipPiPrice(confirmTier, period).listPricePi.toLocaleString()} · save {getMembershipPiPrice(confirmTier, period).discountPi.toLocaleString()} π</p>
               </div>
             </div>
-            <ul className="mt-3 max-h-32 space-y-1 overflow-y-auto rounded-xl bg-muted/50 px-3 py-2">
-              {MEMBERSHIP_PLANS[confirmTier].entitlements.slice(0, 6).map((key) => (
-                <li key={key} className="flex items-center gap-2 text-[11px] text-foreground">
-                  <Check size={12} className="text-emerald-600" />
-                  {ENTITLEMENT_META[key]?.label || key}
+            <p className="mt-3 text-[10px] font-semibold text-muted-foreground">All plan privileges and their current rollout status</p>
+            <ul className="mt-1 max-h-40 space-y-1 overflow-y-auto rounded-xl bg-muted/50 px-3 py-2">
+              {MEMBERSHIP_PLANS[confirmTier].entitlements.map((key) => (
+                <li key={key} className="flex flex-wrap items-center gap-2 text-[11px] text-foreground">
+                  <Check size={12} className="text-muted-foreground" />
+                  <span className="min-w-0 flex-1">{ENTITLEMENT_META[key]?.label || key}</span>
+                  <span className="text-[10px] font-semibold text-muted-foreground">{entitlementAvailabilityLabel(key)}</span>
+                </li>
+              ))}
+              {getPlanFeatureRows(confirmTier).map((feature) => (
+                <li key={feature.key} className="flex flex-wrap items-center gap-2 text-[11px] text-foreground">
+                  <Check size={12} className="text-muted-foreground" />
+                  <span className="min-w-0 flex-1">{feature.label}: {feature.value}</span>
+                  <span className="text-[10px] font-semibold text-muted-foreground">{planFeatureAvailabilityLabel(feature.key)}</span>
                 </li>
               ))}
             </ul>
+            <label className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300/70 bg-amber-50/70 px-3 py-2.5 text-[10px] leading-relaxed text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+              <input
+                type="checkbox"
+                checked={rolloutAcknowledged}
+                onChange={(event) => setRolloutAcknowledged(event.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-700"
+              />
+              <span>I have reviewed the rollout status of every listed privilege. I understand that only benefits marked “Available now” are currently usable; limited and not-yet-enabled benefits are not promised as active today.</span>
+            </label>
             <div className="mt-3 rounded-xl border border-border/70 bg-muted/40 px-3 py-2.5">
               <p className="text-[11px] font-bold text-foreground">Your prepaid term</p>
               <p className="mt-1 text-[11px] text-muted-foreground">{period} paid month{period === 1 ? "" : "s"} + 1 bonus month = {period + 1} months of access. No automatic renewal or future charge is scheduled.</p>
@@ -1635,7 +1679,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
               {isPiPaymentsAvailable() ? (
                 <button
                   type="button"
-                  disabled={isOffline || Boolean(busy)}
+                  disabled={isOffline || Boolean(busy) || !rolloutAcknowledged}
                   aria-busy={busy?.tier === confirmTier && busy?.method === "pi"}
                   onClick={() => void purchase(confirmTier, "pi")}
                   className="gh-btn gh-btn-primary flex min-h-11 w-full items-center justify-center gap-2 disabled:pointer-events-none disabled:opacity-60"
@@ -1652,7 +1696,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
               )}
               <button
                 type="button"
-                disabled={isOffline || Boolean(busy)}
+                disabled={isOffline || Boolean(busy) || !rolloutAcknowledged}
                 aria-busy={busy?.tier === confirmTier && busy?.method === "ghc"}
                 onClick={() => void purchase(confirmTier, "ghc")}
                 className="gh-btn gh-btn-secondary flex min-h-11 w-full items-center justify-center gap-2 disabled:pointer-events-none disabled:opacity-60"
@@ -1714,28 +1758,44 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
               </div>
             </div>
             <p className="relative mt-3 text-[12px] text-muted-foreground">
-              Payment verified. Benefits for your plan are available now.
+              Membership confirmed. Each benefit below shows whether it is available now, limited, or not yet enabled.
             </p>
             <ul className="relative mt-3 max-h-48 space-y-1 overflow-y-auto">
               {MEMBERSHIP_PLANS[successStatus.tier].entitlements.map((key) => {
                 const meta = ENTITLEMENT_META[key]
+                const canOpen = Boolean(meta?.link) && MEMBERSHIP_ENTITLEMENT_RELEASE_STATE[key] !== "not_enabled"
                 return (
                   <li key={key}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        openEntitlementLink(meta?.link)
-                        setSuccessStatus(null)
-                      }}
-                      className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-[12px] font-medium text-foreground hover:bg-muted"
-                    >
-                      <EntitlementIcon name={meta?.icon} />
-                      <span className="min-w-0 flex-1">{meta?.label || key}</span>
-                      <ChevronRight size={14} className="text-muted-foreground" />
-                    </button>
+                    {canOpen ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          openEntitlementLink(meta?.link)
+                          setSuccessStatus(null)
+                        }}
+                        className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-[12px] font-medium text-foreground hover:bg-muted"
+                      >
+                        <EntitlementIcon name={meta?.icon} />
+                        <span className="min-w-0 flex-1">{meta?.label || key}</span>
+                        <span className="text-[10px] font-semibold text-muted-foreground">{entitlementAvailabilityLabel(key)}</span>
+                        <ChevronRight size={14} className="text-muted-foreground" />
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-[12px] text-muted-foreground">
+                        <EntitlementIcon name={meta?.icon} />
+                        <span className="min-w-0 flex-1">{meta?.label || key}</span>
+                        <span className="text-[10px] font-semibold">{entitlementAvailabilityLabel(key)}</span>
+                      </div>
+                    )}
                   </li>
                 )
               })}
+              {getPlanFeatureRows(successStatus.tier).map((feature) => (
+                <li key={feature.key} className="flex flex-wrap items-center gap-2 rounded-xl px-2 py-1.5 text-[12px] text-muted-foreground">
+                  <span className="min-w-0 flex-1">{feature.label}: {feature.value}</span>
+                  <span className="text-[10px] font-semibold">{planFeatureAvailabilityLabel(feature.key)}</span>
+                </li>
+              ))}
             </ul>
             <div className="relative mt-4 flex flex-col gap-2">
               <button

@@ -54,7 +54,7 @@ const checks = [
   ["pack catalogue failure is distinct from an empty catalogue and retryable", /packsError/.test(addGhc) && /Try again/.test(addGhc)],
   ["pack purchase failures are shown to the member instead of swallowed", /purchaseError/.test(addGhc) && /Nothing was charged/.test(addGhc)],
   ["no operator/deployment wording is shown to members in Get GHC", !/Set testnet unlock or buy flags/.test(addGhc)],
-  ["membership allows only one purchase across Pi and GHC methods", /purchaseInFlightRef/.test(member) && /disabled=\{isOffline \|\| Boolean\(busy\)\}/.test(member)],
+  ["membership allows only one purchase across Pi and GHC methods", /purchaseInFlightRef/.test(member) && /disabled=\{isOffline \|\| Boolean\(busy\) \|\| !rolloutAcknowledged\}/.test(member)],
   ["membership confirm sheet scrolls and respects the safe area", /max-h-\[92dvh\]/.test(member) && /safe-area-inset-bottom/.test(member)],
   ["touch text fields are held at 16px to prevent mobile zoom", /pointer: coarse/.test(css) && /font-size: 16px !important/.test(css)],
   ["buttons outside forms declare type=button", untyped === 0],
