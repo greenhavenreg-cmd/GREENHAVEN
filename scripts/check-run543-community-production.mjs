@@ -41,7 +41,7 @@ const checks = [
   ['join approval and decline are server-first and durable', /socialDecideJoinRequest\(communityId, userId, true\)/.test(context) && /socialDecideJoinRequest\(communityId, userId, false\)/.test(context)],
   ['failed moderation decisions do not update local pending queues', /durable.status !== \"active\"/.test(context) && /durable.status !== \"rejected\"/.test(context)],
   ['reports and announcements no longer perform duplicate local-first writes', !/domains\.community\.reportCommunityContent\(communityId, input\)/.test(context) && !/domains\.community\.createAnnouncement\(communityId, input\)/.test(context)],
-  ['package and lockfile versions are synchronized', pkg.version === '0.338.202' && lock.version === pkg.version && lock.packages[''].version === pkg.version],
+  ['package and lockfile versions are synchronized', lock.version === pkg.version && lock.packages[''].version === pkg.version],
 ]
 for (const [label, pass] of checks) { assert.ok(pass, label); console.log(`PASS ${label}`) }
 console.log(`RUN543 community production contracts: ${checks.length}/${checks.length} passed`)

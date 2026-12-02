@@ -188,23 +188,9 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
     }
   }, [])
 
-
-  useEffect(() => {
-    if (!open) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = "hidden"
-    return () => {
-      document.body.style.overflow = prev
-    }
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return
-    const root = document.querySelector(".gh-world-compose") as HTMLElement | null
-    if (!root) return
-    const release = a11y.createFocusTrap(root)
-    return () => release()
-  }, [open])
+  // useDialogA11y owns the dialog focus trap and reference-counted body scroll lock.
+  // Do not install a second trap or an independent overflow restore here: stacked
+  // dialogs otherwise compete for Tab handling and can unlock the page too early.
 
   const activeDraftIdRef = useRef<string | null>(null)
   const postRequestRef = useRef<{ id: string; signature: string } | null>(null)
@@ -213,18 +199,18 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
   const composeDialogRef = useDialogA11y<HTMLDivElement>(open, uploadProgress || isPublishing ? undefined : () => closeRef.current())
   const pendingComposeRef = useRef<{ text?: string; draftId?: string } | null>(null)
 
-  const communityOptions = useMemo(
-    () => (conversations || [])
-      .filter((c) => {
-        const community = c as typeof c & { isCommunity?: boolean; kind?: string; communityId?: string }
-        return community.isCommunity === true || community.kind === "community" || Boolean(community.communityId)
-      })
-      .map((c) => ({
-        id: c.id,
-        name: c.groupName || c.participantName || "Community",
-      })),
-    [conversations],
-  )
+  const communityOptions = useMemo(() => {
+    const byId = new Map<string, { id: string; name: string }>()
+    for (const conversation of conversations || []) {
+      const community = conversation as typeof conversation & { isCommunity?: boolean; kind?: string; communityId?: string }
+      if (community.isCommunity !== true && community.kind !== "community" && !community.communityId) continue
+      const id = String(community.communityId || conversation.id || "").trim()
+      if (!id || id.length > 180 || byId.has(id)) continue
+      const name = String(conversation.groupName || conversation.participantName || "Community").trim().slice(0, 100) || "Community"
+      byId.set(id, { id, name })
+    }
+    return Array.from(byId.values())
+  }, [conversations])
 
   const imageInputRef = useRef<HTMLInputElement>(null)
   const videoInputRef = useRef<HTMLInputElement>(null)
@@ -713,6 +699,10 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
 
   const handlePublish = async () => {
     if (publishingRef.current || isPublishing || !canPublish) return
+    if (mode === "post" && selectedCommunityId && !communityOptions.some((community) => community.id === selectedCommunityId)) {
+      addToast("That community is no longer available in your active memberships. Refresh Communities and choose it again.", "error")
+      return
+    }
     if (uploadProgress) {
       addToast("Wait for the media upload to finish before publishing", "info")
       return
@@ -1102,15 +1092,20 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
                 }
               }
               if (files.length) {
+                const remaining = Math.max(0, COMPOSE_LIMITS.maxImagesPerPost - selectedImages.length)
+                if (remaining === 0) {
+                  addToast(`You can attach up to ${COMPOSE_LIMITS.maxImagesPerPost} photos per post`, "info")
+                  return
+                }
                 e.preventDefault()
                 const dt = new DataTransfer()
-                files.slice(0, COMPOSE_LIMITS.maxImagesPerPost - selectedImages.length).forEach((f) => dt.items.add(f))
+                files.slice(0, remaining).forEach((f) => dt.items.add(f))
                 if (dt.files.length) void handleImages(dt.files)
               }
             }}
             rows={5}
           />
-          <p id="post-character-count" className="text-right text-[11px] text-muted-foreground">
+          <p id="post-character-count" className="text-right text-[11px] text-muted-foreground" aria-live="polite" aria-atomic="true">
             {text.length}/{textMaxForMode(mode)}{textMaxForMode(mode) - text.length <= COMPOSE_LIMITS.textWarnRemaining && text.length > 0 ? (
               <span className="ml-2 font-semibold text-amber-600">· almost at limit</span>
             ) : null}
@@ -1362,14 +1357,18 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
           <button
             type="button"
             onClick={() => imageInputRef.current?.click()}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-50 text-sm font-bold text-emerald-700 transition hover:bg-emerald-100 active:scale-[0.98]"
+            disabled={isPublishing || Boolean(uploadProgress) || (mode === "post" && selectedImages.length >= COMPOSE_LIMITS.maxImagesPerPost)}
+            aria-label="Add photos"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-50 text-sm font-bold text-emerald-700 transition hover:bg-emerald-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ImageIcon size={18} aria-hidden /> Photo
           </button>
           <button
             type="button"
             onClick={() => videoInputRef.current?.click()}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-50 text-sm font-bold text-rose-700 transition hover:bg-rose-100 active:scale-[0.98]"
+            disabled={isPublishing || Boolean(uploadProgress) || Boolean(selectedVideo)}
+            aria-label="Add video"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-50 text-sm font-bold text-rose-700 transition hover:bg-rose-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Video size={18} aria-hidden /> Video
           </button>
@@ -1377,7 +1376,9 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
             <button
               type="button"
               onClick={() => docInputRef.current?.click()}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-50 text-sm font-bold text-sky-700 transition hover:bg-sky-100 active:scale-[0.98]"
+              disabled={isPublishing || Boolean(uploadProgress) || Boolean(selectedDoc)}
+              aria-label="Add document"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-50 text-sm font-bold text-sky-700 transition hover:bg-sky-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <FileText size={18} aria-hidden /> File
             </button>

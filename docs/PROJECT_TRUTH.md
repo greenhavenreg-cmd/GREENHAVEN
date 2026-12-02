@@ -1,11 +1,11 @@
-# Current project truth — 0.338.202 RUN549 (2026-12-02)
+# Current project truth — 0.338.203 RUN550 (2026-12-02)
 
 **Current status:** **NOT APPROVED**
 
-**Current package candidate:** `gh-connect@0.338.202`  
-**Current source version:** `0.338.202`  
+**Current package candidate:** `gh-connect@0.338.203`  
+**Current source version:** `0.338.203`  
 **Authoritative user-supplied baseline:** RUN547 (`0.338.200`)  
-**Working parent candidate:** RUN548 (`0.338.201`)
+**Working parent candidate:** RUN549 (`0.338.202`)
 
 ## RUN549 — Home, Feed and Community hardening
 
@@ -19,4 +19,14 @@ The source migration inventory is not evidence of applied migrations. The cumula
 
 **Runtime:** workspace Node 22.16.0; project requires Node 24.15.0 or later within Node 24. Dependency-backed TypeScript, lint, and Next.js production build remain outstanding. The project runtime requirement is `^24.15.0`.
 
-**Release boundary:** no SQL migration, Supabase mutation, Git push, Vercel deployment or secret change. Production remains **NOT APPROVED**. This source-only verification does not establish a successful supported-runtime production build, live Testnet acceptance or device/two-account acceptance. RUN547 remains the accepted source archive; RUN549 is a review candidate until explicitly accepted.
+**Release boundary:** no SQL migration, Supabase mutation, Git push, Vercel deployment or secret change. Production remains **NOT APPROVED**. This source-only verification does not establish a successful supported-runtime production build, live Testnet acceptance or device/two-account acceptance. RUN547 remains the accepted source archive; RUN549 and RUN550 are review candidates until explicitly accepted.
+
+## RUN550 — Composer and Community hardening
+
+RUN550 repairs the Pass 40 navigation truth mismatch by documenting the already-canonical six-item navigation contract; it does not change navigation IDs or order. The unified composer now relies on one dialog focus/scroll lifecycle, normalises and deduplicates Community targets, blocks stale Community targets at publish time, guards media controls during busy states, improves pasted-photo limit feedback and accessible media/character-count controls. Community feature surfaces now deduplicate and bound poll options, fail closed on unknown poll statuses, reconcile event RSVP state with refreshed server props, report RSVP failures, expose pressed state, improve resource touch targets and safely handle malformed guideline category/priority values.
+
+**Verification:** Pass 40 feed reconciliation 12/12; RUN550 composer/Community hardening 18/18. The full prebuild suite is configured for 515 checks; only the focused checks listed here have been executed in this workspace so far. The full supported-runtime production build remains outstanding.
+
+## Canonical navigation
+
+The visible six-item bottom navigation remains: Home · Discover · Messages · Communities · Cart · Profile. Matches remains available as a secondary/deep-link tab; Wallet remains an overlay. The canonical IDs are maintained in `lib/navigation/destinations.ts` and are not duplicated as a second router.

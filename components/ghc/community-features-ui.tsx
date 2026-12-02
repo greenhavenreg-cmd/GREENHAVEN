@@ -62,9 +62,18 @@ export function PollCard({
   onVote?: (optionId: string) => Promise<boolean> | boolean
   userVoted?: string[]
 }) {
-  const options = Array.isArray(poll.options)
-    ? poll.options.filter((option) => option && typeof option.id === "string" && option.id.length <= 120 && typeof option.text === "string").slice(0, 20)
-    : []
+  const seenOptionIds = new Set<string>()
+  const options = (Array.isArray(poll.options) ? poll.options : [])
+    .filter((option) => {
+      if (!option || typeof option.id !== "string" || typeof option.text !== "string") return false
+      const id = option.id.trim()
+      const label = option.text.trim()
+      if (!id || id.length > 120 || !label || seenOptionIds.has(id)) return false
+      seenOptionIds.add(id)
+      return true
+    })
+    .map((option) => ({ ...option, id: option.id.trim(), text: option.text.trim().slice(0, 300) }))
+    .slice(0, 20)
   const [voteBusy, setVoteBusy] = useState(false)
   const [localVotedOption, setLocalVotedOption] = useState<string | null>(null)
   const [voteError, setVoteError] = useState(false)
@@ -76,7 +85,8 @@ export function PollCard({
     setVoteError(false)
   }, [poll.id, confirmedVotedOption])
   const totalVotes = safeCommunityCountTotal(options.map((option) => option.votes))
-  const status = typeof poll.status === "string" && poll.status.length <= 40 ? poll.status : "unavailable"
+  const rawStatus = typeof poll.status === "string" ? poll.status.trim().toLowerCase() : ""
+  const status = ["active", "closed", "draft", "archived"].includes(rawStatus) ? rawStatus : "unavailable"
   const hasVoted = Boolean(localVotedOption || userVoted?.length)
   const isActive = status === "active" && typeof onVote === "function" && !hasVoted
   const submitVote = async (optionId: string) => {
@@ -161,15 +171,25 @@ export function PollCard({
 export function EventCard({ event, onAttend }: { event: ScheduledEvent & { rsvpStatus?: string | null }; onAttend?: (attending: boolean) => Promise<boolean> | boolean | void }) {
   const [isAttending, setIsAttending] = useState(event.rsvpStatus === "going")
   const [busy, setBusy] = useState(false)
+  const [rsvpError, setRsvpError] = useState(false)
   const safeVirtualLink = safeCommunityResourceUrl(event.virtualLink)
+
+  useEffect(() => {
+    setIsAttending(event.rsvpStatus === "going")
+    setRsvpError(false)
+  }, [event.id, event.rsvpStatus])
 
   const handleAttend = async () => {
     if (busy || !onAttend) return
     const next = !isAttending
     setBusy(true)
+    setRsvpError(false)
     try {
       const result = await onAttend(next)
       if (result !== false) setIsAttending(next)
+      else setRsvpError(true)
+    } catch {
+      setRsvpError(true)
     } finally { setBusy(false) }
   }
 
@@ -207,7 +227,7 @@ export function EventCard({ event, onAttend }: { event: ScheduledEvent & { rsvpS
             <a
               href={safeVirtualLink}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="noopener noreferrer nofollow"
               className="text-blue-600 hover:underline"
             >
               Join Virtual Meeting
@@ -225,6 +245,7 @@ export function EventCard({ event, onAttend }: { event: ScheduledEvent & { rsvpS
       <button type="button"
         onClick={handleAttend}
         disabled={busy || !onAttend}
+        aria-pressed={isAttending}
         className={`min-h-10 w-full rounded-xl px-3 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
           isAttending
             ? "bg-emerald-600 text-white hover:bg-emerald-700"
@@ -233,6 +254,7 @@ export function EventCard({ event, onAttend }: { event: ScheduledEvent & { rsvpS
       >
         {busy ? "Saving…" : isAttending ? "✓ Attending · Cancel" : "Attend"}
       </button>
+      {rsvpError ? <p className="mt-2 text-xs text-rose-700 dark:text-rose-300" role="alert">Your RSVP was not saved. Please retry.</p> : null}
     </div>
   )
 }
@@ -276,8 +298,8 @@ export function PinnedResourceCard({ resource, onRemove }: { resource: PinnedRes
       {onRemove && (
         <button type="button"
           onClick={onRemove}
-          className="p-1 hover:bg-amber-200 rounded transition flex-shrink-0"
-          aria-label="Remove"
+          className="gh-hit-44 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition hover:bg-amber-200"
+          aria-label={`Remove resource ${resource.title || "resource"}`}
         >
           <X size={16} className="text-amber-700" />
         </button>
@@ -326,6 +348,8 @@ export function GuidelinesCard({ guideline }: { guideline: CommunityGuideline })
     general: "text-foreground/90 bg-muted/40",
   }
 
+  const safeCategory = Object.prototype.hasOwnProperty.call(categoryIcons, guideline.category) ? guideline.category : "general"
+  const safePriority = guideline.priority === 1 || guideline.priority === 2 || guideline.priority === 3 ? guideline.priority : 3
   const priorityLabel = { 1: "Critical", 2: "Important", 3: "Nice to Know" }
   const priorityColors = {
     1: "text-red-700 bg-red-50",
@@ -334,16 +358,16 @@ export function GuidelinesCard({ guideline }: { guideline: CommunityGuideline })
   }
 
   return (
-    <div className={`rounded-lg p-3 border ${categoryColors[guideline.category]}`}>
+    <div className={`rounded-lg p-3 border ${categoryColors[safeCategory]}`}>
       <div className="flex items-start gap-2 mb-2">
-        <span className="text-lg flex-shrink-0">{categoryIcons[guideline.category]}</span>
+        <span className="text-lg flex-shrink-0">{categoryIcons[safeCategory]}</span>
         <div className="flex-1 min-w-0">
           <h3 className="font-semibold text-sm">{guideline.title}</h3>
         </div>
       </div>
       <p className="text-sm opacity-80 mb-2">{guideline.content}</p>
-      <span className={`inline-block text-xs font-semibold px-2 py-1 rounded ${priorityColors[guideline.priority]}`}>
-        {priorityLabel[guideline.priority]}
+      <span className={`inline-block text-xs font-semibold px-2 py-1 rounded ${priorityColors[safePriority]}`}>
+        {priorityLabel[safePriority]}
       </span>
     </div>
   )
