@@ -11,7 +11,7 @@ const pkg = JSON.parse(read('package.json'))
 const lock = JSON.parse(read('package-lock.json'))
 const checks = [
   ['Reward history requests bounded 50-row pages from the authenticated wallet endpoint', screen.includes('new URLSearchParams({ limit: "50" })') && screen.includes('params.set("from", historyFrom)') && screen.includes('params.set("to", historyTo)')],
-  ['Older pages append without duplicating already loaded ledger transaction IDs', screen.includes('previous.map((row) => row.id)') && screen.includes('!seen.has(row.id)')],
+  ['Older pages append without duplicating already loaded ledger transaction IDs', screen.includes('const merged = new Map<string, ServerRewardTransaction>()') && screen.includes('if (!merged.has(row.id)) merged.set(row.id, row)')],
   ['Previously loaded server history stays visible while older pages load or a later page fails', screen.includes('serverRewardTransactions !== null ?') && screen.includes('previously loaded server entr')],
   ['History exposes a real load-older action only when the server reports another page', screen.includes('serverHistoryHasMore && serverRewardTransactions !== null') && screen.includes('Load older ledger entries')],
   ['Account changes clear previous history and trigger a fresh hydration for the new owner', screen.includes('serverHistoryOwnerRef.current !== userId') && screen.includes('setServerRewardTransactions(null)') && screen.includes('setTick((value) => value + 1)')],

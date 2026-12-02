@@ -1,11 +1,17 @@
-# Current project truth — 0.338.210 RUN557 (2026-12-02)
+# Current project truth — 0.338.211 RUN558 (2026-12-02)
 
 **Current status:** **NOT APPROVED**
 
-**Current package candidate:** `gh-connect@0.338.210`  
-**Current source version:** `0.338.210`  
+**Current package candidate:** `gh-connect@0.338.211`  
+**Current source version:** `0.338.211`  
 **Authoritative user-supplied baseline:** RUN547 (`0.338.200`)  
-**Working parent candidate:** RUN556 (`0.338.209`)
+**Working parent candidate:** RUN557 (`0.338.210`)
+
+## RUN558 — Rewards deep hardening and Community build repair
+
+RUN558 fixes the declaration-order TypeScript error in `premium-community-hub.tsx` by declaring the viewer identity before its memoized Board projection. It also hardens Rewards Centre history pagination against malformed, repeated and non-advancing cursors; validates and deduplicates server ledger rows; bounds achievement hydration to durable, well-formed unlocks; prevents a false empty achievement state while hydration is in progress; improves keyboard tab focus and panel semantics; and requires durable post-reward analytics for the matching post before displaying funded reward values. Allocation percentages are shown only when non-negative creator/curation values reconcile within the reported total.
+
+**Verification:** RUN558 focused contract 72/72; full `npm run verify:static` passed; prebuild dry-run discovered 522 checks; three modified TSX files had zero syntax-transpilation diagnostics; release hygiene 17/17, project truth 11/11, Run #301 20/20, Priority 3 Rewards 24/24, RUN483 14/14, documentation hygiene and dependency-lock integrity passed. Actual `npm run prebuild` stopped before running checks because the workspace Node is 22.16.0, below required Node 24.15.0. A supported-runtime dependency-backed build/typecheck/lint and live deployment acceptance remain outstanding. RUN547 remains the accepted user-designated baseline; RUN558 is a review candidate and production remains NOT APPROVED.
 
 ## RUN557 — Profile and Community production hardening
 

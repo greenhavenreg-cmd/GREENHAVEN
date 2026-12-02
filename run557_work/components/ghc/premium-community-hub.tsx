@@ -452,6 +452,7 @@ export function PremiumCommunityHub({
       .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
       .slice(0, 100)
   }, [boardPosts, canonicalBoardPosts])
+  const viewerId = IdentityService.getCurrentUserId() || ""
   const visibleBoardPosts = useMemo(() => {
     const query = boardQuery.trim().toLocaleLowerCase().slice(0, 120)
     const filtered = renderedBoardPosts
@@ -784,7 +785,6 @@ export function PremiumCommunityHub({
     chatAvailable: effectiveCanChat,
   })
 
-  const viewerId = IdentityService.getCurrentUserId() || ""
   const joinReasons = (() => {
     try {
       return loadLocalJoinReasons(viewerId, community.id) || []

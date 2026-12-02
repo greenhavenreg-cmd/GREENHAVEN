@@ -1,4 +1,10 @@
-## Current generated candidate — RUN557 (0.338.210)
+## Current generated candidate — RUN558 (0.338.211)
+
+- Rewards deep hardening and Community build repair: `docs/RUN558-REWARDS-DEEP-HARDENING-2026-12-02.md`
+- Worklog: `docs/UPGRADE-WORKLOG-0.338.211.md`
+- Parent candidate: RUN557 (`0.338.210`)
+
+## Previous generated candidate — RUN557 (0.338.210)
 
 - Feed cursor build repair and profile/Community production hardening: `docs/RUN557-PROFILE-COMMUNITY-PRODUCTION-HARDENING-2026-12-02.md`
 - Worklog: `docs/UPGRADE-WORKLOG-0.338.210.md`

@@ -1,7 +1,16 @@
-# CURRENT BUILD CONTEXT — 0.338.210 RUN557 (2026-12-02)
+# CURRENT BUILD CONTEXT — 0.338.211 RUN558 (2026-12-02)
 
-**Current source version:** `0.338.210` (review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.210`. RUN547 (`0.338.200`) remains the user's accepted source archive; RUN556 (`0.338.209`) is the parent candidate. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
+**Current source version:** `0.338.211` (review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.211`. RUN547 (`0.338.200`) remains the user's accepted source archive; RUN557 (`0.338.210`) is the parent candidate. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
 
+
+## RUN558 Rewards deep hardening and Community build repair
+
+- **Community compile blocker:** moves the viewer identity declaration ahead of the memoized Board filter that consumes it; Community access and membership policy are unchanged.
+- **Rewards history:** validates cursor tokens, prevents repeated/non-advancing cursor loops, sanitizes and bounds ledger rows, deduplicates across pages, and preserves account/filter scoping.
+- **Achievements:** accepts only durable, valid, unique achievement rows with usable timestamps; shows loading instead of a premature empty state.
+- **Rewards navigation:** tabs now expose tab-panel relationships and keyboard navigation moves focus with selection. Empty mission state is explicit.
+- **Post reward analytics:** requires durable data for the exact post ID, validates allocation values against the total, and clamps visual approval gauges. Reward amounts remain server-authoritative.
+- **Verification boundary:** see `docs/RUN558-REWARDS-DEEP-HARDENING-2026-12-02.md`. Workspace Node 22.16.0 cannot substitute for supported Node `^24.15.0`; no remote mutation or deployment is claimed.
 
 ## RUN557 Profile and Community production hardening
 

@@ -19,15 +19,16 @@ function formatGhc(value: number | null | undefined): string {
 function ApprovalRing({ pct, size = 36, stroke = 4, label = false }: { pct: number | null; size?: number; stroke?: number; label?: boolean }) {
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
-  const tone = pct == null ? "text-muted-foreground/40" : pct >= 70 ? "text-emerald-500" : pct >= 40 ? "text-amber-500" : "text-rose-500"
+  const safePct = pct == null || !Number.isFinite(pct) ? null : Math.max(0, Math.min(100, pct))
+  const tone = safePct == null ? "text-muted-foreground/40" : safePct >= 70 ? "text-emerald-500" : safePct >= 40 ? "text-amber-500" : "text-rose-500"
   return (
-    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }} role="img" aria-label={pct == null ? "No votes yet" : `${pct}% approval`}>
+    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }} role="img" aria-label={safePct == null ? "No votes yet" : `${safePct}% approval`}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeWidth={stroke} className="text-muted/70" />
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c * (1 - (pct ?? 0) / 100)} className={`${tone} transition-[stroke-dashoffset] duration-700`} />
+          strokeDasharray={c} strokeDashoffset={c * (1 - (safePct ?? 0) / 100)} className={`${tone} transition-[stroke-dashoffset] duration-700`} />
       </svg>
-      {label ? <span className="absolute text-[11px] font-black tabular-nums text-foreground">{pct == null ? "—" : `${pct}%`}</span> : null}
+      {label ? <span className="absolute text-[11px] font-black tabular-nums text-foreground">{safePct == null ? "—" : `${safePct}%`}</span> : null}
     </span>
   )
 }
@@ -83,6 +84,12 @@ export function PostRewardPanel({
   const mountedRef = useRef(true)
 
   const refreshAnalytics = useCallback(async (showSpinner = false) => {
+    const normalizedPostId = String(postId || "").trim()
+    if (!normalizedPostId || normalizedPostId.length > 180 || /[\u0000-\u001f\u007f]/.test(normalizedPostId)) {
+      setLoadError(true)
+      setReward(null)
+      return
+    }
     requestRef.current?.abort()
     const controller = new AbortController()
     requestRef.current = controller
@@ -95,7 +102,7 @@ export function PostRewardPanel({
         const { IdentityService } = await import("@/lib/identity/identity-service")
         headers = { ...(IdentityService.getAuthHeaders?.() || {}) }
       } catch { /* cookie session remains supported */ }
-      const base = `/api/social/posts/${encodeURIComponent(postId)}`
+      const base = `/api/social/posts/${encodeURIComponent(normalizedPostId)}`
       const [rewardResponse, insightsResponse] = await Promise.all([
         fetch(`${base}/reward`, { credentials: "include", headers, cache: "no-store", signal: controller.signal }),
         fetch(`${base}/insights`, { credentials: "include", headers, cache: "no-store", signal: controller.signal }),
@@ -106,8 +113,8 @@ export function PostRewardPanel({
       ])
       if (!mountedRef.current || controller.signal.aborted || sequence !== sequenceRef.current) return
       let failed = false
-      if (rewardResponse.ok && rewardData?.ok === true) setReward(rewardData)
-      else failed = true
+      if (rewardResponse.ok && rewardData?.ok === true && rewardData.durable === true && rewardData.postId === normalizedPostId) setReward(rewardData)
+      else { setReward(null); failed = true }
       if (insightsResponse.ok && insightsData?.ok === true && insightsData.durable !== false && insightsData.metrics) {
         const nextViews = Number(insightsData.metrics.views)
         const nextQualified = Number(insightsData.metrics.qualifiedViews)
@@ -190,12 +197,15 @@ export function PostRewardPanel({
   const approval = up + down > 0 ? Math.round((up / (up + down)) * 100) : null
   const insight = insightFor(up, down)
   const split = useMemo(() => {
-    const a = Number(author)
-    const c = Number(curation)
+    const a = typeof author === "number" ? author : Number.NaN
+    const c = typeof curation === "number" ? curation : Number.NaN
+    const reportedTotal = typeof total === "number" ? total : Number.NaN
     const sum = a + c
-    if (!hasRewardState || !Number.isFinite(sum) || sum <= 0) return null
-    return { author: Math.round((a / sum) * 100), curation: Math.round((c / sum) * 100) }
-  }, [author, curation, hasRewardState])
+    if (!hasRewardState || !Number.isFinite(a) || !Number.isFinite(c) || a < 0 || c < 0 ||
+        !Number.isFinite(reportedTotal) || reportedTotal <= 0 || sum <= 0 || sum > reportedTotal + 0.01) return null
+    const authorPercent = Math.max(0, Math.min(100, Math.round((a / sum) * 100)))
+    return { author: authorPercent, curation: 100 - authorPercent }
+  }, [author, curation, total, hasRewardState])
 
   return (
     <>

@@ -135,6 +135,7 @@ function readNonNegativeAmount(value: unknown): number | null {
 
 function formatWhen(ts: number) {
   try {
+    if (!Number.isFinite(ts) || ts <= 0) return "Date unavailable"
     return new Date(ts).toLocaleString(undefined, {
       month: "short",
       day: "numeric",
@@ -144,6 +145,27 @@ function formatWhen(ts: number) {
   } catch {
     return ""
   }
+}
+
+function normalizeRewardHistoryCursor(value: unknown): string | null {
+  if (typeof value !== "string") return null
+  const cursor = value.trim()
+  if (!cursor || cursor.length > 512 || /[\u0000-\u001f\u007f]/.test(cursor)) return null
+  return cursor
+}
+
+function normalizeRewardAchievementRows(value: unknown): UnlockedAchievementRow[] {
+  if (!Array.isArray(value)) return []
+  const seen = new Set<string>()
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return []
+    const row = entry as Record<string, unknown>
+    const id = typeof row.achievementId === "string" ? row.achievementId.trim().slice(0, 120) : ""
+    const unlockedAt = typeof row.unlockedAt === "number" ? row.unlockedAt : Date.parse(String(row.unlockedAt || ""))
+    if (!id || /[\u0000-\u001f\u007f]/.test(id) || seen.has(id) || !Number.isFinite(unlockedAt) || unlockedAt <= 0) return []
+    seen.add(id)
+    return [{ id, title: id.replace(/_/g, " "), description: "Unlocked", unlockedAt }]
+  }).sort((a, b) => b.unlockedAt - a.unlockedAt)
 }
 
 const STATUS_STYLE: Record<ChallengeStatus, string> = {
@@ -162,6 +184,10 @@ const STATUS_LABEL: Record<ChallengeStatus, string> = {
   completed: "Achievement unlocked",
   expired: "Expired",
   locked: "Not yet available",
+}
+
+function setRewardsTabButtonRef(refs: { current: Record<Tab, HTMLButtonElement | null> }, id: Tab) {
+  return (node: HTMLButtonElement | null) => { refs.current[id] = node }
 }
 
 function navigateTab(tab: string) {
@@ -211,6 +237,7 @@ export function RewardsCentreScreen({
   const regional = useRegionalContext()
   const msg = useCallback((key: Parameters<typeof getProductMessage>[0]) => getProductMessage(key, regional.locale), [regional.locale])
   const [tab, setTab] = useState<Tab>("challenges")
+  const tabButtonRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ challenges: null, opportunities: null, history: null, achievements: null })
   const [tick, setTick] = useState<number>(0)
   const [claimedFlash, setClaimedFlash] = useState<string | null>(null)
   const [claimingId, setClaimingId] = useState<string | null>(null)
@@ -222,6 +249,7 @@ export function RewardsCentreScreen({
   const [serverHistoryNextCursor, setServerHistoryNextCursor] = useState<string | null>(null)
   const [serverHistoryHasMore, setServerHistoryHasMore] = useState(false)
   const serverHistoryOwnerRef = useRef<string | null>(null)
+  const serverHistoryCursorSeenRef = useRef<Set<string>>(new Set())
   const [isOffline, setIsOffline] = useState(false)
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
   const [achievementsHydrating, setAchievementsHydrating] = useState(true)
@@ -262,10 +290,10 @@ export function RewardsCentreScreen({
   const userId = String(profile?.id || "").trim() || "current-user"
   const historyFilters = useAccountFilterState("rewards-history", userId, DEFAULT_REWARDS_HISTORY_FILTERS, validateRewardsHistoryFilters)
   const { query: historyQuery, status: historyStatus, from: historyFrom, to: historyTo } = historyFilters.value
-  const setHistoryQuery = useCallback((value: string) => { historyFilters.update("query", value); setServerHistoryPageCursor(null) }, [historyFilters])
-  const setHistoryStatus = useCallback((value: RewardsHistoryFilters["status"]) => { historyFilters.update("status", value); setServerHistoryPageCursor(null) }, [historyFilters])
-  const setHistoryFrom = useCallback((value: string) => { historyFilters.update("from", value); setServerHistoryPageCursor(null) }, [historyFilters])
-  const setHistoryTo = useCallback((value: string) => { historyFilters.update("to", value); setServerHistoryPageCursor(null) }, [historyFilters])
+  const setHistoryQuery = useCallback((value: string) => { historyFilters.update("query", value); serverHistoryCursorSeenRef.current.clear(); setServerHistoryPageCursor(null) }, [historyFilters])
+  const setHistoryStatus = useCallback((value: RewardsHistoryFilters["status"]) => { historyFilters.update("status", value); serverHistoryCursorSeenRef.current.clear(); setServerHistoryPageCursor(null) }, [historyFilters])
+  const setHistoryFrom = useCallback((value: string) => { historyFilters.update("from", value); serverHistoryCursorSeenRef.current.clear(); setServerHistoryPageCursor(null) }, [historyFilters])
+  const setHistoryTo = useCallback((value: string) => { historyFilters.update("to", value); serverHistoryCursorSeenRef.current.clear(); setServerHistoryPageCursor(null) }, [historyFilters])
 
   const signals = useMemo(() => {
     // tick: recompute after claim/refresh (external challenge/progress stores)
@@ -487,6 +515,7 @@ export function RewardsCentreScreen({
     if (serverHistoryOwnerRef.current !== userId) {
       serverHistoryOwnerRef.current = userId
       setServerHistoryPageCursor(null)
+      serverHistoryCursorSeenRef.current.clear()
       setServerHistoryNextCursor(null)
       setServerRewardTransactions(null)
       setServerHistoryHasMore(false)
@@ -498,6 +527,7 @@ export function RewardsCentreScreen({
       return () => controller.abort()
     }
     if (serverHistoryPageCursor === null) {
+      serverHistoryCursorSeenRef.current.clear()
       setServerRewardTransactions(null)
       setServerHistoryStatus("loading")
       setServerHistoryHasMore(false)
@@ -510,8 +540,15 @@ export function RewardsCentreScreen({
       window.clearTimeout(timeout)
       return () => controller.abort()
     }
+    const requestedCursor = normalizeRewardHistoryCursor(serverHistoryPageCursor)
+    if (serverHistoryPageCursor && (!requestedCursor || serverHistoryCursorSeenRef.current.has(requestedCursor))) {
+      setServerHistoryHasMore(false)
+      setServerHistoryStatus("unavailable")
+      window.clearTimeout(timeout)
+      return () => controller.abort()
+    }
     const params = new URLSearchParams({ limit: "50" })
-    if (serverHistoryPageCursor) params.set("cursor", serverHistoryPageCursor)
+    if (requestedCursor) params.set("cursor", requestedCursor)
     if (historyFrom) params.set("from", historyFrom)
     if (historyTo) params.set("to", historyTo)
     if (historyStatus !== "all") params.set("status", historyStatus)
@@ -532,32 +569,39 @@ export function RewardsCentreScreen({
           setServerHistoryStatus("unavailable")
           return
         }
-        const rows: ServerRewardTransaction[] = data.transactions.flatMap((raw) => {
+        const rows: ServerRewardTransaction[] = data.transactions.slice(0, 50).flatMap((raw) => {
           if (!raw || typeof raw !== "object" || raw.kind !== "earned") return []
           const amount = Number(raw.amount)
           const createdAt = typeof raw.createdAt === "number" ? raw.createdAt : Date.parse(String(raw.createdAt || ""))
           const status = String(raw.status || "")
-          if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(createdAt) ||
+          const id = typeof raw.id === "string" ? raw.id.trim().slice(0, 160) : ""
+          if (!id || /[\u0000-\u001f\u007f]/.test(id) || !Number.isFinite(amount) || amount <= 0 || !Number.isFinite(createdAt) || createdAt <= 0 ||
               !["pending", "posted", "reversed", "expired", "failed"].includes(status)) return []
           const rowUserId = typeof raw.userId === "string" ? raw.userId : userId
           if (rowUserId !== userId) return []
           return [{
-            id: String(raw.id || "").slice(0, 160),
+            id,
             amount,
             status: status as ServerRewardTransaction["status"],
-            reason: String(raw.reason || "GHC reward").slice(0, 180),
-            sourceEvent: String(raw.sourceEvent || "reward").slice(0, 120),
-            referenceId: raw.referenceId == null ? undefined : String(raw.referenceId).slice(0, 160),
+            reason: String(raw.reason || "GHC reward").replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 180),
+            sourceEvent: String(raw.sourceEvent || "reward").replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 120),
+            referenceId: raw.referenceId == null ? undefined : String(raw.referenceId).replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 160),
             createdAt,
-          }].filter((row) => row.id.length > 0)
+          }]
         })
         setServerRewardTransactions((previous) => {
-          if (serverHistoryPageCursor === null || !previous) return rows
-          const seen = new Set(previous.map((row) => row.id))
-          return [...previous, ...rows.filter((row) => !seen.has(row.id))]
+          const merged = new Map<string, ServerRewardTransaction>()
+          if (serverHistoryPageCursor !== null && previous) for (const row of previous) merged.set(row.id, row)
+          for (const row of rows) if (!merged.has(row.id)) merged.set(row.id, row)
+          return Array.from(merged.values()).sort((a, b) => b.createdAt - a.createdAt)
         })
-        setServerHistoryNextCursor(typeof data.pagination?.nextCursor === "string" ? data.pagination.nextCursor : null)
-        setServerHistoryHasMore(data.pagination?.hasMore === true && typeof data.pagination.nextCursor === "string")
+        // Mark a cursor consumed only after its page was successfully validated;
+        // a transient failure must leave the same cursor retryable.
+        if (requestedCursor) serverHistoryCursorSeenRef.current.add(requestedCursor)
+        const nextCursor = normalizeRewardHistoryCursor(data.pagination?.nextCursor)
+        const cursorAdvanced = Boolean(nextCursor && nextCursor !== requestedCursor && !serverHistoryCursorSeenRef.current.has(nextCursor))
+        setServerHistoryNextCursor(cursorAdvanced ? nextCursor : null)
+        setServerHistoryHasMore(data.pagination?.hasMore === true && cursorAdvanced)
         setServerHistoryStatus("ready")
       })
       .catch(() => {
@@ -586,12 +630,9 @@ export function RewardsCentreScreen({
           setAchievementsHydrating(false)
           return
         }
-        const rows: UnlockedAchievementRow[] = r.durable === true ? (r.achievements || []).map((a) => ({
-          id: a.achievementId,
-          title: a.achievementId.replace(/_/g, " "),
-          description: "Unlocked",
-          unlockedAt: a.unlockedAt,
-        })) as UnlockedAchievementRow[] : []
+        const rows: UnlockedAchievementRow[] = r.durable === true
+          ? normalizeRewardAchievementRows(r.achievements)
+          : []
         setServerAchievements(rows)
         serverAchievementsOwnerRef.current = userId
       })
@@ -690,6 +731,7 @@ export function RewardsCentreScreen({
   }, [serverRewardTransactions, historyQuery, historyStatus, historyFrom, historyTo])
 
   const refresh = useCallback(() => {
+    serverHistoryCursorSeenRef.current.clear()
     setServerHistoryPageCursor(null)
     setServerHistoryNextCursor(null)
     setTick((n) => n + 1)
@@ -1107,18 +1149,15 @@ const claimPendingReward = useCallback(
             const order: Tab[] = ["challenges", "opportunities", "history", "achievements"]
             const idx = order.indexOf(tab)
             if (idx < 0) return
-            if (e.key === "ArrowRight") {
+            let next: Tab | null = null
+            if (e.key === "ArrowRight") next = order[(idx + 1) % order.length]
+            else if (e.key === "ArrowLeft") next = order[(idx - 1 + order.length) % order.length]
+            else if (e.key === "Home") next = order[0]
+            else if (e.key === "End") next = order[order.length - 1]
+            if (next) {
               e.preventDefault()
-              setTab(order[(idx + 1) % order.length])
-            } else if (e.key === "ArrowLeft") {
-              e.preventDefault()
-              setTab(order[(idx - 1 + order.length) % order.length])
-            } else if (e.key === "Home") {
-              e.preventDefault()
-              setTab(order[0])
-            } else if (e.key === "End") {
-              e.preventDefault()
-              setTab(order[order.length - 1])
+              setTab(next)
+              window.requestAnimationFrame(() => tabButtonRefs.current[next!]?.focus())
             }
           }}
         >
@@ -1132,8 +1171,11 @@ const claimPendingReward = useCallback(
           ).map((item) => (
             <button
               key={item.id}
+              ref={setRewardsTabButtonRef(tabButtonRefs, item.id)}
+              id={`rewards-tab-${item.id}`}
               type="button"
               role="tab"
+              aria-controls="rewards-tab-panel"
               aria-selected={tab === item.id}
               tabIndex={tab === item.id ? 0 : -1}
               onClick={() => setTab(item.id)}
@@ -1169,7 +1211,7 @@ const claimPendingReward = useCallback(
             : ""}
         </p>
 
-        <div className="mx-3 mt-3 mb-8 space-y-2">
+        <div id="rewards-tab-panel" role="tabpanel" aria-labelledby={`rewards-tab-${tab}`} tabIndex={0} className="mx-3 mt-3 mb-8 space-y-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30">
           {tab === "opportunities" && (
           <>
 
@@ -1259,7 +1301,9 @@ const claimPendingReward = useCallback(
               >
                 Verified milestones unlock achievements, not GHC or Pi.
               </div>
-              {snapshot.challenges.map((card) => (
+              {snapshot.challenges.length === 0 ? (
+                <Empty title="No missions are available" body="There are no active mission cards to show right now. Check again later." />
+              ) : snapshot.challenges.map((card) => (
                 <ChallengeCardView key={card.challenge.id} card={card} onVerifyMission={verifyMission} verifyingMissionId={verifyingMissionId} />
               ))}
             </>
@@ -1427,11 +1471,10 @@ const claimPendingReward = useCallback(
                   </button>
                 </div>
               ) : null}
-              {snapshot.achievements.length === 0 && !(achievementsLoadFailed && !achievementsHydrating) ? (
-                <Empty
-                  title="No achievements unlocked"
-                  body="Complete missions to unlock."
-                />
+              {achievementsHydrating ? (
+                <div role="status" aria-live="polite" className="rounded-xl border border-border/60 bg-card px-3.5 py-4 text-[11px] text-muted-foreground">Loading your server-confirmed achievements…</div>
+              ) : snapshot.achievements.length === 0 && !achievementsLoadFailed ? (
+                <Empty title="No achievements unlocked" body="Verified milestones will appear here when the server confirms them." />
               ) : (
                 snapshot.achievements.map((a) => (
                   <div

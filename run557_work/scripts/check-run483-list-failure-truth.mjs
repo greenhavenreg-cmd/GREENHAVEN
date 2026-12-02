@@ -8,7 +8,7 @@ const checks = [
   ["rewards: both !ok and rejected loads set the flag", (rewards.match(/setAchievementsLoadFailed\(true\)/g) || []).length === 2],
   ["rewards: each load attempt clears the flag", /setAchievementsHydrating\(true\)\s*\n\s*setAchievementsLoadFailed\(false\)/.test(rewards)],
   ["rewards: failure shows an alert with retry via the existing refresh tick", /Your achievements could not be loaded\./.test(rewards) && /setAchievementRefreshTick\(\(tick\) => tick \+ 1\)/.test(rewards)],
-  ["rewards: 'No achievements unlocked' is suppressed after a failed load", /snapshot\.achievements\.length === 0 && !\(achievementsLoadFailed && !achievementsHydrating\)/.test(rewards)],
+  ["rewards: 'No achievements unlocked' is suppressed after a failed load", /snapshot\.achievements\.length === 0 && !achievementsLoadFailed/.test(rewards)],
   ["rewards: tab count line does not claim a count after a failure", /Achievements could not be loaded"/.test(rewards)],
   ["rewards: account switch still clears server achievements", /serverAchievementsOwnerRef\.current = null\s*\n\s*setServerAchievements\(\[\]\)\s*\n\s*setAchievementsHydrating\(true\)/.test(rewards)],
   ["communities: last good query key tracked", /directoryGoodKeyRef = useRef<string \| null>\(null\)/.test(comm) && /directoryGoodKeyRef\.current = `\$\{communityIdentityId\}\|\$\{directory\}\|\$\{categoryFilter\}\|\$\{searchQuery\.trim\(\)\}`/.test(comm)],
