@@ -147,6 +147,12 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
   const [reducedData, setReducedData] = useState(() => preferReducedData())
 
   const handleFeedFilterChange = useCallback((next: FeedFilter) => {
+    // A page requested for the previous filter must never advance the new
+    // filter's visible window or leave its load-more lock held.
+    loadMoreGenerationRef.current += 1
+    loadMoreLockRef.current = false
+    setIsLoadingMore(false)
+    setHasMorePosts(true)
     setActiveFilter(next)
     setDisplayedPostsCount(getAdaptiveFeedPageSize())
     if (containerRef.current) containerRef.current.scrollTo({ top: 0, behavior: "smooth" })
@@ -509,7 +515,7 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
   useEffect(() => {
     const onSearch = (e: Event) => {
       try {
-        const q = String((e as CustomEvent).detail?.query || "").trim()
+        const q = String((e as CustomEvent).detail?.query || "").trim().slice(0, 120)
         if (!q) return
         setIsSearchOpen(true)
         setSearchQuery(q)
@@ -549,10 +555,11 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
       // A short final page can still contain useful posts. Reveal them even when
       // the server correctly returns no next cursor.
       if (fetchedCount > 0) setDisplayedPostsCount((prev) => prev + fetchedCount)
-      setHasMorePosts(Boolean(page.nextCursor))
+      setHasMorePosts(typeof page.nextCursor === "string" && page.nextCursor.trim().length > 0)
     } catch (error) {
       const err = error instanceof Error ? error : new Error("Failed to load more posts")
       console.error("[Load More Error]", err)
+      setFeedError(err)
       addToast("Failed to load more posts. Please try again.", "error")
     } finally {
       if (requestGeneration === loadMoreGenerationRef.current) {
@@ -623,7 +630,13 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
         excludedTopics: mutedTopics,
       }
 
-      const realPosts = posts.filter((post) => !seedPostIds.has(post.id) && !(post as any).deletedAt && !(post as any).isArchived && !hiddenPostIds.includes(post.id))
+      const seenPostIds = new Set<string>()
+      const realPosts = posts.filter((post) => {
+        const id = typeof post?.id === "string" ? post.id.trim() : ""
+        if (!id || seenPostIds.has(id) || seedPostIds.has(id)) return false
+        seenPostIds.add(id)
+        return !(post as any).deletedAt && !(post as any).isArchived && !hiddenPostIds.includes(id)
+      })
       // Production: empty feed when no real posts (honest empty state). Demo: optional seed filler.
       const feedPosts =
         realPosts.length > 0
@@ -1116,7 +1129,7 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
             <section className="mt-2 rounded-2xl border border-border/70 bg-card p-3 shadow-sm" aria-label={t("feedPersonalization")}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0"><p className="text-xs font-bold text-foreground">{t("yourFeedPriorities")}</p><p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">Tune relevance without changing who you follow. Hidden posts, topic mutes and ranking preferences are saved to your account when sync is available.</p><p className="mt-1 text-[10px] tabular-nums text-muted-foreground">{hiddenPostIds.length} hidden · {notInterestedIds.length} less relevant · {mutedTopics.length} muted topics · {preferenceSyncStatus === "synced" ? "Synced across devices" : preferenceSyncStatus === "loading" ? "Syncing preferences…" : "Saved on this device only"}</p></div>
-                <button type="button" onClick={() => { setActiveFilter("for-you"); setLocationLane("worldwide"); setIntentionBias("balanced"); setFocusMode(false); setHiddenPostIds([]); setNotInterestedIds([]); setMutedTopics([]); setSelectedTopic(null); setDisplayedPostsCount(getAdaptiveFeedPageSize()); containerRef.current?.scrollTo({ top: 0, behavior: "smooth" }) }} className="min-h-9 shrink-0 rounded-full border border-border/70 px-3 text-[10px] font-bold text-emerald-700 transition hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Reset all</button>
+                <button type="button" onClick={() => { handleFeedFilterChange("for-you"); setLocationLane("worldwide"); setIntentionBias("balanced"); setFocusMode(false); setHiddenPostIds([]); setNotInterestedIds([]); setMutedTopics([]); setSelectedTopic(null); setSearchQuery(""); setDisplayedPostsCount(getAdaptiveFeedPageSize()); containerRef.current?.scrollTo({ top: 0, behavior: "smooth" }) }} className="min-h-9 shrink-0 rounded-full border border-border/70 px-3 text-[10px] font-bold text-emerald-700 transition hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Reset all</button>
               </div>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{t("locationRelevance")}</p><div className="flex flex-wrap gap-1">{([ ["city",t("nearby")], ["country",t("country")], ["worldwide",t("worldwide")] ] as const).map(([id,label]) => <button key={id} type="button" onClick={() => setLocationLane(id)} className={`rounded-full px-2.5 py-1.5 text-[11px] font-bold ${locationLane === id ? "bg-emerald-700 text-white" : "bg-muted text-muted-foreground"}`}>{label}</button>)}</div></div>
@@ -1130,7 +1143,8 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
             <input
               autoFocus
               value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
+              maxLength={120}
+              onChange={(event) => setSearchQuery(event.target.value.slice(0, 120))}
               placeholder={t("searchPosts")}
               aria-label={t("searchPosts")}
               className="mt-2 min-h-10 w-full rounded-xl border border-border/70 bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/40"

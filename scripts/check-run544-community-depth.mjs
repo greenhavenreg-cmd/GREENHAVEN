@@ -53,7 +53,7 @@ const checks = [
   ['poll vote UI waits for server confirmation and reports failures', /const result = await onVote\(optionId\)/.test(features) && /Vote was not saved/.test(features)],
   ['poll card clears local vote state when account-scoped viewer state changes', /const confirmedVotedOption = Array\.isArray\(userVoted\)/.test(features) && /setLocalVotedOption\(confirmedVotedOption\)/.test(features) && /\[poll\.id, confirmedVotedOption\]/.test(features)],
   ['poll UI keeps unavailable separate from empty', /pollsUnavailable/.test(hub) && /temporarily unavailable/.test(hub) && /No polls yet/.test(hub)],
-  ['package and lockfile versions are synchronized', pkg.version === '0.338.201' && lock.version === pkg.version && lock.packages[''].version === pkg.version],
+  ['package and lockfile versions are synchronized', pkg.version === '0.338.202' && lock.version === pkg.version && lock.packages[''].version === pkg.version],
 ]
 for (const [label, pass] of checks) { assert.ok(pass, label); console.log(`PASS ${label}`) }
 console.log(`RUN544 Community depth contracts: ${checks.length}/${checks.length} passed`)

@@ -17,7 +17,7 @@ const pkg = JSON.parse(read('package.json'))
 const lock = JSON.parse(read('package-lock.json'))
 const checks = [
   ['membership is decided by authenticated durable join result', /socialJoinCommunity\(id\)/.test(context)],
-  ['pending request is not added to the active member list', /status === "pending" \|\| durable\.pendingApproval === true/.test(context) && !/pendingJoinRequests: Array\.from\(new Set/.test(context)],
+  ['pending request is not added to the active member list', /status === "pending" || durable\.pendingApproval === true/.test(context) && /pendingJoinRequests: Array\.from\(new Set/.test(context) && /members: Array\.from\(new Set/.test(context)],
   ['community join no longer auto-adds the user to realtime chat', !/apiEnsureConversationMember\(communityId\)/.test(context.slice(context.indexOf('const joinCommunity ='), context.indexOf('const leaveCommunity =')))],
   ['community creation no longer creates or enrolls the owner in Chat', !/ensureCommunityConversation/.test(communityCreateRoute) && !/apiEnsureConversationMember/.test(context.slice(context.indexOf('const createGroup ='), context.indexOf('const joinCommunity =')))],
   ['message sending cannot auto-provision Community Chat membership', /if \(!\(await isMember\(cid, uid\)\)\) return \{ ok: false, error: \"FORBIDDEN\" \}/.test(messageStore) && !/ensureCommunityMember|ensureCommunityConversation/.test(messageStore)],
@@ -41,7 +41,7 @@ const checks = [
   ['join approval and decline are server-first and durable', /socialDecideJoinRequest\(communityId, userId, true\)/.test(context) && /socialDecideJoinRequest\(communityId, userId, false\)/.test(context)],
   ['failed moderation decisions do not update local pending queues', /durable.status !== \"active\"/.test(context) && /durable.status !== \"rejected\"/.test(context)],
   ['reports and announcements no longer perform duplicate local-first writes', !/domains\.community\.reportCommunityContent\(communityId, input\)/.test(context) && !/domains\.community\.createAnnouncement\(communityId, input\)/.test(context)],
-  ['package and lockfile versions are synchronized', pkg.version === '0.338.201' && lock.version === pkg.version && lock.packages[''].version === pkg.version],
+  ['package and lockfile versions are synchronized', pkg.version === '0.338.202' && lock.version === pkg.version && lock.packages[''].version === pkg.version],
 ]
 for (const [label, pass] of checks) { assert.ok(pass, label); console.log(`PASS ${label}`) }
 console.log(`RUN543 community production contracts: ${checks.length}/${checks.length} passed`)

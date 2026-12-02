@@ -66,8 +66,8 @@ const checks = [
   ['member directory rejects credential-bearing or non-HTTPS image URLs', /parsedPhoto\.protocol === "https:"/.test(hub) && /!parsedPhoto\.username && !parsedPhoto\.password/.test(hub)],
   ['member directory remains abortable, identity- and Community-fenced', /memberDirectoryAbortRef\.current\?\.abort\(\)/.test(hub) && /requestedCommunityId !== community\.id/.test(hub)],
   ['member directory pagination and accumulation remain bounded', /members\?limit=50&offset=/.test(hub) && /\.slice\(0, 5000\)/.test(hub)],
-  ['package, lockfile and release identity are synchronized', pkg.version === '0.338.201' && lock.version === pkg.version && lock.packages[''].version === pkg.version && /0\.338\.201/.test(read('lib/app-release.ts'))],
-  ['RUN547 focused gate is registered in static and prebuild pipelines', pkg.scripts['check:run547-discovery-community-second-pass'] === 'node scripts/check-run547-discovery-community-second-pass.mjs' && pkg.scripts['verify:static'].startsWith('node scripts/check-run547-discovery-community-second-pass.mjs') && pkg.scripts['prebuild:checks'].startsWith('node scripts/check-run547-discovery-community-second-pass.mjs')],
+  ['package, lockfile and release identity are synchronized', pkg.version === '0.338.202' && lock.version === pkg.version && lock.packages[''].version === pkg.version && /0\.338\.202/.test(read('lib/app-release.ts'))],
+  ['RUN547 focused gate is registered in static and prebuild pipelines', pkg.scripts['check:run547-discovery-community-second-pass'] === 'node scripts/check-run547-discovery-community-second-pass.mjs' && pkg.scripts['verify:static'].startsWith('node scripts/check-run549-home-feed-community-hardening.mjs') && pkg.scripts['prebuild:checks'].startsWith('node scripts/check-run549-home-feed-community-hardening.mjs')],
 ]
 for (const [label, pass] of checks) { assert.ok(pass, label); console.log(`PASS ${label}`) }
 console.log(`RUN547 Discovery and Community second-pass contracts: ${checks.length}/${checks.length} passed`)

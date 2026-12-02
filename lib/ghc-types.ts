@@ -434,6 +434,8 @@ export interface Conversation {
   welcomeMessage?: string
   rules?: string[]
   invitedMembers?: string[]
+  /** Moderator-visible pending Community membership requests; never a Chat participant list. */
+  pendingJoinRequests?: string[]
   /** Community board posts (group conversations only) */
   boardPosts?: Array<{
     id: string

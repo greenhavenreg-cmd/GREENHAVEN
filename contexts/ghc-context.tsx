@@ -6600,8 +6600,8 @@ const dismissMatchCelebration = useCallback(() => {
           conversations: current.conversations.map((conversation) => conversation.id !== communityId ? conversation : ({
             ...conversation,
             members: Array.from(new Set([...(conversation.members || []), userId])),
-            groupRoles: { ...(conversation.groupRoles || {}), [userId]: "member" },
-            pendingJoinRequests: (conversation.pendingJoinRequests || []).filter((id) => id !== userId),
+            groupRoles: { ...(conversation.groupRoles || {}), [userId]: "member" as const },
+            pendingJoinRequests: Array.from(new Set((Array.isArray(conversation.pendingJoinRequests) ? conversation.pendingJoinRequests : []).filter((id): id is string => typeof id === "string" && id.trim().length > 0))).filter((id) => id !== userId),
           })),
         }))
         try {
@@ -6631,7 +6631,7 @@ const dismissMatchCelebration = useCallback(() => {
           ...current,
           conversations: current.conversations.map((conversation) => conversation.id !== communityId ? conversation : ({
             ...conversation,
-            pendingJoinRequests: (conversation.pendingJoinRequests || []).filter((id) => id !== userId),
+            pendingJoinRequests: Array.from(new Set((Array.isArray(conversation.pendingJoinRequests) ? conversation.pendingJoinRequests : []).filter((id): id is string => typeof id === "string" && id.trim().length > 0))).filter((id) => id !== userId),
           })),
         }))
         try {
@@ -6708,7 +6708,7 @@ const dismissMatchCelebration = useCallback(() => {
           ...s,
           conversations: s.conversations.map((c) =>
             c.id === communityId
-              ? { ...c, pendingJoinRequests: result.data.pendingRequests }
+              ? { ...c, pendingJoinRequests: Array.from(new Set((Array.isArray(result.data.pendingRequests) ? result.data.pendingRequests : []).filter((id): id is string => typeof id === "string" && id.trim().length > 0))).slice(0, 500) }
               : c
           ),
         }))

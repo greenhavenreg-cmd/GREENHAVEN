@@ -1,9 +1,9 @@
-## Current generated candidate — RUN548 (0.338.201)
+## Current generated candidate — RUN549 (0.338.202)
 
-- Discovery & Community second-pass audit/worklog: `docs/UPGRADE-WORKLOG-0.338.201.md`
-- Release note: `docs/releases/release-0.338.201-run547.md`
+- Discovery & Community second-pass audit/worklog: `docs/UPGRADE-WORKLOG-0.338.202.md`
+- Release note: `docs/releases/release-0.338.202-run549.md`
 - Parent candidate: RUN546 (`0.338.199`)
-- RUN529 remains the accepted source of truth unless explicitly superseded.
+- RUN547 remains the accepted source of truth unless explicitly superseded.
 
 ## Previous generated candidate — RUN546 (0.338.199)
 
@@ -15,5 +15,5 @@
 
 ## Current review candidate
 
-- `UPGRADE-WORKLOG-0.338.201.md` — RUN548 build/type and React Hook repair derived from the user-designated RUN547 source.
-- `releases/release-0.338.201-run548.md` — RUN548 release summary and verification boundary.
+- `UPGRADE-WORKLOG-0.338.202.md` — RUN549 Home/Feed and Community membership type hardening derived from the user-designated RUN547 source.
+- `releases/release-0.338.202-run549.md` — RUN549 release summary and verification boundary.

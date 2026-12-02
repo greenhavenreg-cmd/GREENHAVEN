@@ -1,6 +1,6 @@
 /** Release identity; session integrity and release gates are versioned with this source. */
-export const APP_RELEASE_VERSION = "0.338.201"
+export const APP_RELEASE_VERSION = "0.338.202"
 
 /** Concise, privacy-safe release note shown in the authenticated in-app update notice. */
 export const APP_RELEASE_SUMMARY =
-  "Hardens multi-object Discovery privacy, event and service validation, searchable metadata and action single-flight; strengthens Community directory cancellation, privacy normalization, durable poll snapshots, membership single-flight and bounded identity-scoped caches."
+  "Repairs Community membership request typing and cache normalization; hardens Home and Feed pagination, account-safe filtering, bounded search, duplicate suppression and retry recovery while retaining Community privacy and governance controls."
