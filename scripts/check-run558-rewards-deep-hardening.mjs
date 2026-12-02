@@ -95,7 +95,7 @@ check("daily claim emits server confirmation metadata", has(daily, 'server: true
 check("daily cycle uses the Lagos reward-day boundary", has(daily, "lagosDayKey"))
 check("daily reward is presented as pending rather than spendable immediately", has(daily, "pending for 48 hours"))
 
-check("RUN558 release version is correct", pkg.version === "0.338.211")
+check("RUN558 release version is correct", pkg.version === "0.338.212")
 for (const [label, ok] of checks) console.log(`${ok ? "PASS" : "FAIL"} ${label}`)
 console.log(`RUN558 Rewards deep hardening: ${checks.filter(([, ok]) => ok).length}/${checks.length}`)
 if (checks.some(([, ok]) => !ok)) process.exitCode = 1

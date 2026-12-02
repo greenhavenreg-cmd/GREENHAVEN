@@ -1,4 +1,10 @@
-## Current generated candidate — RUN558 (0.338.211)
+## Current generated candidate — RUN559 (0.338.212)
+
+- Membership production second pass and Vercel build-root repair: `docs/RUN559-MEMBERSHIP-PRODUCTION-SECOND-PASS-2026-12-02.md`
+- Worklog: `docs/UPGRADE-WORKLOG-0.338.212.md`
+- Parent candidate: RUN558 (`0.338.211`)
+
+## Previous generated candidate — RUN558 (0.338.211)
 
 - Rewards deep hardening and Community build repair: `docs/RUN558-REWARDS-DEEP-HARDENING-2026-12-02.md`
 - Worklog: `docs/UPGRADE-WORKLOG-0.338.211.md`

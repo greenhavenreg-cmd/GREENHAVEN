@@ -30,7 +30,7 @@ test('community search remains outside the collapsible facet tray', /persistentC
 test('community topics, access and directory facets remain collapsible', community.includes('aria-label="Community directory"') && community.includes('aria-label="Access filter"'))
 test('marketplace listing search remains immediately accessible', /persistentContent={<label className="relative block w-full">/.test(marketplace))
 test('marketplace price, currency, delivery and date facets remain inside tray', marketplace.includes('Price currency') && marketplace.includes('Minimum price') && marketplace.includes('Delivery'))
-test('membership benefit search remains immediately accessible', /persistentContent={<label className="relative block">/.test(membership) && membership.includes('Search membership plans and benefits'))
+test('membership benefit search remains immediately accessible', /persistentContent={<div className="relative block">/.test(membership) && membership.includes('Search membership plans and benefits'))
 test('rewards ledger search remains immediately accessible', /persistentContent={<label className="flex min-w-0 items-center gap-2/.test(rewards))
 test('GHC transaction search remains immediately accessible', wallet.includes('Search GHC transactions by description or reference') && wallet.includes('persistentContent='))
 test('Pi payment search remains immediately accessible', wallet.includes('Search Pi payment records') && wallet.includes('persistentContent='))

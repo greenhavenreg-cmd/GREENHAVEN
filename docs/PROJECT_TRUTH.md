@@ -1,11 +1,17 @@
-# Current project truth — 0.338.211 RUN558 (2026-12-02)
+# Current project truth — 0.338.212 RUN559 (2026-12-02)
 
 **Current status:** **NOT APPROVED**
 
-**Current package candidate:** `gh-connect@0.338.211`  
-**Current source version:** `0.338.211`  
+**Current package candidate:** `gh-connect@0.338.212`  
+**Current source version:** `0.338.212`  
 **Authoritative user-supplied baseline:** RUN547 (`0.338.200`)  
-**Working parent candidate:** RUN557 (`0.338.210`)
+**Working parent candidate:** RUN558 (`0.338.211`)
+
+## RUN559 — Membership production second pass and Vercel build-root repair
+
+RUN559 isolates optional client membership-cache synchronization from the authoritative server status read; makes recovery success conditional on a non-degraded status refresh confirming the recovered VIP/VVIP tier; reports the actual recovered payment source; validates bounded lifecycle IDs, timestamps and source labels; cleans status-message timers; and improves Membership activity empty states, plan search/reset, result announcements, plan tabs, benefit expansion and FAQ semantics. It also aligns the package `vercel-build` script with the repository's preparation/build flow and adds a root guard that explains when Vercel is building from the wrong Root Directory. The uploaded source tree has `app/page.tsx` at repository root; the Vercel project setting and supplied commit `ac534e6` still need confirmation.
+
+**Verification:** RUN559 focused Membership/build contract 80/80; existing RUN558/557/556 checks, static verification, lock integrity, documentation hygiene and release hygiene are recorded in the RUN559 worklog. Workspace Node 22.16.0 is below the project's required Node `^24.15.0`, so dependency-backed production build/typecheck/lint and live Testnet/device acceptance remain outstanding. RUN547 remains the accepted user-designated baseline; RUN559 is a review candidate and production remains NOT APPROVED. No Git push, Vercel deployment, Supabase mutation, migration application or secret change was performed.
 
 ## RUN558 — Rewards deep hardening and Community build repair
 

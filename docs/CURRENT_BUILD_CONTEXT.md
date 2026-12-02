@@ -1,7 +1,16 @@
-# CURRENT BUILD CONTEXT — 0.338.211 RUN558 (2026-12-02)
+# CURRENT BUILD CONTEXT — 0.338.212 RUN559 (2026-12-02)
 
-**Current source version:** `0.338.211` (review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.211`. RUN547 (`0.338.200`) remains the user's accepted source archive; RUN557 (`0.338.210`) is the parent candidate. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
+**Current source version:** `0.338.212` (review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.212`. RUN547 (`0.338.200`) remains the user's accepted source archive; RUN558 (`0.338.211`) is the parent candidate. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
 
+
+## RUN559 Membership production second pass and Vercel build-root repair
+
+- **Membership authority:** optional local cache sync no longer invalidates a successful server status read; stale/unavailable status remains explicit and purchases stay gated without authority.
+- **Recovery:** recovery success now requires a non-degraded server status read confirming the recovered paid tier; source-specific Pi/GHC/external messaging is truthful and duplicate payment is discouraged.
+- **Lifecycle:** event IDs, dates and source labels are bounded/validated; activity is separately cancellable and has distinct loading, unavailable and empty states.
+- **Plan discovery and accessibility:** bounded clearable search, result announcements, resettable empty state, semantic plan tabs/panels, accessible benefit expansion and FAQ disclosure relationships.
+- **Vercel build:** package `vercel-build` now runs the same root guard, cache preparation and normal build lifecycle as `vercel.json`; root guard detects missing App/Pages entrypoints and explains Root Directory configuration. The source archive has `app/page.tsx` at repository root; the supplied deployment commit `ac534e6` and Vercel dashboard Root Directory remain unverified.
+- **Verification boundary:** see `docs/RUN559-MEMBERSHIP-PRODUCTION-SECOND-PASS-2026-12-02.md`. Workspace Node 22.16.0 cannot substitute for supported Node `^24.15.0`; no remote mutation or deployment is claimed.
 
 ## RUN558 Rewards deep hardening and Community build repair
 

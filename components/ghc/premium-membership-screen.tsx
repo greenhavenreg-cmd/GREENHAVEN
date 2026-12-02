@@ -41,7 +41,7 @@ import { FilterSummary } from "@/components/ghc/filtering/filter-summary"
 import { matchesFilterQuery } from "@/lib/filtering/filter-utils"
 import { celebrate } from "@/lib/success-moment"
 
-function emitMembershipActivated(tier: string, method: "pi" | "ghc") {
+function emitMembershipActivated(tier: string, method: "pi" | "ghc" | "external") {
   // RUN524: callers reach this only after the authoritative status read confirmed the tier.
   try {
     const label = tier.toUpperCase()
@@ -52,7 +52,9 @@ function emitMembershipActivated(tier: string, method: "pi" | "ghc") {
       title: `Welcome to ${label}.`,
       message: method === "pi"
         ? "Your Pi payment is confirmed and your plan is active."
-        : "Your GHC payment is confirmed and your plan is active.",
+        : method === "ghc"
+          ? "Your GHC payment is confirmed and your plan is active."
+          : "Your payment is confirmed and your plan is active.",
     })
   } catch { /* a celebration never blocks activation */ }
   try {
@@ -61,7 +63,9 @@ function emitMembershipActivated(tier: string, method: "pi" | "ghc") {
       `${tier.toUpperCase()} membership active`,
       method === "pi"
         ? "Your Pi payment was confirmed and Premium is active on this account."
-        : "GHC membership is active. Utility balance was charged on the ledger.",
+        : method === "ghc"
+          ? "GHC membership is active. Utility balance was charged on the ledger."
+          : "A verified payment is linked to the active membership on this account.",
       "👑",
       { category: "system", open: "membership", tier, method },
     )
@@ -318,6 +322,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
   const lifecycleRequestRef = useRef<AbortController | null>(null)
   const lifecycleRequestSequenceRef = useRef(0)
   const [refreshing, setRefreshing] = useState(false)
+  const statusMessageTimerRef = useRef<number | null>(null)
   const purchaseInFlightRef = useRef(false)
   /** Authoritative status from /api/membership/status */
   const [serverStatus, setServerStatus] = useState<MembershipStatus | null>(null)
@@ -366,6 +371,8 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
     window.addEventListener("ghc:session-resume", onSessionResume)
     document.addEventListener("visibilitychange", onSessionResume)
     return () => {
+      if (statusMessageTimerRef.current !== null) window.clearTimeout(statusMessageTimerRef.current)
+      statusMessageTimerRef.current = null
       membershipRequestSequenceRef.current += 1
       membershipRequestRef.current?.abort()
       membershipRequestRef.current = null
@@ -513,16 +520,20 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
       } | null
       // Sync local domain cache from server authority (paid only — never invent VIP)
       if (mapped.tier === "vip" || mapped.tier === "vvip") {
-        await mem?.activate?.({
-          tier: mapped.tier,
-          billingPeriod: mapped.billingPeriod || "monthly",
-          source: e.source === "pi" ? "external" : e.source || "external",
-          purchaseTxId: e.purchaseRef,
-          durationMs:
-            e.expiresAt && e.startedAt
-              ? Math.max(0, Number(e.expiresAt) - Number(e.startedAt))
-              : undefined,
-        })
+        // The local domain cache is an optional presentation optimization. A
+        // cache failure must never turn a valid server entitlement into an outage.
+        try {
+          await mem?.activate?.({
+            tier: mapped.tier,
+            billingPeriod: mapped.billingPeriod || "monthly",
+            source: e.source === "pi" ? "external" : e.source || "external",
+            purchaseTxId: e.purchaseRef,
+            durationMs:
+              e.expiresAt && e.startedAt
+                ? Math.max(0, Number(e.expiresAt) - Number(e.startedAt))
+                : undefined,
+          })
+        } catch { /* authoritative status below remains valid */ }
       }
       if (requestSequence !== membershipRequestSequenceRef.current || controller.signal.aborted) return { status: null, degraded: false }
       lastKnownStatusRef.current = mapped
@@ -569,14 +580,15 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
       const items = data.items.flatMap((item: Record<string, unknown>) => {
         if (!item || typeof item !== "object" || !allowedEvents.has(String(item.eventType)) || !allowedTiers.has(String(item.tier))) return []
         if (typeof item.createdAt !== "string" || !Number.isFinite(Date.parse(item.createdAt))) return []
+        const safeId = typeof item.id === "string" && item.id.length <= 128 && !/[\u0000-\u001f\u007f]/.test(item.id) ? item.id : undefined
         return [{
-          id: typeof item.id === "string" ? item.id : undefined,
+          id: safeId,
           eventType: item.eventType as "granted" | "renewed" | "tier_changed" | "expired" | "revoked" | "payment_linked",
           tier: item.tier as MembershipTierId,
-          source: typeof item.source === "string" ? item.source : "unknown",
+          source: typeof item.source === "string" ? item.source.trim().slice(0, 32) : "unknown",
           createdAt: item.createdAt,
-          expiresAt: typeof item.expiresAt === "string" ? item.expiresAt : undefined,
-          previousExpiresAt: typeof item.previousExpiresAt === "string" ? item.previousExpiresAt : undefined,
+          expiresAt: typeof item.expiresAt === "string" && Number.isFinite(Date.parse(item.expiresAt)) ? item.expiresAt : undefined,
+          previousExpiresAt: typeof item.previousExpiresAt === "string" && Number.isFinite(Date.parse(item.previousExpiresAt)) ? item.previousExpiresAt : undefined,
         }]
       }).slice(0, 20)
       setMembershipLifecycle(items)
@@ -625,7 +637,11 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
             : "Status refreshed"
           : "Membership status unavailable"
       )
-      window.setTimeout(() => setStatusMsg(null), 1800)
+      if (statusMessageTimerRef.current !== null) window.clearTimeout(statusMessageTimerRef.current)
+      statusMessageTimerRef.current = window.setTimeout(() => {
+        statusMessageTimerRef.current = null
+        setStatusMsg(null)
+      }, 2400)
     }
   }
 
@@ -650,16 +666,25 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
         addToast(String(data?.error || "Could not recover membership right now"), "error")
         return
       }
-      setRecoverHint(false)
-      await refreshMembershipFromServer()
+      const statusResult = await refreshMembershipFromServer()
+      const confirmed = statusResult.status
       if (data.recovered) {
-        addToast("Membership recovered from your paid purchase", "success")
-        emitMembershipActivated(String(data.entitlement?.tier || "vip"), "pi")
+        const recoveredTier = data.entitlement?.tier
+        if (statusResult.degraded || !confirmed?.active || (confirmed.tier !== "vip" && confirmed.tier !== "vvip") || (recoveredTier && confirmed.tier !== recoveredTier)) {
+          setRecoverHint(true)
+          addToast("The recovery record was found, but the active tier is not yet confirmed. Refresh again; do not pay twice.", "info")
+          return
+        }
+        setRecoverHint(false)
+        addToast("Membership recovered and confirmed from payment history", "success")
+        const recoveredMethod = confirmed.source === "ghc" ? "ghc" : confirmed.source === "pi" ? "pi" : "external"
+        emitMembershipActivated(confirmed.tier, recoveredMethod)
         try {
           window.dispatchEvent(new CustomEvent("ghc:wallet-synced", { detail: { reason: "membership-recover" } }))
           window.dispatchEvent(new CustomEvent("ghc:wallet-refresh", { detail: { reason: "membership-recover" } }))
         } catch { /* */ }
       } else {
+        setRecoverHint(false)
         addToast("No orphaned purchase found — status is already authoritative", "info")
       }
     } catch {
@@ -934,6 +959,10 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
               <span className="text-[11px] text-muted-foreground">
                 Live check failed and no prior status is cached. Tap Refresh — purchases stay blocked until status is confirmed.
               </span>
+            ) : serverStatusState === "stale" ? (
+              <span className="text-[11px] text-muted-foreground" role="status">
+                Showing your last server-confirmed plan. Refresh before relying on a current access change.
+              </span>
             ) : null}
             {authoritativeStatus?.source === "trial" || (authoritativeStatus as { lifecycle?: string } | null)?.lifecycle === "trial" ? (
               <span className="text-[11px] text-muted-foreground">
@@ -978,7 +1007,10 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
           ) : membershipLifecycleState === "unavailable" ? (
             <p className="mt-3 text-[11px] text-muted-foreground">Membership activity is temporarily unavailable. Your access status is checked separately.</p>
           ) : membershipLifecycle.length === 0 ? (
-            <p className="mt-3 text-[11px] text-muted-foreground">No verified membership changes are available for this account yet.</p>
+            <div className="mt-3 rounded-xl border border-dashed border-border px-3 py-3">
+              <p className="text-[11px] text-muted-foreground">No verified membership changes are available for this account yet. Your Free access remains available.</p>
+              <button type="button" onClick={() => { setView("cards"); window.requestAnimationFrame(() => document.getElementById("membership-plans-title")?.scrollIntoView({ behavior: "smooth", block: "start" })) }} className="mt-2 min-h-9 rounded-full border border-border px-3 text-[11px] font-bold text-foreground hover:bg-muted/60">Explore membership plans</button>
+            </div>
           ) : (
             <ol className="mt-3 space-y-2.5">
               {membershipLifecycle.slice(0, showAllMembershipActivity ? 20 : 5).map((item, index) => (
@@ -988,7 +1020,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                     <span className="block text-[11px] font-bold text-foreground">
                       {item.eventType === "granted" ? "Membership activated" : item.eventType === "renewed" ? "Membership renewed" : item.eventType === "tier_changed" ? "Membership tier changed" : item.eventType === "expired" ? "Membership expired" : item.eventType === "revoked" ? "Membership access revoked" : "Payment linked to membership"}
                     </span>
-                    <span className="block text-[10px] text-muted-foreground">{item.tier.toUpperCase()} · {new Date(item.createdAt).toLocaleString()}</span>
+                    <span className="block text-[10px] text-muted-foreground">{item.tier.toUpperCase()} · {new Date(item.createdAt).toLocaleString()} · {item.source === "unknown" ? "verified record" : item.source.replace(/[_-]+/g, " ")}</span>
                   </span>
                 </li>
               ))}
@@ -1121,9 +1153,10 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
               <button
                 type="button"
                 onClick={() => {
-                  if (currentTier === "vvip") setView("compare")
+                  const nextView = currentTier === "vvip" ? "compare" : "cards"
                   const target = currentTier === "vip" ? "membership-plan-vvip" : currentTier === "vvip" ? "membership-compare-title" : "membership-plan-vip"
-                  document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "center" })
+                  setView(nextView)
+                  window.requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "center" }))
                 }}
                 className="shrink-0 rounded-full bg-foreground px-3.5 py-2 text-[12px] font-bold text-background"
               >
@@ -1195,9 +1228,25 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
         </p>
 
         {/* View toggle */}
-        <div className="mb-3 flex gap-1 rounded-[1.25rem] border border-border/60 bg-card p-1 shadow-sm" role="tablist" aria-label="Plan layout">
+        <div
+          className="mb-3 flex gap-1 rounded-[1.25rem] border border-border/60 bg-card p-1 shadow-sm"
+          role="tablist"
+          aria-label="Plan layout"
+          onKeyDown={(event) => {
+            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
+            event.preventDefault()
+            const nextView = event.key === "Home" ? "cards" : event.key === "End" ? "compare" : view === "cards" ? "compare" : "cards"
+            setView(nextView)
+            document.getElementById(`membership-tab-${nextView}`)?.focus()
+          }}
+        >
           <button
+            id="membership-tab-cards"
             type="button"
+            role="tab"
+            aria-selected={view === "cards"}
+            aria-controls="membership-panel-cards"
+            tabIndex={view === "cards" ? 0 : -1}
             onClick={() => setView("cards")}
             className={`flex-1 rounded-xl py-1.5 text-[11px] font-bold ${
               view === "cards" ? "bg-muted text-foreground" : "text-muted-foreground"
@@ -1206,7 +1255,12 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
             Plans
           </button>
           <button
+            id="membership-tab-compare"
             type="button"
+            role="tab"
+            aria-selected={view === "compare"}
+            aria-controls="membership-panel-compare"
+            tabIndex={view === "compare" ? 0 : -1}
             onClick={() => setView("compare")}
             className={`flex-1 rounded-xl py-1.5 text-[11px] font-bold ${
               view === "compare" ? "bg-muted text-foreground" : "text-muted-foreground"
@@ -1217,7 +1271,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
         </div>
 
         {view === "compare" ? (
-          <div className="mb-8">
+          <div id="membership-panel-compare" role="tabpanel" aria-labelledby="membership-tab-compare" tabIndex={0} className="mb-8">
           <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter comparison categories">
             {compareCategories.map((category) => (
               <button key={category} type="button" onClick={() => setCompareCategory(category)} aria-pressed={compareCategory === category} className={`shrink-0 rounded-full border px-3 py-2 text-[11px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${compareCategory === category ? "border-emerald-600 bg-emerald-600 text-white" : "border-border bg-card text-muted-foreground hover:bg-muted"}`}>
@@ -1268,16 +1322,18 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
           </div>
         ) : (
           /* Full-width vertical stack — every plan scrolls with the page (no clipped horizontal cards) */
-          <div className="flex flex-col gap-4">
+          <div id="membership-panel-cards" role="tabpanel" aria-labelledby="membership-tab-cards" tabIndex={0} className="flex flex-col gap-4">
+            <h2 id="membership-plans-title" className="sr-only">Available membership plans</h2>
             <FilterPanel
               title="Explore membership tiers"
-              description="Find a plan by tier or benefit. This only filters the comparison view; it never changes your active entitlements or purchase eligibility."
+              description="Find a plan by tier or benefit. Filters change this list only; they never change active entitlements or purchase eligibility."
               resultCount={visiblePlanTiers.length}
               activeCount={Number(planTierFilter !== "all") + Number(Boolean(planSearch.trim()))}
-              persistentContent={<label className="relative block">
+              persistentContent={<div className="relative block">
                 <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <input type="search" enterKeyHint="search" value={planSearch} onChange={(event) => setPlanSearch(event.target.value)} placeholder="Search benefits, tools or tier…" aria-label="Search membership plans and benefits" className="min-h-10 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40" />
-              </label>}
+                <input type="search" enterKeyHint="search" value={planSearch} onChange={(event) => setPlanSearch(event.target.value.slice(0, 80))} placeholder="Search benefits, tools or tier…" aria-label="Search membership plans and benefits" aria-describedby="membership-plan-result-count" maxLength={80} className="min-h-10 w-full rounded-xl border border-border bg-background pl-9 pr-10 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40" />
+                {planSearch ? <button type="button" onClick={() => setPlanSearch("")} className="absolute right-2 top-1/2 min-h-8 -translate-y-1/2 rounded-full px-2 text-[10px] font-bold text-muted-foreground hover:bg-muted" aria-label="Clear plan search">Clear</button> : null}
+              </div>}
             >
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Membership tier filter">
                 {(["all", ...TIER_ORDER] as const).map((tier) => (
@@ -1295,10 +1351,16 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                 ariaLabel="Active membership filters"
               />
             </FilterPanel>
-            <p className="px-1 text-[11px] text-muted-foreground">
-              Scroll down to review the matching plans. All benefits are fully visible.
+            <p id="membership-plan-result-count" className="px-1 text-[11px] text-muted-foreground" role="status" aria-live="polite">
+              {visiblePlanTiers.length} of {TIER_ORDER.length} membership plans match. Scroll to review benefits and limits.
             </p>
-            {visiblePlanTiers.length === 0 ? <p className="rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">No membership tier matches those filters. Clear the search or choose another tier.</p> : null}
+            {visiblePlanTiers.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border px-4 py-8 text-center">
+                <p className="text-sm font-semibold text-foreground">No membership tier matches those filters.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Try a shorter benefit search or clear the tier filter.</p>
+                <button type="button" onClick={() => { setPlanSearch(""); setPlanTierFilter("all") }} className="mt-3 min-h-10 rounded-full bg-foreground px-4 text-xs font-bold text-background">Clear all filters</button>
+              </div>
+            ) : null}
             {visiblePlanTiers.map((tier) => {
               const plan = MEMBERSHIP_PLANS[tier]
               const isCurrent = membershipAuthorityReady && currentTier === tier
@@ -1397,6 +1459,8 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                         Platform fee discount {plan.platformFeeDiscountPct}%
                       </li>
                     )}
+                  </ul>
+                  <ul id={`membership-benefits-${tier}`} className="mt-2 space-y-1.5">
                     {(expandedPlanBenefits[tier] ? plan.entitlements : plan.entitlements.slice(0, 5)).map((key) => {
                       const meta = ENTITLEMENT_META[key]
                       const label = meta?.label || key
@@ -1424,25 +1488,25 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                         </li>
                       )
                     })}
-                    {plan.entitlements.length > 5 ? (
-                      <li>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedPlanBenefits((m) => ({
-                              ...m,
-                              [tier]: !m[tier],
-                            }))
-                          }
-                          className="mt-1 text-[12px] font-semibold text-emerald-700 dark:text-emerald-300"
-                        >
-                          {expandedPlanBenefits[tier]
-                            ? "Show less"
-                            : `View all benefits (${plan.entitlements.length})`}
-                        </button>
-                      </li>
-                    ) : null}
                   </ul>
+                  {plan.entitlements.length > 5 ? (
+                    <button
+                      type="button"
+                      aria-expanded={Boolean(expandedPlanBenefits[tier])}
+                      aria-controls={`membership-benefits-${tier}`}
+                      onClick={() =>
+                        setExpandedPlanBenefits((m) => ({
+                          ...m,
+                          [tier]: !m[tier],
+                        }))
+                      }
+                      className="mt-2 text-[12px] font-semibold text-emerald-700 dark:text-emerald-300"
+                    >
+                      {expandedPlanBenefits[tier]
+                        ? "Show less"
+                        : `View all benefits (${plan.entitlements.length})`}
+                    </button>
+                  ) : null}
 
                   {tier !== "free" && !isCurrent && (
                     <div className="mt-4">
@@ -1508,15 +1572,17 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
             <div key={item.id} className="mt-2 border-t border-border pt-2">
               <button
                 type="button"
+                id={`membership-faq-trigger-${item.id}`}
                 onClick={() => setFaqOpen((v) => (v === item.id ? null : item.id))}
                 className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-[14px] font-semibold text-foreground"
                 aria-expanded={faqOpen === item.id}
+                aria-controls={`membership-faq-panel-${item.id}`}
               >
                 {item.q}
                 <span className="text-muted-foreground">{faqOpen === item.id ? "−" : "+"}</span>
               </button>
               {faqOpen === item.id && (
-                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{item.a}</p>
+                <p id={`membership-faq-panel-${item.id}`} role="region" aria-labelledby={`membership-faq-trigger-${item.id}`} className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{item.a}</p>
               )}
             </div>
           ))}
