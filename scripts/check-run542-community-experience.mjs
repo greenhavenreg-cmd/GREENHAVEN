@@ -23,7 +23,7 @@ const checks = [
   ['community detail content retains one native scroll region', /gh-scroll-stable min-h-0 flex-1 overflow-y-auto/.test(hub)],
   ['community cards defer offscreen rendering for long lists', /content-visibility:auto/.test(card) && /contain-intrinsic-size:190px/.test(card)],
   ['community cards remain memoized to reduce list rerenders', /export const GroupCard = memo\(GroupCardContent\)/.test(card)],
-  ['release identity and focused gate are registered', pkg.version === '0.338.200' && /0\.338\.200/.test(release) && pkg.scripts['check:run542-community-experience'] === 'node scripts/check-run542-community-experience.mjs'],
+  ['release identity and focused gate are registered', pkg.version === '0.338.201' && /0\.338\.201/.test(release) && pkg.scripts['check:run542-community-experience'] === 'node scripts/check-run542-community-experience.mjs'],
 ]
 for (const [label, pass] of checks) { assert.ok(pass, label); console.log(`PASS ${label}`) }
 console.log(`RUN542 community experience: ${checks.length}/${checks.length} passed`)

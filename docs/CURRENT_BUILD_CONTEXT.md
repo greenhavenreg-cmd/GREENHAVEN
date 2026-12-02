@@ -1,15 +1,15 @@
-# CURRENT BUILD CONTEXT — 0.338.200 RUN547 (2026-12-01)
+# CURRENT BUILD CONTEXT — 0.338.201 RUN548 (2026-12-01)
 
-**Current source version:** `0.338.200`. Historical migration/programme closeout references RUN447 and RUN443 remain preserved; the harmonized programme is `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md`. These historical references do not override RUN547 or the user's accepted RUN529 source baseline.
+**Current source version:** `0.338.201`. Historical migration/programme closeout references RUN447 and RUN443 remain preserved; the harmonized programme is `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md`. These historical references do not override the user-designated RUN547 source archive; RUN548 is a review candidate.
 
 ## Latest implementation — Discovery & Community second-pass hardening
 
-- **Package:** `gh-connect@0.338.200`; package.json, package-lock.json and `lib/app-release.ts` are synchronized.
-- **Parent source:** user-supplied RUN546 (`0.338.199`) archive. RUN529 remains the accepted source of truth.
+- **Package:** `gh-connect@0.338.201`; package.json, package-lock.json and `lib/app-release.ts` are synchronized.
+- **Parent source:** user-supplied RUN546 (`0.338.199`) archive. RUN547 remains the accepted source of truth.
 - **Discovery:** public-only Community/Event/Activity boundaries; safe Event date validation and upcoming ordering; hidden/deleted activity exclusion; bounded and validated service listings; object-aware search; social action single-flight; identity-scoped intent reset.
 - **Community:** abortable and identity-fenced directory/invitation/platform reads; bounded normalized directory data; privacy fail-closed; single-flight joining; capped snapshots; last-good poll preservation; safe member role/photo normalization.
 - **Root build contract:** restored the missing credential-free `.env.example` from the same `testnet` branch commit `79c6bee` referenced by the supplied Vercel log. Financial and payout defaults remain disabled; privileged secrets are blank.
-- **Verification:** full `npm run verify:static` passed; RUN547 52/52; RUN546 40/40; RUN542 14/14; RUN543 26/26; RUN544 37/37; RUN545 37/37; RUN468 passed; RUN449 6/6; RUN541 18/18; RUN451 5/5; RUN314 15/15. Eight changed TS/TSX files passed syntax transpilation; prebuild dry-run discovers 512 checks. See `docs/UPGRADE-WORKLOG-0.338.200.md` for remaining limitations.
+- **Verification:** full `npm run verify:static` passed; RUN548 52/52; RUN546 40/40; RUN542 14/14; RUN543 26/26; RUN544 37/37; RUN545 37/37; RUN468 passed; RUN449 6/6; RUN541 18/18; RUN451 5/5; RUN314 15/15. Prebuild dry-run discovers 513 checks. The dependency-backed typecheck, lint and production build remain outstanding. See `docs/UPGRADE-WORKLOG-0.338.201.md` for remaining limitations.
 - **Runtime:** workspace Node 22.16.0; project requires `^24.15.0`. Dependency-backed typecheck, lint and Next.js production build under Node 24 remain outstanding.
 - **Release boundary:** no SQL migration, Supabase mutation, Git push, Vercel deployment or secret change. Production remains **NOT APPROVED**.
 

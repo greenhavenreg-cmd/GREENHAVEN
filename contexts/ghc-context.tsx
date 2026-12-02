@@ -6425,7 +6425,10 @@ const dismissMatchCelebration = useCallback(() => {
           ...current,
           conversations: current.conversations.map((conversation) => {
             if (conversation.id !== id) return conversation
-            const groupRoles = { ...(conversation.groupRoles || {}), [memberId]: "member" }
+            const groupRoles: NonNullable<Conversation["groupRoles"]> = {
+              ...(conversation.groupRoles || {}),
+              [memberId]: "member",
+            }
             const members = Array.from(new Set([...(conversation.members || []), memberId]))
             const updated = { ...conversation, members, groupRoles, kind: "community", isCommunity: true, communityId: id, conversationType: "group" as const }
             try { persistCommunityConversation(updated) } catch { /* cache is optional */ }

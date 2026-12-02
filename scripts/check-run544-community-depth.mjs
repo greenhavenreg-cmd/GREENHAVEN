@@ -51,9 +51,9 @@ const checks = [
   ['community hub loads durable polls and wires create and vote actions', /fetch\(`\/api\/communities\/\$\{encodeURIComponent\(communityId\)\}\/polls`/.test(screen) && /onCreatePoll=/.test(screen) && /onVotePoll=/.test(screen)],
   ['poll vote snapshots are scoped to the current account identity', /const requestIdentity = communityIdentityId/.test(screen) && /const cacheKey = `\$\{requestIdentity\}:\$\{communityId\}`/.test(screen) && /selectedPollCacheKey/.test(screen)],
   ['poll vote UI waits for server confirmation and reports failures', /const result = await onVote\(optionId\)/.test(features) && /Vote was not saved/.test(features)],
-  ['poll card clears local vote state when account-scoped viewer state changes', /useEffect\(\(\) => \{[\s\S]*?setLocalVotedOption\(userVoted\?\.\[0\] \|\| null\)/.test(features) && /\[poll\.id, userVoted\?\.\[0\]\]/.test(features)],
+  ['poll card clears local vote state when account-scoped viewer state changes', /const confirmedVotedOption = Array\.isArray\(userVoted\)/.test(features) && /setLocalVotedOption\(confirmedVotedOption\)/.test(features) && /\[poll\.id, confirmedVotedOption\]/.test(features)],
   ['poll UI keeps unavailable separate from empty', /pollsUnavailable/.test(hub) && /temporarily unavailable/.test(hub) && /No polls yet/.test(hub)],
-  ['package and lockfile versions are synchronized', pkg.version === '0.338.200' && lock.version === pkg.version && lock.packages[''].version === pkg.version],
+  ['package and lockfile versions are synchronized', pkg.version === '0.338.201' && lock.version === pkg.version && lock.packages[''].version === pkg.version],
 ]
 for (const [label, pass] of checks) { assert.ok(pass, label); console.log(`PASS ${label}`) }
 console.log(`RUN544 Community depth contracts: ${checks.length}/${checks.length} passed`)

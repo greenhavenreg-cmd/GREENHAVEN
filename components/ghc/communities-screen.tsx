@@ -1020,7 +1020,9 @@ export function CommunitiesScreen() {
     }
   }, [communityIdentityId])
 
-  const selectedPollCacheKey = selected ? `${communityIdentityId}:${selected.id}` : ""
+  const selectedPollCommunityId = selected?.id || ""
+  const selectedPollCommunityJoined = selected ? isJoined(selected) : false
+  const selectedPollCacheKey = selectedPollCommunityId ? `${communityIdentityId}:${selectedPollCommunityId}` : ""
 
   useEffect(() => {
     setCommunityPollsById({})
@@ -1029,14 +1031,14 @@ export function CommunitiesScreen() {
   }, [communityIdentityId])
 
   useEffect(() => {
-    if (!selected?.id || !isJoined(selected)) return
+    if (!selectedPollCommunityId || !selectedPollCommunityJoined) return
     const controller = new AbortController()
-    const cacheKey = `${communityIdentityId}:${selected.id}`
+    const cacheKey = `${communityIdentityId}:${selectedPollCommunityId}`
     setCommunityPollsReady((current) => ({ ...current, [cacheKey]: false }))
     setCommunityPollsUnavailable((current) => ({ ...current, [cacheKey]: false }))
-    void loadCommunityPolls(selected.id, controller.signal)
+    void loadCommunityPolls(selectedPollCommunityId, controller.signal)
     return () => controller.abort()
-  }, [selected?.id, isJoined, communityIdentityId, loadCommunityPolls])
+  }, [selectedPollCommunityId, selectedPollCommunityJoined, communityIdentityId, loadCommunityPolls])
 
   const publishCommunityPoll = useCallback(async (communityId: string, input: { question: string; options: string[]; closesAt: number }) => {
     try {

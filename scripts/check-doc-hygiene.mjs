@@ -194,6 +194,8 @@ const required = new Set([
   'docs/releases/release-0.338.199-run546.md',
   'docs/releases/release-0.338.200-run547.md',
   'docs/UPGRADE-WORKLOG-0.338.200.md',
+  'docs/releases/release-0.338.201-run548.md',
+  'docs/UPGRADE-WORKLOG-0.338.201.md',
   'docs/UPGRADE-WORKLOG-0.338.190.md',
   'docs/UPGRADE-WORKLOG-0.338.189.md',
   'docs/releases/run535-vercel-env-template-repair.md',

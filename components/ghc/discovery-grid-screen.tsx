@@ -100,9 +100,11 @@ export function DiscoveryGridScreen() {
   const actionInFlightRef = useRef<Set<string>>(new Set())
   useEffect(() => {
     setLocalFollowing(new Set())
-    setSelectedIntents(resolveUserIntents(meId, ghc.profile as any))
     actionInFlightRef.current.clear()
   }, [meId])
+  useEffect(() => {
+    setSelectedIntents(resolveUserIntents(meId, ghc.profile as any))
+  }, [meId, ghc.profile])
   const updateProfile = ghc.updateProfile
   const addToast = ghc.addToast
   useSectionRefresh(

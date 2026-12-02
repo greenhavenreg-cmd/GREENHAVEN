@@ -1,22 +1,22 @@
-> Latest generated review candidate: `gh-connect@0.338.200` / RUN547 (1 December 2026), derived from the user-supplied RUN546 archive. RUN529 remains the accepted source of truth unless the user explicitly accepts a later candidate.
+> Latest generated review candidate: `gh-connect@0.338.201` / RUN548 (1 December 2026), derived from the user-supplied RUN546 archive. RUN547 remains the accepted source of truth unless the user explicitly accepts a later candidate.
 
-# Current project truth — 0.338.200 RUN547 (2026-12-01)
+# Current project truth — 0.338.201 RUN548 (2026-12-01)
 
-**Current package candidate:** `gh-connect@0.338.200`  
-**Current source version:** `0.338.200`  
+**Current package candidate:** `gh-connect@0.338.201`  
+**Current source version:** `0.338.201`  
 **Parent candidate:** RUN546 (`0.338.199`)
 
-## RUN547 — Discovery & Community Second-Pass Production Hardening
+## RUN548 — Discovery & Community Second-Pass Production Hardening
 
-RUN547 closes additional Discovery privacy and data-integrity gaps: only explicitly public active/quiet Communities contribute Community, Event and Board-activity results; malformed/expired events and hidden/deleted activities are excluded; service listings and result limits are bounded; object-aware search covers tags/location/category metadata; and social actions use in-flight locks. Community upgrades include abortable directory/invitation/platform reads, request and identity fencing, last-good poll snapshots, bounded caches, fail-closed privacy normalization, single-flight joining, and stricter member profile/role normalization. The cumulative Community matrix covers eight areas × ten production controls (80 total).
+RUN548 closes additional Discovery privacy and data-integrity gaps: only explicitly public active/quiet Communities contribute Community, Event and Board-activity results; malformed/expired events and hidden/deleted activities are excluded; service listings and result limits are bounded; object-aware search covers tags/location/category metadata; and social actions use in-flight locks. Community upgrades include abortable directory/invitation/platform reads, request and identity fencing, last-good poll snapshots, bounded caches, fail-closed privacy normalization, single-flight joining, and stricter member profile/role normalization. The cumulative Community matrix covers eight areas × ten production controls (80 total).
 
-**Source candidate:** `GREENHAVEN-0.338.200-RUN547-DISCOVERY-COMMUNITY-SECOND-PASS-2026-12-01.zip`.  
-**Migration changes:** none. RUN547 adds no SQL migration.  
-**Verification:** full `npm run verify:static` passed; RUN547 52/52; RUN546 40/40; RUN542 14/14; RUN543 26/26; RUN544 37/37; RUN545 37/37; RUN468 passed; RUN449 6/6; RUN541 18/18; RUN451 5/5; RUN314 15/15. Eight changed TS/TSX files passed syntax transpilation; prebuild dry-run discovers 512 checks.
+**Source candidate:** `GREENHAVEN-0.338.201-RUN548-DISCOVERY-COMMUNITY-SECOND-PASS-2026-12-01.zip`.  
+**Migration changes:** none. RUN548 adds no SQL migration.  
+**Verification:** full `npm run verify:static` passed; RUN548 52/52; RUN546 40/40; RUN542 14/14; RUN543 26/26; RUN544 37/37; RUN545 37/37; RUN468 passed; RUN449 6/6; RUN541 18/18; RUN451 5/5; RUN314 15/15. The full static suite passed; prebuild dry-run discovers 513 checks. The dependency-backed typecheck, lint and production build remain outstanding.
 
-**Build artifact repair:** the supplied RUN546 archive omitted root `.env.example`, which is required by existing release and prebuild gates. RUN547 restores the credential-free template from the same `testnet` branch commit `79c6bee` used in the supplied Vercel log. Privileged credentials remain blank; payout/A2U defaults remain disabled; the Preview-only activation profile remains separate.
+**Build artifact repair:** the supplied RUN546 archive omitted root `.env.example`, which is required by existing release and prebuild gates. RUN548 restores the credential-free template from the same `testnet` branch commit `79c6bee` used in the supplied Vercel log. Privileged credentials remain blank; payout/A2U defaults remain disabled; the Preview-only activation profile remains separate.
 
-**Source-of-truth rule:** the user's designated RUN529 archive remains authoritative until the user explicitly accepts a later candidate. No Git push, Vercel deployment, Supabase mutation, migration application or secret change was performed.
+**Source-of-truth rule:** the user's designated RUN547 archive remains authoritative until the user explicitly accepts a later candidate. No Git push, Vercel deployment, Supabase mutation, migration application or secret change was performed.
 
 **Current status:** **NOT APPROVED** for production. Workspace Node 22.16.0 is below the project's Node `^24.15.0` requirement; supported-runtime dependency-backed typecheck, lint, production build, Testnet and device/two-account acceptance remain required.
 

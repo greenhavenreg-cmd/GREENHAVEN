@@ -68,10 +68,13 @@ export function PollCard({
   const [voteBusy, setVoteBusy] = useState(false)
   const [localVotedOption, setLocalVotedOption] = useState<string | null>(null)
   const [voteError, setVoteError] = useState(false)
+  const confirmedVotedOption = Array.isArray(userVoted) && typeof userVoted[0] === "string"
+    ? userVoted[0]
+    : null
   useEffect(() => {
-    setLocalVotedOption(userVoted?.[0] || null)
+    setLocalVotedOption(confirmedVotedOption)
     setVoteError(false)
-  }, [poll.id, userVoted?.[0]])
+  }, [poll.id, confirmedVotedOption])
   const totalVotes = safeCommunityCountTotal(options.map((option) => option.votes))
   const status = typeof poll.status === "string" && poll.status.length <= 40 ? poll.status : "unavailable"
   const hasVoted = Boolean(localVotedOption || userVoted?.length)
