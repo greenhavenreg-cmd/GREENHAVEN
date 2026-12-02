@@ -1,13 +1,26 @@
-# CURRENT BUILD CONTEXT — 0.338.203 RUN550 (2026-12-02)
+# CURRENT BUILD CONTEXT — 0.338.208 RUN555 (2026-12-02)
 
-**Current source version:** `0.338.203` (review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.203`. RUN547 (`0.338.200`) remains the user's accepted source archive; RUN549 (`0.338.202`) is the parent candidate. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
+**Current source version:** `0.338.208` (review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.208`. RUN547 (`0.338.200`) remains the user's accepted source archive; RUN554 (`0.338.207`) is the parent candidate. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
 
-## RUN550 implementation
-- **Pass 40 deployment blocker:** documented the canonical six-item navigation contract already present in `lib/navigation/destinations.ts`; did not change navigation behavior or weaken the assertion.
-- **Composer:** removed duplicate focus-trap and body-scroll-lock lifecycles in favor of `useDialogA11y`; normalized and deduplicated Community target IDs; added a stale target publish guard; disabled media actions while busy/already occupied; bounded pasted image additions; improved accessible names and character-count announcement.
-- **Community feature surfaces:** poll options are deduplicated and bounded; unknown poll states fail closed; event RSVP state follows server-provided props and reports failures; resource remove controls use 44px hit areas and contextual labels; malformed guideline category/priority values receive safe fallbacks.
-- **Verification:** Pass 40 12/12; RUN550 composer/Community 18/18; RUN549 12/12; RUN548 8/8; RUN547 52/52; RUN542 14/14; RUN543 26/26; RUN544 37/37; project truth 11/11; release hygiene 17/17; dependency-lock integrity passed. Prebuild dry-run discovers 515 checks; the full suite has not been executed end-to-end.
-- **Runtime:** workspace Node 22.16.0; project requires Node `^24.15.0`. Dependency-backed typecheck, lint and production build under Node 24 remain outstanding. The two changed TSX files passed TypeScript syntax transpilation only.
+
+## RUN555 profile post-card and editor hardening
+
+- **Post saved-state continuity:** the initial and paginated owner timeline mappers preserve an explicitly supplied `savedByMe`/`saved_by_me` boolean, and the canonical owner post card consumes it. The existing engagement-event reconciliation remains active; missing server state is not fabricated.
+- **Edit Profile accessibility:** the editor is a labelled modal dialog with initial focus, Tab/Shift+Tab containment, focus restoration, Escape dismissal only outside an active save, and a disabled close control while saving.
+- **Verification:** RUN555 profile card/editor contract 20/20; RUN554 profile readiness 80/80; full `npm run verify:static` passed; Phase 3 Profile 16/16; Phase 4 Identity Snapshot 8/8; Phase 6 Profile Performance 23/23; Phase 7 Premium Profile 9/9; Phase 8 Profile & Matching 14/14; Story/Profile Media UX 13/13.
+- **Release boundary:** Node 22.16.0 workspace; supported build requires Node 24.15.0. The prebuild dry-run discovered 519 checks. Full dependency-backed build, lint, typecheck and live Testnet/device acceptance are not claimed. No remote DB, Git or Vercel mutation was performed. RUN547 remains accepted baseline; RUN555 remains review-only.
+
+## RUN553 implementation
+
+- **Composer lifecycle:** closing aborts media work and clears progress; external close requests cannot interrupt active uploads/publishing; text, audience and Community destination controls lock during publish; poll/challenge launch cannot interrupt active composer work.
+- **Media admission:** video type, 40 MB size and metadata checks happen before upload-controller allocation; identity/generation are rechecked after metadata inspection; failed attachment entries remain until durable retry succeeds.
+- **Draft integrity:** manual and automatic save indicators advance only after the account-scoped draft can be read back; emptying a previously populated draft removes its stale saved copy.
+- **Community Board authority:** only confirmed domain members are offered as Board destinations; Community Chat enrollment is not used as membership authority; stale saved destinations remain visible and block publishing rather than silently falling back to Personal Feed.
+- **Offline publishing:** canonical post creation fails closed when the connection monitor or browser reports offline; no local-only `create_post` queue is presented as a published post.
+- **Polls and challenges:** polls require explicit durable server confirmation before feed distribution; split poll/feed failure is described accurately; challenge creation retains server-first creation and cancellation-on-feed-failure behavior.
+- **Verification:** RUN553 55/55; RUN552 27/27; RUN550 18/18; RUN549 12/12; RUN547 52/52; RUN546 40/40; RUN543 26/26; RUN544 37/37; RUN545 37/37; RUN542 14/14; Phase 3 poll accessibility 10/10; creator media 13/13; upload cancellation 12/12; draft recovery 11/11; durable media 7/7; upload recovery 9/9; Community pagination 12/12; Community completion 21/21; project truth 11/11; release hygiene 17/17; dependency lock integrity passed; complete `npm run verify:static` passed 63/63 gates.
+- **Prebuild:** dry-run discovered 517 checks. Execution is blocked in this workspace because the installed Node runtime is 22.16.0 and the project requires `^24.15.0`.
+- **Runtime:** workspace Node 22.16.0; project requires Node `^24.15.0`. TypeScript/TSX syntax transpilation passed for the three changed components/context files only; dependency-backed typecheck, lint and production build under Node 24 remain outstanding.
 - **Release boundary:** no SQL migration, Supabase mutation, Git push, Vercel deployment or secret change. Production remains **NOT APPROVED**.
 
-See `docs/RUN550-COMPOSER-COMMUNITY-HARDENING-2026-12-02.md` and `docs/UPGRADE-WORKLOG-0.338.203.md`.
+See `docs/RUN553-COMPOSER-COMMUNITY-SECOND-PASS-2026-12-02.md`, `docs/PROJECT_TRUTH.md` and `docs/SOURCE_OF_TRUTH.md`.

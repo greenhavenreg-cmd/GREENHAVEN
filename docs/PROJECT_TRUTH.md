@@ -1,11 +1,11 @@
-# Current project truth — 0.338.203 RUN550 (2026-12-02)
+# Current project truth — 0.338.208 RUN555 (2026-12-02)
 
 **Current status:** **NOT APPROVED**
 
-**Current package candidate:** `gh-connect@0.338.203`  
-**Current source version:** `0.338.203`  
+**Current package candidate:** `gh-connect@0.338.208`  
+**Current source version:** `0.338.208`  
 **Authoritative user-supplied baseline:** RUN547 (`0.338.200`)  
-**Working parent candidate:** RUN549 (`0.338.202`)
+**Working parent candidate:** RUN554 (`0.338.207`)
 
 ## RUN549 — Home, Feed and Community hardening
 
@@ -19,7 +19,7 @@ The source migration inventory is not evidence of applied migrations. The cumula
 
 **Runtime:** workspace Node 22.16.0; project requires Node 24.15.0 or later within Node 24. Dependency-backed TypeScript, lint, and Next.js production build remain outstanding. The project runtime requirement is `^24.15.0`.
 
-**Release boundary:** no SQL migration, Supabase mutation, Git push, Vercel deployment or secret change. Production remains **NOT APPROVED**. This source-only verification does not establish a successful supported-runtime production build, live Testnet acceptance or device/two-account acceptance. RUN547 remains the accepted source archive; RUN549 and RUN550 are review candidates until explicitly accepted.
+**Release boundary:** no SQL migration, Supabase mutation, Git push, Vercel deployment or secret change. Production remains **NOT APPROVED**. This source-only verification does not establish a successful supported-runtime production build, live Testnet acceptance or device/two-account acceptance. RUN547 remains the accepted source archive; RUN549, RUN550, RUN551, RUN552, RUN553 and RUN554 are review candidates until explicitly accepted.
 
 ## RUN550 — Composer and Community hardening
 
@@ -30,3 +30,44 @@ RUN550 repairs the Pass 40 navigation truth mismatch by documenting the already-
 ## Canonical navigation
 
 The visible six-item bottom navigation remains: Home · Discover · Messages · Communities · Cart · Profile. Matches remains available as a secondary/deep-link tab; Wallet remains an overlay. The canonical IDs are maintained in `lib/navigation/destinations.ts` and are not duplicated as a second router.
+
+## RUN551 — Poll status prebuild assertion repair
+
+The reported Vercel failure at prebuild check 74/515 was caused by a stale regex assertion in `scripts/check-phase3-community-poll-accessibility.mjs`. The PollCard implementation already trims and lowercases string status values, allows only `active`, `closed`, `draft` and `archived`, maps unknown/malformed values to `unavailable`, and gates voting on normalized active status plus a callable handler. The checker expected an obsolete declaration shape. RUN551 updates the assertion to verify the actual implementation contract; no runtime poll behavior or database authority changed.
+
+**Verification:** Community poll accessibility 10/10; project truth 11/11; dependency lock integrity passed. The full prebuild could not be run locally because this workspace uses Node 22.16.0 while the project requires Node `^24.15.0`. No dependency-backed production build, Supabase operation, migration application, Git push or Vercel deployment is claimed.
+
+
+## RUN552 — Composer, poll and challenge production readiness
+
+RUN552 continues the post composer audit. The main composer now initializes its offline state before first interaction, blocks offline publishing with an accurate on-device-draft message instead of promising a nonexistent automatic outbox, checks remaining photo capacity before creating an upload controller, reports excess selected files, bounds the processed selection, and applies the shared post/story text limit through the native textarea `maxLength` attribute as well as the state update. Existing account-switch cancellation, durable-media publish checks, community-target revalidation, account-scoped drafts and single-flight/idempotent post requests remain in force.
+
+Poll composition now rejects case-insensitive duplicate options, uses synchronous single-flight protection, applies native text limits, locks fields and close controls while publishing, tracks online/offline changes, exposes duration/audience selection through `aria-pressed`, catches interrupted publishing and avoids directing users to a nonexistent draft when the feed announcement fails. Challenge composition now uses synchronous single-flight protection, live online/offline state, disabled offline launch, locked fields during submission and accessible selected template state. Custom challenge fields have native length limits.
+
+**Verification:** RUN552 focused contract 27/27; RUN550 composer/Community contract 18/18. These are source-contract checks, not browser or end-to-end tests. The workspace runtime is Node 22.16.0 while the project requires Node `^24.15.0`; full prebuild, dependency-backed typecheck/lint/build, device and Testnet acceptance remain outstanding. No migration or remote operation was performed. RUN547 remains the accepted user-designated source; RUN552 is a review candidate only.
+
+## RUN553 — Composer and Community second-pass hardening
+
+RUN553 continues from RUN552 and fixes deeper lifecycle and authority gaps found in the actual post composer flow. Video type, size and metadata checks now happen before the single active upload controller is allocated, preventing invalid files from leaving a stale upload slot. Failed attachment retry entries remain available until a durable upload succeeds. Closing the composer aborts active media work and clears stale progress, while external close requests cannot interrupt an active upload or publish. Poll and challenge launch controls cannot interrupt an active composer operation. Post text and audience controls lock during submission, and audience controls expose expanded/pressed accessibility state.
+
+Community Board destinations are now limited to confirmed domain members, using the established Community membership authority rather than Chat participation. Community and Chat remain separate. Drafted Community targets that are no longer available remain visibly marked unavailable and block publishing until the user chooses a valid destination; they do not silently fall back to Personal Feed. Membership is rechecked immediately before publish and remains server-authorized.
+
+The canonical `createPost` pipeline now fails closed when the connection is offline and no longer places posts in a local-only `create_post` queue that could be mistaken for a published post. Poll creation requires explicit `durable: true` confirmation before the feed announcement step. Manual and automatic draft-save status is advanced only after the draft can be read back from account-scoped storage. Emptying a previously populated composer removes its stale active draft.
+
+**Verification:** RUN553 focused composer/Community second-pass contract 55/55; RUN552 composer contract 27/27; RUN550 composer/Community 18/18; RUN549 Home/Feed/Community 12/12; RUN547 Discovery/Community 52/52; RUN546 Discovery/Community depth 40/40; RUN543 Community production 26/26; RUN544 Community depth 37/37. RUN545 messaging contract passed 37/37 after its historical package-version assertion was made release-version agnostic while retaining package/lock consistency checks. The full `npm run verify:static` suite passed 63/63 gates. Prebuild dry-run discovered 517 checks; execution is blocked by the workspace Node 22.16.0 versus required `^24.15.0`. These are source/static checks, not browser/device tests.
+
+**Runtime and release boundary:** workspace Node 22.16.0; project requires `^24.15.0`. Full prebuild, supported-runtime typecheck/lint/Next build and live Testnet/two-account/device acceptance remain outstanding. No SQL migration, Supabase mutation, Git push, Vercel deployment or secret change. RUN547 remains accepted; RUN553 is a review candidate.
+
+
+## RUN554 — Profile and user-profile second-pass production readiness
+
+RUN554 (`0.338.207`) audits the owner profile surface from the profile card through Posts, Media, Listings, Communities and About. It corrects the Communities tab's data-slice wiring, includes PDF documents in the media grid and distinguishes media loading/partial-read failures from a confirmed empty state, prevents stale marketplace listing results crossing account switches, makes listing currency/status fallbacks explicit, hardens profile/content pagination cursors and single-flight behavior, keeps identity results, professional identity and achievements in the private Dashboard rather than the social profile header, refreshes idle professional identity drafts safely, exposes an achievements retry state, and clamps reputation progress to accessible meter bounds. The release adds 80 documented profile production-readiness controls and a focused static contract.
+
+**Verification boundary:** source-contract checks and syntax transpilation only; full supported-runtime prebuild, dependency-backed typecheck/lint/Next build, browser/device and live Testnet acceptance remain outstanding because this workspace is Node 22.16.0 while the project requires Node `^24.15.0`. No SQL migration, Supabase mutation, Git push or Vercel deployment. Production remains **NOT APPROVED**. RUN547 remains the accepted user-designated source; RUN554 is a review candidate only.
+
+
+## RUN555 — Profile post-card and editor hardening
+
+RUN555 preserves the optional viewer saved-state field through both initial and paginated profile timeline mapping, then passes that state into the canonical owner post card. Profile engagement events can therefore update the saved indicator without replacing the durable save mutation owner. The Edit Profile sheet now exposes modal dialog semantics, labelled title, keyboard focus containment, Escape handling that respects in-flight saves, and focus restoration.
+
+**Verification:** RUN555 focused contract 20/20; RUN554 profile contract 80/80; Phase 3 Profile 16/16; Phase 4 Identity Snapshot 8/8; Phase 6 Profile Performance 23/23; Phase 7 Premium Profile 9/9; Phase 8 Profile & Matching 14/14; Social Story/Profile Media 13/13. Full supported-runtime build remains pending Node `^24.15.0`; this candidate does not change the accepted RUN547 baseline or production approval status.

@@ -66,6 +66,21 @@ export function ProfileProfessionalShowcase({ profile, onEdit, onSave, readOnly 
     location: profile.professional?.locationLabel || "",
     portfolio: (profile.professional?.portfolio || []).map((item) => [item.title, item.url || "", item.description || "", item.mediaUrl || ""].join(" | ")).join("\n"),
   }))
+  useEffect(() => {
+    if (editing || saving) return
+    setDraft({
+      mode: profile.profileMode || "social",
+      businessName: profile.business?.businessName || "", category: profile.business?.category || "",
+      businessAbout: profile.business?.about || "", businessServices: (profile.business?.services || []).join(", "),
+      businessLocation: profile.business?.locationLabel || "", hours: profile.business?.hours || "",
+      title: profile.professional?.title || profile.profession || "", about: profile.professional?.about || "",
+      skills: [...new Set([...(profile.professional?.skills || []), ...(profile.skills || [])])].join(", "),
+      services: (profile.professional?.services || []).join(", "),
+      professionalInterests: (profile.professional?.professionalInterests || []).join(", "),
+      location: profile.professional?.locationLabel || "",
+      portfolio: (profile.professional?.portfolio || []).map((item) => [item.title, item.url || "", item.description || "", item.mediaUrl || ""].join(" | ")).join("\n"),
+    })
+  }, [profile, editing, saving])
   const updateDraft = (key: keyof typeof draft, value: string) => setDraft((current) => ({ ...current, [key]: value }))
   const beginEdit = () => {
     setDraft({
@@ -191,6 +206,8 @@ export function ProfileAchievementShowcase() {
   const [rows, setRows] = useState<AchievementRow[]>([])
   const [durable, setDurable] = useState<boolean | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [retryTick, setRetryTick] = useState(0)
   const requestRef = useRef<AbortController | null>(null)
   const identityRef = useRef("")
 
@@ -202,6 +219,7 @@ export function ProfileAchievementShowcase() {
       requestRef.current?.abort()
       requestRef.current = controller
       setLoading(true)
+      setLoadFailed(false)
       try {
         const response = await fetch("/api/profile/achievements", { credentials: "include", cache: "no-store", signal: controller.signal })
         const data = await response.json().catch(() => ({})) as AchievementResponse
@@ -216,7 +234,10 @@ export function ProfileAchievementShowcase() {
         setRows([...unique.values()].sort((a, b) => b.unlockedAt - a.unlockedAt).slice(0, 6))
         setDurable(data.durable === true)
       } catch {
-        if (mounted && !controller.signal.aborted && IdentityService.getCurrentUserId() === identity) setDurable(null)
+        if (mounted && !controller.signal.aborted && IdentityService.getCurrentUserId() === identity) {
+          setDurable(null)
+          setLoadFailed(true)
+        }
       } finally {
         if (mounted && !controller.signal.aborted && IdentityService.getCurrentUserId() === identity) setLoading(false)
       }
@@ -229,12 +250,14 @@ export function ProfileAchievementShowcase() {
       requestRef.current?.abort()
       setRows([])
       setDurable(null)
-      void load()
+      setLoadFailed(false)
+      setRetryTick((value) => value + 1)
     })
     return () => { mounted = false; unsubscribe(); requestRef.current?.abort(); requestRef.current = null }
-  }, [])
+  }, [retryTick])
 
   if (loading && rows.length === 0) return <div className="mt-3 h-24 animate-pulse rounded-[1.25rem] bg-muted/50" role="status" aria-label="Loading achievements"><span className="sr-only">Loading achievements</span></div>
+  if (loadFailed && rows.length === 0) return <section className="mt-3 rounded-[1.25rem] border border-amber-500/30 bg-amber-500/5 p-4" aria-label="Achievements unavailable"><p className="text-xs font-semibold">Achievements could not be verified.</p><p className="mt-1 text-[10px] text-muted-foreground">This is a loading problem, not proof that you have no achievements.</p><button type="button" onClick={() => setRetryTick((value) => value + 1)} className="mt-3 min-h-10 rounded-full border border-border bg-card px-3.5 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Retry achievements</button></section>
   if (durable === null && rows.length === 0) return null
   return (
     <section className="mt-3 rounded-[1.25rem] border border-border/70 bg-card p-4 shadow-[var(--gh-card-shadow)]" aria-label="Achievements">

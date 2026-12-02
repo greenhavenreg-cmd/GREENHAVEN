@@ -22,7 +22,7 @@ const checks = [
   ['owner About presents professional/business portfolio and achievements', /id="gh-profile-about"/.test(profile) && /<ProfileProfessionalShowcase/.test(profile) && /<ProfileAchievementShowcase/.test(profile)],
   ['social metrics do not display fabricated zeroes while authoritative counts load', /timelinePosts === null \? "—"/.test(profile) && /authoritativeFollowCounts\?\.followers \?\? "—"/.test(profile)],
   ['authoritative identity snapshot supplies follow counts', /<ProfileIdentityOverview onCounts=\{setAuthoritativeFollowCounts\}/.test(profile)],
-  ['profile tabs expose ARIA panel relationships and keyboard navigation', /aria-controls=\{`gh-profile-panel-\$\{tab\.id\}`\}/.test(tabs) && /id=\{`gh-profile-tab-\$\{tab\.id\}`\}/.test(tabs) && /ArrowRight/.test(tabs) && /ArrowLeft/.test(tabs) && /role=\"tabpanel\"/.test(profile)],
+  ['profile tabs expose ARIA panel relationships and keyboard navigation', /aria-controls="gh-profile-panel"/.test(tabs) && /id=\{`gh-profile-tab-\$\{tab\.id\}`\}/.test(tabs) && /ArrowRight/.test(tabs) && /ArrowLeft/.test(tabs) && /role=\"tabpanel\"/.test(profile)],
   ['peer preview consumes professional showcase in read-only mode', /<ProfileProfessionalShowcase profile=\{candidate\} readOnly/.test(preview)],
   ['public profile API uses privacy projection and strips private economy', /projectPublicProfile\(full/.test(privacy) && /delete \(profile as Record<string, unknown>\)\.wallet/.test(privacy) && /delete \(profile as Record<string, unknown>\)\.membership/.test(privacy)],
 ]

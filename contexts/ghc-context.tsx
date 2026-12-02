@@ -2596,6 +2596,12 @@ export function GHCProvider({ children }: { children: ReactNode }) {
     requestId?: string,
   ): Promise<boolean> => {
     try {
+      // Feed publishing is online-only until a durable server-backed outbox exists.
+      // navigator.onLine closes the event-loop race; context state is a second guard.
+      if (!state.isOnline || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+        addToast("You're offline. Your draft stays on this device; reconnect before publishing.", "error")
+        return false
+      }
       // Rate limit check
       if (!postLimiter.isAllowed(`post_${state.profile.displayName}`)) {
         addToast("Too many posts. Please wait before posting again.", "error")
@@ -2683,14 +2689,10 @@ export function GHCProvider({ children }: { children: ReactNode }) {
           return false
         }
       } else {
-        offlineQueue.addAction({
-          type: "create_post",
-          payload: newPost,
-          maxRetries: 3,
-        })
-        setState((s) => ({ ...s, posts: [newPost, ...s.posts] }))
-        addToast("Post queued - will upload when online", "info")
-        return true
+        // Network state changed after the initial guard. Never report a local
+        // queue entry as a published feed post; keep the caller's draft intact.
+        addToast("Connection changed before publishing. Your draft is safe; reconnect and retry.", "error")
+        return false
       }
 
       setState((s) => ({ ...s, posts: [publishedPost, ...s.posts] }))

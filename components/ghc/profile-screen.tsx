@@ -7,7 +7,7 @@
 import { urlToBlob } from "@/lib/media/data-url"
 import { useMemo, useState, useCallback, useEffect, useRef, type ReactNode } from "react"
 import { useSectionRefresh } from "@/hooks/use-section-refresh"
-import { useGHCProfile, useGHCMessaging, useGHCFeed } from "@/contexts/ghc-context"
+import { useGHCProfile, useGHCMessaging, useGHCFeed, useGHCShell } from "@/contexts/ghc-context"
 import { useRegionalContext } from "@/contexts/regional-context"
 import { getProductMessage } from "@/lib/i18n/product"
 import { ProfileMyCommunities } from "./profile-my-communities"
@@ -108,6 +108,7 @@ export function ProfileScreen({
   onOpenWallet?: () => void
 }) {
   const regional = useRegionalContext()
+  const shell = useGHCShell()
   const msg = useCallback((key: Parameters<typeof getProductMessage>[0]) => getProductMessage(key, regional.locale), [regional.locale])
   const ghc = useGHCProfile()
   const messaging = useGHCMessaging() as { conversations?: unknown[] }
@@ -250,13 +251,16 @@ export function ProfileScreen({
               ? Object.fromEntries(Object.entries(row.reactionCounts as Record<string, unknown>).map(([reaction, count]) => [reaction, Math.max(0, Number(count) || 0)]))
               : {},
             viewerReactions: Array.isArray(row.viewerReactions) ? row.viewerReactions.map(String) : [],
+            ...((typeof row.savedByMe === "boolean" || typeof row.saved_by_me === "boolean")
+              ? { savedByMe: Boolean(row.savedByMe ?? row.saved_by_me) } : {}),
             engagement: { likes, comments: commentCount, shares, views: 0, saves: 0, clicks: 0, avgEngagementTime: 0 },
           }
         }).filter((post) => post.id && post.authorId === meId)
         setTimelinePosts(mapped)
-        setTimelineHasMore(Boolean(data.hasMore))
-        setTimelineCursor(typeof data.nextBefore === "number" && typeof data.nextBeforeId === "string"
-          ? { before: data.nextBefore, beforeId: data.nextBeforeId } : null)
+        const hasValidCursor = typeof data.nextBefore === "number" && Number.isSafeInteger(data.nextBefore) && data.nextBefore > 0 && typeof data.nextBeforeId === "string" && data.nextBeforeId.trim().length > 0
+        setTimelineHasMore(Boolean(data.hasMore) && hasValidCursor)
+        setTimelineCursor(hasValidCursor ? { before: data.nextBefore as number, beforeId: data.nextBeforeId as string } : null)
+        if (data.hasMore && !hasValidCursor) setTimelineError("The timeline returned an incomplete pagination cursor. Refresh to continue safely.")
       } catch (error) {
         if (controller.signal.aborted) return
         console.error("[Profile Timeline] initial load failed", error)
@@ -318,6 +322,8 @@ export function ProfileScreen({
             ? Object.fromEntries(Object.entries(row.reactionCounts as Record<string, unknown>).map(([reaction, count]) => [reaction, Math.max(0, Number(count) || 0)]))
             : {},
           viewerReactions: Array.isArray(row.viewerReactions) ? row.viewerReactions.map(String) : [],
+          ...((typeof row.savedByMe === "boolean" || typeof row.saved_by_me === "boolean")
+            ? { savedByMe: Boolean(row.savedByMe ?? row.saved_by_me) } : {}),
           engagement: { likes, comments: commentCount, shares, views: 0, saves: 0, clicks: 0, avgEngagementTime: 0 },
         }
       }).filter((post) => post.id && post.authorId === meId)
@@ -326,9 +332,10 @@ export function ProfileScreen({
         const seen = new Set(existing.map((post) => post.id))
         return [...existing, ...mapped.filter((post) => !seen.has(post.id))]
       })
-      setTimelineHasMore(Boolean(data.hasMore))
-      setTimelineCursor(typeof data.nextBefore === "number" && typeof data.nextBeforeId === "string"
-        ? { before: data.nextBefore, beforeId: data.nextBeforeId } : null)
+      const hasValidCursor = typeof data.nextBefore === "number" && Number.isSafeInteger(data.nextBefore) && data.nextBefore > 0 && typeof data.nextBeforeId === "string" && data.nextBeforeId.trim().length > 0
+      setTimelineHasMore(Boolean(data.hasMore) && hasValidCursor)
+      setTimelineCursor(hasValidCursor ? { before: data.nextBefore as number, beforeId: data.nextBeforeId as string } : null)
+      if (data.hasMore && !hasValidCursor) setTimelineError("The timeline returned an incomplete pagination cursor. Refresh to continue safely.")
     } catch (error) {
       if (!controller.signal.aborted) {
         console.error("[Profile Timeline] pagination failed", error)
@@ -401,13 +408,15 @@ export function ProfileScreen({
   useEffect(() => {
     if (profileSectionTab !== "listings") return
     let cancelled = false
+    const requestedIdentity = meId
     setProfileListingsLoading(true)
     setProfileListingsFailed(false)
     ;(async () => {
       try {
         const { socialFetchMarketplaceListings } = await import("@/lib/social/client")
         const remote = await socialFetchMarketplaceListings({ scope: "mine", limit: 24 })
-        if (cancelled) return
+        const activeIdentity = String(IdentityService.getCurrentUserId() || "").trim()
+        if (cancelled || (activeIdentity && activeIdentity !== "current-user" && activeIdentity !== "preview-user" && activeIdentity !== requestedIdentity)) return
         if (!remote.ok) {
           // A failed load must never read as "no listings"; keep the last known list.
           setProfileListingsFailed(true)
@@ -418,25 +427,28 @@ export function ProfileScreen({
             .map((row) => ({
               id: String(row.id || ""),
               title: String(row.title || "Listing"),
-              price: Number(row.price) || 0,
-              currency: String(row.currency || "GHC"),
+              price: Number.isFinite(Number(row.price)) && Number(row.price) >= 0 ? Number(row.price) : Number.NaN,
+              currency: ["PI", "GHC"].includes(String(row.currency || "GHC").trim().toUpperCase()) ? String(row.currency || "GHC").trim().toUpperCase() : "UNKNOWN",
               media: Array.isArray(row.media) ? row.media.map(String) : [],
               status: String(row.status || "active"),
               location: row.location ? String(row.location) : undefined,
             }))
             .filter((l) => l.id)
+            .filter((listing, index, all) => all.findIndex((candidate) => candidate.id === listing.id) === index)
         )
       } catch {
-        if (!cancelled) setProfileListingsFailed(true)
+        const activeIdentity = String(IdentityService.getCurrentUserId() || "").trim()
+        if (!cancelled && (!activeIdentity || activeIdentity === "current-user" || activeIdentity === "preview-user" || activeIdentity === requestedIdentity)) setProfileListingsFailed(true)
       } finally {
-        if (!cancelled) setProfileListingsLoading(false)
+        const activeIdentity = String(IdentityService.getCurrentUserId() || "").trim()
+        if (!cancelled && (!activeIdentity || activeIdentity === "current-user" || activeIdentity === "preview-user" || activeIdentity === requestedIdentity)) setProfileListingsLoading(false)
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [profileSectionTab, profileListingsRetry])
-  // Never show one account's listings to another after an account switch.
+  }, [profileSectionTab, profileListingsRetry, meId])
+  // Never show one account's listings or loading/error state to another after an account switch.
   useEffect(() => {
     setProfileListings([])
     setProfileListingsFailed(false)
@@ -979,9 +991,6 @@ export function ProfileScreen({
               </div>
             ) : null}
 
-            {/* The compact identity snapshot supplies authoritative follow counts and durable reputation. */}
-            <ProfileIdentityOverview onCounts={setAuthoritativeFollowCounts} />
-
           </div>
         </div>
 
@@ -989,20 +998,22 @@ export function ProfileScreen({
           active={profileSectionTab}
           onChange={setProfileSectionTab}
           counts={{
-            posts: posts.length,
-            media: posts.filter((post) => (Array.isArray((post as any).images) && (post as any).images.length > 0) || Boolean((post as any).video) || Boolean((post as any).pdf)).length,
+            ...(timelineOwnerId === meId && timelinePosts !== null ? {
+              posts: timelinePosts.length,
+              media: timelinePosts.filter((post) => (Array.isArray((post as any).images) && (post as any).images.length > 0) || Boolean((post as any).video) || Boolean((post as any).pdf)).length,
+            } : {}),
           }}
         />
         <div
-          id={`gh-profile-panel-${profileSectionTab}`}
+          id="gh-profile-panel"
           role="tabpanel"
           aria-labelledby={`gh-profile-tab-${profileSectionTab}`}
           tabIndex={0}
           className="outline-none"
         >
 
-        {/* Compact tools — Dashboard only (wallet/rewards live here, not on public-looking chrome) */}
-        <section id="gh-profile-tools" className="mt-2 w-full px-4" aria-label="Profile dashboard">
+        {/* Compact tools — Dashboard stays secondary to the social timeline and is not repeated on every profile tab. */}
+        {profileSectionTab === "posts" ? <section id="gh-profile-tools" className="mt-2 w-full px-4" aria-label="Profile dashboard">
           <button
             type="button"
             aria-expanded={dashboardPageOpen}
@@ -1015,7 +1026,7 @@ export function ProfileScreen({
             </span>
             <span className="ml-3 shrink-0 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">Open</span>
           </button>
-        </section>
+        </section> : null}
 
         {profileSectionTab === "about" ? (
           <section id="gh-profile-about" className="mt-3 w-full space-y-3 px-4 scroll-mt-14" aria-label="About">
@@ -1032,23 +1043,15 @@ export function ProfileScreen({
               </dl>
               <button type="button" onClick={openEdit} className="mt-3 text-[12px] font-bold text-emerald-700 dark:text-emerald-300">Edit profile</button>
             </div>
-            <ProfileProfessionalShowcase
-              profile={p}
-              onEdit={openEdit}
-              onSave={async (patch) => {
-                if (!ghc.updateProfile) throw new Error("Profile updates are unavailable")
-                await ghc.updateProfile(patch)
-              }}
-            />
-            <ProfileAchievementShowcase />
           </section>
         ) : null}
 
         {profileSectionTab === "communities" ? (
           <div className="mt-2 scroll-mt-14" id="gh-profile-communities">
             <ProfileMyCommunities
-              conversations={(ghc as { conversations?: unknown[] }).conversations}
+              conversations={messaging?.conversations}
               viewerId={meId}
+              loading={!shell.ready}
               onOpenCommunity={(id) => {
                 try {
                   window.dispatchEvent(new CustomEvent("ghc:navigate-tab", { detail: "communities" }))
@@ -1124,8 +1127,9 @@ export function ProfileScreen({
                     <div className="p-2">
                       <p className="truncate text-[12px] font-bold text-foreground">{l.title}</p>
                       <p className="text-[11px] font-semibold text-muted-foreground">
-                        {(l.currency || "").toUpperCase() === "PI" ? `${l.price} π` : `₲ ${l.price}`}
+                        {Number.isFinite(l.price) && l.price > 0 && l.currency === "PI" ? `${l.price.toLocaleString()} π` : Number.isFinite(l.price) && l.price > 0 && l.currency === "GHC" ? `₲ ${l.price.toLocaleString()}` : "Price unavailable"}
                       </p>
+                      <p className="mt-1 text-[10px] font-semibold capitalize text-muted-foreground">{["active", "sold", "draft", "paused", "archived"].includes(String(l.status || "").toLowerCase()) ? String(l.status).toLowerCase() : "Status unavailable"}</p>
                     </div>
                   </button>
                 ))}
@@ -1169,18 +1173,35 @@ export function ProfileScreen({
                 })
                 if (vid) {
                   cells.push(
-                    <button key={`${post.id}-vid`} type="button" className="flex aspect-square items-center justify-center rounded-xl bg-muted text-[11px] font-bold text-muted-foreground" onClick={() => setLibraryOpen(true)}>
+                    <button key={`${post.id}-vid`} type="button" className="flex aspect-square items-center justify-center rounded-xl bg-muted text-[11px] font-bold text-muted-foreground" onClick={() => setLibraryOpen(true)} aria-label="Open video library">
                       Video
+                    </button>
+                  )
+                }
+                if ((post as any).pdf) {
+                  cells.push(
+                    <button key={`${post.id}-pdf`} type="button" className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border border-border bg-muted/50 px-2 text-[11px] font-bold text-muted-foreground" onClick={() => setLibraryOpen(true)} aria-label="Open document library">
+                      <span aria-hidden>PDF</span><span className="max-w-full truncate">Document</span>
                     </button>
                   )
                 }
                 return cells
               }).slice(0, 18)}
             </div>
-            {posts.every((post) => !(Array.isArray((post as any).images) && (post as any).images.length) && !(post as any).video) ? (
+            {timelineLoading && timelinePosts === null ? (
+              <div className="mt-3 rounded-xl border border-border/60 bg-card px-3 py-6 text-center text-[12px] text-muted-foreground" role="status" aria-live="polite">Loading your profile media…</div>
+            ) : timelineError ? (
+              <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-5 text-center" role="alert">
+                <p className="text-[12px] font-semibold text-foreground">Your profile media could not be fully verified.</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">Any items shown may be incomplete; this does not mean your profile has no media.</p>
+                <button type="button" onClick={() => setTimelineRetry((value) => value + 1)} className="mt-2 min-h-10 rounded-full border border-border bg-background px-3.5 text-[11px] font-bold">Retry media</button>
+              </div>
+            ) : !meId ? (
+              <div className="mt-3 rounded-xl border border-border/60 bg-card px-3 py-6 text-center text-[12px] text-muted-foreground">Sign in again to verify your profile media.</div>
+            ) : posts.every((post) => !(Array.isArray((post as any).images) && (post as any).images.length) && !(post as any).video && !(post as any).pdf) ? (
               <div className="mt-3 rounded-xl border border-dashed border-border/70 bg-muted/20 px-3 py-6 text-center">
                 <p className="text-[12px] font-semibold text-foreground">No media yet</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">Photos and videos from your posts appear here.</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">Photos, videos and published documents from your posts appear here.</p>
                 <button
                   type="button"
                   className="mt-3 inline-flex min-h-10 items-center justify-center rounded-full bg-emerald-600 px-4 text-[12px] font-bold text-white"
@@ -1319,6 +1340,16 @@ export function ProfileScreen({
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Professional identity, verified reputation and achievements are managed here, separately from your social timeline.</p>
               </div>
               <div className="space-y-3">
+                <ProfileIdentityOverview onCounts={setAuthoritativeFollowCounts} />
+                <ProfileProfessionalShowcase
+                  profile={p}
+                  onEdit={openEdit}
+                  onSave={async (patch) => {
+                    if (!ghc.updateProfile) throw new Error("Profile updates are unavailable")
+                    await ghc.updateProfile(patch)
+                  }}
+                />
+                <ProfileAchievementShowcase />
             <section className="mt-3 rounded-[1.25rem] border border-border/60 bg-card p-3 shadow-[var(--gh-card-shadow)]" aria-label="Your next moves">
               <div className="mb-2.5 flex items-start justify-between gap-3">
                 <div>
@@ -1385,7 +1416,7 @@ export function ProfileScreen({
             <div className="mt-4"><UnifiedActivityCenter limit={40} /></div>
             <section className="mt-4 rounded-2xl border border-border/70 bg-card p-3" aria-label="Your communities">
               <h3 className="mb-2 text-sm font-bold">{msg("yourCommunities")}</h3>
-              <ProfileMyCommunities conversations={messaging?.conversations} viewerId={meId} />
+              <ProfileMyCommunities conversations={messaging?.conversations} viewerId={meId} loading={!shell.ready} />
             </section>
             <section className="mt-4 rounded-2xl border border-border/70 bg-card p-3" aria-label="Account setup checklist">
               <h3 className="mb-2 text-sm font-bold">{msg("accountSetup")}</h3>

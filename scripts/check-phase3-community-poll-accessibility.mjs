@@ -12,7 +12,7 @@ const checks = [
   ['malformed poll option collections are safely normalized and bounded', /Array\.isArray\(poll\.options\)/.test(poll) && /slice\(0, 20\)/.test(poll)],
   ['aggregate poll counts cannot overflow safe integer bounds', /safeCommunityCountTotal\(options\.map/.test(poll) && /Math\.min\(Number\.MAX_SAFE_INTEGER/.test(helper)],
   ['vote distribution exposes accessible progressbar semantics', /role=\"progressbar\"/.test(poll) && /aria-valuenow/.test(poll)],
-  ['poll status is normalized before rendering or enabling votes', /const status = typeof poll\.status/.test(poll)],
+  ['poll status is normalized before rendering or enabling votes', poll.includes('const rawStatus = typeof poll.status === "string"') && poll.includes('const status = ["active", "closed", "draft", "archived"].includes(rawStatus) ? rawStatus : "unavailable"') && poll.includes('const isActive = status === "active" && typeof onVote === "function"') && poll.includes('status !== "active"')],
 ]
 let failed = 0
 for (const [label, pass] of checks) { console.log(`${pass ? 'PASS' : 'FAIL'} ${label}`); if (!pass) failed++ }

@@ -1,19 +1,17 @@
-# GreenHaven GH-CONNECT — RUN550 Composer & Community Hardening
+# GreenHaven GH-CONNECT — RUN554 Profile & User Profile Second Pass
 
-**Package:** `gh-connect@0.338.203`  
-**Current source version:** `0.338.203`  
-**Review candidate:** RUN550  
-**Accepted source archive:** user-supplied RUN547 (`0.338.200`)  
-**Working parent:** RUN549 (`0.338.202`)
-
-RUN550 repairs the Pass 40 canonical-navigation documentation mismatch and hardens the unified post composer, community publishing targets, attachment controls, polls, events, resources and guidelines. Existing server-side membership checks, durable media requirements, account-scoped drafts, Community/Chat separation and financial/security boundaries remain intact.
-
-Focused checks: Pass 40 12/12; RUN550 composer/Community 18/18; RUN549 12/12; RUN548 8/8; RUN547 52/52; RUN542 14/14; RUN543 26/26; RUN544 37/37. The full 515-check prebuild suite has not been executed end-to-end in this workspace.
-
-The workspace uses Node 22.16.0; the project requires Node `^24.15.0`. Dependency-backed typecheck, lint and Next.js production build remain outstanding.
-
+**Package:** `gh-connect@0.338.208`  
+**Current source version:** `0.338.208`  
+**Review candidate:** RUN554, derived from RUN553 (`0.338.206`)  
+**Accepted source of truth:** RUN547 (`0.338.200`) until explicit user approval of a newer candidate.  
 Production status: **NOT APPROVED**.
 
-Architecture remains authenticated user → server authorization → domain API/RPC → Supabase → RLS + constraints → durable state → UI. No SQL migration, Supabase mutation, Git push, Vercel deployment or secret change was performed.
+RUN554 audits profile cards and owner-profile sections, including account-safe listings, accurate Community membership and achievements states, robust timeline/content pagination, and complete media presentation, with identity and professional achievements grouped in the private Dashboard. RUN553 deepens the post composer, media recovery, Community Board targeting, poll creation and challenge publishing. It closes the invalid-video upload-slot leak; clears stale upload progress on close; retains failed attachments until durable retry succeeds; verifies draft writes before showing saved status; requires confirmed Community membership for Board targets; preserves stale draft targets as unavailable instead of silently redirecting them; and disables post creation through a local-only offline queue when no durable server-backed outbox exists. Poll creation now requires the server's explicit durable confirmation before feed distribution.
 
-See `docs/RUN550-COMPOSER-COMMUNITY-HARDENING-2026-12-02.md`, `docs/UPGRADE-WORKLOG-0.338.203.md` and `docs/SOURCE_OF_TRUTH.md`.
+Focused RUN553 composer/Community contract: **55/55**. Retained focused contracts: RUN552 27/27; RUN550 18/18; RUN549 12/12; RUN547 52/52; RUN546 40/40; RUN543 26/26; RUN544 37/37; RUN545 37/37. The complete static verification suite passed **63/63 gates**; focused source contracts are listed above. These are source/static checks, not browser/device end-to-end tests.
+
+The workspace uses Node 22.16.0 while this project requires Node `^24.15.0`; the prebuild dry-run discovers 517 checks, but full prebuild execution, dependency-backed typecheck/lint, Next.js production build, live Testnet and two-account/device acceptance remain outstanding.
+
+No SQL migration, Supabase mutation, Git push, Vercel deployment or secret change was performed. Production remains **NOT APPROVED**.
+
+See `docs/RUN553-COMPOSER-COMMUNITY-SECOND-PASS-2026-12-02.md`, `docs/PROJECT_TRUTH.md` and `docs/SOURCE_OF_TRUTH.md`.

@@ -86,7 +86,7 @@ export function ProfileIdentityOverview({ onCounts }: { onCounts?: (counts: { fo
 
   if (!snapshot && !error) return <div className="mt-3 h-32 animate-pulse rounded-[1.25rem] bg-muted/60" role="status" aria-live="polite" aria-label="Loading identity status"><span className="sr-only">Loading your identity results…</span></div>
   if (!snapshot) return <button type="button" onClick={() => void refresh()} className="mt-3 min-h-11 w-full rounded-[1.25rem] border border-border/60 bg-card px-3 py-3 text-left text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Identity status unavailable · Tap to retry</button>
-  const progressPercent = Math.round(snapshot.progress * 100)
+  const progressPercent = Math.max(0, Math.min(100, Math.round((Number.isFinite(snapshot.progress) ? snapshot.progress : 0) * 100)))
   const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
 
   return (

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, type ReactNode } from "react"
+import { useState, useEffect, useRef, type ReactNode } from "react"
 import { useRegionalContext } from "@/contexts/regional-context"
 import { getWorkflowMessage } from "@/lib/i18n/workflows"
 import { Camera,  Share2, MoreVertical, X, Edit2, Lock, HelpCircle, Eye, EyeOff, Heart, MessageCircle } from "lucide-react"
@@ -585,7 +585,7 @@ export function OwnPostCard({
       surface="profile"
       post={post}
       isLiked={isLiked}
-      isSaved={isSaved}
+      isSaved={Boolean(isSaved || (post as Post & { savedByMe?: boolean }).savedByMe)}
       isOwnPost
       onLike={(postId, _isDouble) => {
         onLike?.(postId)
@@ -642,6 +642,13 @@ export function EditProfileModal({
   const [newInterest, setNewInterest] = useState("")
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
+  const onCloseRef = useRef(onClose)
+  const isSavingRef = useRef(isSaving)
+  onCloseRef.current = onClose
+  isSavingRef.current = isSaving
 
   // Keep local form in sync when profile changes while modal is closed
   useEffect(() => {
@@ -659,6 +666,45 @@ export function EditProfileModal({
       setInterests(profile.interests || [])
     }
   }, [profile, isOpen])
+
+  // Keep the profile editor keyboard-contained and restore focus to its opener.
+  useEffect(() => {
+    if (!isOpen) return
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const focusables = () => Array.from<HTMLElement>(dialogRef.current?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+    ) || []).filter((node) => node.offsetParent !== null)
+    closeButtonRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (isSavingRef.current) { event.preventDefault(); return }
+        event.preventDefault()
+        onCloseRef.current()
+        return
+      }
+      if (event.key !== "Tab") return
+      const nodes = focusables()
+      if (!nodes.length) {
+        event.preventDefault()
+        dialogRef.current?.focus()
+        return
+      }
+      const first = nodes[0]
+      const last = nodes[nodes.length - 1]
+      if (event.shiftKey && (document.activeElement === first || !dialogRef.current?.contains(document.activeElement))) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (document.activeElement === last || !dialogRef.current?.contains(document.activeElement))) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown)
+      previousFocusRef.current?.focus?.()
+    }
+  }, [isOpen])
 
   if (!isOpen) return null
 
@@ -701,6 +747,11 @@ export function EditProfileModal({
     <div className="fixed inset-0 z-50 flex items-end">
       <div className="fixed inset-0 bg-black/50" onClick={() => { if (!isSaving) onClose() }} aria-hidden="true" />
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-profile-title"
+        tabIndex={-1}
         className="relative w-full bg-card rounded-t-3xl px-5 py-5 max-h-[85dvh] overflow-y-auto space-y-4 sm:px-6"
         aria-busy={isSaving}
         onKeyDownCapture={(event) => {
@@ -708,8 +759,9 @@ export function EditProfileModal({
         }}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-foreground">{t("editProfile")}</h2>
+          <h2 id="edit-profile-title" className="text-xl font-bold text-foreground">{t("editProfile")}</h2>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={() => { if (!isSaving) onClose() }}
             disabled={isSaving}

@@ -80,14 +80,15 @@ export function ProfileSectionTabs({
     >
       {TABS.map((tab) => {
         const selected = active === tab.id
-        const count = counts?.[tab.id]
+        const rawCount = counts?.[tab.id]
+        const count = typeof rawCount === "number" && Number.isFinite(rawCount) ? Math.max(0, Math.floor(rawCount)) : undefined
         return (
           <button
             key={tab.id}
             type="button"
             role="tab"
             aria-selected={selected}
-            aria-controls={`gh-profile-panel-${tab.id}`}
+            aria-controls="gh-profile-panel"
             id={`gh-profile-tab-${tab.id}`}
             tabIndex={selected ? 0 : -1}
             data-profile-tab={tab.id}

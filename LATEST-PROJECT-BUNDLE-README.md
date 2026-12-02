@@ -1,19 +1,15 @@
-# GreenHaven GH-CONNECT — RUN550 Composer & Community Hardening
+# GreenHaven GH-CONNECT — RUN554 Profile & User Profile Second Pass
 
-**Package:** `gh-connect@0.338.203`  
-**Current source version:** `0.338.203`  
-**Review candidate:** RUN550  
+**Package:** `gh-connect@0.338.208`  
+**Current source version:** `0.338.208`  
+**Review candidate:** RUN554, derived from RUN553 (`0.338.206`)  
 **Accepted source archive:** user-supplied RUN547 (`0.338.200`)  
-**Working parent:** RUN549 (`0.338.202`)
+**Working parent:** RUN553 (`0.338.206`)
 
-RUN550 repairs the Pass 40 canonical-navigation documentation mismatch and hardens the unified post composer, community publishing targets, attachment controls, polls, events, resources and guidelines. Existing server-side membership checks, durable media requirements, account-scoped drafts, Community/Chat separation and financial/security boundaries remain intact.
+RUN554 audits the owner profile card and its Posts, Media, Listings, Communities and About sections. It fixes the Communities tab's source-slice wiring, prevents account-crossing listing results, includes published documents in the media grid, hardens profile/content pagination, clarifies loading and failure states, groups identity/professional/achievement information in the private Dashboard, and adds 80 documented production-readiness controls. The established social post card, viewer-authorized profile API, Community membership authority, Community/Chat boundary, and financial/security architecture remain intact.
 
-Focused checks: Pass 40 12/12; RUN550 composer/Community 18/18; RUN549 12/12; RUN548 8/8; RUN547 52/52; RUN542 14/14; RUN543 26/26; RUN544 37/37. The full 515-check prebuild suite has not been executed end-to-end in this workspace.
+Focused RUN554 profile contract: 80/80. Profile/dashboard, identity, performance, premium profile, matching, story/media, Testnet profile parity, RUN553 composer, RUN552 composer, RUN550 composer/Community, RUN547 Discovery/Community, RUN546 Discovery/Community, RUN543 Community, RUN544 Community and RUN545 Messaging regression contracts passed. The prebuild dry-run discovered 518 checks; it was not a full execution.
 
-The workspace uses Node 22.16.0; the project requires Node `^24.15.0`. Dependency-backed typecheck, lint and Next.js production build remain outstanding.
+The workspace uses Node 22.16.0; the project requires Node `^24.15.0`. Full supported-runtime prebuild, dependency-backed typecheck/lint and Next.js production build remain outstanding. Browser/device and live Testnet acceptance remain outstanding.
 
-Production status: **NOT APPROVED**.
-
-Architecture remains authenticated user → server authorization → domain API/RPC → Supabase → RLS + constraints → durable state → UI. No SQL migration, Supabase mutation, Git push, Vercel deployment or secret change was performed.
-
-See `docs/RUN550-COMPOSER-COMMUNITY-HARDENING-2026-12-02.md`, `docs/UPGRADE-WORKLOG-0.338.203.md` and `docs/SOURCE_OF_TRUTH.md`.
+No SQL migration, Supabase mutation, Git push, Vercel deployment or secret change was performed. Production status: **NOT APPROVED**. RUN547 remains the accepted source of truth until the user explicitly approves a newer candidate.
