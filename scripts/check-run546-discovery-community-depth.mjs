@@ -35,7 +35,7 @@ const checks = [
   ['Community member directory caps accumulated rows at five thousand', /\.slice\(0, 5000\)/.test(hub)],
   ['Community member directory accepts only safe HTTPS or same-origin image paths', hub.includes('parsedPhoto.protocol === "https:"') && hub.includes('!parsedPhoto.username && !parsedPhoto.password') && hub.includes('!row.photo.startsWith("//")')],
   ['Community member directory uses authenticated no-store requests', /members\?limit=50&offset=\$\{offset\}`,[\s\S]*?credentials: "include", cache: "no-store", signal: controller\.signal/.test(hub)],
-  ['Community member directory pagination trusts only explicit hasMore true', /setMemberDirectoryHasMore\(payload\.hasMore === true\)/.test(hub)],
+  ['Community member directory pagination trusts only explicit hasMore true', /setMemberDirectoryHasMore\(payload\.hasMore === true && receivedCount > 0\)/.test(hub)],
   ['Community member directory preserves prior rows on a failed append', /setMemberDirectoryUnavailable\(true\)/.test(hub) && /setServerMemberDirectory\(\(current\)/.test(hub)],
   ['Community directory has bounded server pagination', /socialListCommunities\(\{ limit: 100, offset: directoryOffset/.test(communityScreen) && /directoryOffset < 100000/.test(communityScreen)],
   ['Community tabs preserve accessible keyboard semantics', /role="tablist"[\s\S]*?onKeyDown=/.test(communityScreen) && /ArrowLeft/.test(communityScreen) && /ArrowRight/.test(communityScreen)],

@@ -454,18 +454,47 @@ export function ProfileScreen({
     setProfileListingsFailed(false)
   }, [meId])
   const [dashboardPageOpen, setDashboardPageOpen] = useState(false)
+  const dashboardDialogRef = useRef<HTMLDivElement | null>(null)
+  const dashboardCloseRef = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     if (!dashboardPageOpen || typeof document === "undefined") return
     const previousOverflow = document.body.style.overflow
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDashboardPageOpen(false)
-    }
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
     document.body.style.overflow = "hidden"
+    dashboardCloseRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault()
+        setDashboardPageOpen(false)
+        return
+      }
+      if (event.key !== "Tab") return
+      const root = dashboardDialogRef.current
+      if (!root) return
+      const focusable = Array.from(root.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )).filter((element) => element.getAttribute("aria-hidden") !== "true" && element.offsetParent !== null)
+      if (!focusable.length) {
+        event.preventDefault()
+        root.focus()
+        return
+      }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && (document.activeElement === first || !root.contains(document.activeElement))) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (document.activeElement === last || !root.contains(document.activeElement))) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
     window.addEventListener("keydown", onKeyDown)
     return () => {
       document.body.style.overflow = previousOverflow
       window.removeEventListener("keydown", onKeyDown)
+      if (previouslyFocused?.isConnected) previouslyFocused.focus()
     }
   }, [dashboardPageOpen])
 
@@ -1327,10 +1356,10 @@ export function ProfileScreen({
       </div>
 
       {dashboardPageOpen ? (
-      <div className="fixed inset-0 z-[90] flex flex-col bg-background text-foreground" role="dialog" aria-modal="true" aria-label={msg("dashboard")}>
+      <div ref={dashboardDialogRef} tabIndex={-1} className="fixed inset-0 z-[90] flex flex-col bg-background text-foreground outline-none" role="dialog" aria-modal="true" aria-labelledby="gh-profile-dashboard-title">
           <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1.5 pt-[max(0.5rem,env(safe-area-inset-top))]">
-            <button type="button" onClick={() => setDashboardPageOpen(false)} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-muted" aria-label="Close dashboard"><X size={20} /></button>
-            <div className="min-w-0"><h2 className="text-base font-bold">{msg("dashboard")}</h2><p className="text-xs text-muted-foreground">Your private control centre for identity, progress and account tools</p></div>
+            <button ref={dashboardCloseRef} type="button" onClick={() => setDashboardPageOpen(false)} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label="Close dashboard"><X size={20} /></button>
+            <div className="min-w-0"><h2 id="gh-profile-dashboard-title" className="text-base font-bold">{msg("dashboard")}</h2><p className="text-xs text-muted-foreground">Your private control centre for identity, progress and account tools</p></div>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4" style={{ WebkitOverflowScrolling: "touch" }}>
             <ProfileEcosystemHub preferredGreenHavenId={serverGreenHavenId} userId={meId} displayName={name} onOpenWallet={() => { setDashboardPageOpen(false); onOpenWallet?.() }} onShareProfile={() => { setDashboardPageOpen(false); void shareProfile() }} onOpenMembership={() => { setDashboardPageOpen(false); window.dispatchEvent(new CustomEvent("ghc:open-settings", { detail: { section: "membership" } })) }} onOpenRewards={() => { setDashboardPageOpen(false); window.dispatchEvent(new CustomEvent("ghc:open-settings", { detail: { section: "rewards" } })) }} />

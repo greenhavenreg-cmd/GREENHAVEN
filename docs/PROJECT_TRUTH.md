@@ -1,11 +1,23 @@
-# Current project truth — 0.338.208 RUN555 (2026-12-02)
+# Current project truth — 0.338.210 RUN557 (2026-12-02)
 
 **Current status:** **NOT APPROVED**
 
-**Current package candidate:** `gh-connect@0.338.208`  
-**Current source version:** `0.338.208`  
+**Current package candidate:** `gh-connect@0.338.210`  
+**Current source version:** `0.338.210`  
 **Authoritative user-supplied baseline:** RUN547 (`0.338.200`)  
-**Working parent candidate:** RUN554 (`0.338.207`)
+**Working parent candidate:** RUN556 (`0.338.209`)
+
+## RUN557 — Profile and Community production hardening
+
+RUN557 fixes the feed pagination build failure by consuming the actual structured cursor contract (`before` and `beforeId`) with safe-integer, positive timestamp and non-empty ID checks. It also hardens profile membership input bounds and viewer fencing; Community Board cursor validation and non-advancing pagination; filtered Board empty states and accessible sort/filter state; draft-preserving discussion and announcement publishing; event and resource HTTPS link validation; member-directory raw-offset pagination, abort/request/community fencing and retryable unavailable state; and explicit tri-state Community Chat access verification. Community membership remains separate from Chat enrollment.
+
+**Verification:** RUN557 focused source contract 61/61; full `npm run verify:static` passed; prebuild dry-run discovered 521 checks; project truth 11/11, release hygiene 17/17 and Run #301 20/20; dependency-lock integrity and documentation hygiene passed; edited TSX syntax transpilation passed. The provided Vercel log confirms the optimized compilation succeeded before TypeScript failed at the string/object cursor mismatch; this source candidate corrects that exact mismatch. A supported-runtime dependency-backed build/typecheck/lint and live Testnet/device acceptance are still required. RUN547 remains the accepted user-designated baseline; RUN557 is a review candidate and production remains NOT APPROVED.
+
+## RUN556 — Profile Community and Dashboard deep hardening
+
+RUN556 expands the Profile → Communities section with a typed conversation-row boundary, invalid-ID rejection, canonical membership projection, memoized/deduplicated results, a bounded 50-item profile view, six-item preview with expand/collapse, and distinct loading, missing-identity and confirmed-empty states. Community membership and Community Chat enrollment remain separate. The Dashboard overlay now has a labelled modal, initial focus, Tab containment, Escape handling, background scroll lock and focus restoration.
+
+**Verification:** RUN556 focused source contract 20/20. Full supported-runtime build/typecheck/lint and live Testnet/device acceptance remain outstanding. RUN547 remains the accepted user-designated baseline; RUN556 is a review candidate and production remains NOT APPROVED.
 
 ## RUN549 — Home, Feed and Community hardening
 

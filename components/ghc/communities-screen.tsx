@@ -1585,10 +1585,11 @@ export function CommunitiesScreen() {
           onCreateAnnouncement={async (input) => {
             if (!createCommunityAnnouncement) {
               addToast("Announcements unavailable", "error")
-              return
+              return false
             }
             const ok = await createCommunityAnnouncement(selected.id, input)
             if (ok) setHubKey((k) => k + 1)
+            return ok
           }}
           announcements={(selected.announcements || []) as never[]}
           onPost={(body: string, kind?: "text" | "question" | "resource") =>

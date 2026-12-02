@@ -9,6 +9,7 @@ import { confirmDialog } from "@/lib/ui/global-interactions"
 
 import { formatCommunityRole, communityRoleBadgeClass } from "@/lib/community/role-labels"
 import { socialListCommunityPosts } from "@/lib/social/client"
+import { isStrictlyOlderFeedCursor } from "@/lib/feed/phase5-feed-primitives"
 import type { Post } from "@/lib/ghc-types"
 import { CommunityCanonicalPostCard } from "./community-canonical-post-card"
 import { CommunityReadOnlyPostCard } from "./community-read-only-post-card"
@@ -182,6 +183,13 @@ const ROLE_BADGE: Record<string, string> = {
   guest: "bg-muted text-muted-foreground",
 }
 
+function isValidCommunityBoardCursor(value: unknown): value is { before: number; beforeId: string } {
+  if (!value || typeof value !== "object") return false
+  const cursor = value as { before?: unknown; beforeId?: unknown }
+  return Number.isSafeInteger(cursor.before) && Number(cursor.before) > 0
+    && typeof cursor.beforeId === "string" && /^[a-zA-Z0-9_-]{1,180}$/.test(cursor.beforeId)
+}
+
 const HUB_TABS: { id: CommunityHubTab; label: string; icon: React.ReactNode; board?: boolean }[] = [
   { id: "board", label: "Board", icon: <Hash size={14} />, board: true },
   { id: "announcements", label: "Updates", icon: <Megaphone size={14} />, board: true },
@@ -253,7 +261,7 @@ export function PremiumCommunityHub({
   onPost?: (body: string, kind?: "text" | "question" | "resource") => Promise<boolean>
   onReplyToPost?: (postId: string, body: string) => void
   onReactToPost?: (postId: string) => void
-  onCreateAnnouncement?: (input: { title: string; content: string }) => void
+  onCreateAnnouncement?: (input: { title: string; content: string }) => Promise<boolean> | boolean
   onPinPost?: (postId: string) => void
   onUnpinPost?: (postId: string) => void
   onHidePost?: (postId: string) => void
@@ -298,22 +306,26 @@ export function PremiumCommunityHub({
   const [muteBusy, setMuteBusy] = useState(false)
   const [chatState, setChatState] = useState<{ enabled: boolean; privacy: "members" | "approval"; chatMember: boolean; requestStatus?: string | null; owner: boolean } | null>(null)
   const [chatBusy, setChatBusy] = useState(false)
+  const [chatStateStatus, setChatStateStatus] = useState<"loading" | "ready" | "unavailable">("loading")
   const chatStateRequestRef = useRef(0)
   const loadChatState = useCallback(async () => {
     const requestId = ++chatStateRequestRef.current
     // Never keep a previous positive membership snapshot while a fresh check is pending.
     setChatState(null)
+    setChatStateStatus("loading")
     try {
       const r = await fetch(`/api/communities/${encodeURIComponent(community.id)}/chat`, { credentials: "include", cache: "no-store" })
       const d = await r.json().catch(() => null)
       if (requestId !== chatStateRequestRef.current) return
       if (r.ok && d?.ok) {
         setChatState({ enabled: !!d.enabled, privacy: d.privacy === "approval" ? "approval" : "members", chatMember: !!d.chatMember, requestStatus: d.requestStatus || null, owner: !!d.owner })
+        setChatStateStatus("ready")
       } else {
         setChatState(null)
+        setChatStateStatus("unavailable")
       }
     } catch {
-      if (requestId === chatStateRequestRef.current) setChatState(null)
+      if (requestId === chatStateRequestRef.current) { setChatState(null); setChatStateStatus("unavailable") }
     }
   }, [community.id])
   useEffect(() => {
@@ -336,6 +348,13 @@ export function PremiumCommunityHub({
   const [slowMode, setSlowMode] = useState(false)
   const [composeBody, setComposeBody] = useState("")
   const [boardPostBusy, setBoardPostBusy] = useState(false)
+  const [boardPostError, setBoardPostError] = useState(false)
+  const [discussionBusy, setDiscussionBusy] = useState(false)
+  const [discussionError, setDiscussionError] = useState(false)
+  const [announceBusy, setAnnounceBusy] = useState(false)
+  const [announceError, setAnnounceError] = useState(false)
+  const [eventError, setEventError] = useState(false)
+  const [resourceError, setResourceError] = useState(false)
   const [boardSort, setBoardSort] = useState<"new" | "hot" | "top">("new")
   const [boardFilter, setBoardFilter] = useState<"all" | "mine">("all")
   const [boardQuery, setBoardQuery] = useState("")
@@ -357,7 +376,7 @@ export function PremiumCommunityHub({
       if (requestId !== canonicalBoardRequestRef.current) return
       if (result.ok && result.durable) {
         setCanonicalBoardPosts(result.posts)
-        setCanonicalBoardNextCursor(result.nextCursor || null)
+        setCanonicalBoardNextCursor(isValidCommunityBoardCursor(result.nextCursor) ? result.nextCursor : null)
         hasCanonicalBoardSnapshotRef.current = true
         setCanonicalBoardStatus("ready")
       } else {
@@ -370,7 +389,7 @@ export function PremiumCommunityHub({
   }, [community.id])
   const loadMoreCanonicalBoardPosts = useCallback(async () => {
     const cursor = canonicalBoardNextCursor
-    if (!cursor || canonicalBoardLoadingMore) return
+    if (!isValidCommunityBoardCursor(cursor) || canonicalBoardLoadingMore) return
     const requestId = ++canonicalBoardRequestRef.current
     setCanonicalBoardLoadingMore(true)
     try {
@@ -388,7 +407,9 @@ export function PremiumCommunityHub({
         }
         return Array.from(byId.values())
       })
-      setCanonicalBoardNextCursor(result.nextCursor || null)
+      const nextCursor = isValidCommunityBoardCursor(result.nextCursor) ? result.nextCursor : null
+      const cursorAdvanced = Boolean(nextCursor && isStrictlyOlderFeedCursor(nextCursor, cursor))
+      setCanonicalBoardNextCursor(cursorAdvanced ? nextCursor : null)
       setCanonicalBoardStatus("ready")
     } catch {
       if (requestId === canonicalBoardRequestRef.current) setCanonicalBoardStatus("unavailable")
@@ -431,6 +452,16 @@ export function PremiumCommunityHub({
       .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
       .slice(0, 100)
   }, [boardPosts, canonicalBoardPosts])
+  const visibleBoardPosts = useMemo(() => {
+    const query = boardQuery.trim().toLocaleLowerCase().slice(0, 120)
+    const filtered = renderedBoardPosts
+      .filter((post: any) => !post.hidden)
+      .filter((post: any) => boardFilter === "all" || (Boolean(viewerId) && String(post.authorId || "") === String(viewerId)))
+      .filter((post: any) => !query || String(post.body || post.content || post.excerpt || "").toLocaleLowerCase().includes(query)
+        || String(post.authorName || post.author || "").toLocaleLowerCase().includes(query))
+    return sortCommunityBoardPosts(filtered, boardSort)
+  }, [boardFilter, boardQuery, boardSort, renderedBoardPosts, viewerId])
+
   // Community membership is not chat membership. A member must explicitly join
   // the channel (or be approved) before the UI exposes any chat-opening action.
   const effectiveCanChat = !!community.isJoined && !!canChat && !!chatState?.enabled && !!chatState?.chatMember
@@ -520,7 +551,7 @@ export function PremiumCommunityHub({
   const [memberDirectoryLoading, setMemberDirectoryLoading] = useState(false)
   const [memberDirectoryUnavailable, setMemberDirectoryUnavailable] = useState(false)
   const [memberDirectoryHasMore, setMemberDirectoryHasMore] = useState(false)
-  const memberDirectoryLengthRef = useRef(0)
+  const memberDirectoryServerOffsetRef = useRef(0)
   const memberDirectoryLoadingRef = useRef(false)
   const memberDirectoryRequestRef = useRef(0)
   const memberDirectoryAbortRef = useRef<AbortController | null>(null)
@@ -535,10 +566,11 @@ export function PremiumCommunityHub({
     memberDirectoryAbortRef.current = controller
     setMemberDirectoryLoading(true)
     try {
-      const offset = append ? memberDirectoryLengthRef.current : 0
+      const offset = append ? memberDirectoryServerOffsetRef.current : 0
       const response = await fetch(`/api/communities/${encodeURIComponent(requestedCommunityId)}/members?limit=50&offset=${offset}`, { credentials: "include", cache: "no-store", signal: controller.signal })
       const payload = await response.json().catch(() => null)
       if (!response.ok || !payload?.ok || payload.durable !== true || !Array.isArray(payload.members)) throw new Error("DIRECTORY_UNAVAILABLE")
+      const receivedCount = payload.members.length
       const seen = new Set<string>()
       const rows = payload.members.flatMap((row: any) => {
         const id = typeof row?.id === "string" ? row.id.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 180) : ""
@@ -567,10 +599,10 @@ export function PremiumCommunityHub({
           for (const row of rows) byId.set(row.id, row)
           next = [...byId.values()].slice(0, 5000)
         }
-        memberDirectoryLengthRef.current = next.length
         return next
       })
-      setMemberDirectoryHasMore(payload.hasMore === true)
+      memberDirectoryServerOffsetRef.current = offset + receivedCount
+      setMemberDirectoryHasMore(payload.hasMore === true && receivedCount > 0)
       setMemberDirectoryUnavailable(false)
     } catch {
       if (!controller.signal.aborted && requestId === memberDirectoryRequestRef.current && requestedCommunityId === community.id) setMemberDirectoryUnavailable(true)
@@ -588,7 +620,7 @@ export function PremiumCommunityHub({
     memberDirectoryAbortRef.current?.abort()
     memberDirectoryRequestRef.current += 1
     memberDirectoryLoadingRef.current = false
-    memberDirectoryLengthRef.current = 0
+    memberDirectoryServerOffsetRef.current = 0
     setServerMemberDirectory([])
     setMemberDirectoryHasMore(false)
     void loadMemberDirectory(false)
@@ -1221,9 +1253,11 @@ export function PremiumCommunityHub({
             {community.isJoined && onPost && (
               <div className="rounded-2xl border border-border bg-card p-3">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Post to board</p>
+                {boardPostError ? <p className="text-xs text-rose-700 dark:text-rose-300" role="alert">The post was not confirmed as published. Your draft is still here.</p> : null}
                 <textarea aria-label="Share an update, question, or resource…"
                   value={composeBody}
-                  onChange={(e) => setComposeBody(e.target.value)}
+                  maxLength={10000}
+                  onChange={(e) => { setComposeBody(e.target.value); setBoardPostError(false) }}
                   placeholder="Share an update, question, or resource…"
                   rows={3}
                   className="mt-2 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-emerald-400"
@@ -1248,9 +1282,13 @@ export function PremiumCommunityHub({
                       const body = composeBody.trim()
                       if (!body) return
                       setBoardPostBusy(true)
+                      setBoardPostError(false)
                       try {
                         const posted = await onPost(body, "text")
                         if (posted) setComposeBody((current) => current === body ? "" : current)
+                        else setBoardPostError(true)
+                      } catch {
+                        setBoardPostError(true)
                       } finally {
                         setBoardPostBusy(false)
                       }
@@ -1272,13 +1310,14 @@ export function PremiumCommunityHub({
                       <RefreshCw size={12} className={boardRefreshing ? "animate-spin" : ""} /> Refresh
                     </button>
                     {(["all", "mine"] as const).map((f) => (
-                      <button key={f} type="button" onClick={() => setBoardFilter(f)} className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${boardFilter === f ? "bg-emerald-600 text-white" : "bg-muted text-muted-foreground"}`}>{f === "all" ? "All" : "My posts"}</button>
+                      <button key={f} type="button" onClick={() => setBoardFilter(f)} aria-pressed={boardFilter === f} className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${boardFilter === f ? "bg-emerald-600 text-white" : "bg-muted text-muted-foreground"}`}>{f === "all" ? "All" : "My posts"}</button>
                     ))}
                     {(["new", "hot", "top"] as const).map((s) => (
                       <button
                         key={s}
                         type="button"
                         onClick={() => setBoardSort(s)}
+                        aria-pressed={boardSort === s}
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${
                           boardSort === s ? "bg-[var(--gh-green)] text-white" : "bg-muted text-muted-foreground"
                         }`}
@@ -1290,7 +1329,7 @@ export function PremiumCommunityHub({
                 </div>
                 <div className="relative">
                   <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                  <input value={boardQuery} onChange={(e) => setBoardQuery(e.target.value)} placeholder="Search community posts…" className="min-h-11 w-full rounded-xl border border-border bg-background py-2 pl-9 pr-3 text-xs outline-none focus:border-emerald-400 focus-visible:ring-2 focus-visible:ring-primary/40" aria-label="Search community posts" />
+                  <input value={boardQuery} maxLength={120} onChange={(e) => setBoardQuery(e.target.value)} placeholder="Search community posts…" className="min-h-11 w-full rounded-xl border border-border bg-background py-2 pl-9 pr-3 text-xs outline-none focus:border-emerald-400 focus-visible:ring-2 focus-visible:ring-primary/40" aria-label="Search community posts" />
                 </div>
                 {canonicalBoardStatus === "loading" && renderedBoardPosts.length === 0 ? (
                   <p className="mt-3 rounded-xl border border-border bg-muted/30 px-3 py-4 text-center text-xs text-muted-foreground" role="status">Loading community posts…</p>
@@ -1299,19 +1338,15 @@ export function PremiumCommunityHub({
                 ) : canonicalBoardStatus === "ready" && renderedBoardPosts.length === 0 ? (
                   <p className="mt-3 rounded-xl border border-border bg-muted/30 px-3 py-5 text-center text-xs text-muted-foreground">No discussions yet. Start the conversation with your community.</p>
                 ) : null}
+                {renderedBoardPosts.length > 0 && visibleBoardPosts.length === 0 ? (
+                  <div className="mt-3 rounded-xl border border-dashed border-border px-3 py-5 text-center" role="status">
+                    <p className="text-xs font-semibold text-foreground">No posts match these filters</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">Try another search or show all posts.</p>
+                    <button type="button" onClick={() => { setBoardQuery(""); setBoardFilter("all") }} className="mt-2 min-h-9 rounded-full border border-border px-3 text-[11px] font-semibold">Clear filters</button>
+                  </div>
+                ) : null}
                 <div className="space-y-2">
-                  {(renderedBoardPosts.length > 0
-                    ? sortCommunityBoardPosts(
-                        renderedBoardPosts
-                          .filter((p: any) => boardFilter === "all" || String(p.authorId || "") === String(viewerId))
-                          .filter((p: any) => {
-                            const q = boardQuery.trim().toLowerCase()
-                            return !q || String(p.body || p.excerpt || "").toLowerCase().includes(q) || String(p.authorName || p.author || "").toLowerCase().includes(q)
-                          }),
-                        boardSort,
-                      )
-                    : []
-                  ).map((p: any) => {
+                  {visibleBoardPosts.map((p: any) => {
                     const canonical = p.durable === true || canonicalBoardPosts.some((row) => String(row.id || "") === String(p.id))
                     if (canonical) return (
                       <CommunityCanonicalPostCard
@@ -1533,34 +1568,44 @@ export function PremiumCommunityHub({
                   <div className="mt-2 space-y-2">
                     <input
                       value={announceTitle}
-                      onChange={(e) => setAnnounceTitle(e.target.value)}
+                      maxLength={120}
+                      onChange={(e) => { setAnnounceTitle(e.target.value); setAnnounceError(false) }}
                       placeholder="Title"
                       aria-label="Announcement title"
                       className="min-h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
                     />
                     <textarea
                       value={announceBody}
-                      onChange={(e) => setAnnounceBody(e.target.value)}
+                      maxLength={5000}
+                      onChange={(e) => { setAnnounceBody(e.target.value); setAnnounceError(false) }}
                       placeholder="Message for members…"
                       aria-label="Announcement body"
                       rows={3}
                       className="w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm"
                     />
+                    {announceError ? <p className="text-xs text-rose-700 dark:text-rose-300" role="alert">Announcement was not confirmed as saved. Your text has been kept.</p> : null}
                     <button
                       type="button"
-                      disabled={!announceTitle.trim() || !announceBody.trim()}
-                      onClick={() => {
-                        onCreateAnnouncement({
-                          title: announceTitle.trim(),
-                          content: announceBody.trim(),
-                        })
-                        setAnnounceTitle("")
-                        setAnnounceBody("")
-                        setAnnounceOpen(false)
+                      disabled={announceBusy || !announceTitle.trim() || !announceBody.trim() || announceTitle.trim().length > 120 || announceBody.trim().length > 5000}
+                      onClick={async () => {
+                        if (!onCreateAnnouncement || announceBusy) return
+                        setAnnounceBusy(true)
+                        setAnnounceError(false)
+                        try {
+                          const result = await onCreateAnnouncement({ title: announceTitle.trim(), content: announceBody.trim() })
+                          if (result === false) { setAnnounceError(true); return }
+                          setAnnounceTitle("")
+                          setAnnounceBody("")
+                          setAnnounceOpen(false)
+                        } catch {
+                          setAnnounceError(true)
+                        } finally {
+                          setAnnounceBusy(false)
+                        }
                       }}
                       className="min-h-10 rounded-xl bg-[var(--gh-green)] px-4 text-xs font-bold text-white disabled:opacity-50"
                     >
-                      Publish
+                      {announceBusy ? "Publishing…" : "Publish"}
                     </button>
                   </div>
                 ) : null}
@@ -1597,32 +1642,41 @@ export function PremiumCommunityHub({
                 <textarea
                   id="community-discussion-compose"
                   value={composeBody}
-                  onChange={(e) => setComposeBody(e.target.value)}
+                  onChange={(e) => { setComposeBody(e.target.value); setDiscussionError(false) }}
+                  maxLength={10000}
                   rows={3}
                   placeholder="Share something with the community…"
                   className="mt-1.5 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                 />
+                {discussionError ? <p className="mt-2 text-xs text-rose-700 dark:text-rose-300" role="alert">Your discussion was not published. Your draft is still here; please try again.</p> : null}
                 <button
                   type="button"
-                  disabled={!composeBody.trim()}
-                  onClick={() => {
+                  disabled={!composeBody.trim() || discussionBusy || composeBody.trim().length > 10000}
+                  onClick={async () => {
+                    if (!onPost || discussionBusy) return
                     if (typeof navigator !== "undefined" && navigator.onLine === false) {
-                      try {
-                        window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "You are offline — post discussion when reconnected", type: "info" } }))
-                      } catch { /* */ }
+                      setDiscussionError(true)
+                      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "You are offline — your discussion draft has been kept", type: "info" } }))
                       return
                     }
                     const body = composeBody.trim()
-                    if (!body) return
-                    setComposeBody("")
+                    if (!body || body.length > 10000) { setDiscussionError(true); return }
+                    setDiscussionBusy(true)
+                    setDiscussionError(false)
                     try {
-                      onPost(body, "text")
+                      const posted = await onPost(body, "text")
+                      if (!posted) { setDiscussionError(true); return }
+                      setComposeBody((current) => current === body ? "" : current)
                       window.dispatchEvent(new CustomEvent("ghc:post-engagement", { detail: { kind: "community_board", communityId: community.id } }))
-                    } catch { /* */ }
+                    } catch {
+                      setDiscussionError(true)
+                    } finally {
+                      setDiscussionBusy(false)
+                    }
                   }}
                   className="mt-2 min-h-10 rounded-xl bg-[var(--gh-green)] px-4 text-xs font-bold text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                 >
-                  Post discussion
+                  {discussionBusy ? "Publishing…" : "Post discussion"}
                 </button>
               </div>
             ) : !community.isJoined ? (
@@ -1772,6 +1826,10 @@ export function PremiumCommunityHub({
               </div>
               {!community.isJoined ? (
                 <div className="mt-4 rounded-xl bg-muted/60 p-3 text-[12px] text-muted-foreground">Join the community first. Group privacy decides whether membership is immediate or owner-approved.</div>
+              ) : chatStateStatus === "loading" ? (
+                <p className="mt-4 rounded-xl bg-muted/50 p-3 text-[12px] text-muted-foreground" role="status" aria-live="polite">Checking your separate Community Chat access…</p>
+              ) : chatStateStatus === "unavailable" ? (
+                <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-[12px] text-muted-foreground" role="alert"><p>Chat access could not be verified. No join or open action is available until it can be checked.</p><button type="button" onClick={() => void loadChatState()} className="mt-2 min-h-9 rounded-lg border border-border px-3 text-xs font-semibold">Retry access check</button></div>
               ) : !chatState?.enabled ? (
                 chatState?.owner ? (
                   <div className="mt-4 space-y-2">
@@ -1821,18 +1879,27 @@ export function PremiumCommunityHub({
                     if (eventBusy || !onCreateEvent || !eventTitle.trim() || !eventStart || !eventEnd) return
                     const startsAt = new Date(eventStart).getTime()
                     const endsAt = new Date(eventEnd).getTime()
-                    if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt) || endsAt <= startsAt || startsAt <= Date.now()) return
+                    const virtualLink = eventVirtualLink.trim()
+                    let validVirtualLink = true
+                    if (virtualLink) {
+                      try { validVirtualLink = new URL(virtualLink).protocol === "https:" } catch { validVirtualLink = false }
+                    }
+                    if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt) || endsAt <= startsAt || startsAt <= Date.now() || !validVirtualLink) { setEventError(true); return }
                     setEventBusy(true)
+                    setEventError(false)
                     try {
-                      const ok = await onCreateEvent({ title: eventTitle.trim(), description: eventDescription.trim(), startsAt, endsAt, location: eventLocation.trim() || undefined, virtualLink: eventVirtualLink.trim() || undefined, category: eventCategory })
+                      const ok = await onCreateEvent({ title: eventTitle.trim(), description: eventDescription.trim(), startsAt, endsAt, location: eventLocation.trim() || undefined, virtualLink: virtualLink || undefined, category: eventCategory })
                       if (ok) { setEventTitle(""); setEventDescription(""); setEventStart(""); setEventEnd(""); setEventLocation(""); setEventVirtualLink(""); setEventComposerOpen(false) }
-                    } finally { setEventBusy(false) }
+                      else setEventError(true)
+                    } catch { setEventError(true) }
+                    finally { setEventBusy(false) }
                   }}>
-                    <input required maxLength={120} value={eventTitle} onChange={(event) => setEventTitle(event.target.value)} placeholder="Event title" aria-label="Event title" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
+                    {eventError ? <p className="text-xs text-rose-700 dark:text-rose-300" role="alert">Check the event times and HTTPS meeting link, or try publishing again. Your draft is preserved.</p> : null}
+                    <input required maxLength={120} value={eventTitle} onChange={(event) => { setEventTitle(event.target.value); setEventError(false) }} placeholder="Event title" aria-label="Event title" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
                     <textarea maxLength={5000} value={eventDescription} onChange={(event) => setEventDescription(event.target.value)} placeholder="What should members know?" aria-label="Event description" rows={3} className="rounded-xl border border-border bg-background px-3 py-2 text-sm" />
                     <div className="grid grid-cols-2 gap-2"><label className="grid gap-1 text-[11px] text-muted-foreground">Starts<input required type="datetime-local" value={eventStart} onChange={(event) => setEventStart(event.target.value)} className="min-h-10 min-w-0 rounded-xl border border-border bg-background px-2 text-xs text-foreground" /></label><label className="grid gap-1 text-[11px] text-muted-foreground">Ends<input required type="datetime-local" value={eventEnd} onChange={(event) => setEventEnd(event.target.value)} className="min-h-10 min-w-0 rounded-xl border border-border bg-background px-2 text-xs text-foreground" /></label></div>
                     <input maxLength={300} value={eventLocation} onChange={(event) => setEventLocation(event.target.value)} placeholder="Location (optional)" aria-label="Event location" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
-                    <input maxLength={2048} type="url" value={eventVirtualLink} onChange={(event) => setEventVirtualLink(event.target.value)} placeholder="Virtual meeting link (HTTPS, optional)" aria-label="Virtual meeting link" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
+                    <input maxLength={2048} type="url" value={eventVirtualLink} onChange={(event) => { setEventVirtualLink(event.target.value); setEventError(false) }} placeholder="Virtual meeting link (HTTPS, optional)" aria-label="Virtual meeting link" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
                     <select value={eventCategory} onChange={(event) => setEventCategory(event.target.value as typeof eventCategory)} aria-label="Event category" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm"><option value="meeting">Meeting</option><option value="social">Social</option><option value="workshop">Workshop</option><option value="discussion">Discussion</option><option value="celebration">Celebration</option></select>
                     <button type="submit" disabled={eventBusy || !eventTitle.trim() || !eventStart || !eventEnd} className="min-h-11 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{eventBusy ? "Publishing…" : "Publish event"}</button>
                   </form>
@@ -1892,7 +1959,7 @@ export function PremiumCommunityHub({
               <div className="min-w-0">
                 <p className="text-[11px] text-muted-foreground">Roles: Owner · Admin · Moderator · Member</p>
                 {memberDirectoryLoading ? <p className="mt-1 text-[10px] text-muted-foreground" role="status">Loading verified member directory…</p> : null}
-                {memberDirectoryUnavailable ? <p className="mt-1 text-[10px] text-amber-700 dark:text-amber-300" role="status">Live member directory is unavailable. Showing only the available membership snapshot; names and roles may be incomplete.</p> : null}
+                {memberDirectoryUnavailable ? <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-amber-700 dark:text-amber-300" role="status"><span>Live member directory is unavailable. Showing only the available membership snapshot; names and roles may be incomplete.</span><button type="button" onClick={() => void loadMemberDirectory(false)} disabled={memberDirectoryLoading} className="min-h-8 rounded-lg border border-current/30 px-2 font-semibold disabled:opacity-50">Retry</button></div> : null}
               </div>
               {isMod && onInviteMember ? (
                 <button
@@ -1970,8 +2037,8 @@ export function PremiumCommunityHub({
             ) : null}
 
             {membersWithRoles.length === 0 ? (
-              <p className="py-8 text-center text-xs text-muted-foreground">
-                No members to show yet.
+              <p className="py-8 text-center text-xs text-muted-foreground" role={memberDirectoryUnavailable ? "alert" : "status"}>
+                {memberDirectoryUnavailable ? "Member data could not be verified. Retry before treating this as an empty directory." : memberDirectoryLoading ? "Loading verified members…" : "No members to show yet."}
               </p>
             ) : (
               membersWithRoles.map((m) => {
@@ -2197,16 +2264,24 @@ export function PremiumCommunityHub({
                 <form className="mt-3 grid gap-2" onSubmit={async (event) => {
                   event.preventDefault()
                   if (resourceBusy || !resourceTitle.trim() || (!resourceUrl.trim() && !resourceContent.trim())) return
+                  const cleanUrl = resourceUrl.trim()
+                  let validUrl = true
+                  if (cleanUrl) { try { validUrl = new URL(cleanUrl).protocol === "https:" } catch { validUrl = false } }
+                  if (!validUrl) { setResourceError(true); return }
                   setResourceBusy(true)
+                  setResourceError(false)
                   try {
-                    const ok = await onCreateResource({ title: resourceTitle.trim(), description: resourceDescription.trim(), type: resourceType, url: resourceUrl.trim() || undefined, content: resourceContent.trim() || undefined })
+                    const ok = await onCreateResource({ title: resourceTitle.trim(), description: resourceDescription.trim(), type: resourceType, url: cleanUrl || undefined, content: resourceContent.trim() || undefined })
                     if (ok) { setResourceTitle(""); setResourceDescription(""); setResourceUrl(""); setResourceContent(""); setResourceComposerOpen(false) }
-                  } finally { setResourceBusy(false) }
+                    else setResourceError(true)
+                  } catch { setResourceError(true) }
+                  finally { setResourceBusy(false) }
                 }}>
-                  <input required maxLength={120} value={resourceTitle} onChange={(event) => setResourceTitle(event.target.value)} placeholder="Resource title" aria-label="Resource title" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
+                  {resourceError ? <p className="text-xs text-rose-700 dark:text-rose-300" role="alert">Resource was not saved. Use an HTTPS link and check the required fields; your draft is preserved.</p> : null}
+                  <input required maxLength={120} value={resourceTitle} onChange={(event) => { setResourceTitle(event.target.value); setResourceError(false) }} placeholder="Resource title" aria-label="Resource title" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
                   <textarea maxLength={1500} value={resourceDescription} onChange={(event) => setResourceDescription(event.target.value)} placeholder="Short description" aria-label="Resource description" rows={2} className="rounded-xl border border-border bg-background px-3 py-2 text-sm" />
                   <select value={resourceType} onChange={(event) => setResourceType(event.target.value as typeof resourceType)} aria-label="Resource type" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm"><option value="link">Link</option><option value="guide">Guide</option><option value="document">Document</option><option value="template">Template</option><option value="media">Media</option></select>
-                  <input maxLength={2048} type="url" value={resourceUrl} onChange={(event) => setResourceUrl(event.target.value)} placeholder="https://… (optional)" aria-label="Resource URL" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
+                  <input maxLength={2048} type="url" value={resourceUrl} onChange={(event) => { setResourceUrl(event.target.value); setResourceError(false) }} placeholder="https://… (optional)" aria-label="Resource URL" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
                   <textarea maxLength={20000} value={resourceContent} onChange={(event) => setResourceContent(event.target.value)} placeholder="Or add the guide content here" aria-label="Resource content" rows={4} className="rounded-xl border border-border bg-background px-3 py-2 text-sm" />
                   <button type="submit" disabled={resourceBusy || !resourceTitle.trim() || (!resourceUrl.trim() && !resourceContent.trim())} className="min-h-11 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{resourceBusy ? "Publishing…" : "Publish resource"}</button>
                 </form>
@@ -2257,11 +2332,11 @@ export function PremiumCommunityHub({
             </section>
             <section className="rounded-2xl border border-border bg-card p-4">
               <h2 className="text-xs font-bold text-foreground">Rules</h2>
-              <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] text-muted-foreground">
-                {rules.map((r, i) => (
-                  <li key={i}>{r}</li>
-                ))}
-              </ol>
+              {rules.length > 0 ? (
+                <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] text-muted-foreground">
+                  {rules.map((r, i) => <li key={`${i}-${r.slice(0, 24)}`}>{r}</li>)}
+                </ol>
+              ) : <p className="mt-2 text-[11px] text-muted-foreground">No community rules have been published yet.</p>}
             </section>
             {(community as any).stats && (verifiedCommunityRole === "owner" || verifiedCommunityRole === "admin") && (
               <section className="rounded-2xl border border-border bg-card p-4">

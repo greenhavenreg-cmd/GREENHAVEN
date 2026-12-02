@@ -73,12 +73,12 @@ check('content library reports unavailable content separately from a confirmed e
 check('profile Communities tab reads the messaging membership context', /<ProfileMyCommunities[\s\S]*?conversations=\{messaging\?\.conversations\}/.test(profile))
 check('membership empty state waits for shell hydration', profile.includes('loading={!shell.ready}'))
 check('Community membership rows come from the canonical membership adapter', communities.includes('listMyCommunitiesForHome'))
-check('Community membership list never uses localStorage authority', communities.includes('No localStorage authority'))
-check('Community list is deduplicated by canonical ID', communities.includes('new Map(items.filter((item) => String(item.id || "").trim())'))
+check('Community membership list never uses localStorage authority', communities.includes('never creates membership') && !communities.includes('localStorage'))
+check('Community list is deduplicated by canonical ID', communities.includes('const seen = new Set<string>()') && communities.includes('seen.has(id)'))
 check('Community empty state is distinct from membership loading', communities.includes('loading || conversations === undefined') && communities.includes('No confirmed Community memberships'))
 check('Community empty state provides a route to discover Communities', communities.includes('ghc:navigate-tab') && communities.includes('detail: "communities"'))
-check('Community list refuses to query memberships without a viewer identity', communities.includes('Array.isArray(conversations) && viewerId.trim()'))
-check('Community cards expose meaningful accessible names', communities.includes('aria-label={`Open Community ${c.name}`}'))
+check('Community list refuses to query memberships without a viewer identity', communities.includes('if (!normalizedViewerId || /[\\u0000-\\u001f\\u007f]/.test(normalizedViewerId) || loading || conversations === undefined) return []'))
+check('Community cards expose meaningful accessible names', communities.includes('aria-label={`Open ${communityName}, ${membershipLabel} membership`}'))
 check('Community navigation remains separate from Community Chat enrollment', communities.includes('ghc:open-community') && !communities.includes('joinCommunity('))
 
 // Listings — ten controls.

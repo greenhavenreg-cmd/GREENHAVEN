@@ -1,7 +1,25 @@
-# CURRENT BUILD CONTEXT — 0.338.208 RUN555 (2026-12-02)
+# CURRENT BUILD CONTEXT — 0.338.210 RUN557 (2026-12-02)
 
-**Current source version:** `0.338.208` (review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.208`. RUN547 (`0.338.200`) remains the user's accepted source archive; RUN554 (`0.338.207`) is the parent candidate. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
+**Current source version:** `0.338.210` (review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.210`. RUN547 (`0.338.200`) remains the user's accepted source archive; RUN556 (`0.338.209`) is the parent candidate. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
 
+
+## RUN557 Profile and Community production hardening
+
+- **Deployment blocker repair:** `refreshFeed` exposes a structured cursor `{ before, beforeId }`; profile/feed pagination now validates those fields instead of incorrectly narrowing the object to a string and calling `.trim()` on `never`.
+- **Profile Community membership:** bounds and sanitizes conversation-row input and viewer identity, keeps the canonical membership adapter authoritative, and scopes expanded presentation to the active viewer identity.
+- **Community Board and discussion:** validates structured pagination cursors, stops non-advancing cursor loops, memoizes filtered/sorted posts, exposes selected filter/sort state accessibly, distinguishes no-match from empty-board states, and preserves discussion drafts until publish confirmation.
+- **Members:** directory pagination advances by raw server row count rather than deduplicated visible count; responses remain abortable and fenced by request generation and Community ID; unavailable directory states have retry and are not misreported as empty.
+- **Announcements, events and resources:** adds single-flight publishing, bounded fields, HTTPS-only external links, visible errors and draft preservation after failed persistence.
+- **Chat:** introduces loading/ready/unavailable access status and a retry path; Chat opening remains fail-closed until separate chat membership is verified. Community membership never auto-enrolls a member in Chat.
+- **Verification:** RUN557 focused source contract 61/61; full `npm run verify:static` passed; prebuild dry-run discovered 521 checks; project truth 11/11, release hygiene 17/17, Run #301 20/20; dependency-lock integrity and documentation hygiene passed. TypeScript/TSX syntax transpilation passed for the four edited components. Dependency-backed typecheck/lint/Next production build still require supported Node `^24.15.0`; the current workspace runtime is Node 22.16.0.
+- **Release boundary:** RUN547 remains the accepted baseline; RUN557 is review-only. No Supabase, Git, Vercel or secret mutation; production remains NOT APPROVED.
+
+## RUN556 Profile Community and Dashboard hardening
+
+- **Profile Communities:** the membership projection now normalizes conversation rows at a typed boundary, rejects malformed IDs, uses the existing canonical membership adapter, memoizes and deduplicates results, and exposes up to 50 memberships with a compact six-item preview and accessible expand/collapse. Loading, missing identity and confirmed-empty states are distinct. Community membership remains separate from Chat enrollment.
+- **Dashboard overlay:** adds a title-labelled modal, initial close-button focus, forward/reverse Tab containment, Escape dismissal, background scroll lock, and focus/scroll restoration.
+- **Verification:** RUN556 focused contract 20/20. Full dependency-backed build, typecheck and lint remain unclaimed because the available workspace runtime is Node 22.16.0 while the project requires Node `^24.15.0`.
+- **Release boundary:** RUN547 remains the accepted baseline; RUN556 is review-only. No Supabase, Git, Vercel or secret mutation; production remains NOT APPROVED.
 
 ## RUN555 profile post-card and editor hardening
 

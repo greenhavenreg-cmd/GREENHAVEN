@@ -555,7 +555,7 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
       // A short final page can still contain useful posts. Reveal them even when
       // the server correctly returns no next cursor.
       if (fetchedCount > 0) setDisplayedPostsCount((prev) => prev + fetchedCount)
-      setHasMorePosts(typeof page.nextCursor === "string" && page.nextCursor.trim().length > 0)
+      setHasMorePosts(Boolean(page.nextCursor && Number.isSafeInteger(page.nextCursor.before) && page.nextCursor.before > 0 && typeof page.nextCursor.beforeId === "string" && page.nextCursor.beforeId.trim().length > 0))
     } catch (error) {
       const err = error instanceof Error ? error : new Error("Failed to load more posts")
       console.error("[Load More Error]", err)

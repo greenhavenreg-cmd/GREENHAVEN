@@ -27,7 +27,7 @@ const checks = [
   ["manual refresh no longer dispatches a duplicate refresh before its own request", !screen.includes('emitSectionRefresh("feed", { reason: "manual"')],
   ["all replacement refreshes synchronize Load more with the returned cursor", /const refreshFeedAndSync = useCallback[\s\S]*?setHasMorePosts\(Boolean\(result\.ok && result\.nextCursor\)\)/.test(screen)],
   ["manual refresh responses are fenced to the initiating account", /const handleRefresh = async \(\) => \{\s*const ownerAtStart = feedPreferenceOwnerId[\s\S]*?ownerAtStart !== feedPreferenceOwnerId \|\| activeOwner !== ownerAtStart/.test(screen)],
-  ["a final partial server page is revealed even when there is no next cursor", /if \(fetchedCount > 0\) setDisplayedPostsCount[\s\S]*?setHasMorePosts\(typeof page\.nextCursor === "string" && page\.nextCursor\.trim\(\)\.length > 0\)/.test(screen)],
+  ["a final partial server page is revealed even when there is no next cursor", /if \(fetchedCount > 0\) setDisplayedPostsCount[\s\S]*?setHasMorePosts\(Boolean\(page\.nextCursor && Number\.isSafeInteger\(page\.nextCursor\.before\)/.test(screen)],
   ["load-more responses are fenced to the active account and request generation", /ownerAtStart !== feedPreferenceOwnerId \|\| activeOwner !== ownerAtStart \|\| requestGeneration !== loadMoreGenerationRef\.current/.test(screen)],
   ["account changes invalidate older load-more UI requests", /loadMoreGenerationRef\.current \+= 1[\s\S]*?setHasMorePosts\(true\)/.test(screen)],
   ["append cursor must move strictly older, not merely differ", /isStrictlyOlderFeedCursor\(candidateCursor, requestedCursor\)/.test(context) && /candidate\.before < requested\.before[\s\S]*?candidate\.beforeId < requested\.beforeId/.test(primitives)],

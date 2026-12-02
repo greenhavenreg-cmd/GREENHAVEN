@@ -1,8 +1,18 @@
-## Current generated candidate — RUN555 (0.338.208)
+## Current generated candidate — RUN557 (0.338.210)
+
+- Feed cursor build repair and profile/Community production hardening: `docs/RUN557-PROFILE-COMMUNITY-PRODUCTION-HARDENING-2026-12-02.md`
+- Worklog: `docs/UPGRADE-WORKLOG-0.338.210.md`
+- Parent candidate: RUN556 (`0.338.209`)
+
+## Previous generated candidate — RUN556 (0.338.209)
+
+- Profile Community membership list and Dashboard modal deep hardening: `docs/RUN556-PROFILE-COMMUNITY-DEEP-HARDENING-2026-12-02.md`
+- Worklog: `docs/UPGRADE-WORKLOG-0.338.209.md`
+
+## Previous generated candidate — RUN555 (0.338.208)
 
 - Profile post-card and Edit Profile accessibility hardening: `docs/RUN555-PROFILE-POST-CARD-AND-EDITOR-HARDENING-2026-12-02.md`
 - Worklog: `docs/UPGRADE-WORKLOG-0.338.208.md`
-- Parent candidate: RUN554 (`0.338.207`)
 - RUN547 (`0.338.200`) remains the accepted source of truth unless explicitly superseded.
 
 ## Previous generated candidate — RUN554 (0.338.207)
