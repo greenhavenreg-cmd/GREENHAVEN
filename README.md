@@ -1,14 +1,16 @@
-# GreenHaven GH-CONNECT — RUN560 Membership Entitlement Hardening
+# GreenHaven GH-CONNECT — RUN561 Membership Benefit Integration
 
-**Package:** `gh-connect@0.338.213`  
-**Current source version:** `0.338.213`  
-**Review candidate:** RUN560, derived from RUN559 (`0.338.212`)  
+**Package:** `gh-connect@0.338.214`  
+**Current source version:** `0.338.214`  
+**Review candidate:** RUN561, derived from RUN560 (`0.338.213`)  
 **Accepted source of truth:** RUN547 (`0.338.200`)  
 Production status: **NOT APPROVED**
 
+RUN561 consolidates membership tier limits in a canonical shared policy and adds an authenticated server-authoritative benefits snapshot for destination features. It validates expiry, entitlement inclusion, rollout truth and VVIP-over-VIP progression. Unimplemented benefits remain disabled until their actual feature consumers ship.
+
 RUN560 repairs the exact Rewards TypeScript failure reported by Vercel: achievement rows now resolve against the canonical achievement catalogue and include the full required definition fields. It also consolidates Membership privileges into a pure shared catalogue, adds server-authoritative feature-level checks, and applies the VVIP `creator_business_tools` entitlement to optional business-page messaging before GHC spend. Basic messaging remains free. Every entitlement and numeric plan limit now has a rollout state shown in plan, comparison, purchase and success UI; unreleased links are suppressed and purchase requires explicit acknowledgement. Unsupported utility effects remain fail-closed until their durable activation paths are implemented.
 
-- RUN560 Membership privilege + Rewards type-contract + benefit rollout matrix: **120/120 source controls** across twelve areas; shared entitlement catalogue runtime test: **30 invariants**.
+- RUN561 Membership benefit integration: **130/130 source controls** across thirteen areas; policy runtime test: **25 invariants**. RUN560 compatibility: **120/120**; Rewards and legacy Membership regression tests remain passing.
 - RUN559 Membership/build compatibility: 80/80.
 - RUN558 Rewards deep-hardening regression contract: 73/73.
 - RUN547 remains the accepted baseline; RUN560 is a review candidate only.
@@ -19,4 +21,6 @@ The supplied Vercel run passed all 523 prebuild checks and compiled Next.js succ
 
 No SQL migration was added or applied. No Supabase mutation, Git push, Vercel deployment or secret change was performed. Production remains **NOT APPROVED**.
 
-See `docs/RUN560-MEMBERSHIP-ENTITLEMENT-HARDENING-2026-12-02.md`, `docs/UPGRADE-WORKLOG-0.338.213.md`, `docs/PROJECT_TRUTH.md` and `docs/SOURCE_OF_TRUTH.md`.
+See `docs/RUN561-MEMBERSHIP-BENEFIT-INTEGRATION-2026-12-02.md` and `docs/UPGRADE-WORKLOG-0.338.214.md`.
+
+See `docs/RUN560-MEMBERSHIP-ENTITLEMENT-HARDENING-2026-12-02.md`, `docs/UPGRADE-WORKLOG-0.338.214.md`, `docs/PROJECT_TRUTH.md` and `docs/SOURCE_OF_TRUTH.md`.

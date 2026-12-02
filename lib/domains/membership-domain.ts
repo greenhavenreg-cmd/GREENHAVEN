@@ -1,5 +1,5 @@
 import { addCalendarMonths, getMembershipGhcPrice, membershipPeriodForPaidMonths, type PaidMembershipMonths } from "@/lib/membership-pricing"
-import { MEMBERSHIP_TIER_ENTITLEMENTS, type EntitlementKey, type MembershipTierId } from "@/lib/membership-entitlement-catalog"
+import { MEMBERSHIP_TIER_ENTITLEMENTS, MEMBERSHIP_TIER_LIMITS, type EntitlementKey, type MembershipTierId } from "@/lib/membership-entitlement-catalog"
 export type { EntitlementKey, MembershipTierId } from "@/lib/membership-entitlement-catalog"
 import { humanizeMembershipError, MEMBERSHIP_DEFAULT_ERROR } from "@/lib/active-upgrades/membership"
 /**
@@ -63,11 +63,11 @@ export const MEMBERSHIP_PLANS: Record<MembershipTierId, MembershipPlan> = {
     priceGhcMonthly: 0,
     priceGhcYearly: 0,
     entitlements: [...MEMBERSHIP_TIER_ENTITLEMENTS.free],
-    mediaMaxPhotos: 6,
-    mediaMaxStoryMb: 20,
-    dailyBoosts: 0,
-    ghcDailyEarnMultiplier: 1,
-    platformFeeDiscountPct: 0,
+    mediaMaxPhotos: MEMBERSHIP_TIER_LIMITS.free.mediaMaxPhotos,
+    mediaMaxStoryMb: MEMBERSHIP_TIER_LIMITS.free.mediaMaxStoryMb,
+    dailyBoosts: MEMBERSHIP_TIER_LIMITS.free.dailyBoosts,
+    ghcDailyEarnMultiplier: MEMBERSHIP_TIER_LIMITS.free.ghcDailyEarnMultiplier,
+    platformFeeDiscountPct: MEMBERSHIP_TIER_LIMITS.free.platformFeeDiscountPct,
   },
   vip: {
     id: "vip",
@@ -75,12 +75,12 @@ export const MEMBERSHIP_PLANS: Record<MembershipTierId, MembershipPlan> = {
     priceGhcMonthly: getMembershipGhcPrice("vip", 1).chargeGhc,
     priceGhcYearly: getMembershipGhcPrice("vip", 12).chargeGhc,
     entitlements: [...MEMBERSHIP_TIER_ENTITLEMENTS.vip],
-    mediaMaxPhotos: 12,
-    mediaMaxStoryMb: 50,
-    dailyBoosts: 3,
+    mediaMaxPhotos: MEMBERSHIP_TIER_LIMITS.vip.mediaMaxPhotos,
+    mediaMaxStoryMb: MEMBERSHIP_TIER_LIMITS.vip.mediaMaxStoryMb,
+    dailyBoosts: MEMBERSHIP_TIER_LIMITS.vip.dailyBoosts,
     /** Accelerates earning — not unlimited print */
-    ghcDailyEarnMultiplier: 1.5,
-    platformFeeDiscountPct: 10,
+    ghcDailyEarnMultiplier: MEMBERSHIP_TIER_LIMITS.vip.ghcDailyEarnMultiplier,
+    platformFeeDiscountPct: MEMBERSHIP_TIER_LIMITS.vip.platformFeeDiscountPct,
   },
   vvip: {
     id: "vvip",
@@ -88,12 +88,12 @@ export const MEMBERSHIP_PLANS: Record<MembershipTierId, MembershipPlan> = {
     priceGhcMonthly: getMembershipGhcPrice("vvip", 1).chargeGhc,
     priceGhcYearly: getMembershipGhcPrice("vvip", 12).chargeGhc,
     entitlements: [...MEMBERSHIP_TIER_ENTITLEMENTS.vvip],
-    mediaMaxPhotos: 24,
-    mediaMaxStoryMb: 100,
-    dailyBoosts: 10,
+    mediaMaxPhotos: MEMBERSHIP_TIER_LIMITS.vvip.mediaMaxPhotos,
+    mediaMaxStoryMb: MEMBERSHIP_TIER_LIMITS.vvip.mediaMaxStoryMb,
+    dailyBoosts: MEMBERSHIP_TIER_LIMITS.vvip.dailyBoosts,
     /** Elite track — different access, not just VIP×2 numbers */
-    ghcDailyEarnMultiplier: 2,
-    platformFeeDiscountPct: 20,
+    ghcDailyEarnMultiplier: MEMBERSHIP_TIER_LIMITS.vvip.ghcDailyEarnMultiplier,
+    platformFeeDiscountPct: MEMBERSHIP_TIER_LIMITS.vvip.platformFeeDiscountPct,
   },
 }
 

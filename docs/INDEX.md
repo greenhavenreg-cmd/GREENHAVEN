@@ -1,3 +1,9 @@
+## Current generated candidate — RUN561 (0.338.214)
+
+- Membership benefit integration: `docs/RUN561-MEMBERSHIP-BENEFIT-INTEGRATION-2026-12-02.md`
+- Worklog: `docs/UPGRADE-WORKLOG-0.338.214.md`
+- Parent: RUN560 (`0.338.213`); accepted baseline remains RUN547 (`0.338.200`).
+
 ## Current generated candidate — RUN560 (0.338.213)
 
 - Membership entitlement hardening and Rewards build regression repair: `docs/RUN560-MEMBERSHIP-ENTITLEMENT-HARDENING-2026-12-02.md`

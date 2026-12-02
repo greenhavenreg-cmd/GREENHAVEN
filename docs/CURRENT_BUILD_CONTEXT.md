@@ -1,7 +1,15 @@
-# CURRENT BUILD CONTEXT — 0.338.213 RUN560 (2026-12-02)
+# CURRENT BUILD CONTEXT — 0.338.214 RUN561 (2026-12-02)
 
-**Current source version:** `0.338.213` (review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.213`. RUN547 (`0.338.200`) remains the user's accepted source archive; RUN559 (`0.338.212`) is the parent candidate. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
+**Current source version:** `0.338.214` (review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.214`. RUN547 (`0.338.200`) remains the user's accepted source archive; RUN560 (`0.338.213`) is the parent candidate. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
 
+
+## RUN561 Membership benefit integration
+
+- Centralized tier numeric limits in the shared membership policy catalogue; browser plan definitions and server projections now consume the same values.
+- Added authenticated, no-store `GET /api/membership/benefits` backed by the authoritative membership entitlement store.
+- Returns effective tier, expiry, entitlement inclusion, release truth, plan-feature limits and VVIP-over-VIP progression.
+- Community role authorization and Community ≠ Chat separation remain intact. Unimplemented benefits stay disabled until real feature consumers are shipped.
+- Verification: 130/130 focused source controls, 25 policy runtime invariants, full static verification, and a 527-check prebuild dry-run. Node 24.15.0 build/typecheck/lint and live acceptance remain outstanding; production NOT APPROVED.
 
 ## RUN560 Membership entitlement hardening and Rewards build regression repair
 

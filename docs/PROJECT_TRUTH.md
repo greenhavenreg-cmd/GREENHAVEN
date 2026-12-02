@@ -1,11 +1,17 @@
-# Current project truth — 0.338.213 RUN560 (2026-12-02)
+# Current project truth — 0.338.214 RUN561 (2026-12-02)
 
 **Current status:** **NOT APPROVED**
 
-**Current package candidate:** `gh-connect@0.338.213`  
-**Current source version:** `0.338.213`  
+**Current package candidate:** `gh-connect@0.338.214`  
+**Current source version:** `0.338.214`  
 **Authoritative user-supplied baseline:** RUN547 (`0.338.200`)  
-**Working parent candidate:** RUN559 (`0.338.212`)
+**Working parent candidate:** RUN560 (`0.338.213`)
+
+## RUN561 — Membership benefit integration and tier-policy consolidation
+
+RUN561 centralizes the numeric Free/VIP/VVIP limits in the shared membership policy and adds an authenticated `GET /api/membership/benefits` endpoint. The endpoint reads the requesting account's durable entitlement, resolves expiry and compensation rules, and projects included benefits, rollout state, usability, plan limits and the VVIP-superset invariant. It does not accept client-supplied identity or tier claims.
+
+The Community audit preserves owner/moderator role boundaries and Community ≠ Chat separation. Benefits without complete durable consumers remain disabled; unfinished utilities remain fail-closed. RUN561 source contract: 130/130; policy runtime test: 25 invariants. Node 24.15.0 semantic typecheck, lint, Next.js build and live acceptance remain outstanding. This candidate does not establish production readiness. RUN547 remains the accepted baseline; RUN561 is a review candidate only.
 
 ## RUN560 — Membership entitlement hardening and Rewards build regression repair
 

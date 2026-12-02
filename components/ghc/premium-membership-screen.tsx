@@ -206,6 +206,16 @@ const NEXT_UPGRADES_FOR_FREE: EntitlementKey[] = [
   "boost_post",
 ]
 
+/** Complete member-facing entitlement register; keep every canonical key visible. */
+const BENEFIT_LIBRARY_GROUPS: Array<{ label: string; keys: EntitlementKey[] }> = [
+  { label: "Identity & profile", keys: ["badge_vip", "badge_vvip", "profile_customization", "profile_premium_presentation"] },
+  { label: "Discovery & matching", keys: ["discovery_advanced_filters", "discovery_priority", "matching_enhanced_controls", "matching_advanced"] },
+  { label: "Growth & earnings", keys: ["boost_post", "boost_profile", "story_analytics", "ghc_earning_boost", "ghc_earning_boost_high"] },
+  { label: "Community & commerce", keys: ["marketplace_enhanced_visibility", "marketplace_advanced_tools", "community_premium_tools", "community_advanced", "platform_fee_discount"] },
+  { label: "Creator & member care", keys: ["analytics_advanced", "creator_business_tools", "priority_support", "exclusive_experiences"] },
+  { label: "Media & storage", keys: ["media_limits_elevated", "media_limits_max", "storage_elevated"] },
+]
+
 function entitlementAvailabilityLabel(key: EntitlementKey): string {
   const state = MEMBERSHIP_ENTITLEMENT_RELEASE_STATE[key]
   if (state === "available") return "Available now"
@@ -1557,6 +1567,50 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
             })}
           </div>
         )}
+
+        <section className="mt-5 space-y-3" aria-labelledby="membership-benefit-library-title">
+          <div className="flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <h2 id="membership-benefit-library-title" className="text-[14px] font-black text-foreground">Complete benefit library</h2>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Every advertised membership privilege, its tier coverage and its real release status — including benefits still being built.</p>
+            </div>
+            <span className="shrink-0 rounded-full border border-border px-2.5 py-1 text-[10px] font-bold text-muted-foreground">{BENEFIT_LIBRARY_GROUPS.reduce((total, group) => total + group.keys.length, 0)} benefits</span>
+          </div>
+          {BENEFIT_LIBRARY_GROUPS.map((group) => (
+            <section key={group.label} className="overflow-hidden rounded-2xl border border-border/70 bg-card" aria-label={group.label}>
+              <div className="flex items-center justify-between border-b border-border/60 px-3 py-2.5">
+                <h3 className="text-[11px] font-black text-foreground">{group.label}</h3>
+                <span className="text-[10px] text-muted-foreground">{group.keys.length} benefits</span>
+              </div>
+              <ul className="divide-y divide-border/50">
+                {group.keys.map((key) => {
+                  const meta = ENTITLEMENT_META[key]
+                  const releaseState = MEMBERSHIP_ENTITLEMENT_RELEASE_STATE[key]
+                  const available = releaseState === "available"
+                  const includedIn = TIER_ORDER.filter((tier) => MEMBERSHIP_PLANS[tier].entitlements.includes(key))
+                  return (
+                    <li key={key} className="flex items-start gap-3 px-3 py-3">
+                      <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${available ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground"}`} aria-hidden="true">
+                        {available ? <Check size={14} /> : <Sparkles size={14} />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[12px] font-bold text-foreground">{meta?.label || key}</p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          {TIER_ORDER.map((tier) => {
+                            const included = includedIn.includes(tier)
+                            return <span key={tier} className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${included ? "bg-muted text-foreground" : "border border-border/60 text-muted-foreground/60"}`}>{MEMBERSHIP_PLANS[tier].label}{included ? " · included" : " · —"}</span>
+                          })}
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${available ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : releaseState === "limited" ? "bg-amber-500/10 text-amber-800 dark:text-amber-300" : "bg-muted text-muted-foreground"}`}>{entitlementAvailabilityLabel(key)}</span>
+                        </div>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
+          <p className="text-[10px] leading-relaxed text-muted-foreground">A tier can include a planned privilege before its destination feature is released. Only “Available now” benefits are represented as currently usable; your community role and other security permissions still apply.</p>
+        </section>
 
         {/* FAQ */}
         <div className="mt-4 rounded-[1.25rem] border border-border/60 bg-card p-3.5 shadow-[var(--gh-card-shadow)]">

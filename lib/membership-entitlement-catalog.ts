@@ -34,6 +34,13 @@ export type EntitlementKey =
   | "exclusive_experiences"
   | "storage_elevated"
 
+
+export const MEMBERSHIP_TIER_LIMITS = Object.freeze({
+  free: Object.freeze({ mediaMaxPhotos: 6, mediaMaxStoryMb: 20, dailyBoosts: 0, ghcDailyEarnMultiplier: 1, platformFeeDiscountPct: 0 }),
+  vip: Object.freeze({ mediaMaxPhotos: 12, mediaMaxStoryMb: 50, dailyBoosts: 3, ghcDailyEarnMultiplier: 1.5, platformFeeDiscountPct: 10 }),
+  vvip: Object.freeze({ mediaMaxPhotos: 24, mediaMaxStoryMb: 100, dailyBoosts: 10, ghcDailyEarnMultiplier: 2, platformFeeDiscountPct: 20 }),
+} satisfies Record<MembershipTierId, { mediaMaxPhotos: number; mediaMaxStoryMb: number; dailyBoosts: number; ghcDailyEarnMultiplier: number; platformFeeDiscountPct: number }> )
+
 export const MEMBERSHIP_TIER_ENTITLEMENTS: Readonly<Record<MembershipTierId, readonly EntitlementKey[]>> = Object.freeze({
   free: Object.freeze([] as EntitlementKey[]),
   vip: Object.freeze([

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** RUN560 Membership entitlement and build-regression source contract; no network or DB calls. */
+/** RUN560 Membership entitlement and build-regression compatibility contract; no network or DB calls. */
 import { readFileSync, existsSync, readdirSync } from "node:fs"
 import { resolve } from "node:path"
 const read = (file) => readFileSync(file, "utf8")
@@ -112,7 +112,7 @@ add("Build", "root guard detects missing app/pages and gives Root Directory guid
 add("Build", "vercel-build invokes root guard before Next build", pkg.scripts["vercel-build"].includes("check-next-project-root.mjs") && pkg.scripts["vercel-build"].includes("npm run build"))
 add("Build", "vercel.json build command invokes the same root guard", vercel.includes("check-next-project-root.mjs") && vercel.includes("npm run build"))
 add("Build", "Next.js is declared in project dependencies", Boolean(pkg.dependencies?.next || pkg.devDependencies?.next))
-add("Build", "package and lockfile versions are synchronized", pkg.version === "0.338.213" && lock.version === pkg.version && lock.packages?.[""]?.version === pkg.version)
+add("Build", "package and lockfile versions are synchronized", pkg.version === "0.338.214" && lock.version === pkg.version && lock.packages?.[""]?.version === pkg.version)
 add("Build", "application release identity is synchronized", release.includes(`APP_RELEASE_VERSION = "${pkg.version}"`))
 add("Build", "accepted RUN547 baseline remains unchanged", projectTruth.includes("Authoritative user-supplied baseline:** RUN547 (`0.338.200`)"))
 add("Build", "RUN560 remains a review candidate and production is not approved", projectTruth.includes("RUN560") && projectTruth.includes("NOT APPROVED") && currentContext.includes("accepted archive remains RUN547"))
@@ -183,5 +183,5 @@ for (const [label, ok] of checks) {
   console.log(`${ok ? "PASS" : "FAIL"} ${label}`)
   if (!ok) failed += 1
 }
-console.log(`RUN560 Membership entitlement and build regression: ${checks.length - failed}/${checks.length} checks passed.`)
+console.log(`RUN560 compatibility: ${checks.length - failed}/${checks.length} checks passed.`)
 if (failed) process.exit(1)
