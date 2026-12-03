@@ -4,7 +4,7 @@ import { urlToBlob } from "@/lib/media/data-url"
 import { DurableImage } from "./durable-image"
 import { IdentityService } from "@/lib/identity/identity-service"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { ageFromBornDate, isAdultFromBornDate, maxBornDateForMinAge } from "@/lib/age-utils"
 import { useGHC } from "@/contexts/ghc-context"
 import { INTERESTS } from "@/lib/ghc-data"
@@ -153,8 +153,9 @@ function BrandHeader({ showBack, onBack }: { showBack?: boolean; onBack?: () => 
 }
 
 function StepDots({ current, total }: { current: number; total: number }) {
+  const labels = ["Profile", "Goals", "Interests", "Photos", "Review"]
   return (
-    <div className="flex items-center justify-center gap-1.5 py-2.5" aria-label={`Step ${current} of ${total}`}>
+    <div className="flex flex-col items-center justify-center gap-2 py-2.5" role="group" aria-label={`Onboarding progress: step ${current} of ${total}, ${labels[current - 1] || "Setup"}`}>
       {Array.from({ length: total }).map((_, i) => (
         <span
           key={i}
@@ -167,6 +168,7 @@ function StepDots({ current, total }: { current: number; total: number }) {
           }`}
         />
       ))}
+      <p className="text-[10px] font-semibold tracking-wide text-white/40">Step {current} of {total} · {labels[current - 1] || "Setup"}</p>
     </div>
   )
 }
@@ -247,7 +249,7 @@ export function Onboarding() {
     displayName: safeProfile.displayName || piUsername || "",
     age: typeof safeProfile.age === "number" ? safeProfile.age : 0,
     bornDate: (safeProfile as any).bornDate || "",
-    gender: safeProfile.gender && safeProfile.gender !== "prefer-not-to-say" ? safeProfile.gender : "",
+    gender: safeProfile.gender || "",
     city: safeProfile.city || "",
     country: safeProfile.country || "",
     state: "",
@@ -263,12 +265,38 @@ export function Onboarding() {
   const [uploading, setUploading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [finishing, setFinishing] = useState(false)
+  const [stepSaving, setStepSaving] = useState(false)
+  const stepTransitionRef = useRef(false)
+  const finishTransitionRef = useRef(false)
+
+  const buildOnboardingProfilePatch = () => {
+    const fullName = `${formData.firstName} ${formData.lastName}`.trim().replace(/\s+/g, " ")
+    const intents = normalizeIntents(formData.connectionIntents)
+    return {
+      ...(fullName ? { displayName: fullName } : {}),
+      ...(formData.bornDate ? { age: ageFromBornDate(formData.bornDate) ?? undefined, bornDate: formData.bornDate } : {}),
+      ...(formData.gender ? { gender: formData.gender as Gender } : {}),
+      ...(formData.structuredLocation ? { city: formData.city, country: formData.country, homeLocation: formData.structuredLocation, locationPrivacy: "locality" as const } : {}),
+      ...(formData.bio.trim() ? { bio: formData.bio.trim().replace(/\s+/g, " ") } : {}),
+      ...(formData.photos.length ? { photos: formData.photos } : {}),
+      ...(formData.interests.length ? { interests: formData.interests } : {}),
+      ...(formData.primaryMode ? { primaryMode: formData.primaryMode as PrimaryMode } : {}),
+      ...(intents.length ? { connectionIntents: intents } : {}),
+    }
+  }
 
   const finishSetupForNow = async () => {
-    if (finishing) return
+    if (finishing || uploading || finishTransitionRef.current) return
+    finishTransitionRef.current = true
     setFinishing(true)
     setErrors((current) => ({ ...current, persistence: "" }))
     try {
+      const draftPatch = buildOnboardingProfilePatch()
+      const saved = Object.keys(draftPatch).length ? await updateProfile(draftPatch) : true
+      if (!saved) {
+        setErrors((current) => ({ ...current, persistence: "Your latest onboarding changes could not be saved. Check your connection and try again." }))
+        return
+      }
       const completed = await completeOnboarding()
       if (!completed) {
         setErrors((current) => ({ ...current, persistence: "We could not confirm your account setup. Check your connection and try again." }))
@@ -281,8 +309,11 @@ export function Onboarding() {
           title: first ? `Welcome, ${first}.` : undefined,
         })
       }
+    } catch {
+      setErrors((current) => ({ ...current, persistence: "We could not finish saving your setup. Check your connection and try again." }))
     } finally {
       setFinishing(false)
+      finishTransitionRef.current = false
     }
   }
 
@@ -312,6 +343,10 @@ export function Onboarding() {
   }
 
   const handleNext = async () => {
+    if (stepTransitionRef.current || finishing || uploading) return
+    stepTransitionRef.current = true
+    setStepSaving(true)
+    try {
     if (!validateStep()) return
     if (step === 1) {
       const fullName = `${formData.firstName} ${formData.lastName}`.trim().replace(/\s+/g, " ")
@@ -357,24 +392,7 @@ export function Onboarding() {
     } else if (step === 5) {
       setFinishing(true)
       try {
-        const finalName = `${formData.firstName} ${formData.lastName}`.trim().replace(/\s+/g, " ")
-        const finalIntents = normalizeIntents(formData.connectionIntents)
-        const finalProfilePatch = {
-          ...(formData.photos.length ? { photos: formData.photos } : {}),
-          ...(formData.structuredLocation ? {
-            city: formData.city,
-            country: formData.country,
-            homeLocation: formData.structuredLocation,
-            locationPrivacy: "locality" as const,
-          } : {}),
-          ...(formData.bio.trim() ? { bio: formData.bio.trim() } : {}),
-          ...(formData.interests.length ? { interests: formData.interests } : {}),
-          ...(finalName ? { displayName: finalName } : {}),
-          ...(formData.bornDate ? { age: ageFromBornDate(formData.bornDate) ?? undefined, bornDate: formData.bornDate } : {}),
-          ...(formData.gender ? { gender: formData.gender as Gender } : {}),
-          ...(formData.primaryMode ? { primaryMode: formData.primaryMode as PrimaryMode } : {}),
-          ...(finalIntents.length ? { connectionIntents: finalIntents } : {}),
-        }
+        const finalProfilePatch = buildOnboardingProfilePatch()
         const saved = Object.keys(finalProfilePatch).length ? await updateProfile(finalProfilePatch) : true
         if (!saved) { setErrors((p) => ({ ...p, persistence: "Your profile details could not be confirmed on the server. Nothing has been marked complete; please retry." })); return }
         setErrors((p) => ({ ...p, persistence: "" }))
@@ -384,11 +402,28 @@ export function Onboarding() {
         setFinishing(false)
       }
     }
+    } catch {
+      setErrors((current) => ({ ...current, persistence: "We could not save this step. Your progress is still here; please retry." }))
+    } finally {
+      stepTransitionRef.current = false
+      setStepSaving(false)
+    }
   }
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file || formData.photos.length >= 6) return
+    const input = e.currentTarget
+    const file = input.files?.[0]
+    if (!file || formData.photos.length >= 6 || uploading) { input.value = ""; return }
+    if (!file.type.startsWith("image/")) {
+      setErrors((p) => ({ ...p, photos: "Choose an image file to continue." }))
+      input.value = ""
+      return
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setErrors((p) => ({ ...p, photos: "Choose an image smaller than 10 MB." }))
+      input.value = ""
+      return
+    }
     setUploading(true)
     try {
       const compressed = await compressForAvatar(file)
@@ -403,13 +438,13 @@ export function Onboarding() {
       setFormData((p) => ({ ...p, photos: [...p.photos, uploaded.url] }))
       setErrors((p) => ({ ...p, photos: "", persistence: "" }))
     } catch (err) {
-      console.error("[onboarding] Photo upload failed:", err)
       setErrors((p) => ({
         ...p,
         photos: err instanceof Error ? err.message : "Could not process photo. Try another image.",
       }))
     } finally {
       setUploading(false)
+      input.value = ""
     }
   }
 
@@ -613,8 +648,8 @@ export function Onboarding() {
               <div className="space-y-3.5 rounded-3xl border border-white/8 bg-white/[0.04] p-4 backdrop-blur-sm">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-1.5 block text-[12px] font-bold text-white/60">First name <span className="font-normal text-white/35">(optional)</span></label>
-                    <input aria-label="Given name"
+                    <label htmlFor="gh-onboard-first-name" className="mb-1.5 block text-[12px] font-bold text-white/60">First name <span className="font-normal text-white/35">(optional)</span></label>
+                    <input id="gh-onboard-first-name" aria-label="Given name"
                       type="text"
                       value={formData.firstName}
                       onChange={(e) => {
@@ -633,8 +668,8 @@ export function Onboarding() {
                     {errors.firstName && <p className="mt-1 text-xs text-rose-400">{errors.firstName}</p>}
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-[12px] font-bold text-white/60">Surname <span className="font-normal text-white/35">(optional)</span></label>
-                    <input aria-label="Family name"
+                    <label htmlFor="gh-onboard-last-name" className="mb-1.5 block text-[12px] font-bold text-white/60">Surname <span className="font-normal text-white/35">(optional)</span></label>
+                    <input id="gh-onboard-last-name" aria-label="Family name"
                       type="text"
                       value={formData.lastName}
                       onChange={(e) => {
@@ -657,8 +692,8 @@ export function Onboarding() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-1.5 block text-[12px] font-bold text-white/60">Date of birth <span className="font-normal text-white/35">(optional)</span></label>
-                    <input aria-label="Date of birth"
+                    <label htmlFor="gh-onboard-birth-date" className="mb-1.5 block text-[12px] font-bold text-white/60">Date of birth <span className="font-normal text-white/35">(optional)</span></label>
+                    <input id="gh-onboard-birth-date" aria-label="Date of birth"
                       type="date"
                       max={maxBornDateForMinAge(18)}
                       value={formData.bornDate}
@@ -672,8 +707,8 @@ export function Onboarding() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-[12px] font-bold text-white/60">Gender <span className="font-normal text-white/35">(optional)</span></label>
-                    <select aria-label="Gender"
+                    <label htmlFor="gh-onboard-gender" className="mb-1.5 block text-[12px] font-bold text-white/60">Gender <span className="font-normal text-white/35">(optional)</span></label>
+                    <select id="gh-onboard-gender" aria-label="Gender"
                       value={formData.gender}
                       onChange={(e) => {
                         const v = e.target.value as Gender
@@ -688,16 +723,14 @@ export function Onboarding() {
                       <option value="male">Male</option>
                       <option value="female">Female</option>
                       <option value="non-binary">Non-binary</option>
+                      <option value="prefer-not-to-say">Prefer not to say</option>
                     </select>
                     {errors.gender && <p className="mt-1 text-xs text-rose-400">{errors.gender}</p>}
                   </div>
                 </div>
                 {errors.age && <p className="text-xs text-rose-400">{errors.age}</p>}
                 {formData.bornDate && (
-                  <p className="text-[11px] text-white/40">
-                    Age for discovery:{" "}
-                    <strong className="text-emerald-300">{ageFromBornDate(formData.bornDate) ?? "—"}</strong> (private)
-                  </p>
+                  <p className="text-[11px] text-white/40">Your date of birth is used for age eligibility checks. It is not shown in the profile preview.</p>
                 )}
 
                 <div>
@@ -776,16 +809,17 @@ export function Onboarding() {
                           const id = mode.value as ConnectionIntentId
                           const cur = normalizeIntents((p as { connectionIntents?: string[] }).connectionIntents)
                           const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]
-                          const intents = next.length ? next : [id]
+                          const intents = next
                           const primary =
                             intents[0] === "dating"
                               ? "dating"
                               : intents[0] === "networking" || intents[0] === "business"
                                 ? "networking"
-                                : "friendship"
+                                : intents.length ? "friendship" : ""
                           return { ...p, primaryMode: primary as PrimaryMode, connectionIntents: intents }
                         })
                       }
+                      aria-pressed={selected}
                       className={`relative flex min-h-[5.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-3 text-center transition active:scale-[0.98] ${
                         selected
                           ? "border-emerald-400/55 bg-emerald-500/12 shadow-[0_0_20px_rgba(16,185,129,0.18)]"
@@ -821,12 +855,13 @@ export function Onboarding() {
               <div className="text-center">
                 <h1 className="text-[1.45rem] font-black tracking-tight text-white">Choose your interests</h1>
                 <p className="mt-1 text-[13px] text-white/50">
-                  What makes you unique? Pick at least 3
+                  Choose up to 12 interests. This step is optional.
                   {formData.interests.length > 0 && (
                     <span className="ml-1 font-bold text-emerald-400">· {formData.interests.length} selected</span>
                   )}
                 </p>
               </div>
+              <p className="text-center text-[11px] text-white/45">{formData.interests.length}/12 selected · optional</p>
               {errors.interests && <p className="text-center text-xs text-rose-400">{errors.interests}</p>}
 
               {Object.entries(INTERESTS).map(([category, items]) => (
@@ -840,16 +875,20 @@ export function Onboarding() {
                           key={interest}
                           type="button"
                           onClick={() => {
-                            setFormData((p) => {
-                              const isSelected = p.interests.includes(interest)
-                              return {
-                                ...p,
-                                interests: isSelected
-                                  ? p.interests.filter((i) => i !== interest)
-                                  : [...p.interests, interest],
-                              }
-                            })
+                            const selectedNow = formData.interests.includes(interest)
+                            if (!selectedNow && formData.interests.length >= 12) {
+                              setErrors((current) => ({ ...current, interests: "You can select up to 12 interests. Remove one to add another." }))
+                              return
+                            }
+                            setErrors((current) => ({ ...current, interests: "" }))
+                            setFormData((p) => ({
+                              ...p,
+                              interests: selectedNow
+                                ? p.interests.filter((i) => i !== interest)
+                                : [...p.interests, interest],
+                            }))
                           }}
+                          aria-pressed={selected}
                           className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-bold transition ${
                             selected
                               ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-[0_4px_16px_rgba(16,185,129,0.35)]"
@@ -908,7 +947,7 @@ export function Onboarding() {
                       <Plus size={24} />
                     </div>
                     <span className="text-[13px] font-bold text-emerald-300">{uploading ? "Uploading…" : "Add photo"}</span>
-                    <input type="file" accept="image/*" onChange={handlePhotoUpload} disabled={uploading} className="hidden" />
+                    <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload a profile photo" onChange={handlePhotoUpload} disabled={uploading || formData.photos.length >= 6} className="sr-only" />
                   </label>
                 )}
               </div>
@@ -962,12 +1001,7 @@ export function Onboarding() {
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[17px] font-black text-white">
-                      {formData.displayName || "You"}
-                      {formData.bornDate || formData.age
-                        ? `, ${formData.bornDate ? ageFromBornDate(formData.bornDate) ?? formData.age : formData.age}`
-                        : ""}
-                    </p>
+                    <p className="truncate text-[17px] font-black text-white">{formData.displayName || "You"}</p>
                     <p className="truncate text-[13px] text-white/50">
                       {[formData.city, formData.country].filter(Boolean).join(", ") || "Location"}
                     </p>
@@ -984,6 +1018,16 @@ export function Onboarding() {
                   </div>
                 </div>
               </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left">
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-white/45">Your setup summary</p>
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div><p className="text-white/40">Connection goals</p><p className="mt-1 font-semibold text-white">{formData.connectionIntents.length ? formData.connectionIntents.length + " selected" : "Not set"}</p></div>
+                  <div><p className="text-white/40">Interests</p><p className="mt-1 font-semibold text-white">{formData.interests.length} selected</p></div>
+                  <div><p className="text-white/40">Photos</p><p className="mt-1 font-semibold text-white">{formData.photos.length} added</p></div>
+                  <div><p className="text-white/40">About you</p><p className="mt-1 font-semibold text-white">{formData.bio.trim() ? "Added" : "Can add later"}</p></div>
+                </div>
+                <p className="mt-3 text-[10px] leading-relaxed text-white/40">You can update these details later in your Profile and Settings. Optional details are not required to enter GreenHaven.</p>
+              </div>
             </div>
           )}
         </div>
@@ -997,7 +1041,7 @@ export function Onboarding() {
           <button
             type="button"
             onClick={() => void finishSetupForNow()}
-            disabled={finishing}
+            disabled={finishing || stepSaving || uploading}
             className="min-h-11 rounded-xl px-3 text-[12px] font-semibold text-white/55 transition hover:bg-white/5 hover:text-white/85 disabled:opacity-40"
           >
             {finishing ? "Saving…" : "Skip for now"}
@@ -1011,9 +1055,9 @@ export function Onboarding() {
           <div className="flex-[1.4]">
             <PrimaryButton
               onClick={() => void handleNext()}
-              disabled={finishing || uploading}
+              disabled={finishing || uploading || stepSaving}
             >
-              {step === 5 ? (finishing ? "Starting…" : "Enter GreenHaven →") : "Next →"}
+              {step === 5 ? (finishing ? "Starting…" : "Enter GreenHaven →") : stepSaving ? "Saving…" : "Next →"}
             </PrimaryButton>
           </div>
         </div>

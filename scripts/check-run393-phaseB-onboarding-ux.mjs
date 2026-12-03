@@ -11,7 +11,7 @@ assert.doesNotMatch(ui, /Choose at least 3 interests|Add a profile photo to cont
 assert.doesNotMatch(ui, /Date of birth \*|Gender \*|Location \*/)
 assert.match(ui, /step === 3[\s\S]*?formData\.interests\.length \? await updateProfile/)
 assert.match(ui, /step === 4[\s\S]*?formData\.photos\.length \? await updateProfile/)
-assert.match(ui, /disabled=\{finishing \|\| uploading\}/)
+assert.match(ui, /disabled=\{finishing \|\| uploading(?: \|\| stepSaving)?\}/)
 
 // The authenticated Pi username is presented as identity, not typed profile data.
 assert.match(ui, /Pi identity connected/)

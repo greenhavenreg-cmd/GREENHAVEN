@@ -22,8 +22,10 @@ export const KNOWN_SOURCE_GAPS = [
   "gh_marketplace_address_set_default", "gh_messaging_group_create_from_dm",
   "gh_messaging_group_invite_respond", "gh_messaging_share_own_contact",
   "gh_notification_push_subscription_list", "gh_notification_push_subscription_revoke",
-  "gh_notification_push_subscription_upsert", "gh_research_election_tally_submit",
-  "gh_session_issue_with_cap",
+  "gh_notification_push_subscription_upsert", "gh_notification_push_outbox_status",
+  "gh_notification_push_subscription_release_endpoint", "gh_notification_push_subscription_revoke_device",
+  "gh_research_election_tally_submit", "gh_session_issue_with_cap",
+  // Notification push schema/RPCs: intentionally a proposal, not applied.
   // Transactional outbox: intentionally a proposal (docs/proposals), not applied.
   "gh_outbox_ack", "gh_outbox_claim", "gh_outbox_fail", "gh_outbox_heartbeat", "gh_outbox_replay",
 ]

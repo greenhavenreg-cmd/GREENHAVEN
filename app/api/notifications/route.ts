@@ -20,6 +20,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export async function GET(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401, headers: privateNoStore })
+  const readLimit = checkRateLimit(`unified-notifications-read:${auth.userId}`, 90, 60_000)
+  if (!readLimit.ok) return NextResponse.json({ ok: false, error: "RATE_LIMITED" }, { status: 429, headers: { ...privateNoStore, "Retry-After": String(readLimit.retryAfterSec) } })
   const url = new URL(request.url)
   if (url.searchParams.get("countOnly") === "1") {
     const result = await unifiedUnreadCount(auth.userId)
@@ -37,6 +39,9 @@ export async function GET(request: Request) {
   const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") || 60) || 60))
   const beforeCreatedAt = url.searchParams.get("beforeCreatedAt")
   const beforeId = url.searchParams.get("beforeId")
+  if ((beforeCreatedAt && !beforeId) || (!beforeCreatedAt && beforeId) || (beforeCreatedAt && (!Number.isFinite(Date.parse(beforeCreatedAt)) || !/^[A-Za-z0-9_-]{1,180}$/.test(beforeId || "")))) {
+    return NextResponse.json({ ok: false, error: "INVALID_CURSOR" }, { status: 400, headers: privateNoStore })
+  }
   const unreadOnly = url.searchParams.get("unreadOnly") === "1"
   const result = await listUnifiedNotifications(auth.userId, { limit, beforeCreatedAt, beforeId, unreadOnly })
   if (!result.ok) {

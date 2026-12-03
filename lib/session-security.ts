@@ -37,7 +37,8 @@ export const LOCK_SYNC_KEY = "gh_session_lock_sync_v1"
 /** Max failed PIN attempts before forcing Pi re-auth */
 export const MAX_PIN_FAILURES = 5
 export const PIN_MIN_LEN = 4
-export const PIN_MAX_LEN = 8
+export const PIN_MAX_LEN = 4
+export const PIN_LENGTH = 4
 
 /** How recently unlock counts for client-side step-up UX (not server authority) */
 export const STEP_UP_FRESH_MS = 2 * 60 * 1000 // 2 minutes
@@ -189,7 +190,7 @@ export function isStableGhUserId(userId: string | null | undefined): boolean {
  */
 export function isWeakPin(pin: string): boolean {
   const x = String(pin || "").trim()
-  if (x.length < PIN_MIN_LEN || x.length > PIN_MAX_LEN) return true
+  if (x.length !== PIN_LENGTH) return true
   if (!/^\d+$/.test(x)) return true
   if (/^(\d)\1+$/.test(x)) return true // 0000, 1111
   const seq = "012345678901234567890"
@@ -254,10 +255,10 @@ export async function setupPin(
   pin: string
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const cleaned = String(pin || "").replace(/\D/g, "")
-  if (cleaned.length < PIN_MIN_LEN || cleaned.length > PIN_MAX_LEN) {
+  if (cleaned.length !== PIN_LENGTH) {
     return {
       ok: false,
-      error: `PIN must be ${PIN_MIN_LEN}–${PIN_MAX_LEN} digits`,
+      error: `PIN must be exactly ${PIN_LENGTH} digits`,
     }
   }
   if (!isStableGhUserId(userId)) {

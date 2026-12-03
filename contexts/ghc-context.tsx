@@ -58,6 +58,7 @@ import {
   summarizeSessionConnections,
 } from "@/lib/domains/adapters/session-domain-mappers"
 import { IdentityService } from "@/lib/identity/identity-service"
+import { revokeRemotePushForCurrentDevice } from "@/lib/notification-push-client"
 import { startUserToAppPayment } from "@/lib/pi-u2a-payment"
 import { celebrate } from "@/lib/success-moment"
 import {
@@ -7434,6 +7435,26 @@ const dismissMatchCelebration = useCallback(() => {
   const logout = useCallback(async () => {
     try {
       backupRecoveryManager.createBackup(state.profile, state.settings, state.posts, state.conversations, "manual")
+      // Revoke this browser's remote-push binding while the current account
+      // session is still authenticated; do not leave a logged-out device subscribed.
+      try {
+        const owner = IdentityService.getCurrentUserId()
+        if (owner && owner !== "current-user") {
+          const registration = typeof navigator !== "undefined" && "serviceWorker" in navigator
+            ? await navigator.serviceWorker.getRegistration("/") : undefined
+          const hadLocalSubscription = Boolean(await registration?.pushManager.getSubscription())
+          const pushCleanup = await revokeRemotePushForCurrentDevice(IdentityService.getAuthHeaders(), owner)
+          if (hadLocalSubscription && !pushCleanup.ok) {
+            addToast("Remote push could not be revoked on this device. Please retry before logging out.", "error")
+            return
+          }
+        }
+      } catch {
+        // If a local subscription exists but cannot be revoked, do not log out
+        // with a still-active device endpoint. Otherwise session revocation may proceed.
+        addToast("Remote push cleanup could not be verified. Please retry logging out.", "error")
+        return
+      }
       // Server-side GH session revoke + clear HttpOnly cookie (Phase 2B)
       try {
         await fetch("/api/auth/logout", {

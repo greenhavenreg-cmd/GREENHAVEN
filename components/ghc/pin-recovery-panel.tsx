@@ -5,10 +5,12 @@
  * - Not set up:  user answers 3 randomly assigned security questions (different per user/session draw).
  * - Set up:      "Reset withdrawal PIN" → answer all 3 → choose a new 6-digit PIN.
  * Server: /api/identity/pin-recovery (answers are hashed; 5 failures lock recovery for 15 min).
+ * PIN values are concealed by default and can be revealed explicitly per field.
  */
 
 import { useCallback, useEffect, useState } from "react"
 import { KeyRound, Loader2, ShieldCheck } from "lucide-react"
+import { SecurePinInput } from "@/components/ghc/secure-pin-input"
 
 type Q = { id: string; text: string }
 type Status = {
@@ -146,21 +148,9 @@ export function PinRecoveryPanel({ onPinReset }: { onPinReset?: () => void }) {
                 </label>
               ))}
               {configured ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {[["New 6-digit PIN", newPin, setNewPin], ["Confirm PIN", confirmPin, setConfirmPin]].map(([label, value, set]) => (
-                    <input
-                      key={label as string}
-                      type="password"
-                      inputMode="numeric"
-                      maxLength={6}
-                      autoComplete="new-password"
-                      value={value as string}
-                      onChange={(e) => (set as (v: string) => void)(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      className={`${field} font-semibold tracking-[0.3em]`}
-                      placeholder={label as string}
-                      aria-label={label as string}
-                    />
-                  ))}
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <SecurePinInput label="New 6-digit PIN" value={newPin} onChange={setNewPin} autoComplete="new-password" disabled={busy} />
+                  <SecurePinInput label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} autoComplete="new-password" disabled={busy} />
                 </div>
               ) : null}
               {msg ? <p className="text-[11px] font-medium text-rose-700 dark:text-rose-300" role="alert">{msg}</p> : null}

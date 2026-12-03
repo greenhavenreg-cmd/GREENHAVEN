@@ -36,6 +36,7 @@ const reviewRequired = new Set([
   '20261111120001_pi_earnings_release_stale_incomplete.sql',
   '20261128120001_run516_pi_earnings_end_execution_unstarted.sql',
   '20261128150001_run517_preserve_first_payout_failure_code.sql',
+  '20261202190000_run566_social_notification_keyset_pagination.sql',
   '20261129100001_run518_service_role_select_grants.sql',
   '20261129120001_run520_payout_failure_auto_refund.sql',
   '20261129130001_platform_checkout_pi_internal_spend.sql',

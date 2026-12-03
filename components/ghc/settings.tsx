@@ -38,7 +38,9 @@ import { useRegionalContext } from "@/contexts/regional-context"
 import { getProductMessage } from "@/lib/i18n/product"
 import { hasPinConfigured, clearPin } from "@/lib/session-security"
 import { IdentityService } from "@/lib/identity/identity-service"
-import { loadNotificationPreferences, saveNotificationPreferences, serializeAccountNotificationPreferences, type NotificationPreferences, type NotificationCategory } from "@/lib/domains/notification-domain"
+import { loadNotificationPreferences, saveNotificationPreferences, serializeAccountNotificationPreferences, NOTIFICATION_CATEGORIES, type NotificationPreferences, type NotificationCategory } from "@/lib/domains/notification-domain"
+import { getRemotePushDeviceStatus, registerRemotePushForCurrentDevice, revokeRemotePushForCurrentDevice } from "@/lib/notification-push-client"
+import type { PushCategoryPreferences } from "@/lib/notification-push-contract"
 import { THEME_PRESETS, type ThemeMode } from "@/lib/theme/themes"
 // Settings subsections are separate chunks so the initial Settings route does
 // not download security, compliance, Pi capability and passkey panels eagerly.
@@ -246,6 +248,9 @@ export function SettingsScreen({
   const [browserPermission, setBrowserPermission] = useState<NotificationPermission | "unsupported">(() =>
     typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported"
   )
+  const [remotePushEnabled, setRemotePushEnabled] = useState(false)
+  const [remotePushBusy, setRemotePushBusy] = useState(false)
+  const [remotePushMessage, setRemotePushMessage] = useState<string | null>(null)
   const sessionLock = useSessionLock()
   const regional = useRegionalContext()
   const msg = (key: Parameters<typeof getProductMessage>[0]) => getProductMessage(key, regional.locale)
@@ -254,6 +259,9 @@ export function SettingsScreen({
   useEffect(() => IdentityService.subscribe((identity) => setNotificationIdentityId(identity.userId)), [])
   useEffect(() => {
     setNotificationPrefs(loadNotificationPreferences(notificationIdentityId))
+    setRemotePushEnabled(false)
+    setRemotePushBusy(false)
+    setRemotePushMessage(null)
     const refreshPermission = () => setBrowserPermission(
       typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported"
     )
@@ -270,6 +278,25 @@ export function SettingsScreen({
     initialSection && initialSection !== "main" ? ["main", initialSection] : ["main"],
   )
   const section = navStack[navStack.length - 1] ?? "main"
+  useEffect(() => {
+    if (section !== "notifications") return
+    const owner = notificationIdentityId
+    let active = true
+    void getRemotePushDeviceStatus(IdentityService.getAuthHeaders(), owner).then((status) => {
+      if (!active || IdentityService.getCurrentUserId() !== owner) return
+      setRemotePushEnabled(status.ok && status.enabled)
+    })
+    const onWorkerMessage = (event: MessageEvent) => {
+      if (event.data?.type !== "GHC_PUSH_SUBSCRIPTION_CHANGED" || IdentityService.getCurrentUserId() !== owner) return
+      setRemotePushEnabled(false)
+      setRemotePushMessage("This browser push subscription changed or expired. Re-enable remote push on this device.")
+    }
+    navigator.serviceWorker?.addEventListener("message", onWorkerMessage)
+    return () => {
+      active = false
+      navigator.serviceWorker?.removeEventListener("message", onWorkerMessage)
+    }
+  }, [section, notificationIdentityId])
   const setSection = useCallback((next: SettingsSection) => {
     setNavStack((prev) => {
       if (next === "main") return ["main"]
@@ -1119,6 +1146,55 @@ export function SettingsScreen({
   }
 
   if (section === "notifications") {
+    const enableRemotePush = async () => {
+      const owner = notificationIdentityId
+      if (!owner || owner !== IdentityService.getCurrentUserId() || remotePushBusy) return
+      setRemotePushBusy(true)
+      setRemotePushMessage(null)
+      try {
+        const permitted = await ensureBrowserNotificationPermission()
+        setBrowserPermission(typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported")
+        if (!permitted || IdentityService.getCurrentUserId() !== owner) {
+          setRemotePushMessage("Browser notification permission is required to enable this device.")
+          return
+        }
+        const preferences = Object.fromEntries(NOTIFICATION_CATEGORIES.map((category) => [category, Boolean(notificationPrefs[category]?.push)])) as PushCategoryPreferences
+        if (!Object.values(preferences).some(Boolean)) {
+          setRemotePushMessage("Choose at least one notification category for this device first.")
+          return
+        }
+        const result = await registerRemotePushForCurrentDevice(IdentityService.getAuthHeaders(), owner, preferences)
+        if (IdentityService.getCurrentUserId() !== owner) return
+        if (!result.ok) {
+          setRemotePushMessage(result.error === "REMOTE_PUSH_NOT_ENABLED" ? "Remote push sender is not active on this deployment yet." : "This device could not be registered for remote push. Please retry.")
+          return
+        }
+        setRemotePushEnabled(true)
+        setRemotePushMessage("Remote push is enabled for this device.")
+      } catch {
+        if (IdentityService.getCurrentUserId() === owner) setRemotePushMessage("This device could not be registered for remote push. Please retry.")
+      } finally {
+        if (IdentityService.getCurrentUserId() === owner) setRemotePushBusy(false)
+      }
+    }
+    const disableRemotePush = async () => {
+      const owner = notificationIdentityId
+      if (!owner || owner !== IdentityService.getCurrentUserId() || remotePushBusy) return
+      setRemotePushBusy(true)
+      setRemotePushMessage(null)
+      try {
+        const result = await revokeRemotePushForCurrentDevice(IdentityService.getAuthHeaders(), owner)
+        if (IdentityService.getCurrentUserId() !== owner) return
+        if (!result.ok) {
+          setRemotePushMessage("Remote push could not be disabled on this device. Please retry.")
+          return
+        }
+        setRemotePushEnabled(false)
+        setRemotePushMessage("Remote push is disabled for this device.")
+      } finally {
+        if (IdentityService.getCurrentUserId() === owner) setRemotePushBusy(false)
+      }
+    }
     const toggles: {
       key: keyof typeof settings
       title: string
@@ -1185,7 +1261,7 @@ export function SettingsScreen({
         <div className="min-h-0 flex-1 overflow-y-auto p-5 pb-[var(--gh-screen-bottom-inset)] space-y-3">
           <section className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
             <p className="text-[12px] leading-relaxed text-muted-foreground">
-              These control your in-app inbox and local browser alerts. Browser alerts require permission and an active app session. Remote push to offline devices is not yet configured.
+              These control your in-app inbox and this device. Remote push is delivered only when the sender is deployed, configured and healthy; category choices are stored with this device's subscription.
             </p>
             <button
               type="button"
@@ -1209,7 +1285,16 @@ export function SettingsScreen({
             >
               {browserPermission === "granted" ? "Browser permission granted" : browserPermission === "denied" ? "Permission blocked — change it in browser site settings" : browserPermission === "unsupported" ? "Browser alerts unsupported here" : "Enable browser alerts"}
             </button>
-            <p className="mt-2 text-[11px] text-muted-foreground">In-app choices sync with your account when the server profile store is available. “This device” choices stay in this browser and do not change your other devices.</p>
+            <button
+              type="button"
+              onClick={() => void (remotePushEnabled ? disableRemotePush() : enableRemotePush())}
+              disabled={remotePushBusy}
+              className="mt-2 min-h-10 w-full rounded-xl border border-primary/40 bg-primary/5 text-xs font-bold text-foreground disabled:opacity-50"
+            >
+              {remotePushBusy ? "Updating this device…" : remotePushEnabled ? "Disable remote push on this device" : "Enable remote push on this device"}
+            </button>
+            <p className="mt-2 text-[11px] text-muted-foreground" role="status" aria-live="polite">{remotePushMessage || (remotePushEnabled ? "This device is registered for remote push." : "Remote push is not registered on this device.")}</p>
+            <p className="mt-2 text-[11px] text-muted-foreground">In-app choices sync with your account when the server profile store is available. “This device” category choices stay local and are sent with this device's remote subscription when enabled.</p>
           </section>
           <section className="rounded-[1.25rem] border border-border/50 bg-card divide-y divide-border/50 overflow-hidden shadow-[var(--gh-card-shadow)]">
             {toggles.map((t) => {
@@ -1223,22 +1308,39 @@ export function SettingsScreen({
                 // the newly active account's Settings state.
                 const owner = notificationIdentityId
                 if (!owner || owner !== IdentityService.getCurrentUserId()) return
-                if (channel === "push" && enabled && browserPermission !== "granted") {
-                  void ensureBrowserNotificationPermission().then((ok) => {
-                    setBrowserPermission(typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported")
-                    if (!ok || IdentityService.getCurrentUserId() !== owner) return
-                    const next = { ...loadNotificationPreferences(owner) }
-                    for (const category of t.categories) next[category] = { ...next[category], push: true }
-                    setNotificationPrefs(next)
-                    saveNotificationPreferences(next, owner)
-                  })
-                  return
-                }
+                if (channel === "push" && remotePushEnabled && remotePushBusy) return
                 const next = { ...notificationPrefs }
                 for (const category of t.categories) next[category] = { ...next[category], [channel]: enabled }
                 if (IdentityService.getCurrentUserId() !== owner) return
                 setNotificationPrefs(next)
                 saveNotificationPreferences(next, owner)
+                if (channel === "push" && remotePushEnabled) {
+                  const categoryPreferences = Object.fromEntries(NOTIFICATION_CATEGORIES.map((category) => [category, Boolean(next[category]?.push)])) as PushCategoryPreferences
+                  setRemotePushBusy(true)
+                  void (async () => {
+                    try {
+                      const hasEnabledCategory = Object.values(categoryPreferences).some(Boolean)
+                      const result = hasEnabledCategory
+                        ? await registerRemotePushForCurrentDevice(IdentityService.getAuthHeaders(), owner, categoryPreferences)
+                        : await revokeRemotePushForCurrentDevice(IdentityService.getAuthHeaders(), owner)
+                      if (IdentityService.getCurrentUserId() !== owner) return
+                      if (!result.ok) {
+                        setNotificationPrefs(notificationPrefs)
+                        saveNotificationPreferences(notificationPrefs, owner)
+                        window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Push preference could not be synchronized. Your previous device settings were restored.", type: "error" } }))
+                      } else if (!hasEnabledCategory) {
+                        setRemotePushEnabled(false)
+                      }
+                    } catch {
+                      if (IdentityService.getCurrentUserId() === owner) {
+                        setNotificationPrefs(notificationPrefs)
+                        saveNotificationPreferences(notificationPrefs, owner)
+                      }
+                    } finally {
+                      if (IdentityService.getCurrentUserId() === owner) setRemotePushBusy(false)
+                    }
+                  })()
+                }
                 if (channel === "inApp") {
                   void handleSelect(t.key as never, enabled as never)
                   const authHeaders = IdentityService.getAuthHeaders()
@@ -1268,7 +1370,7 @@ export function SettingsScreen({
                     <button type="button" role="switch" aria-checked={inAppOn} aria-label={`${t.title} in-app inbox`} onClick={() => updateChannel("inApp", !inAppOn)} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border/60 px-2.5 text-[11px] font-semibold">
                       <span>In-app</span><span className={`relative h-6 w-10 rounded-full ${inAppOn ? "bg-emerald-600" : "bg-muted"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow ${inAppOn ? "left-[18px]" : "left-0.5"}`} /></span>
                     </button>
-                    <button type="button" role="switch" aria-checked={browserOn} aria-label={`${t.title} on this device`} onClick={() => updateChannel("push", !browserOn)} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border/60 px-2.5 text-[11px] font-semibold">
+                    <button type="button" role="switch" aria-checked={browserOn} aria-label={`${t.title} on this device`} onClick={() => updateChannel("push", !browserOn)} disabled={remotePushBusy} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border/60 px-2.5 text-[11px] font-semibold">
                       <span>This device</span><span className={`relative h-6 w-10 rounded-full ${browserOn ? "bg-emerald-600" : "bg-muted"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow ${browserOn ? "left-[18px]" : "left-0.5"}`} /></span>
                     </button>
                   </div>

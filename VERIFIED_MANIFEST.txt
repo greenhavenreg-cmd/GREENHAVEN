@@ -2,13 +2,13 @@ GH-CONNECT VERIFIED SOURCE MANIFEST
 ==================================
 inventory_status=OK
 duplicate_version_prefixes=
-project_version=0.338.214
+project_version=0.338.219
 manifest_format_version=1
-canonical_migrations=254
+canonical_migrations=255
 classification_required=125
 classification_requires_approval=1
 classification_proposal=2
-classification_review_required=126
+classification_review_required=127
 source=supabase/migrations/*.sql
 
 IMPORTANT: This manifest inventories repository files only. It does NOT prove migrations are applied to any Supabase project.
@@ -276,3 +276,4 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [REVIEW_REQUIRED] size=6553 path=supabase/migrations/20261129140001_platform_checkout_internal_refunds.sql
 [REVIEW_REQUIRED] size=2529 path=supabase/migrations/20261201170300_run543_community_outgoing_join_requests.sql
 [REVIEW_REQUIRED] size=9418 path=supabase/migrations/20261201170400_run544_durable_community_polls.sql
+[REVIEW_REQUIRED] size=2405 path=supabase/migrations/20261202190000_run566_social_notification_keyset_pagination.sql

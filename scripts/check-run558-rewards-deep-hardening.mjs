@@ -96,7 +96,7 @@ check("daily cycle uses the Lagos reward-day boundary", has(daily, "lagosDayKey"
 check("daily reward is presented as pending rather than spendable immediately", has(daily, "pending for 48 hours"))
 
 check("achievement hydration maps IDs to full canonical definitions", has(rewards, "ACHIEVEMENT_CATALOG.find((candidate) => candidate.id === id)") && has(rewards, "return [{ ...definition, unlockedAt }]") && !has(rewards, "id.replace(/_/g, \" \"), description: \"Unlocked\""))
-check("RUN558 compatibility release version is synchronized", pkg.version === "0.338.214")
+check("RUN558 compatibility release version is synchronized", pkg.version === "0.338.219")
 for (const [label, ok] of checks) console.log(`${ok ? "PASS" : "FAIL"} ${label}`)
 console.log(`RUN558 Rewards deep hardening: ${checks.filter(([, ok]) => ok).length}/${checks.length}`)
 if (checks.some(([, ok]) => !ok)) process.exitCode = 1

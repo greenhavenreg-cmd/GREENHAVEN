@@ -90,12 +90,13 @@ export async function emitSocialNotification(input: {
 
 export async function listSocialNotifications(
   recipientUserId: string,
-  opts?: { limit?: number; beforeMs?: number | null; unreadOnly?: boolean }
+  opts?: { limit?: number; beforeMs?: number | null; beforeCreatedAt?: string | null; beforeId?: string | null; unreadOnly?: boolean }
 ) {
-  return rpc("gh_social_notifications_list", {
+  return rpc("gh_social_notifications_list_v2", {
     p_recipient_id: recipientUserId,
     p_limit: opts?.limit ?? 40,
-    p_before_ms: opts?.beforeMs ?? null,
+    p_before_created_at: opts?.beforeCreatedAt ?? (opts?.beforeMs ? new Date(opts.beforeMs).toISOString() : null),
+    p_before_id: opts?.beforeId ?? null,
     p_unread_only: Boolean(opts?.unreadOnly),
   })
 }

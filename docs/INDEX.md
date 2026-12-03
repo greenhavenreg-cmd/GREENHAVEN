@@ -1,4 +1,31 @@
-## Current generated candidate — RUN561 (0.338.214)
+## Current generated candidate — RUN566 (0.338.219)
+- Notification history and remote delivery foundations: `docs/RUN566-NOTIFICATION-DELIVERY-AND-HISTORY-2026-12-02.md`
+- Worklog: `docs/UPGRADE-WORKLOG-0.338.219.md`
+- Source checker: `scripts/check-run566-notification-delivery-history.mjs`
+- Two-device acceptance harness: `scripts/operator-notification-two-device-acceptance.mjs`
+
+## Previous generated candidate — RUN565 (0.338.218)
+- Notification system second-pass hardening: `docs/RUN565-NOTIFICATION-SECOND-PASS-HARDENING-2026-12-02.md`
+- Worklog: `docs/UPGRADE-WORKLOG-0.338.218.md`
+- Parent: RUN564 (`0.338.217`); accepted baseline remains RUN547 (`0.338.200`).
+
+## Current generated candidate — RUN564 (0.338.217)
+- Notification centre production hardening: `docs/RUN564-NOTIFICATION-PRODUCTION-HARDENING-2026-12-02.md`
+- Worklog: `docs/UPGRADE-WORKLOG-0.338.217.md`
+- Parent: RUN563 (`0.338.216`); accepted baseline remains RUN547 (`0.338.200`).
+
+## Current generated candidate — RUN563 (0.338.216)
+- Six-digit transaction/withdrawal PIN hardening: `docs/RUN563-TRANSACTION-PIN-HARDENING-2026-12-02.md`
+- Worklog: `docs/UPGRADE-WORKLOG-0.338.216.md`
+- Parent: RUN562 (`0.338.215`); accepted baseline remains RUN547 (`0.338.200`).
+
+## Current generated candidate — RUN562 (0.338.215)
+
+- Onboarding and four-digit device PIN hardening: `docs/RUN562-ONBOARDING-DEVICE-PIN-PRODUCTION-2026-12-02.md`
+- Worklog: `docs/UPGRADE-WORKLOG-0.338.215.md`
+- Parent: RUN561 (`0.338.214`); accepted baseline remains RUN547 (`0.338.200`).
+
+## Previous generated candidate — RUN561 (0.338.214)
 
 - Membership benefit integration: `docs/RUN561-MEMBERSHIP-BENEFIT-INTEGRATION-2026-12-02.md`
 - Worklog: `docs/UPGRADE-WORKLOG-0.338.214.md`

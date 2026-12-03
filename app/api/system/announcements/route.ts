@@ -3,12 +3,15 @@ import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { readGhcServerEnv } from "@/lib/server/economy/env"
 
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
+import { checkRateLimit } from "@/lib/server/economy/rate-limit"
 import { isSafeInternalNotificationPath } from "@/lib/notification-targets"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 const MAX_LIMIT = 50
+const MARK_ALL_PAGE_SIZE = 500
+const MARK_ALL_MAX = 10_000
 
 type Announcement = {
   id: string
@@ -50,17 +53,29 @@ async function dbRequest(path: string, init: RequestInit = {}) {
 
 export async function GET(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
-  if (!auth) return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401 })
+  if (!auth) return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401, headers: { "Cache-Control": "private, no-store" } })
+  const readLimit = checkRateLimit(`system-announcements-read:${auth.userId}`, 60, 60_000)
+  if (!readLimit.ok) return NextResponse.json({ ok: false, error: "RATE_LIMITED" }, { status: 429, headers: { "Cache-Control": "private, no-store", "Retry-After": String(readLimit.retryAfterSec) } })
 
   try {
     const url = new URL(request.url)
     const limit = Math.min(MAX_LIMIT, Math.max(1, Number(url.searchParams.get("limit") || 25) || 25))
+    const beforePublishedAt = url.searchParams.get("beforePublishedAt")
+    const beforeId = url.searchParams.get("beforeId")
+    if ((beforePublishedAt && !beforeId) || (!beforePublishedAt && beforeId)
+      || (beforePublishedAt && (!Number.isFinite(Date.parse(beforePublishedAt)) || Date.parse(beforePublishedAt) > Date.now() + 5 * 60_000 || !/^[a-zA-Z0-9._:-]{1,120}$/.test(beforeId || "")))) {
+      return NextResponse.json({ ok: false, error: "INVALID_CURSOR" }, { status: 400, headers: { "Cache-Control": "private, no-store" } })
+    }
     const now = new Date().toISOString()
+    const cursorCondition = beforePublishedAt && beforeId
+      ? `,or(published_at.lt.${encodeURIComponent(beforePublishedAt)},and(published_at.eq.${encodeURIComponent(beforePublishedAt)},id.lt.${encodeURIComponent(beforeId)}))`
+      : ""
     const rows = await dbRequest(
-      `gh_system_announcements?select=id,title,body,severity,action_path,published_at,expires_at&published_at=lte.${encodeURIComponent(now)}&or=(expires_at.is.null,expires_at.gt.${encodeURIComponent(now)})&order=published_at.desc&limit=${limit}`
+      `gh_system_announcements?select=id,title,body,severity,action_path,published_at,expires_at&published_at=lte.${encodeURIComponent(now)}&and=(or(expires_at.is.null,expires_at.gt.${encodeURIComponent(now)})${cursorCondition})&order=published_at.desc,id.desc&limit=${limit + 1}`
     ) as Announcement[]
+    const pageRows = Array.isArray(rows) ? rows.slice(0, limit) : []
 
-    const ids = Array.isArray(rows) ? rows.map((row) => row.id).filter(Boolean) : []
+    const ids = pageRows.map((row) => row.id).filter(Boolean)
     let readIds = new Set<string>()
     if (ids.length) {
       const readRows = await dbRequest(
@@ -69,20 +84,21 @@ export async function GET(request: Request) {
       readIds = new Set(Array.isArray(readRows) ? readRows.map((row) => row.announcement_id) : [])
     }
 
-    const announcements = (Array.isArray(rows) ? rows : []).map((row) => ({
+    const announcements = pageRows.map((row) => ({
       id: row.id,
       title: row.title,
       body: row.body,
       severity: row.severity,
       actionPath: row.action_path,
       publishedAt: Date.parse(row.published_at) || 0,
+      cursorPublishedAt: row.published_at,
       expiresAt: row.expires_at ? Date.parse(row.expires_at) || null : null,
       read: readIds.has(row.id),
     }))
-    return NextResponse.json({ ok: true, durable: true, announcements, unreadCount: announcements.filter((row) => !row.read).length })
+    return NextResponse.json({ ok: true, durable: true, announcements, hasMore: Array.isArray(rows) && rows.length > limit, unreadCount: announcements.filter((row) => !row.read).length }, { headers: { "Cache-Control": "private, no-store" } })
   } catch (error) {
     const message = error instanceof Error ? error.message : "ANNOUNCEMENTS_UNAVAILABLE"
-    return NextResponse.json({ ok: false, durable: false, announcements: [], error: message }, { status: 503 })
+    return NextResponse.json({ ok: false, durable: false, announcements: [], error: message }, { status: 503, headers: { "Cache-Control": "private, no-store" } })
   }
 }
 
@@ -126,17 +142,35 @@ export async function POST(request: Request) {
   }
 
   const auth = await resolveAuthenticatedUser(request.headers)
-  if (!auth) return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401 })
+  if (!auth) return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401, headers: { "Cache-Control": "private, no-store" } })
+  const writeLimit = checkRateLimit(`system-announcements-read-write:${auth.userId}`, 30, 60_000)
+  if (!writeLimit.ok) return NextResponse.json({ ok: false, error: "RATE_LIMITED" }, { status: 429, headers: { "Cache-Control": "private, no-store", "Retry-After": String(writeLimit.retryAfterSec) } })
   const parsedBody = await readBoundedJson(request, 64 * 1024)
   if (!parsedBody.ok) return NextResponse.json({ ok: false, error: parsedBody.error }, { status: parsedBody.error === "REQUEST_TOO_LARGE" ? 413 : 400 })
-  const body = parsedBody.value as { action?: string; ids?: unknown[]; id?: string; markAll?: boolean }
-  let ids = Array.isArray(body.ids) ? body.ids.filter((id): id is string => typeof id === "string").slice(0, MAX_LIMIT) :
-    typeof body.id === "string" ? [body.id] : []
+  const rawBody = parsedBody.value
+  if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) return NextResponse.json({ ok: false, error: "INVALID_ACTION" }, { status: 400, headers: { "Cache-Control": "private, no-store" } })
+  const body = rawBody as { action?: unknown; ids?: unknown; id?: unknown; markAll?: unknown }
+  if (body.markAll !== undefined && typeof body.markAll !== "boolean") return NextResponse.json({ ok: false, error: "INVALID_ACTION" }, { status: 400, headers: { "Cache-Control": "private, no-store" } })
+  let ids = Array.isArray(body.ids) && body.ids.length <= MAX_LIMIT && body.ids.every((id) => typeof id === "string" && /^[a-zA-Z0-9._:-]{1,120}$/.test(id)) ? body.ids as string[] :
+    body.ids !== undefined ? [] : typeof body.id === "string" ? [body.id] : []
+  if (body.ids !== undefined && !ids.length) return NextResponse.json({ ok: false, error: "INVALID_IDS" }, { status: 400, headers: { "Cache-Control": "private, no-store" } })
   if (body.markAll === true || body.action === "mark_all_read") {
     try {
       const now = new Date().toISOString()
-      const active = await dbRequest(`gh_system_announcements?select=id&published_at=lte.${encodeURIComponent(now)}&or=(expires_at.is.null,expires_at.gt.${encodeURIComponent(now)})&limit=${MAX_LIMIT}`) as Array<{ id: string }>
-      ids = Array.isArray(active) ? active.map((row) => row.id).filter(Boolean) : []
+      const activeIds: string[] = []
+      for (let offset = 0; offset < MARK_ALL_MAX; offset += MARK_ALL_PAGE_SIZE) {
+        const page = await dbRequest(
+          `gh_system_announcements?select=id&published_at=lte.${encodeURIComponent(now)}&or=(expires_at.is.null,expires_at.gt.${encodeURIComponent(now)})&order=id.asc&limit=${MARK_ALL_PAGE_SIZE}`,
+          { headers: { Range: `${offset}-${offset + MARK_ALL_PAGE_SIZE - 1}` } },
+        ) as Array<{ id: string }>
+        const pageIds = Array.isArray(page) ? page.map((row) => row.id).filter(Boolean) : []
+        activeIds.push(...pageIds)
+        if (pageIds.length < MARK_ALL_PAGE_SIZE) break
+      }
+      if (activeIds.length === MARK_ALL_MAX) {
+        return NextResponse.json({ ok: false, durable: false, error: "ANNOUNCEMENT_MARK_ALL_LIMIT" }, { status: 503, headers: { "Cache-Control": "private, no-store" } })
+      }
+      ids = activeIds
     } catch (error) {
       return NextResponse.json({ ok: false, durable: false, error: error instanceof Error ? error.message : "ANNOUNCEMENTS_UNAVAILABLE" }, { status: 503 })
     }
@@ -146,13 +180,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "INVALID_IDS" }, { status: 400 })
   }
   try {
-    const payload = ids.map((announcement_id) => ({ announcement_id, gh_user_id: auth.userId, read_at: new Date().toISOString() }))
-    await dbRequest("gh_system_announcement_reads?on_conflict=announcement_id,gh_user_id", {
-      method: "POST",
-      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify(payload),
-    })
-    return NextResponse.json({ ok: true, durable: true, updated: ids.length })
+    const readAt = new Date().toISOString()
+    for (let offset = 0; offset < ids.length; offset += MARK_ALL_PAGE_SIZE) {
+      const payload = ids.slice(offset, offset + MARK_ALL_PAGE_SIZE).map((announcement_id) => ({ announcement_id, gh_user_id: auth.userId, read_at: readAt }))
+      await dbRequest("gh_system_announcement_reads?on_conflict=announcement_id,gh_user_id", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify(payload),
+      })
+    }
+    return NextResponse.json({ ok: true, durable: true, updated: ids.length }, { headers: { "Cache-Control": "private, no-store" } })
   } catch (error) {
     return NextResponse.json({ ok: false, durable: false, error: error instanceof Error ? error.message : "MARK_READ_FAILED" }, { status: 503 })
   }

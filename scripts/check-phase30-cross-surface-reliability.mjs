@@ -22,7 +22,7 @@ check(notification.includes('IdentityService.subscribe'), 'notification centre f
 check(notification.includes('requestIdentity !== IdentityService.getCurrentUserId()'), 'notification responses are rejected after account changes')
 check(notification.includes('refreshGenerationRef.current'), 'notification refreshes use a generation fence')
 check(notification.includes('activeRefreshControllerRef.current?.abort()'), 'identity changes and unmount abort stale notification requests')
-check((notification.match(/signal: controller\.signal/g) || []).length === 4, 'all durable notification sources share the cancellable request signal')
+check((notification.match(/signal: controller\.signal/g) || []).length === 5, 'all durable notification sources share the cancellable request signal')
 check(notification.includes('setItems([])') && notification.includes('setUnread(0)'), 'previous-account notification rows and counts are cleared')
 check(notification.includes('generation === refreshGenerationRef.current'), 'superseded refresh cannot unlock a newer refresh')
 check(feed.includes('role="tablist"') && feed.includes('role="tab"') && feed.includes('aria-selected={active}') && !feed.includes('aria-pressed={active}'), 'feed filters expose selected state accessibly (tab semantics, no invalid aria-pressed on tabs)')

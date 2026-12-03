@@ -22,9 +22,9 @@ const checks = [
   ["Navigation attention preserves last known counts on transient failures", /else if \(socialResponse && \(socialResponse\.status === 401 \|\| socialResponse\.status === 403\)\)/.test(shell) && /else if \(economyResponse && \(economyResponse\.status === 401 \|\| economyResponse\.status === 403\)\)/.test(shell)],
   ["Notification bell snapshots its last confirmed durable rows", /const priorDurableItems = itemsRef\.current\.filter/.test(read("components/ghc/notification-bell.tsx"))],
   ["Notification bell retains only rows belonging to failed stores", /const staleStoreRows = priorDurableItems\.filter/.test(read("components/ghc/notification-bell.tsx")) && /!unifiedAvailable && !socialAvailable/.test(read("components/ghc/notification-bell.tsx")) && /!unifiedAvailable && !economyAvailable/.test(read("components/ghc/notification-bell.tsx"))],
-  ["Retained notifications remain in both visible items and unread calculation", /mappedAnnouncements, \.\.\.staleStoreRows, \.\.\.localOnly/.test(read("components/ghc/notification-bell.tsx")) && /durableEconomyVisible, \.\.\.mappedAnnouncements, \.\.\.staleStoreRows/.test(read("components/ghc/notification-bell.tsx"))],
+  ["Retained notifications remain in both visible items and unread calculation", /mappedAnnouncements, \.\.\.staleStoreRows, \.\.\.historyLoadedRowsRef\.current\.values\(\), \.\.\.localOnly/.test(read("components/ghc/notification-bell.tsx")) && /durableEconomyVisible, \.\.\.mappedAnnouncements, \.\.\.staleStoreRows, \.\.\.historyLoadedRowsRef\.current\.values\(\)/.test(read("components/ghc/notification-bell.tsx"))],
   ["Notification bell clears retained rows on account switch", /itemsRef\.current = \[\][\s\S]*?setItems\(\[\]\)/.test(read("components/ghc/notification-bell.tsx"))],
-  ["Durable health requires unified success or both legacy stores", /setDurableOk\(unifiedAvailable \|\| \(socialAvailable && economyAvailable\)\)/.test(read("components/ghc/notification-bell.tsx"))],
+  ["Notification source health tracks all four independent durable stores", /setSourceHealth\(\{[\s\S]*?unified: unifiedAvailable,[\s\S]*?social: socialAvailable,[\s\S]*?economy: economyAvailable,[\s\S]*?announcements: announcementsAvailable/.test(read("components/ghc/notification-bell.tsx"))],
 ]
 
 for (const [label, pass] of checks) {

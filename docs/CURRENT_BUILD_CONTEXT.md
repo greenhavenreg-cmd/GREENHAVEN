@@ -1,7 +1,37 @@
-# CURRENT BUILD CONTEXT — 0.338.214 RUN561 (2026-12-02)
+# CURRENT BUILD CONTEXT — 0.338.219 RUN566 (2026-12-02)
 
-**Current source version:** `0.338.214` (review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.214`. RUN547 (`0.338.200`) remains the user's accepted source archive; RUN560 (`0.338.213`) is the parent candidate. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
+**Current source version:** `0.338.219` (RUN566 review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.219` (RUN566), derived from RUN565 (`0.338.218`). RUN547 (`0.338.200`) remains the user's accepted source archive. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
 
+## RUN566 Notification history and remote delivery foundations
+
+Current candidate: `gh-connect@0.338.219` (RUN566), derived from RUN565 (`0.338.218`). RUN566 wires cross-source Load older pagination, deterministic social timestamp+ID cursors, durable older-page retention and account-switch invalidation; adds a pinned Web Push sender Edge Function with encrypted subscription decryption, VAPID keypair checks, endpoint allowlisting, durable outbox claim/completion and retry outcomes; adds explicit per-device push opt-in/out and category preferences; reconciles endpoint ownership on account switch; and adds aggregate outbox health metrics, a durable worker heartbeat, an internal scheduler proxy and a separate Vault-backed Supabase Cron proposal. The app requires a recent worker heartbeat before reporting delivery as ready; the sender is disabled by default. The new social cursor migration is source-only and unapplied; the remote-push schema remains a proposal. No scheduler, secrets or deployment were configured. RUN547 remains accepted; production NOT APPROVED.
+
+## RUN565 Notification system second-pass hardening
+
+Current candidate: `gh-connect@0.338.218` (RUN565), derived from RUN564. RUN565 fixes economy mark-all completeness, hardens read-route throttling and request validation, adds bounded economy keyset cursors, makes announcement mark-all page through the full active set up to a fail-closed ceiling, preserves pre-existing push subscriptions on failed registration, corrects delivery capability reporting, adds exact canonical unread counts beyond the visible page cap, and hardens service-worker cache cleanup/click handling. No SQL migration or remote delivery activation. RUN547 remains accepted; production NOT APPROVED. Verification: 90/90 RUN565 controls; static suite 63/63; prebuild dry-run 533 checks; Node 24.15.0 semantic typecheck/lint/build and browser/device acceptance remain outstanding.
+
+## RUN564 Notification centre production hardening
+
+- Independent health state for unified, social, economy and announcement sources; partial source failures are visible and never labelled fully synced.
+- Accurate sync status: Checking, Syncing, Synced, Partial sync, Offline saved activity and Sync unavailable.
+- Existing notification source retention, account isolation, server read writes, mark-all single-flight and sanitized deep links preserved.
+- Verification: 120/120 source controls and 15 source-health runtime invariants; `npm run verify:static` passed; prebuild dry-run discovered 533 checks. Node 24.15.0 full typecheck/lint/build and browser/device acceptance remain outstanding; production NOT APPROVED.
+
+## RUN563 Transaction PIN hardening
+
+- Shared six-digit PIN input with concealed-by-default entry and per-field reveal controls.
+- Applied to create, confirm, change, and recovery-reset forms.
+- Existing server-side six-digit validation, weak-PIN rejection, durable attempt counting, lockout, hashed storage and bound withdrawal proof remain authoritative.
+- Scope remains Pi withdrawals only; other transaction categories are not falsely advertised as protected by this PIN.
+- Contract: 100/100 source controls. Node 24.15.0 semantic build and live device/Testnet acceptance remain outstanding.
+
+
+## RUN562 Onboarding and four-digit device PIN hardening
+
+- New local device PIN setup is exactly four digits, hidden by default and explicitly revealable; setup confirmation, unlock gating and auto-submit single-flight protection are wired.
+- Pi continuation remains available when no device PIN is configured. The device PIN remains local UX only; it is not Pi identity, server authentication or financial authorization.
+- Onboarding adds accessible step progress, reliable draft persistence for early entry, optional/deselectable goals, up-to-12 optional interests, image type/size admission, durable avatar upload retry and an expanded privacy-aware review summary.
+- Verification: 110 focused source controls and 15 device-PIN runtime invariants. Full Node 24.15.0 typecheck/lint/build and physical-device/Testnet acceptance remain outstanding; production NOT APPROVED.
 
 ## RUN561 Membership benefit integration
 

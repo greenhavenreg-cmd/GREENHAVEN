@@ -30,6 +30,7 @@ export type GhcNotificationRecord = {
   requestId?: string
   metadata?: Record<string, unknown>
   createdAt: number
+  cursorCreatedAt?: string
   readAt?: number | null
   expiresAt?: number | null
   dedupeKey?: string
@@ -143,7 +144,7 @@ export async function listGhcNotifications(
 /** Lists economy notifications, or null when the store could not be read (so callers can answer 503 instead of an empty 200). */
 export async function listGhcNotificationsChecked(
   userId: string,
-  opts?: { limit?: number; unreadOnly?: boolean }
+  opts?: { limit?: number; unreadOnly?: boolean; beforeCreatedAt?: string | null; beforeId?: string | null }
 ): Promise<GhcNotificationRecord[] | null> {
   const safeLimit = Number.isFinite(opts?.limit) ? Math.floor(opts!.limit as number) : 50
   const limit = Math.max(1, Math.min(safeLimit, 100))
@@ -151,9 +152,14 @@ export async function listGhcNotificationsChecked(
     const base = "ghc_economy_events"
     const params = new URLSearchParams()
     params.set("user_id", `eq.${userId}`)
-    params.set("order", "created_at.desc")
+    params.set("order", "created_at.desc,id.desc")
     params.set("limit", String(limit))
     if (opts?.unreadOnly) params.set("read_at", "is.null")
+    if (opts?.beforeCreatedAt && opts?.beforeId) {
+      const cursorTime = new Date(opts.beforeCreatedAt).toISOString()
+      const cursorId = opts.beforeId
+      params.set("or", `(created_at.lt.${cursorTime},and(created_at.eq.${cursorTime},id.lt.${cursorId}))`)
+    }
     try {
       const res = await supabaseRest<Array<Record<string, unknown>>>(`${base}?${params}`, { method: "GET", timeoutMs: 8_000 })
       if (!res.ok || !Array.isArray(res.data)) return null
@@ -168,6 +174,7 @@ export async function listGhcNotificationsChecked(
         requestId: r.request_id ? String(r.request_id) : undefined,
         metadata: (r.payload as Record<string, unknown>) || {},
         createdAt: r.created_at ? new Date(String(r.created_at)).getTime() : Date.now(),
+        cursorCreatedAt: r.created_at ? String(r.created_at) : undefined,
         readAt: r.read_at ? new Date(String(r.read_at)).getTime() : null,
         expiresAt: r.expires_at ? new Date(String(r.expires_at)).getTime() : null,
         dedupeKey: r.dedupe_key ? String(r.dedupe_key) : undefined,
@@ -180,7 +187,11 @@ export async function listGhcNotificationsChecked(
   if (!allowMemory()) return null
   let list = memoryNotifs.filter((n) => n.userId === userId)
   if (opts?.unreadOnly) list = list.filter((n) => !n.readAt)
-  return list.sort((a, b) => b.createdAt - a.createdAt).slice(0, limit)
+  if (opts?.beforeCreatedAt && opts?.beforeId) {
+    const cursorTime = Date.parse(opts.beforeCreatedAt)
+    list = list.filter((n) => n.createdAt < cursorTime || (n.createdAt === cursorTime && n.id < opts!.beforeId!))
+  }
+  return list.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id)).slice(0, limit)
 }
 
 export type MarkNotificationReadResult = "marked" | "not_found" | "unavailable"

@@ -31,7 +31,7 @@ const checks = [
   ["unified projection prevents duplicate social rows", bell.includes("social_${n.id}") && bell.includes("unifiedAvailable")],
   ["unified projection prevents duplicate economy rows", bell.includes("economy_${n.id}")],
   ["legacy read IDs strip projection prefixes", bell.includes('unifiedId.slice(7)') && bell.includes('unifiedId.slice(8)')],
-  ["mark-all synchronizes only existing legacy economy read routes", bell.includes("legacyEconomyIds.map") && bell.includes("/api/economy/notifications/${encodeURIComponent(id)}/read") && !bell.includes("/api/economy/notifications/read-all")],
+  ["mark-all uses the complete server-side economy read-all operation", bell.includes("/api/economy/notifications/read-all") && !bell.includes("legacyEconomyIds.map")],
   ["post request event is shell-routed once", app.includes('addEventListener("ghc:open-post-request"') && feed.includes('addEventListener("ghc:open-post-ready"')],
   ["comments notify post owner and thread participants", comments.includes("lookupCommentThreadParticipants") && comments.includes("recipientIds")],
   ["social comments retain the exact post destination even for listing posts", comments.includes('open: "feed"') && comments.includes("listingId: listingId || undefined")],

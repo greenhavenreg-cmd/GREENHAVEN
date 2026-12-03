@@ -22,6 +22,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401, headers: { "Cache-Control": "no-store, private" } })
   }
 
+  const readLimit = checkRateLimit(`social-notifications-read:${auth.userId}`, 90, 60_000)
+  if (!readLimit.ok) return NextResponse.json({ ok: false, error: "RATE_LIMITED" }, { status: 429, headers: { "Cache-Control": "no-store, private", "Retry-After": String(readLimit.retryAfterSec) } })
+
   const url = new URL(request.url)
   // Ignore client userId
   void url.searchParams.get("userId")
@@ -48,14 +51,18 @@ export async function GET(request: Request) {
   }
 
   const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") || 40) || 40))
-  const before = url.searchParams.get("before")
-  const beforeMs =
-    before && Number.isFinite(Number(before)) ? Number(before) : null
+  const beforeCreatedAt = url.searchParams.get("beforeCreatedAt")
+  const beforeId = url.searchParams.get("beforeId")
+  if ((beforeCreatedAt && !beforeId) || (!beforeCreatedAt && beforeId)
+    || (beforeCreatedAt && (!Number.isFinite(Date.parse(beforeCreatedAt)) || Date.parse(beforeCreatedAt) > Date.now() + 5 * 60_000 || !/^[A-Za-z0-9_-]{1,180}$/.test(beforeId || "")))) {
+    return NextResponse.json({ ok: false, error: "INVALID_CURSOR" }, { status: 400, headers: { "Cache-Control": "no-store, private" } })
+  }
   const unreadOnly = url.searchParams.get("unreadOnly") === "1"
 
   const result = await listSocialNotifications(auth.userId, {
-    limit,
-    beforeMs,
+    limit: limit + 1,
+    beforeCreatedAt,
+    beforeId,
     unreadOnly,
   })
   if (!result.ok || !result.data || !Array.isArray(result.data.notifications)) {
@@ -65,8 +72,9 @@ export async function GET(request: Request) {
     )
   }
 
+  const rows = result.data.notifications
   return NextResponse.json(
-    { ok: true, durable: true, notifications: result.data.notifications },
+    { ok: true, durable: true, notifications: rows.slice(0, limit), hasMore: rows.length > limit },
     { headers: { "Cache-Control": "no-store, private" } }
   )
 }
@@ -87,17 +95,21 @@ export async function POST(request: Request) {
 
   const parsedBody = await readBoundedJson(request, 16 * 1024)
   if (!parsedBody.ok) return NextResponse.json({ ok: false, error: parsedBody.error }, { status: parsedBody.error === "REQUEST_TOO_LARGE" ? 413 : 400 })
-  const body = parsedBody.value as {
-    action?: string
-    ids?: string[]
-    markAll?: boolean
+  const rawBody = parsedBody.value
+  if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+    return NextResponse.json({ ok: false, error: "INVALID_ACTION" }, { status: 400, headers: { "Cache-Control": "no-store, private" } })
   }
+  const body = rawBody as { action?: unknown; ids?: unknown; markAll?: unknown }
+  const ids = Array.isArray(body.ids) && body.ids.length <= 100 && body.ids.every((id) => typeof id === "string" && id.length > 0 && id.length <= 180)
+    ? body.ids as string[] : undefined
+  if (body.ids !== undefined && !ids) return NextResponse.json({ ok: false, error: "INVALID_NOTIFICATION_IDS" }, { status: 400, headers: { "Cache-Control": "no-store, private" } })
+  if (body.markAll !== undefined && typeof body.markAll !== "boolean") return NextResponse.json({ ok: false, error: "INVALID_ACTION" }, { status: 400, headers: { "Cache-Control": "no-store, private" } })
 
   // No client create path — only mark read
-  if (body.action === "mark_read" || body.markAll || Array.isArray(body.ids)) {
+  if (body.action === "mark_read" || body.action === "mark_all_read" || body.markAll === true || ids) {
     const result = await markSocialNotificationsRead(auth.userId, {
       all: body.markAll === true || body.action === "mark_all_read",
-      ids: Array.isArray(body.ids) ? body.ids.map(String).slice(0, 100) : undefined,
+      ids,
     })
     if (!result.ok) {
       const status = result.error === "DB_UNAVAILABLE" ? 503 : 400

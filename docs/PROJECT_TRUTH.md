@@ -1,11 +1,35 @@
-# Current project truth — 0.338.214 RUN561 (2026-12-02)
+# Current project truth — 0.338.219 RUN566 (2026-12-02)
 
 **Current status:** **NOT APPROVED**
 
-**Current package candidate:** `gh-connect@0.338.214`  
-**Current source version:** `0.338.214`  
+**Current package candidate:** `gh-connect@0.338.219`  
+**Current source version:** `0.338.219`  
 **Authoritative user-supplied baseline:** RUN547 (`0.338.200`)  
-**Working parent candidate:** RUN560 (`0.338.213`)
+**Working parent candidate:** RUN565 (`0.338.218`)
+
+## RUN566 — Notification history, remote delivery and device isolation
+
+RUN566 adds a complete Load older experience across the canonical unified inbox and announcement source, with social/economy keyset pagination as fallback when the unified source is unavailable. Social pagination uses a deterministic `(created_at, id)` cursor that preserves exact PostgreSQL sub-millisecond timestamps; older rows survive routine refreshes and are cleared on account changes. The remote-push path now has a Supabase Edge Function sender using pinned `web-push@4.0.0`, encrypted subscription-secret decryption, VAPID pair validation, provider endpoint allowlisting, bounded outbox claims, retries and permanent/gone handling. Settings now provides explicit per-device remote-push opt-in/out and category synchronization. Account-switch reconciliation releases the browser endpoint from its previous account, retries on reconnect/focus and fails closed at logout when a local subscription cannot be revoked. Aggregate outbox status metrics, a durable worker heartbeat, an internal worker proxy and a separate Vault-backed Supabase Cron scheduler proposal are added. The app requires a recent scheduler heartbeat before reporting remote delivery as ready; the sender remains disabled by default and requires an unapplied push proposal, deployed worker, secrets and a production scheduler. Additive social-pagination migration source is present but unapplied. Two-device acceptance harness is added but not run. RUN566 source checker passed 112/112, push-envelope/VAPID runtime test passed 14/14, history-cursor runtime test passed 6/6, full static verification passed, and the prebuild dry-run discovered 536 checks; supported Node 24.15.0 semantic typecheck/lint/build, Deno lockfile/check and live device acceptance remain outstanding. RUN547 remains accepted; production NOT APPROVED.
+
+## RUN565 — Notification system second-pass hardening
+
+RUN565 corrects a confirmed mark-all gap: the bell now calls the economy store's server-side mark-all operation instead of marking only the economy rows present in the currently loaded page. Unified, social, economy and announcement read routes now have explicit user-scoped read throttles; social and announcement mutations reject malformed JSON/IDs; list cursors are validated; the economy list supports a bounded timestamp+ID keyset cursor; and announcement mark-all enumerates active announcements in bounded pages rather than silently stopping at the first 50. Push registration no longer unsubscribes a previously existing browser subscription when the server-side upsert fails. The capability model now truthfully reports subscription-management endpoints as present while keeping remote push delivery disabled. The bell uses the exact canonical unified unread count instead of undercounting after its visible page cap. The service worker removes legacy GreenHaven static caches and tolerates malformed client URLs during notification-click handling. No schema or migration changes. Full dependency-backed typecheck, lint, production build and live multi-device delivery tests remain outstanding; production remains NOT APPROVED and RUN547 remains accepted.
+
+## RUN564 — Notification centre production hardening
+
+RUN564 records the availability of the unified, social, economy and system-announcement notification stores independently. The bell now discloses partial outages and accurately distinguishes checking, synced, partial sync, offline saved activity and unavailable states rather than displaying “Up to date” after a partial refresh. Existing durable-row retention, account-switch invalidation, authenticated read endpoints, mark-all single-flight behaviour and sanitized deep links remain intact. Source contract: 120/120; source-health runtime invariants: 15. `npm run verify:static` passed and the prebuild dry-run discovered 532 checks. Remote push is not declared operational from endpoint presence alone. Full Node 24.15.0 typecheck, lint, Next.js build and browser/device acceptance remain outstanding. RUN547 remains accepted; RUN564 is a review candidate only; production remains NOT APPROVED.
+
+## RUN563 — Six-digit transaction PIN UX and recovery hardening
+
+RUN563 introduces a shared accessible six-digit PIN input used by withdrawal PIN setup, change and recovery-reset flows. Each field is concealed by default, has its own explicit show/hide control, accepts digits only, enforces a six-character maximum, disables interaction while a sensitive request is in flight, and explains that revealing a PIN should only be done when the screen is private. Lock expiry is surfaced without exposing any PIN material.
+
+The existing server authority remains intact: the withdrawal PIN is six digits, weak patterns are rejected server-side, attempts are durably counted and locked, PIN hashes remain server-side, and request-bound withdrawal proofs remain bound to the authenticated user and idempotency key. Crucially, source inspection confirms this PIN currently protects Pi withdrawals; other transaction types are not represented as PIN-protected until their own authorization routes are integrated. Recovery continues to use its existing hashed-answer and atomic reset flow. RUN563 source contract: 100/100 controls. Full Node 24.15.0 semantic typecheck, lint, production build and live Testnet/device acceptance remain outstanding. RUN547 remains accepted; RUN563 is a review candidate only; production remains NOT APPROVED.
+
+## RUN562 — Onboarding and device PIN production hardening
+
+RUN562 uses the supplied mobile recording to address the device-unlock screen and the complete onboarding flow. New local device PINs are exactly four digits, hidden by default with an explicit accessible reveal control, confirmed on setup and guarded against duplicate auto-submit. The no-PIN Pi continuation path remains usable. The salted local hash, failed-attempt backoff and Pi re-authentication boundary are preserved; the PIN is not server authentication or financial authorization.
+
+The five-step onboarding flow now has accessible progress labels, single-flight step persistence, reliable draft saving on early entry, optional/deselectable connection goals, optional interests capped at twelve, validated durable avatar uploads (image type and 10 MB source cap), a more complete final review, and explicit birth-date privacy in the preview. RUN562 source contract: 110/110 controls; device-PIN runtime test: 15 invariants. Node 24.15.0 semantic typecheck, lint, Next.js build and physical-device/Testnet acceptance remain outstanding. RUN547 remains accepted; RUN562 is a review candidate only; production remains NOT APPROVED.
 
 ## RUN561 — Membership benefit integration and tier-policy consolidation
 

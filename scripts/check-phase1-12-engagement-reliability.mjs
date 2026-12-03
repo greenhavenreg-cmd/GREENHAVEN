@@ -11,7 +11,7 @@ const card = read("components/ghc/enhanced-post-card.tsx") + "\n" + read("compon
 const prompt = read("components/ghc/daily-claim-prompt.tsx")
 const reward = read("components/ghc/daily-reward-experience.tsx")
 const checks = [
-  ["notification badge is not computed by summing overlapping count-only endpoints", !/setUnread\(localUnread \+ unifiedUnread \+ socialUnread \+ economyUnread \+ announcementUnread\)/.test(bell) && !bell.includes("?countOnly=1")],
+  ["notification badge uses one exact canonical count and does not sum overlapping legacy counters", !/setUnread\(localUnread \+ unifiedUnread \+ socialUnread \+ economyUnread \+ announcementUnread\)/.test(bell) && bell.includes("/api/notifications?countOnly=1") && !bell.includes("/api/social/notifications?countOnly=1") && !bell.includes("/api/economy/notifications?countOnly=1")],
   ["notification badge uses unique visible durable IDs", /const durableById = new Map<string, Notification>\(\)/.test(bell) && /setUnread\(durableUnread \+ localUnreadOnly\)/.test(bell)],
   ["notification refresh requests are queued when a prior refresh is in flight", /refreshQueuedRef\.current = true/.test(bell) && /window\.setTimeout\(\(\) => refresh\(\), 0\)/.test(bell)],
   ["single read queues unified and applicable social writes before the refresh notification", /const requests: Promise<Response \| null>\[\] = \[\]/.test(bell) && /requests\.push\(fetch\("\/api\/notifications"/.test(bell) && /if \(sourceType === "social"\) requests\.push\(fetch\("\/api\/social\/notifications"/.test(bell) && /void Promise\.all\(requests\)\.then\(\(responses\) => \{[\s\S]*?ghc:notifications-read/.test(bell)],

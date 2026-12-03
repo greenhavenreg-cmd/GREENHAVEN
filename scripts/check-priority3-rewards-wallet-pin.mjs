@@ -22,7 +22,7 @@ const checks = [
   ['Existing PIN recovery journey remains available after configuration', pinCard.includes('<PinRecoveryPanel') && pinRoute.includes('action === "set"')],
   ['Server rejects weak PINs and refuses to overwrite an existing PIN', pinRoute.includes('isWeakPin(body.pin)') && pinService.includes('resolution=ignore-duplicates,return=representation') && pinService.includes('PIN_ALREADY_CONFIGURED')],
   ['PIN values are hashed server-side and are not returned by status endpoint', pinService.includes('scryptSync(pin, salt, 32)') && pinRoute.includes('getWithdrawalPinStatus') && !pinRoute.includes('pin_hash')],
-  ['PIN is accurately scoped to Pi withdrawals, not advertised as universal transaction authorization', pinCard.includes('At present it protects Pi withdrawals; other transaction types keep their own authorization rules.')],
+  ['PIN is accurately scoped to Pi withdrawals, not advertised as universal transaction authorization', pinCard.includes('currently protects Pi withdrawals. Other transaction types retain their own authorization rules until explicitly integrated.')],
   ['Pi reserved funds are distinguished from eligible-to-withdraw funds', balance.includes('Eligible to withdraw') && balance.includes('Reserved for requests')],
   ['Reserved funds copy explains never-started release and uncertain provider execution boundary', balance.includes('not spendable while a request is unresolved') && balance.includes('never-started request') && balance.includes('missing ID alone is not proof')],
   ['Release control is limited by authenticated server cancellation of unstarted requests', cancelRoute.includes('cancelUnstartedPayoutRequests(auth.userId)') && ledger.includes('gh_pi_earnings_payout_cancel_unstarted')],

@@ -62,12 +62,17 @@ import { FilterSummary } from "@/components/ghc/filtering/filter-summary"
 import { onTablistKeyDown } from "@/lib/ui/tablist-keys"
 import { DATE_BUCKET_LABEL, dateBucketOf } from "@/lib/ui/date-buckets"
 import { plural } from "@/lib/ui/plural"
+import { summarizeNotificationSources, type NotificationSourceHealth } from "@/lib/notification-source-health"
+import { getRemotePushDeviceStatus } from "@/lib/notification-push-client"
+import { makeNotificationHistoryCursor as makeHistoryCursor, type NotificationHistoryCursor as HistoryCursor } from "@/lib/notification-history"
 
 import { isPriorityNotification, sortNotificationsByPriority, assessNotificationPriority } from "@/lib/notification-priority"
 import { resolveNotificationActions } from "@/lib/notification-actions"
 
 /** Notification threads mounted per page in the bell list. */
 const THREAD_PAGE_SIZE = 30
+
+type HistorySource = "unified" | "social" | "economy" | "announcements"
 
 const ICON: Partial<Record<NotificationType, React.ReactNode>> = {
   like: <Heart size={15} className="text-rose-500" />,
@@ -169,6 +174,15 @@ export function NotificationBell({
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
   const [failedActionId, setFailedActionId] = useState<string | null>(null)
   const [durableOk, setDurableOk] = useState<boolean | null>(null)
+  const [sourceHealth, setSourceHealth] = useState<NotificationSourceHealth | null>(null)
+  const [historyHasMore, setHistoryHasMore] = useState(false)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyLoadError, setHistoryLoadError] = useState(false)
+  const historyLoadingRef = useRef(false)
+  const historyCursorRef = useRef<Record<HistorySource, HistoryCursor>>({ unified: null, social: null, economy: null, announcements: null })
+  const historyDepthRef = useRef<Record<HistorySource, number>>({ unified: 0, social: 0, economy: 0, announcements: 0 })
+  const historyHasMoreRef = useRef<Record<HistorySource, boolean>>({ unified: false, social: false, economy: false, announcements: false })
+  const historyLoadedRowsRef = useRef<Map<string, Notification>>(new Map())
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [threadKey, setThreadKey] = useState<string | null>(null)
   const refreshInFlightRef = useRef(false)
@@ -237,7 +251,7 @@ export function NotificationBell({
     void (async () => {
       setListLoading(true)
       try {
-        const [unifiedRes, economyRes, socialRes, announcementsRes] = await Promise.all([
+        const [unifiedRes, economyRes, socialRes, announcementsRes, unifiedCountRes] = await Promise.all([
           fetch("/api/notifications?limit=80", {
             credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal,
           }).catch(() => null),
@@ -250,17 +264,22 @@ export function NotificationBell({
           fetch("/api/system/announcements?limit=25", {
             credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal,
           }).catch(() => null),
+          fetch("/api/notifications?countOnly=1", {
+            credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal,
+          }).catch(() => null),
         ])
-        const [unifiedData, economyData, socialData, announcementsData] = await Promise.all([
+        const [unifiedData, economyData, socialData, announcementsData, unifiedCountData] = await Promise.all([
           unifiedRes?.json().catch(() => ({})) || {},
           economyRes?.json().catch(() => ({})) || {},
           socialRes?.json().catch(() => ({})) || {},
           announcementsRes?.json().catch(() => ({})) || {},
+          unifiedCountRes?.json().catch(() => ({})) || {},
         ]) as [
-          { ok?: boolean; durable?: boolean; notifications?: Array<{ id?: string; type?: string; title?: string; body?: string; createdAt?: string; readAt?: string | null; actorUserId?: string; sourceId?: string; sourceType?: string; metadata?: Record<string, unknown>; correlationId?: string | null; requestId?: string | null }> },
-          { ok?: boolean; items?: Array<{ id?: string; eventType?: string; title?: string; body?: string; createdAt?: number; readAt?: number | string | null; referenceId?: string; requestId?: string; metadata?: Record<string, unknown> }> },
-          { ok?: boolean; durable?: boolean; notifications?: Array<{ id?: string; type?: string; title?: string; body?: string; createdAt?: string | number; readAt?: string | null; actorUserId?: string; sourceId?: string; sourceType?: string; metadata?: Record<string, unknown>; correlationId?: string | null; entityType?: string; entityId?: string; requestId?: string }> },
-          { ok?: boolean; announcements?: Array<{ id?: string; title?: string; body?: string; severity?: string; actionPath?: string | null; publishedAt?: number; read?: boolean }>; unreadCount?: number },
+          { ok?: boolean; durable?: boolean; hasMore?: boolean; notifications?: Array<{ id?: string; type?: string; title?: string; body?: string; createdAt?: string; readAt?: string | null; actorUserId?: string; sourceId?: string; sourceType?: string; metadata?: Record<string, unknown>; correlationId?: string | null; requestId?: string | null }> },
+          { ok?: boolean; hasMore?: boolean; items?: Array<{ id?: string; eventType?: string; title?: string; body?: string; createdAt?: number; readAt?: number | string | null; referenceId?: string; requestId?: string; metadata?: Record<string, unknown> }> },
+          { ok?: boolean; durable?: boolean; hasMore?: boolean; notifications?: Array<{ id?: string; type?: string; title?: string; body?: string; createdAt?: string | number; readAt?: string | null; actorUserId?: string; sourceId?: string; sourceType?: string; metadata?: Record<string, unknown>; correlationId?: string | null; entityType?: string; entityId?: string; requestId?: string }> },
+          { ok?: boolean; hasMore?: boolean; announcements?: Array<{ id?: string; title?: string; body?: string; severity?: string; actionPath?: string | null; publishedAt?: number; read?: boolean }>; unreadCount?: number },
+          { ok?: boolean; durable?: boolean; unreadCount?: number },
         ]
 
         // A response belongs only to the identity that initiated it. Account switches
@@ -278,7 +297,35 @@ export function NotificationBell({
         const socialAvailable = Boolean(socialRes?.ok && socialData.ok && Array.isArray(socialData.notifications))
         const economyAvailable = Boolean(economyRes?.ok && economyData.ok && Array.isArray(economyData.items))
         const announcementsAvailable = Boolean(announcementsRes?.ok && announcementsData.ok && Array.isArray(announcementsData.announcements))
-        setDurableOk(unifiedAvailable || (socialAvailable && economyAvailable))
+        const initialHistoryRows: Record<HistorySource, Array<Record<string, unknown>>> = {
+          unified: unifiedRows as Array<Record<string, unknown>>,
+          social: socialRows as Array<Record<string, unknown>>,
+          economy: economyRows as Array<Record<string, unknown>>,
+          announcements: (announcementsData.announcements || []) as Array<Record<string, unknown>>,
+        }
+        const initialHistoryMore: Record<HistorySource, boolean> = {
+          unified: Boolean(unifiedData.hasMore), social: !unifiedAvailable && Boolean(socialData.hasMore),
+          economy: !unifiedAvailable && Boolean(economyData.hasMore), announcements: Boolean(announcementsData.hasMore),
+        }
+        const historyTimestampKeys: Record<HistorySource, string> = {
+          unified: "createdAt", social: "createdAt", economy: "createdAt", announcements: "publishedAt",
+        }
+        for (const source of ["unified", "social", "economy", "announcements"] as const) {
+          if (historyDepthRef.current[source] === 0) {
+            historyCursorRef.current[source] = makeHistoryCursor(initialHistoryRows[source].at(-1), historyTimestampKeys[source])
+            historyHasMoreRef.current[source] = initialHistoryMore[source] && Boolean(historyCursorRef.current[source])
+          }
+        }
+        setHistoryHasMore(Object.values(historyHasMoreRef.current).some(Boolean))
+        // Surface partial outages explicitly. A successful unified projection does
+        // not imply every legacy producer (economy/social/announcements) is healthy.
+        setSourceHealth({
+          unified: unifiedAvailable,
+          social: socialAvailable,
+          economy: economyAvailable,
+          announcements: announcementsAvailable,
+        })
+        setDurableOk(unifiedAvailable || socialAvailable || economyAvailable || announcementsAvailable)
 
         const mappedUnified: Notification[] = unifiedRows.map((n) => {
           const eventType = String(n.type || "system")
@@ -470,7 +517,7 @@ export function NotificationBell({
             return !d?.durable && !d?.durableEconomy && !d?.durableAnnouncement
           })
           const byId = new Map<string, Notification>()
-          for (const x of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...staleStoreRows, ...localOnly]) {
+          for (const x of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...staleStoreRows, ...historyLoadedRowsRef.current.values(), ...localOnly]) {
             if (x.id && !byId.has(x.id)) byId.set(x.id, x)
           }
           return Array.from(byId.values())
@@ -488,19 +535,33 @@ export function NotificationBell({
         // behind a just-completed mark-read operation. Count the same deduplicated
         // rows the user can actually see instead of summing independent counters.
         const durableById = new Map<string, Notification>()
-        for (const item of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...staleStoreRows]) {
+        for (const item of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...staleStoreRows, ...historyLoadedRowsRef.current.values()]) {
           if (!item.id || durableById.has(item.id)) continue
           let deleted = false
           try { deleted = Boolean(notificationSystem.isDeleted?.(item.id)) } catch { /* */ }
           if (!deleted) durableById.set(item.id, item)
         }
-        const durableUnread = Array.from(durableById.values()).filter((item) => !item.read).length
+        const loadedDurableUnread = Array.from(durableById.values()).filter((item) => !item.read).length
+        const exactUnifiedUnread = unifiedCountRes?.ok && unifiedCountData.ok === true
+          && Number.isSafeInteger(unifiedCountData.unreadCount) && Number(unifiedCountData.unreadCount) >= 0
+          ? Number(unifiedCountData.unreadCount) : null
+        const announcementUnread = Array.from(durableById.values()).filter((item) => {
+          const data = item.data as { durableAnnouncement?: boolean } | undefined
+          return Boolean(data?.durableAnnouncement) && !item.read
+        }).length
+        // The unified projection is canonical for social + economy and its count
+        // endpoint is exact; use it instead of undercounting at the visible page cap.
+        // Independent announcements and local-only alerts are added separately.
+        const durableUnread = unifiedAvailable && exactUnifiedUnread !== null
+          ? exactUnifiedUnread + announcementUnread
+          : loadedDurableUnread
         const durableIds = new Set(durableById.keys())
         const localUnreadOnly = notificationSystem.getVisibleNotifications(blockedUsers, mutedUsers)
           .filter((item) => !item.read && !durableIds.has(item.id)).length
         setUnread(durableUnread + localUnreadOnly)
       } catch {
         setDurableOk(false)
+        setSourceHealth({ unified: false, social: false, economy: false, announcements: false })
         /* Local-only notifications remain visible if a server store is unavailable. */
       } finally {
         // A superseded request must not unlock or clear the loading state of a
@@ -518,11 +579,126 @@ export function NotificationBell({
     })()
   }, [blockedUsers, mutedUsers, identityUserId])
 
+  const loadOlder = useCallback(async () => {
+    if (historyLoadingRef.current || !Object.values(historyHasMoreRef.current).some(Boolean) || !sourceHealth) return
+    historyLoadingRef.current = true
+    setHistoryLoading(true)
+    setHistoryLoadError(false)
+    const requestIdentity = identityUserId
+    const useUnified = sourceHealth.unified
+    const requests: Array<{ source: HistorySource; promise: Promise<Response | null> }> = []
+    const cursor = historyCursorRef.current
+    const fetchPage = (path: string) => fetch(path, { credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15_000) }).catch(() => null)
+    if (useUnified && cursor.unified) requests.push({ source: "unified", promise: fetchPage(`/api/notifications?limit=80&beforeCreatedAt=${encodeURIComponent(cursor.unified.beforeCreatedAt)}&beforeId=${encodeURIComponent(cursor.unified.beforeId)}`) })
+    if (!useUnified && sourceHealth.social && cursor.social) requests.push({ source: "social", promise: fetchPage(`/api/social/notifications?limit=80&beforeCreatedAt=${encodeURIComponent(cursor.social.beforeCreatedAt)}&beforeId=${encodeURIComponent(cursor.social.beforeId)}`) })
+    if (!useUnified && sourceHealth.economy && cursor.economy) requests.push({ source: "economy", promise: fetchPage(`/api/economy/notifications?limit=60&beforeCreatedAt=${encodeURIComponent(cursor.economy.beforeCreatedAt)}&beforeId=${encodeURIComponent(cursor.economy.beforeId)}`) })
+    if (sourceHealth.announcements && cursor.announcements) requests.push({ source: "announcements", promise: fetchPage(`/api/system/announcements?limit=25&beforePublishedAt=${encodeURIComponent(cursor.announcements.beforeCreatedAt)}&beforeId=${encodeURIComponent(cursor.announcements.beforeId)}`) })
+    try {
+      const responses = await Promise.all(requests.map(async (entry) => ({ source: entry.source, response: await entry.promise })))
+      if (requestIdentity !== IdentityService.getCurrentUserId()) return
+      let failed = responses.length === 0
+      const added: Notification[] = []
+      for (const { source, response } of responses) {
+        if (!response?.ok) { failed = true; continue }
+        const data = await response.json().catch(() => null) as Record<string, any> | null
+        if (!data || data.ok !== true) { failed = true; continue }
+        const rows: Array<Record<string, any>> = source === "unified" ? (Array.isArray(data.notifications) ? data.notifications : [])
+          : source === "social" ? (Array.isArray(data.notifications) ? data.notifications : [])
+          : source === "economy" ? (Array.isArray(data.items) ? data.items : [])
+          : (Array.isArray(data.announcements) ? data.announcements : [])
+        const timestampKey = source === "announcements" ? "cursorPublishedAt" : source === "unified" ? "createdAt" : "cursorCreatedAt"
+        const nextCursor = makeHistoryCursor(rows.at(-1), timestampKey)
+        historyCursorRef.current[source] = data.hasMore && nextCursor ? nextCursor : null
+        historyHasMoreRef.current[source] = Boolean(data.hasMore && nextCursor)
+        if (rows.length) historyDepthRef.current[source] += 1
+
+        for (const row of rows) {
+          const id = String(row.id || "")
+          if (!id) continue
+          let mapped: Notification | null = null
+          if (source === "unified") {
+            const eventType = String(row.type || "system")
+            const meta = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {}
+            const open = typeof meta.open === "string" ? meta.open : undefined
+            const type: NotificationType = /message|chat/i.test(eventType) || open === "messages" ? "message"
+              : /payment|^pi_/i.test(eventType) ? "payment"
+              : /reward|claim|streak/i.test(eventType) ? "reward"
+              : /follow|connection|friend/i.test(eventType) ? "friend_request"
+              : /like|curation|upvote|downvote/i.test(eventType) ? "like"
+              : /comment|reply|mention/i.test(eventType) ? "comment" : "system"
+            mapped = { id, type, title: String(row.title || "Activity"), message: String(row.body || ""), icon: type === "message" ? "✉️" : type === "like" ? "❤️" : type === "comment" ? "💬" : type === "reward" ? "🎁" : "🔔", timestamp: Date.parse(String(row.createdAt || "")) || Date.now(), read: Boolean(row.readAt), data: { ...meta, durable: true, sourceStore: "unified", source: row.sourceType, actorUserId: row.actorUserId, sourceId: row.sourceId, sourceType: row.sourceType, requestId: row.requestId, referenceId: meta.referenceId || row.sourceId, fromUserId: row.actorUserId, userId: meta.userId || row.actorUserId, open, eventType, correlationId: row.correlationId } }
+          } else if (source === "social") {
+            const actor = String(row.actorUserId || "")
+            if (actor && (blockedUsers.includes(actor) || mutedUsers.includes(actor))) continue
+            const socialType = String(row.type || "")
+            const type: NotificationType = socialType === "message" || socialType === "new_message" || socialType === "dm" || socialType === "chat" ? "message"
+              : socialType === "follow" ? "follow"
+              : socialType === "friend_request" || socialType.startsWith("connection") ? "friend_request"
+              : socialType.includes("like") || socialType.includes("curation") || socialType.includes("vote") ? "like"
+              : socialType.includes("comment") || socialType === "mention" ? "comment"
+              : socialType === "share" ? "share" : "system"
+            const meta = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {}
+            mapped = { id, type, title: String(row.title || "Activity"), message: String(row.body || ""), icon: type === "message" ? "✉️" : type === "like" ? "❤️" : type === "comment" ? "💬" : "🔔", timestamp: Number(row.createdAt) || Date.now(), read: Boolean(row.readAt), data: { ...meta, durable: true, sourceStore: "social", actorUserId: actor, entityType: row.entityType, entityId: row.entityId, sourceType: row.entityType, sourceId: row.entityId, eventType: socialType } }
+          } else if (source === "economy") {
+            const eventType = String(row.eventType || "")
+            const type: NotificationType = eventType === "GHC_RECEIVED" ? "ghc_received" : eventType === "GHC_SENT" ? "ghc_sent" : eventType.includes("REWARD") ? "reward" : "system"
+            const meta = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {}
+            mapped = { id, type, title: String(row.title || "GreenHaven update"), message: String(row.body || ""), icon: eventType.includes("REWARD") ? "🎁" : eventType.startsWith("GHC_") ? "🪙" : "🔔", timestamp: Number(row.createdAt) || Date.now(), read: Boolean(row.readAt), data: { ...meta, durableEconomy: true, sourceStore: "economy", eventType, referenceId: row.referenceId, requestId: row.requestId } }
+          } else {
+            mapped = { id: `announcement:${id}`, type: "system", title: String(row.title || "GreenHaven update"), message: String(row.body || ""), icon: row.severity === "critical" || row.severity === "warning" ? "⚠️" : "📢", timestamp: Number(row.publishedAt) || Date.now(), read: Boolean(row.read), data: { durableAnnouncement: true, announcementId: id, actionPath: row.actionPath || undefined } }
+          }
+          if (mapped) added.push(mapped)
+        }
+      }
+      if (requestIdentity !== IdentityService.getCurrentUserId()) return
+      if (added.length) {
+        const newlyLoadedUnread = added.filter((item) => {
+          if (item.read || historyLoadedRowsRef.current.has(item.id)) return false
+          return item.data?.durableAnnouncement === true || item.data?.sourceStore === "social" || item.data?.sourceStore === "economy"
+        }).length
+        for (const item of added) historyLoadedRowsRef.current.set(item.id, item)
+        if (newlyLoadedUnread > 0) setUnread((count) => count + newlyLoadedUnread)
+        setItems((previous) => {
+          const byId = new Map<string, Notification>()
+          for (const item of [...previous, ...added]) if (item.id && !byId.has(item.id)) byId.set(item.id, item)
+          return Array.from(byId.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+        })
+      }
+      setHistoryHasMore(Object.values(historyHasMoreRef.current).some(Boolean))
+      setHistoryLoadError(failed)
+      if (failed) setStatusMsg("Some older notifications could not be loaded. Retry to continue.")
+      else setStatusMsg(null)
+    } catch {
+      if (requestIdentity === IdentityService.getCurrentUserId()) setHistoryLoadError(true)
+    } finally {
+      if (requestIdentity === IdentityService.getCurrentUserId()) {
+        historyLoadingRef.current = false
+        setHistoryLoading(false)
+      }
+    }
+  }, [identityUserId, sourceHealth, blockedUsers, mutedUsers])
+
   useEffect(() => {
     return IdentityService.subscribe((identity) => {
       setIdentityUserId(identity.userId)
     })
   }, [])
+
+  useEffect(() => {
+    const owner = identityUserId
+    if (!owner || owner === "current-user") return
+    const reconcile = () => {
+      if (IdentityService.getCurrentUserId() !== owner) return
+      void getRemotePushDeviceStatus(IdentityService.getAuthHeaders(), owner).catch(() => null)
+    }
+    reconcile()
+    window.addEventListener("online", reconcile)
+    window.addEventListener("focus", reconcile)
+    return () => {
+      window.removeEventListener("online", reconcile)
+      window.removeEventListener("focus", reconcile)
+    }
+  }, [identityUserId])
 
   useEffect(() => {
     try {
@@ -541,6 +717,15 @@ export function NotificationBell({
     setItems([])
     setUnread(0)
     setDurableOk(null)
+    setSourceHealth(null)
+    historyCursorRef.current = { unified: null, social: null, economy: null, announcements: null }
+    historyDepthRef.current = { unified: 0, social: 0, economy: 0, announcements: 0 }
+    historyHasMoreRef.current = { unified: false, social: false, economy: false, announcements: false }
+    historyLoadedRowsRef.current.clear()
+    historyLoadingRef.current = false
+    setHistoryHasMore(false)
+    setHistoryLoading(false)
+    setHistoryLoadError(false)
     setListLoading(false)
     setFailedActionId(null)
     setStatusMsg(null)
@@ -598,6 +783,7 @@ export function NotificationBell({
     }
   }, [])
 
+  const sourceSummary = sourceHealth ? summarizeNotificationSources(sourceHealth) : null
   const attentionSignals = useMemo(() => buildAttentionSignals(items), [items])
   const primaryAttention = useMemo(() => resolvePrimaryAttention(attentionSignals), [attentionSignals])
   const openAttention = useCallback((signal: AttentionSignal) => {
@@ -787,11 +973,6 @@ export function NotificationBell({
     try { notificationSystem.markAllAsRead?.() } catch { /* */ }
     setItems((prev) => prev.map((x) => ({ ...x, read: true })))
     setUnread(0)
-    const legacyEconomyIds: string[] = Array.from(new Set<string>(items.flatMap((item): string[] => {
-      const data = (item.data || {}) as { sourceStore?: string; sourceType?: string }
-      if (data.sourceStore !== "economy" && !(data.sourceStore === "unified" && data.sourceType === "economy")) return []
-      return [String(item.id).replace(/^economy_/, "")]
-    })))
     const results = await Promise.all([
       fetch("/api/social/notifications", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
@@ -801,10 +982,10 @@ export function NotificationBell({
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ markAll: true }),
       }).catch(() => null),
-      ...legacyEconomyIds.map((id) => fetch(`/api/economy/notifications/${encodeURIComponent(id)}/read`, {
+      fetch("/api/economy/notifications/read-all", {
         method: "POST", credentials: "include", headers: { Accept: "application/json" },
         signal: AbortSignal.timeout(10_000),
-      }).catch(() => null)),
+      }).catch(() => null),
       fetch("/api/system/announcements", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ markAll: true }),
@@ -909,7 +1090,11 @@ export function NotificationBell({
             ) : null}
             {durableOk === false && !isOffline ? (
               <div className="mx-3 mt-2 rounded-[1.25rem] border border-border/60 bg-muted/40 px-3.5 py-2 text-[11px] leading-snug text-muted-foreground" role="status">
-                {t("notificationUnavailable")}
+                {t("notificationUnavailable")} Your last available notifications remain visible; retry when service returns.
+              </div>
+            ) : durableOk === true && sourceSummary?.state === "partial" && !isOffline ? (
+              <div className="mx-3 mt-2 rounded-[1.25rem] border border-amber-200/80 bg-amber-50/80 px-3.5 py-2 text-[11px] leading-snug text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100" role="status">
+                Some notification sources are temporarily unavailable. Available sources are shown; missing activity may appear after recovery.
               </div>
             ) : null}
             {/* Focus first: All · Unread · Priority (simple segment control) */}
@@ -1001,8 +1186,18 @@ export function NotificationBell({
                   </button>
                 )
               })}
-              <span className="ml-auto shrink-0 self-center pl-2 text-[10px] font-medium text-muted-foreground">
-                {listLoading ? "Syncing…" : "Up to date"}
+              <span className="ml-auto shrink-0 self-center pl-2 text-[10px] font-medium text-muted-foreground" role="status" aria-live="polite">
+                {listLoading
+                  ? "Syncing…"
+                  : isOffline
+                    ? "Offline · showing saved activity"
+                    : durableOk === false
+                      ? "Sync unavailable"
+                      : sourceSummary?.state === "partial"
+                        ? `Partial sync · ${sourceSummary.available}/${sourceSummary.total} sources`
+                        : durableOk === true
+                          ? "Synced"
+                          : "Checking…"}
               </span>
             </div>
 
@@ -1015,7 +1210,21 @@ export function NotificationBell({
                   {listLoading ? ` · ${t("refreshing")}` : ""}
                 </p>
               ) : null}
-              {filtered.length === 0 ? (
+              {filtered.length === 0 && listLoading && items.length === 0 ? (
+                <div className="space-y-3 px-4 py-5" role="status" aria-busy="true" aria-label="Loading notifications">
+                  <span className="sr-only">{t("refreshing")}</span>
+                  {Array.from({ length: 5 }, (_, index) => (
+                    <div key={`notification-skeleton-${index}`} className="flex items-start gap-3 rounded-2xl border border-border/40 px-3 py-3">
+                      <span className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-muted" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 space-y-2">
+                        <span className="block h-3 w-2/5 animate-pulse rounded bg-muted" aria-hidden="true" />
+                        <span className="block h-3 w-4/5 animate-pulse rounded bg-muted" aria-hidden="true" />
+                        <span className="block h-2.5 w-1/4 animate-pulse rounded bg-muted" aria-hidden="true" />
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : filtered.length === 0 ? (
                 <div className="flex flex-col items-center px-6 py-14 text-center">
                   <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-300">
                     <Bell size={26} />
@@ -1225,6 +1434,19 @@ export function NotificationBell({
                         className="min-h-11 w-full rounded-2xl border border-border bg-card px-4 text-[13px] font-semibold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                       >
                         Show {Math.min(THREAD_PAGE_SIZE, hiddenThreadCount)} more · {plural(hiddenThreadCount, "conversation")} hidden
+                      </button>
+                    </li>
+                  ) : null}
+                  {historyHasMore ? (
+                    <li className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => void loadOlder()}
+                        disabled={historyLoading || listLoading}
+                        aria-busy={historyLoading}
+                        className="min-h-11 w-full rounded-2xl border border-border bg-card px-4 text-[13px] font-semibold text-foreground transition hover:bg-muted disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                      >
+                        {historyLoading ? "Loading older notifications…" : historyLoadError ? "Retry loading older notifications" : "Load older notifications"}
                       </button>
                     </li>
                   ) : null}

@@ -18,7 +18,7 @@ const checks = [
   ['claim RPC returns ciphertext only and distinguishes provider acceptance from device delivery', sql.includes("'endpointCiphertext',s.endpoint_ciphertext") && !sql.includes("'endpoint',s.endpoint") && !sql.includes("'p256dh',s.p256dh") && sql.includes("status IN ('pending','processing','accepted','failed','expired')") && sql.includes('provider_accepted_at')],
   ['claim RPC uses generic privacy-safe notification payload with opaque tag', sql.includes("'body','You have a new notification.'") && sql.includes("'tag','ghn:' || md5(n.id)") && !sql.includes("'body',n.body") && !sql.includes("'title',n.title")],
   ['service worker ignores remote payload content for privacy', sw.includes('const title = "GreenHaven"') && sw.includes('body: "You have a new notification"') && sw.includes('data: { url: "/" }') && sw.includes('/^ghn:[a-f0-9]{32}$/')],
-  ['remote sender remains disabled until vetted dependency and worker acceptance', server.includes('senderImplemented: false') && server.includes('ready: false')],
+  ['remote sender is source-implemented but remains disabled until worker deployment and explicit activation', server.includes('senderImplemented: true as const') && server.includes('WEB_PUSH_SENDER_ENABLED') && server.includes('const ready = senderEnabled')],
 ]
 for (const [name, ok] of checks) { assert.ok(ok, name); console.log(`PASS ${name}`) }
 console.log(`${checks.length}/${checks.length} Phase 11.2.5 push secret contracts passed`)

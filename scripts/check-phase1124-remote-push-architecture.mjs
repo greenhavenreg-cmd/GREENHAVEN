@@ -13,10 +13,10 @@ const checks = [
   ['subscription API rate limits register/revoke/list', api.includes('checkRateLimit')],
   ['subscription endpoint validates HTTPS and encryption keys', contract.includes('url.protocol !== \"https:\"') && contract.includes('A-Za-z0-9_-]{40,256}')],
   ['endpoint ownership is bound to authenticated user', api.includes('p_user_id: auth.userId')],
-  ['configuration never claims remote delivery enabled', config.includes('remoteDeliveryEnabled: false')],
-  ['subscription registration fails closed until sender is implemented', api.includes('!config.senderImplemented') && api.includes('REMOTE_PUSH_NOT_ENABLED')],
+  ['configuration only enables remote delivery after the deployed worker health check', config.includes('remoteDeliveryEnabled: workerReady') && config.includes('await checkWebPushWorkerReady()')],
+  ['subscription registration fails closed until sender configuration and worker health pass', api.includes('!config.senderEnabled') && api.includes('await checkWebPushWorkerReady()') && api.includes('REMOTE_PUSH_NOT_ENABLED')],
   ['provider protocol is standards-based Web Push/VAPID', server.includes('web_push_vapid') && server.includes('standards_based_web_push')],
-  ['sender remains explicitly disabled', server.includes('senderImplemented: false') && server.includes('ready: false')],
+  ['sender source is implemented but activation requires explicit runtime gate', server.includes('senderImplemented: true as const') && server.includes('WEB_PUSH_SENDER_ENABLED') && server.includes('const ready = senderEnabled')],
   ['proposal includes per-device subscriptions', sql.includes('gh_notification_push_subscriptions') && sql.includes('device_id')],
   ['proposal includes idempotent per-device outbox', sql.includes('UNIQUE(notification_id, subscription_id)')],
   ['proposal includes attempt audit records', sql.includes('gh_notification_push_attempts')],
@@ -29,7 +29,7 @@ const checks = [
   ['proposal uses service-role-only RPC grants', sql.includes('TO service_role') && sql.includes('FROM PUBLIC,anon,authenticated')],
   ['proposal has no client table grants', sql.includes('USING (false) WITH CHECK (false)')],
   ['service worker remains a push receiver', sw.includes('self.addEventListener("push"')],
-  ['client registration requires explicit gesture and enabled remote config', client.includes('remoteDeliveryEnabled !== true')],
+  ['client registration requires explicit gesture and live worker-enabled remote config', client.includes('remoteDeliveryEnabled !== true')],
   ['client revoke calls server before local unsubscribe', client.indexOf('if (!response.ok') < client.indexOf('await subscription.unsubscribe()')],
 ]
 for (const [name, ok] of checks) { assert.ok(ok, name); console.log(`PASS ${name}`) }
