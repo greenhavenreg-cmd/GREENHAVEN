@@ -1,0 +1,37 @@
+#!/usr/bin/env node
+/** RUN564 notification centre reliability and production-readiness contract. */
+import { readFileSync, existsSync } from 'node:fs'
+const read = (p) => readFileSync(p, 'utf8')
+const bell = read('components/ghc/notification-bell.tsx')
+const provider = read('contexts/domains/notifications-provider.tsx')
+const unified = read('app/api/notifications/route.ts')
+const social = read('app/api/social/notifications/route.ts')
+const economy = read('app/api/economy/notifications/route.ts')
+const prefs = read('app/api/notifications/preferences/route.ts')
+const center = read('lib/notification-center.ts')
+const targets = read('lib/notification-targets.ts')
+const actions = read('lib/notification-actions.ts')
+const sourceHealth = read('lib/notification-source-health.ts')
+const pkg = JSON.parse(read('package.json')); const lock = JSON.parse(read('package-lock.json'))
+const groups = [
+ ['BellAndOverlay', [bell.includes('aria-haspopup="dialog"'), bell.includes('aria-expanded={open}'), bell.includes('role="dialog"'), bell.includes('aria-modal="true"'), bell.includes('useDialogA11y'), bell.includes('onCloseTransientUI'), bell.includes('dispatchCloseTransientUI'), bell.includes('createPortal'), bell.includes('data-gh-module="notifications"'), bell.includes('closeNotifications')]],
+ ['UnreadAndRefresh', [bell.includes('setUnread(initialItems.filter((n) => !n.read).length)'), bell.includes('unread > 99 ? "99+"'), bell.includes('NOTIFICATIONS_CHANGED_EVENT'), bell.includes('useSectionRefresh("notifications"'), bell.includes('document.visibilityState === "visible"'), bell.includes('refreshGenerationRef'), bell.includes('activeRefreshControllerRef'), bell.includes('requestIdentity !== IdentityService.getCurrentUserId()'), bell.includes('setUnread(durableUnread + localUnreadOnly)'), bell.includes('ghc:notifications-read')]],
+ ['SourceHealthTruth', [bell.includes('setSourceHealth({'), bell.includes('unified: unifiedAvailable'), bell.includes('social: socialAvailable'), bell.includes('economy: economyAvailable'), bell.includes('announcements: announcementsAvailable'), bell.includes('sourceSummary?.state === "partial"'), bell.includes('Partial sync'), bell.includes('Sync unavailable'), bell.includes('Offline · showing saved activity'), sourceHealth.includes('state: "healthy" | "partial" | "unavailable"')]],
+ ['CategoryAndFilters', [center.includes('"social"'), center.includes('"messages"'), center.includes('"ghc"'), center.includes('"rewards"'), center.includes('"requests"'), center.includes('"community"'), center.includes('"marketplace"'), center.includes('"system"'), bell.includes('filterByBucket(items, bucket)'), bell.includes('bucketUnreadCounts')]],
+ ['PriorityAndThreads', [bell.includes('readFilter === "priority"'), bell.includes('sortNotificationsByPriority'), bell.includes('groupNotificationsIntoThreads(filtered)'), bell.includes('notificationChannelKey'), bell.includes('THREAD_PAGE_SIZE'), bell.includes('visibleThreadCount'), bell.includes('setVisibleThreadCount'), bell.includes('Earlier in this channel'), bell.includes('assessNotificationPriority'), bell.includes('AttentionCommandCard')]],
+ ['EmptyAndOutageStates', [bell.includes('EMPTY_COPY[bucket]'), bell.includes('noUnread'), bell.includes('noPriority'), bell.includes('showAllNotifications'), bell.includes('viewAllCategories'), bell.includes('offlineNotifications'), bell.includes('notificationUnavailable'), bell.includes('last available notifications remain visible'), bell.includes('Some notification sources are temporarily unavailable'), bell.includes('Checking…') && bell.includes('aria-label="Loading notifications"') && bell.includes('aria-busy="true"')]],
+ ['ReadAndDismissTruth', [bell.includes('const markOneRead ='), bell.includes('mark_read'), bell.includes('canonicalFailed'), bell.includes('readStateSaveFailed'), bell.includes('const onDelete ='), bell.includes('hiddenOnDevice'), bell.includes('isDeleted?.(item.id)'), bell.includes('setFailedActionId(n.id)'), bell.includes('const markAll = async'), bell.includes('markAllInFlightRef.current')]],
+ ['MarkAllAndDurability', [bell.includes('Promise.all(['), bell.includes('results.some((response) => !response || !response.ok)'), bell.includes('mark-all-failed'), bell.includes('allNotificationsMarkedRead'), bell.includes('markAllReadFailed'), bell.includes('/api/economy/notifications/read-all'), bell.includes('/api/system/announcements'), bell.includes('/api/notifications'), bell.includes('/api/social/notifications'), bell.includes('refresh()')]],
+ ['DeepLinksAndActions', [center.includes('resolveNotificationDeepLinkFromRecord'), center.includes('sanitizeNotificationDeepLink'), center.includes('navigateNotificationDeepLink'), targets.includes('isSafeInternalNotificationPath'), actions.includes('retryAvailable'), actions.includes('contextualLabel'), bell.includes('resolveNotificationActions'), bell.includes('onOpenTarget?.(n)'), center.includes('ghc:notification-deep-link'), bell.includes('isSafeInternalNotificationPath')]],
+ ['PreferencesAndDelivery', [existsSync('app/api/notifications/preferences/route.ts'), prefs.includes('resolveAuthenticatedUser'), existsSync('app/api/notifications/push/config/route.ts'), existsSync('app/api/notifications/push/subscriptions/route.ts'), existsSync('lib/notification-delivery.ts'), existsSync('lib/notification-push-contract.ts'), existsSync('lib/notification-push-client.ts'), existsSync('lib/server/notifications/push-secrets.ts'), existsSync('lib/server/notifications/push-hash.ts'), provider.includes('NotificationsProvider')]],
+ ['ServerAuthorizationAndBounds', [unified.includes('resolveAuthenticatedUser'), unified.includes('readBoundedJson'), unified.includes('checkRateLimit'), unified.includes('markUnifiedNotificationsRead'), unified.includes('listUnifiedNotifications'), social.includes('resolveAuthenticatedUser'), social.includes('markSocialNotificationsRead'), social.includes('Clients cannot create social notifications'), economy.includes('resolveAuthenticatedUser'), economy.includes('listGhcNotificationsChecked')]],
+ ['AccountIsolationAndNoStore', [unified.includes('privateNoStore'), unified.includes('Cache-Control'), social.includes('no-store, private'), bell.includes('IdentityService.subscribe'), bell.includes('setItems([])'), bell.includes('itemsRef.current = []'), bell.includes('requestIdentity'), bell.includes('generation !== refreshGenerationRef.current'), bell.includes('credentials: "include"'), bell.includes('cache: "no-store"')]],
+ ['ReleaseIntegrity', [pkg.version === '0.338.224', lock.version === pkg.version, lock.packages?.['']?.version === pkg.version, read('lib/app-release.ts').includes('0.338.224'), existsSync('docs/RUN564-NOTIFICATION-PRODUCTION-HARDENING-2026-12-02.md'), existsSync('docs/UPGRADE-WORKLOG-0.338.218.md'), read('docs/SOURCE_OF_TRUTH.md').includes('RUN547 remains the accepted user-designated source of truth'), read('docs/PROJECT_TRUTH.md').includes('NOT APPROVED'), existsSync('lib/notification-source-health.ts'), existsSync('scripts/test-run564-notification-source-health.mjs')]],
+]
+let failed = 0
+for (const [area, controls] of groups) {
+ if (controls.length !== 10) throw new Error(`${area}: expected 10 controls`)
+ controls.forEach((ok, i) => { console.log(`${ok ? 'PASS' : 'FAIL'} ${area}: ${i+1}`); if (!ok) failed++ })
+}
+console.log(`RUN564 notification production hardening: ${groups.length * 10 - failed}/${groups.length * 10} controls passed.`)
+if (failed) process.exit(1)
