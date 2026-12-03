@@ -43,7 +43,7 @@ const groups = [
   ["APIContract", [
     route.includes("export async function GET"), route.includes("AUTH_REQUIRED"), snapshot.includes("MEMBERSHIP_STORE_UNAVAILABLE"), route.includes("HEADERS"), route.includes("dynamic = \"force-dynamic\""), route.includes("runtime = \"nodejs\""), route.includes("NextResponse.json({ ok: true, benefits:"), snapshot.includes("Promise<"), snapshot.includes("ok: false"), snapshot.includes("loaded.source")]],
   ["ReleaseIntegrity", [
-    pkg.version === "0.338.219", lock.version === pkg.version, lock.packages?.[""]?.version === pkg.version, existsSync("docs/RUN561-MEMBERSHIP-BENEFIT-INTEGRATION-2026-12-02.md"), existsSync("docs/UPGRADE-WORKLOG-0.338.214.md"), existsSync("scripts/test-run561-membership-benefit-policy.mjs"), read("lib/app-release.ts").includes("0.338.219"), read("docs/SOURCE_OF_TRUTH.md").includes("RUN547 remains the accepted user-designated source of truth"), read("docs/PROJECT_TRUTH.md").includes("NOT APPROVED"), read("VERIFIED_MANIFEST.txt").includes("MIGRATION")]],
+    pkg.version === "0.338.221", lock.version === pkg.version, lock.packages?.[""]?.version === pkg.version, existsSync("docs/RUN561-MEMBERSHIP-BENEFIT-INTEGRATION-2026-12-02.md"), existsSync("docs/UPGRADE-WORKLOG-0.338.214.md"), existsSync("scripts/test-run561-membership-benefit-policy.mjs"), read("lib/app-release.ts").includes("0.338.221"), read("docs/SOURCE_OF_TRUTH.md").includes("RUN547 remains the accepted user-designated source of truth"), read("docs/PROJECT_TRUTH.md").includes("NOT APPROVED"), read("VERIFIED_MANIFEST.txt").includes("MIGRATION")]],
 ]
 for (const [area, controls] of groups) {
   if (controls.length !== 10) throw new Error(`${area} expected 10 controls, got ${controls.length}`)

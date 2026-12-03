@@ -1,3 +1,13 @@
+## Current generated candidate — RUN568 (0.338.221)
+- Web Crypto BufferSource TypeScript build repair: `docs/RUN568-WEBCRYPTO-BUILD-REPAIR-2026-12-03.md`
+- Worklog: `docs/UPGRADE-WORKLOG-0.338.221.md`
+- Parent: RUN567 (`0.338.220`); accepted baseline remains RUN547 (`0.338.200`).
+
+## Current generated candidate — RUN567 (0.338.220)
+- Notification activation readiness and Web Push worker retry safety: `docs/RUN567-NOTIFICATION-ACTIVATION-READINESS-2026-12-03.md`
+- Worklog: `docs/UPGRADE-WORKLOG-0.338.220.md`
+- Parent: RUN566 (`0.338.219`); accepted baseline remains RUN547 (`0.338.200`).
+
 ## Current generated candidate — RUN566 (0.338.219)
 - Notification history and remote delivery foundations: `docs/RUN566-NOTIFICATION-DELIVERY-AND-HISTORY-2026-12-02.md`
 - Worklog: `docs/UPGRADE-WORKLOG-0.338.219.md`

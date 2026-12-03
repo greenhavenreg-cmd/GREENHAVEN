@@ -1,11 +1,19 @@
-# Current project truth — 0.338.219 RUN566 (2026-12-02)
+# Current project truth — 0.338.221 RUN568 (2026-12-03)
 
 **Current status:** **NOT APPROVED**
 
-**Current package candidate:** `gh-connect@0.338.219`  
-**Current source version:** `0.338.219`  
+**Current package candidate:** `gh-connect@0.338.221`  
+**Current source version:** `0.338.221`  
 **Authoritative user-supplied baseline:** RUN547 (`0.338.200`)  
-**Working parent candidate:** RUN565 (`0.338.218`)
+**Working parent candidate:** RUN566 (`0.338.219`)
+
+## RUN568 — Web Crypto BufferSource build repair
+
+RUN568 addresses the Vercel build failure supplied by the user: after all 536 prebuild checks and Next.js compilation passed, TypeScript rejected `Uint8Array<ArrayBufferLike>` at the push worker AES-GCM key import because Web Crypto requires an `ArrayBuffer`-backed `BufferSource`. A focused helper now copies key, IV, authenticated additional data and ciphertext/tag bytes into owned `ArrayBuffer` instances. AES-GCM parameters, the 128-bit tag and the `greenhaven:web-push-subscription:v1` authenticated-data contract remain unchanged. No migration or remote operation was performed. RUN547 remains accepted; RUN568 is a review candidate; production NOT APPROVED. See `docs/RUN568-WEBCRYPTO-BUILD-REPAIR-2026-12-03.md`.
+
+## RUN567 — Notification activation readiness and worker retry safety
+
+RUN567 caps each push-worker invocation at 20 outbox rows, separates permanent local/data faults from transient provider/network failures, and requires a bounded explicit Bearer credential. The read-only connected Supabase audit found one project (`jhlsjnmfpakvibuuoygx`) with 247 migration records ending at `20261126161651`; the RUN566 social pagination migration is absent, push tables are absent, no Edge Functions are deployed, and `pg_cron`/`pg_net` are not installed (Vault is installed). The project is not identified as Testnet or Mainnet, so migration reconciliation cannot safely be finalized and no hosted change was made. Deno and Supabase CLI are unavailable in the workspace; no Deno lockfile or deployment is claimed. See `docs/RUN567-NOTIFICATION-ACTIVATION-READINESS-2026-12-03.md`. RUN547 remains accepted; production NOT APPROVED.
 
 ## RUN566 — Notification history, remote delivery and device isolation
 

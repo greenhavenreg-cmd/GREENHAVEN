@@ -1,8 +1,9 @@
 import webpush from "web-push"
 import { decodeBase64Url, decryptEnvelope, encodeBase64Url, validateVapidPair } from "./crypto.ts"
+import { classifyPushFailure } from "./delivery-policy.ts"
 
 const encoder = new TextEncoder()
-const MAX_BATCH = 50
+const MAX_BATCH = 20
 const ALLOWED_PUSH_HOSTS = new Set([
   "fcm.googleapis.com",
   "push.services.mozilla.com",
@@ -75,8 +76,10 @@ function retryAfterSeconds(error: unknown): number {
 Deno.serve(async (request) => {
   if (request.method !== "POST" && request.method !== "GET") return json({ ok: false, error: "METHOD_NOT_ALLOWED" }, 405)
   const expectedSecret = Deno.env.get("NOTIFICATION_PUSH_WORKER_SECRET") || ""
-  const suppliedSecret = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "")
-  if (expectedSecret.length < 32 || !safeEqual(suppliedSecret, expectedSecret)) {
+  const authorization = request.headers.get("authorization") || ""
+  const bearerMatch = authorization.match(/^Bearer\s+([^\s]{32,256})$/i)
+  const suppliedSecret = bearerMatch?.[1] || ""
+  if (expectedSecret.length < 32 || expectedSecret.length > 256 || !safeEqual(suppliedSecret, expectedSecret)) {
     return json({ ok: false, error: "UNAUTHORIZED" }, 401)
   }
 
@@ -179,9 +182,7 @@ Deno.serve(async (request) => {
     } catch (error) {
       const status = errorStatus(error)
       providerStatus = status
-      if (status === 404 || status === 410) outcome = "gone"
-      else if (status === 429 || (status !== null && status >= 500) || status === null) outcome = "retry"
-      else outcome = "failed"
+      outcome = classifyPushFailure(error)
       retryAfter = retryAfterSeconds(error)
       errorCode = status ? `PUSH_HTTP_${status}` : (error instanceof Error && /^[A-Z0-9_.:-]{1,80}$/.test(error.message) ? error.message : "PUSH_DELIVERY_FAILED")
     }

@@ -17,6 +17,7 @@ const files = {
   subscriptionsRoute: read('app/api/notifications/push/subscriptions/route.ts'),
   worker: read('supabase/functions/notification-push-worker/index.ts'),
   workerCrypto: read('supabase/functions/notification-push-worker/crypto.ts'),
+  workerPolicy: read('supabase/functions/notification-push-worker/delivery-policy.ts'),
   cryptoTest: read('scripts/test-run566-push-envelope.mjs'),
   historyCursor: read('lib/notification-history.ts'),
   historyCursorTest: read('scripts/test-run566-history-cursor.mjs'),
@@ -33,7 +34,7 @@ const files = {
 let passed = 0
 const check = (condition, message) => { assert.ok(condition, message); passed++ }
 
-check(packageJson.version === '0.338.219', 'package version is RUN566')
+check(packageJson.version === '0.338.221', 'package version is RUN566')
 check(lock.version === packageJson.version && lock.packages[''].version === packageJson.version, 'package and lock versions match')
 check(files.bell.includes('Load older notifications'), 'bell exposes cross-source Load older action')
 check(files.bell.includes('historyCursorRef') && files.bell.includes('historyHasMoreRef'), 'bell tracks per-source cursors and has-more')
@@ -84,9 +85,9 @@ check(files.workerCrypto.includes('AES-GCM') && files.workerCrypto.includes('gre
 check(files.cryptoTest.includes('decryptEnvelope') && files.cryptoTest.includes('validateVapidPair'), 'runtime test verifies Edge worker envelope and VAPID compatibility')
 check(files.worker.includes('validateEndpoint'), 'worker revalidates push endpoint before network send')
 check(files.worker.includes('fcm.googleapis.com'), 'worker has explicit provider host allowlist')
-check(files.worker.includes('outcome = "gone"'), 'worker handles gone endpoints')
-check(files.worker.includes('outcome = "retry"'), 'worker retries transient provider failures')
-check(files.worker.includes('outcome = "failed"'), 'worker records permanent failures')
+check(files.workerPolicy.includes('status === 404 || status === 410') && files.worker.includes('classifyPushFailure(error)'), 'worker classifies gone endpoints')
+check(files.workerPolicy.includes('status === 408') && files.workerPolicy.includes('status >= 500'), 'worker retries transient provider failures')
+check(files.workerPolicy.includes('return "failed"'), 'worker records permanent failures without retry loops')
 check(files.worker.includes('gh_notification_push_subscriptions_cleanup_expired'), 'worker cleans expired subscriptions before claiming jobs')
 check(files.worker.includes('gh_notification_push_outbox_claim'), 'worker claims durable outbox batches')
 check(files.worker.includes('gh_notification_push_outbox_complete'), 'worker records provider outcomes')
@@ -98,7 +99,9 @@ check(files.worker.includes('gh_notification_push_worker_heartbeat'), 'worker re
 check(files.worker.includes('schedulerActive') && files.worker.includes('lastWorkerRunAt'), 'worker health distinguishes deployed code from an active scheduler')
 check(files.worker.includes('Date.now() - lastWorkerRunMs <= 5 * 60_000'), 'worker health requires a recent five-minute scheduler heartbeat')
 check(files.worker.includes('request.method !== "POST" && request.method !== "GET"'), 'worker limits supported methods')
-check(files.worker.includes('MAX_BATCH = 50'), 'worker has bounded batch size')
+check(files.worker.includes('MAX_BATCH = 20'), 'worker batch cap fits the one-minute scheduler execution budget')
+check(files.worker.includes('classifyPushFailure(error)'), 'worker classifies deterministic and transient delivery failures separately')
+check(files.worker.includes('Bearer\\s+([^\\s]{32,256})'), 'worker requires a bounded Bearer credential')
 check(files.worker.includes('offset += 5') && files.worker.includes('Promise.all'), 'worker uses bounded concurrent delivery batches')
 check(files.worker.includes('retryAfterSeconds(error)'), 'worker honours bounded provider Retry-After hints')
 check(files.worker.includes('encryptionVersion !== "v1"'), 'worker rejects unknown subscription encryption versions')

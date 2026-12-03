@@ -1,10 +1,23 @@
-# GreenHaven GH-CONNECT — RUN566 Notification History & Delivery Hardening
+RUN568 fixes the TypeScript `BufferSource` failure reported by the user in `supabase/functions/notification-push-worker/crypto.ts`. AES-GCM byte inputs are copied into owned `ArrayBuffer` instances. The encryption format, IV validation, authentication tag and additional authenticated data are unchanged.
 
-**Package:** `gh-connect@0.338.219`  
-**Current source version:** `0.338.219`  
-**Review candidate:** RUN566, derived from RUN565 (`0.338.218`)  
+See `docs/RUN568-WEBCRYPTO-BUILD-REPAIR-2026-12-03.md` and `docs/UPGRADE-WORKLOG-0.338.221.md`. RUN547 remains the accepted baseline; production remains NOT APPROVED.
+
+# GreenHaven GH-CONNECT — RUN568 Web Crypto Build Repair
+
+**Package:** `gh-connect@0.338.221`  
+**Current source version:** `0.338.221`  
+**Review candidate:** RUN568, derived from RUN567 (`0.338.220`)  
 **Accepted baseline:** RUN547 (`0.338.200`)  
 Production status: **NOT APPROVED**
+
+
+RUN567 tightens the Web Push worker's failure classification and request bounds, then records a read-only audit of the connected Supabase project. The connected project currently has no deployed notification worker, no push schema, no RUN566 social pagination migration and no installed `pg_cron`/`pg_net`; its environment is not identified as Testnet or Mainnet. No remote mutation, secret configuration or deployment was performed.
+
+- RUN567 activation-readiness controls: 15/15; push-delivery-policy runtime invariants: 32/32; full `npm run verify:static` passed.
+- RUN566 delivery/history regression: 114/114; push envelope/VAPID: 14/14; history cursor: 6/6.
+- Prebuild dry-run discovered 538 checks (dry-run only); Deno lock generation/typecheck, Node 24.15.0 full build/typecheck/lint and live two-device acceptance remain outstanding.
+
+See `docs/RUN567-NOTIFICATION-ACTIVATION-READINESS-2026-12-03.md` and `docs/UPGRADE-WORKLOG-0.338.220.md`. RUN547 remains the accepted baseline. Production status: **NOT APPROVED**.
 
 RUN566 completes cross-source Load older pagination, adds deterministic social timestamp+ID cursors, preserves older pages across refresh, and invalidates history on account switches. It introduces a disabled-by-default Web Push sender Edge Function that claims and completes durable outbox work, decrypts stored subscription secrets, validates VAPID and provider endpoints, retries transient failures and records outcomes. Settings now provides explicit per-device push opt-in/out and category synchronization. Account-switch endpoint release, a durable worker heartbeat and aggregate outbox metrics are included; the app reports delivery ready only after a recent scheduler heartbeat. Remote delivery still requires migration/proposal reconciliation, secrets, worker deployment and scheduler activation; live two-device acceptance remains outstanding.
 

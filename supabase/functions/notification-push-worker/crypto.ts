@@ -1,5 +1,14 @@
 const encoder = new TextEncoder()
 
+/** Copy typed-array bytes into an owned ArrayBuffer for strict Web Crypto BufferSource types.
+ * This also avoids passing a view whose backing store could be a SharedArrayBuffer.
+ */
+function toOwnedArrayBuffer(value: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(value.byteLength)
+  new Uint8Array(buffer).set(value)
+  return buffer
+}
+
 export function decodeBase64Url(value: string): Uint8Array {
   if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error("BASE64URL_INVALID")
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/")
@@ -24,10 +33,13 @@ export async function decryptEnvelope(envelope: string, keyBytes: Uint8Array): P
   const combined = new Uint8Array(ciphertext.length + tag.length)
   combined.set(ciphertext)
   combined.set(tag, ciphertext.length)
-  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["decrypt"])
+  const key = await crypto.subtle.importKey("raw", toOwnedArrayBuffer(keyBytes), { name: "AES-GCM" }, false, ["decrypt"])
   const clear = await crypto.subtle.decrypt({
-    name: "AES-GCM", iv, additionalData: encoder.encode("greenhaven:web-push-subscription:v1"), tagLength: 128,
-  }, key, combined)
+    name: "AES-GCM",
+    iv: toOwnedArrayBuffer(iv),
+    additionalData: toOwnedArrayBuffer(encoder.encode("greenhaven:web-push-subscription:v1")),
+    tagLength: 128,
+  }, key, toOwnedArrayBuffer(combined))
   return new TextDecoder().decode(clear)
 }
 

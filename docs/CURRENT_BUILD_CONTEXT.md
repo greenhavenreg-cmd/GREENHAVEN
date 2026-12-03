@@ -1,6 +1,14 @@
-# CURRENT BUILD CONTEXT — 0.338.219 RUN566 (2026-12-02)
+# CURRENT BUILD CONTEXT — 0.338.221 RUN568 (2026-12-03)
 
-**Current source version:** `0.338.219` (RUN566 review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.219` (RUN566), derived from RUN565 (`0.338.218`). RUN547 (`0.338.200`) remains the user's accepted source archive. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
+**Current source version:** `0.338.221` (RUN568 review candidate; accepted archive remains RUN547). **Current review candidate:** `gh-connect@0.338.221` (RUN568), derived from RUN567 (`0.338.220`). RUN547 (`0.338.200`) remains the user's accepted source archive. Historical migration/programme closeout references RUN447 and RUN443 remain preserved and do not override this baseline. The harmonized programme remains `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md` (RUN385 historical increment).
+
+## RUN568 Web Crypto BufferSource build repair
+
+Current candidate: `gh-connect@0.338.221` (RUN568), derived from RUN567 (`0.338.220`). Fixes the supplied Vercel TypeScript failure in the notification push worker by copying AES-GCM key, IV, authenticated additional data and ciphertext/tag bytes into owned `ArrayBuffer` instances. Crypto format and authentication semantics are unchanged. No remote mutation or deployment. RUN547 remains accepted; production NOT APPROVED.
+
+## RUN567 Notification activation readiness and worker retry safety
+
+Current candidate: `gh-connect@0.338.220` (RUN567), derived from RUN566 (`0.338.219`). The Web Push worker now caps batches at 20, permanently fails deterministic local envelope/subscription faults rather than retrying them, retries only explicit transient provider/network failures and validates a bounded Bearer credential. A read-only audit of the single connected Supabase project found 247 migration records ending at `20261126161651`, no RUN566 social pagination migration, no push schema tables, no deployed Edge Functions and `pg_cron`/`pg_net` not installed (Vault installed). The connected project is not labelled Testnet or Mainnet, so migration and deployment work is blocked pending target confirmation and full reconciliation. Deno and Supabase CLI are unavailable; no lockfile or deployment is claimed. No remote mutation was performed. RUN547 remains accepted; production NOT APPROVED. See `docs/RUN567-NOTIFICATION-ACTIVATION-READINESS-2026-12-03.md`.
 
 ## RUN566 Notification history and remote delivery foundations
 
