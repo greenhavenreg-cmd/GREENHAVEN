@@ -1,15 +1,19 @@
-# Current project truth — 0.338.221 RUN568 (2026-12-03)
+# Current project truth — 0.338.222 RUN569 (2026-12-03)
 
 **Current status:** **NOT APPROVED**
 
-**Current package candidate:** `gh-connect@0.338.221`  
-**Current source version:** `0.338.221`  
+**Current package candidate:** `gh-connect@0.338.222`  
+**Current source version:** `0.338.222`  
 **Authoritative user-supplied baseline:** RUN547 (`0.338.200`)  
-**Working parent candidate:** RUN566 (`0.338.219`)
+**Working parent candidate:** RUN568 (`0.338.221`)
 
-## RUN568 — Web Crypto BufferSource build repair
+## RUN569 — Deno Edge Function / Next.js TypeScript boundary repair
 
-RUN568 addresses the Vercel build failure supplied by the user: after all 536 prebuild checks and Next.js compilation passed, TypeScript rejected `Uint8Array<ArrayBufferLike>` at the push worker AES-GCM key import because Web Crypto requires an `ArrayBuffer`-backed `BufferSource`. A focused helper now copies key, IV, authenticated additional data and ciphertext/tag bytes into owned `ArrayBuffer` instances. AES-GCM parameters, the 128-bit tag and the `greenhaven:web-push-subscription:v1` authenticated-data contract remain unchanged. No migration or remote operation was performed. RUN547 remains accepted; RUN568 is a review candidate; production NOT APPROVED. See `docs/RUN568-WEBCRYPTO-BUILD-REPAIR-2026-12-03.md`.
+RUN569 addresses the next Vercel type-validation failure: the Next.js TypeScript project attempted to resolve the Deno Edge Function's `web-push` bare import, even though its existing `deno.json` pins that import to `npm:web-push@4.0.0`. The exact Edge Function directory is now excluded from the Next.js TypeScript project, leaving Deno's import map responsible for that runtime. No TypeScript strictness or module-resolution setting is weakened, and no push worker runtime behavior changes. RUN547 remains accepted; RUN569 is a review candidate; production NOT APPROVED. See `docs/RUN569-DENO-EDGE-TYPESCRIPT-BOUNDARY-2026-12-03.md`.
+
+## Previous candidate — RUN568
+
+RUN568 corrected the Web Crypto `BufferSource` mismatch by copying AES-GCM inputs into owned `ArrayBuffer` instances. See `docs/RUN568-WEBCRYPTO-BUILD-REPAIR-2026-12-03.md`.
 
 ## RUN567 — Notification activation readiness and worker retry safety
 

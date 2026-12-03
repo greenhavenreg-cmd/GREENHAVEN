@@ -34,7 +34,7 @@ const files = {
 let passed = 0
 const check = (condition, message) => { assert.ok(condition, message); passed++ }
 
-check(packageJson.version === '0.338.221', 'package version is RUN566')
+check(packageJson.version === '0.338.222', 'package version is RUN566')
 check(lock.version === packageJson.version && lock.packages[''].version === packageJson.version, 'package and lock versions match')
 check(files.bell.includes('Load older notifications'), 'bell exposes cross-source Load older action')
 check(files.bell.includes('historyCursorRef') && files.bell.includes('historyHasMoreRef'), 'bell tracks per-source cursors and has-more')

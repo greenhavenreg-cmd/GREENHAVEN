@@ -112,7 +112,7 @@ add("Build", "root guard detects missing app/pages and gives Root Directory guid
 add("Build", "vercel-build invokes root guard before Next build", pkg.scripts["vercel-build"].includes("check-next-project-root.mjs") && pkg.scripts["vercel-build"].includes("npm run build"))
 add("Build", "vercel.json build command invokes the same root guard", vercel.includes("check-next-project-root.mjs") && vercel.includes("npm run build"))
 add("Build", "Next.js is declared in project dependencies", Boolean(pkg.dependencies?.next || pkg.devDependencies?.next))
-add("Build", "package and lockfile versions are synchronized", pkg.version === "0.338.221" && lock.version === pkg.version && lock.packages?.[""]?.version === pkg.version)
+add("Build", "package and lockfile versions are synchronized", pkg.version === "0.338.222" && lock.version === pkg.version && lock.packages?.[""]?.version === pkg.version)
 add("Build", "application release identity is synchronized", release.includes(`APP_RELEASE_VERSION = "${pkg.version}"`))
 add("Build", "accepted RUN547 baseline remains unchanged", projectTruth.includes("Authoritative user-supplied baseline:** RUN547 (`0.338.200`)"))
 add("Build", "RUN559 remains a review candidate and production is not approved", projectTruth.includes("RUN559") && projectTruth.includes("NOT APPROVED") && currentContext.includes("accepted archive remains RUN547"))

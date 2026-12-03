@@ -1,6 +1,11 @@
-## Current generated candidate — RUN568 (0.338.221)
+## Current generated candidate — RUN569 (0.338.222)
+- Deno Edge Function / Next.js TypeScript boundary repair: `docs/RUN569-DENO-EDGE-TYPESCRIPT-BOUNDARY-2026-12-03.md`
+- Worklog: `docs/UPGRADE-WORKLOG-0.338.222.md`
+
+## Previous review candidate — RUN568 (0.338.221)
 - Web Crypto BufferSource TypeScript build repair: `docs/RUN568-WEBCRYPTO-BUILD-REPAIR-2026-12-03.md`
 - Worklog: `docs/UPGRADE-WORKLOG-0.338.221.md`
+
 - Parent: RUN567 (`0.338.220`); accepted baseline remains RUN547 (`0.338.200`).
 
 ## Current generated candidate — RUN567 (0.338.220)

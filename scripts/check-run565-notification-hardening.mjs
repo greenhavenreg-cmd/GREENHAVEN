@@ -111,13 +111,13 @@ const groups = [
     bell.includes('localUnreadOnly'),
   ]],
   ['ReleaseAndRegressionIntegrity', [
-    pkg.version === '0.338.221', lock.version === pkg.version, lock.packages?.['']?.version === pkg.version,
-    read('lib/app-release.ts').includes('0.338.221'),
+    pkg.version === '0.338.222', lock.version === pkg.version, lock.packages?.['']?.version === pkg.version,
+    read('lib/app-release.ts').includes('0.338.222'),
     existsSync('docs/RUN565-NOTIFICATION-SECOND-PASS-HARDENING-2026-12-02.md'),
     existsSync('docs/UPGRADE-WORKLOG-0.338.218.md'),
     read('docs/SOURCE_OF_TRUTH.md').includes('RUN547 remains the accepted baseline'),
     read('docs/PROJECT_TRUTH.md').includes('RUN565'),
-    read('VERIFIED_MANIFEST.txt').includes('project_version=0.338.221'),
+    read('VERIFIED_MANIFEST.txt').includes('project_version=0.338.222'),
     read('package.json').includes('check:run565-notification-hardening'),
   ]],
 ]

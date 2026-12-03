@@ -1,4 +1,12 @@
-RUN568 fixes the TypeScript `BufferSource` failure reported by the user in `supabase/functions/notification-push-worker/crypto.ts`. AES-GCM byte inputs are copied into owned `ArrayBuffer` instances. The encryption format, IV validation, authentication tag and additional authenticated data are unchanged.
+RUN569 repairs the Next.js TypeScript boundary: the Supabase notification sender is a Deno Edge Function whose existing `deno.json` pins `web-push@4.0.0`; the root Next.js TypeScript project now excludes only that Deno worker directory. No TypeScript strictness is weakened and worker runtime behavior is unchanged.
+
+See `docs/RUN569-DENO-EDGE-TYPESCRIPT-BOUNDARY-2026-12-03.md` and `docs/UPGRADE-WORKLOG-0.338.222.md`. RUN547 remains the accepted baseline; production remains NOT APPROVED.
+
+# GreenHaven GH-CONNECT — RUN569 Deno / Next.js TypeScript Boundary Repair
+
+**Package:** `gh-connect@0.338.222`  
+**Current source version:** `0.338.222`  
+**Review candidate:** RUN569, derived from RUN568 (`0.338.221`)
 
 See `docs/RUN568-WEBCRYPTO-BUILD-REPAIR-2026-12-03.md` and `docs/UPGRADE-WORKLOG-0.338.221.md`. RUN547 remains the accepted baseline; production remains NOT APPROVED.
 
