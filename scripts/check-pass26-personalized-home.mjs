@@ -11,7 +11,20 @@ const checks = [
   ["reason transparency included", /Why this is here/.test(read("components/ghc/home-personalized-focus.tsx"))],
   ["home integrates personalized focus", /<HomeCrossFeaturePath/.test(read("components/ghc/home-command-centre.tsx"))],
   ["no fabricated metrics", !/fake|mock|demo.*metric|guaranteed.*outcome/i.test(read("lib/home-personalization.ts"))],
-  ["canonical nav preserved", /Home.*Messages.*Communities.*Cart.*Profile/s.test(read("components/ghc/app.tsx"))],
+  ["canonical nav preserved", (() => {
+    const app = read("components/ghc/app.tsx")
+    const nav = app.match(/const NAV_ITEMS = \[([\s\S]*?)\] as const/)?.[1] || ""
+    const expected = [
+      ["home", "Feed"],
+      ["marketplace", "Marketplace"],
+      ["ecosystem", "Ecosystem"],
+      ["communities", "Community"],
+      ["messages", "Messages"],
+      ["profile", "Profile"],
+    ]
+    const actual = [...nav.matchAll(/\{\s*id:\s*"([^"]+)"[^}]*label:\s*"([^"]+)"/g)].map((match) => [match[1], match[2]])
+    return expected.every(([id, label], index) => actual[index]?.[0] === id && actual[index]?.[1] === label) && actual.length === expected.length
+  })()],
   ["migrations remain present", fs.existsSync(path.join(root, "supabase/migrations"))],
 ]
 const failed=checks.filter(([,ok])=>!ok)

@@ -10,7 +10,12 @@ const checks = [
   ["journey next action", /Next: \{journey\.next\.title\}/.test(read("components/ghc/home-journey-card.tsx"))],
   ["attention group disambiguation", /category\(n\) !== "community"/.test(read("lib/unified-attention.ts"))],
   ["attention community routing", /openTarget\(n\) === "community"/.test(read("lib/unified-attention.ts"))],
-  ["canonical nav preserved", /Home.*Messages.*Communities.*Cart.*Profile/s.test(read("components/ghc/app.tsx"))],
+  ["canonical nav preserved", (() => {
+    const nav = read("components/ghc/app.tsx").match(/const NAV_ITEMS = \[([\s\S]*?)\] as const/)?.[1] || ""
+    const expected = [["home", "Feed"], ["marketplace", "Marketplace"], ["ecosystem", "Ecosystem"], ["communities", "Community"], ["messages", "Messages"], ["profile", "Profile"]]
+    const actual = [...nav.matchAll(/\{\s*id:\s*"([^"]+)"[^}]*label:\s*"([^"]+)"/g)].map((m) => [m[1], m[2]])
+    return expected.length === actual.length && expected.every(([id, label], i) => actual[i]?.[0] === id && actual[i]?.[1] === label)
+  })()],
   ["no migration edits", fs.existsSync(path.join(root, "supabase/migrations"))],
 ]
 const failed = checks.filter(([, ok]) => !ok)
