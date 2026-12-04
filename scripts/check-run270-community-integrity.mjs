@@ -59,7 +59,7 @@ const checks = [
   ['chat requests are cancelled or declined when access is revoked', /status = 'cancelled'[\s\S]*?status IN \('pending', 'approved'\)/.test(migration) && /status = 'declined'/.test(migration)],
   ['chat state requires active community membership as well as conversation membership', /SELECT v_member AND EXISTS/.test(migration)],
   ['stale active community-chat grants are reconciled', /UPDATE public\.gh_conversation_members cm[\s\S]*?NOT EXISTS \([\s\S]*?m\.status = 'active'/.test(migration)],
-  ['rejoining a community does not silently rejoin its chat channel', /Deliberately do not restore gh_conversation_members/.test(migration)],
+  ['rejoining restores Members-policy chat only while Approval-policy remains opt-in', /gh_community_chat_sync_membership/.test(read('supabase/migrations/20261204120000_run616_community_chat_membership_automation.sql')) && /v_community\.chat_privacy = 'members' OR v_community\.created_by = v_uid/.test(read('supabase/migrations/20261204120000_run616_community_chat_membership_automation.sql'))],
   ['privileged community RPCs remain service-role only', /REVOKE ALL ON FUNCTION public\.gh_community_leave[\s\S]*?FROM PUBLIC, anon, authenticated/.test(migration) && /GRANT EXECUTE ON FUNCTION public\.gh_community_leave[\s\S]*?TO service_role/.test(migration)],
   ['patched database functions pin search_path', (migration.match(/SET search_path = pg_catalog, public/g) || []).length === 4],
   ['community discovery search migration is canonical and present', existsSync('supabase/migrations/20261110183004_community_server_filter_search_reconciliation.sql')],

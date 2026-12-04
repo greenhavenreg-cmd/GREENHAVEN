@@ -18,7 +18,7 @@ const lock = JSON.parse(read('package-lock.json'))
 const checks = [
   ['membership is decided by authenticated durable join result', /socialJoinCommunity\(id\)/.test(context)],
   ['pending request is not added to the active member list', /status === "pending" || durable\.pendingApproval === true/.test(context) && /pendingJoinRequests: Array\.from\(new Set/.test(context) && /members: Array\.from\(new Set/.test(context)],
-  ['community join no longer auto-adds the user to realtime chat', !/apiEnsureConversationMember\(communityId\)/.test(context.slice(context.indexOf('const joinCommunity ='), context.indexOf('const leaveCommunity =')))],
+  ['community join does not use client-side chat provisioning; database policy owns synchronization', !/apiEnsureConversationMember\(communityId\)/.test(context.slice(context.indexOf('const joinCommunity ='), context.indexOf('const leaveCommunity ='))) && /gh_community_chat_sync_membership/.test(read('supabase/migrations/20261204120000_run616_community_chat_membership_automation.sql'))],
   ['community creation no longer creates or enrolls the owner in Chat', !/ensureCommunityConversation/.test(communityCreateRoute) && !/apiEnsureConversationMember/.test(context.slice(context.indexOf('const createGroup ='), context.indexOf('const joinCommunity =')))],
   ['message sending cannot auto-provision Community Chat membership', /if \(!\(await isMember\(cid, uid\)\)\) return \{ ok: false, error: \"FORBIDDEN\" \}/.test(messageStore) && !/ensureCommunityMember|ensureCommunityConversation/.test(messageStore)],
   ['ordinary named group chats are not classified as Communities', /return c\.kind === "community" \|\| Boolean\(c\.communityId\)/.test(directory)],

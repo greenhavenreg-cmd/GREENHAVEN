@@ -3,3 +3,21 @@
 - `RUN604-PHASE7-RANKING-PHASE8-SERVICE-READINESS-2026-12-04.md` — cross-vertical discovery ranking and service-by-service operational ownership metadata.
 - `UPGRADE-WORKLOG-0.338.236.md` — implementation and verification record.
 - `RUN603-PHASE1-10-AUDIT-REFUND-VERIFICATION-BOUNDARY-2026-12-03.md` — previous source audit and refund confirmation safety boundary.
+
+## Current engineering updates — 4 December 2026
+
+- `RUN605-VERCEL-HOBBY-CRON-BLOCKER-2026-12-04.md` — scheduler compatibility repair.
+- `RUN606-RUN547-PREBUILD-ASSERTION-FIX-2026-12-04.md` — stale prebuild assertion correction.
+- `RUN607-ECOSYSTEM-DIRECTORY-REDESIGN-2026-12-04.md` — Ecosystem navigation and directory UX.
+- `RUN608-PRIMARY-NAVIGATION-AND-HEADER-CART-2026-12-04.md` — primary navigation and cart placement.
+- `RUN609-NAVIGATION-REBALANCE-2026-12-04.md` — navigation rebalance.
+- `RUN610-OVERLAY-TYPOGRAPHY-GATE-FIX-2026-12-04.md` — overlay typography regression repair.
+- `RUN611-CART-ACCOUNT-SWITCH-GATE-REPAIR-2026-12-04.md` — account-isolated cart repair.
+- `RUN612-PHASE2-VISUAL-COHESION-AND-NAVIGATION-GATE-REPAIR-2026-12-04.md` — visual cohesion and navigation gate repair.
+- `RUN613-PASS26-PERSONALIZED-HOME-NAV-GATE-REPAIR-2026-12-04.md` — home navigation contract repair.
+- `RUN614-MARKETPLACE-CART-NAV-GATE-REPAIR-2026-12-04.md` — marketplace cart contract repair.
+- `RUN615-FEED-HEADER-NOTIFICATION-AND-NAV-ORDER-2026-12-04.md` — Feed notifications and navigation order.
+- `RUN616-COMMUNITY-MESSAGING-AUDIT-AND-CHAT-MEMBERSHIP-REPAIR-2026-12-04.md` — Community Chat membership automation source repair.
+- `RUN617-COMMUNITY-MESSAGES-VISUAL-REFINEMENT-2026-12-04.md` — Community and Messages hierarchy/copy refinement.
+- `RUN618-OPERATOR-MUTATION-RATE-LIMIT-HARDENING-2026-12-04.md` — fail-closed operator mutation throttles and Community unread navigation attention.
+

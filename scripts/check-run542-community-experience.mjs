@@ -19,7 +19,7 @@ const checks = [
   ['topic, privacy, attention and sorting filters remain in place', /categories\.map/.test(directory) && /privacyFilterLabel/.test(directory) && /communityAttentionFilter/.test(directory) && /value="unread"/.test(directory)],
   ['active filter summary and clear-all action are preserved', /<FilterSummary/.test(directory) && /onClearAll=/.test(directory)],
   ['directory retains a single stable native scroll owner', /gh-scroll-stable min-h-0 flex-1 overflow-y-auto/.test(directory) && /onScroll=\{onHeaderScroll\}/.test(directory)],
-  ['community detail hub uses compact cover and space tabs', /h-24 overflow-hidden/.test(hub) && /min-h-9 shrink-0 items-center/.test(hub)],
+  ['community detail hub uses the responsive identity cover and wrapping primary destinations', /h-32 overflow-hidden/.test(hub) && /flex flex-wrap gap-1.5 px-3 pb-2.5 pt-1.5/.test(hub)],
   ['community detail content retains one native scroll region', /gh-scroll-stable min-h-0 flex-1 overflow-y-auto/.test(hub)],
   ['community cards defer offscreen rendering for long lists', /content-visibility:auto/.test(card) && /contain-intrinsic-size:190px/.test(card)],
   ['community cards remain memoized to reduce list rerenders', /export const GroupCard = memo\(GroupCardContent\)/.test(card)],

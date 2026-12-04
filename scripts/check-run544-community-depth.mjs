@@ -36,7 +36,7 @@ const checks = [
   ['pending join requests remain distinct from active membership', /requestOnly/.test(screen) && /setDirectory\("discover"\)/.test(screen)],
   ['event creation rejects past starts at the server boundary', /startsAt\.getTime\(\) <= Date\.now\(\)/.test(platformApi)],
   ['resource URLs reject unsafe schemes and protocol-relative paths', /url\.protocol !== "https:"/.test(platformApi) && /text\.startsWith\("\/\/"\)/.test(platformApi)],
-  ['Community membership does not silently create Chat membership', /effectiveCanChat = !!community\.isJoined && !!canChat && !!chatState\?\.enabled && !!chatState\?\.chatMember/.test(hub)],
+  ['Community Chat access follows durable membership and policy state', /effectiveCanChat = !!community\.isJoined && !!canChat && !!chatState\?\.enabled && !!chatState\?\.chatMember/.test(hub) && /gh_community_chat_sync_membership/.test(read('supabase/migrations/20261204120000_run616_community_chat_membership_automation.sql'))],
   ['outgoing request RPCs remain service-role only', /REVOKE ALL ON FUNCTION public\.gh_community_join_requests_list\(text, integer\) FROM PUBLIC, anon, authenticated/.test(migration) && /GRANT EXECUTE ON FUNCTION public\.gh_community_join_request_cancel\(text, text\) TO service_role/.test(migration)],
   ['community polls have a dedicated authenticated API', /export async function GET/.test(pollApi) && /export async function POST/.test(pollApi)],
   ['poll creation is rate-limited and bounded', /failClosed: true/.test(pollApi) && /readBoundedJson\(request, 12 \* 1024\)/.test(pollApi)],

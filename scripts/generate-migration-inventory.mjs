@@ -44,6 +44,7 @@ const reviewRequired = new Set([
   '20261203200000_run596_phase7_search_keyset.sql',
   '20261203210000_run597_search_mute_privacy.sql',
   '20261203220000_run598_phase7_matching_transactional_outbox.sql',
+  '20261204120000_run616_community_chat_membership_automation.sql',
   '20261129100001_run518_service_role_select_grants.sql',
   '20261129120001_run520_payout_failure_auto_refund.sql',
   '20261129130001_platform_checkout_pi_internal_spend.sql',
@@ -161,6 +162,7 @@ const reviewRequired = new Set([
 ])
 
 const notes = {
+  '20261204120000_run616_community_chat_membership_automation.sql': 'RUN616 Community Chat membership automation. REVIEW_REQUIRED and unapplied: validate trigger behavior for new/updated memberships, owner auto-enrollment, Members-policy synchronization, Approval-policy explicit consent, leave/removal revocation, rejoin restoration, duplicate membership retries, transaction rollback, RLS, and service_role-only function ACLs on disposable PostgreSQL. Reconcile Testnet migration history and run two-account Community Chat acceptance before explicit Testnet application. Does not change wallet, GHC, Pi, or reward ledgers.',
   '20261201170400_run544_durable_community_polls.sql': 'RUN544: adds atomic Community-scoped poll creation, active-member-only poll listing, one-vote-per-member validation, option membership validation and close-time enforcement. REVIEW_REQUIRED and unapplied: validate SQL against the exact target schema on disposable PostgreSQL 17, test transaction rollback, poll option JSON parsing, concurrent duplicate voting, membership-leave races, closed-poll rejection, RLS and service_role-only ACLs, then reconcile target migration history before Testnet application. No Supabase database has been changed.',
   '20261129130001_platform_checkout_pi_internal_spend.sql': 'RUN528 candidate: introduces a service-role-only, append-only PI earnings debit for platform checkout. HOLD_VALIDATION until SQL is rehearsed against the exact Testnet schema, the earnings lock order is verified against payout reserve/release/settle operations, RLS/ACL/advisors are checked, and double-spend/idempotency/concurrency/recovery tests pass. Does not activate Pi Network payments or Mainnet.',
   '20261124110000_run384_research_foreign_key_indexes.sql': 'RUN442: applied to Testnet jhlsjnmfpakvibuuoygx under generated history version 20261126153605. All 17 expected FK/index contracts were verified valid; all eight affected tables were empty before application. Original source timestamp remains unrecorded; do not replay or run db push until migration-history reconciliation. REVIEW_REQUIRED for other targets.',

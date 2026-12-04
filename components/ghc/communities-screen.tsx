@@ -1857,11 +1857,11 @@ export function CommunitiesScreen() {
       </div>
       {directoryDurable === false && !directoryLoading ? (
         <div className="mx-3 mt-2 rounded-[1.25rem] border border-border/60 bg-muted/40 px-3.5 py-2 text-[11px] leading-snug text-muted-foreground" role="status">
-          Directory loaded without a durability signal — join/leave still call the live membership API.
+          Some community details may be out of date. Refresh to check for the latest updates.
         </div>
       ) : null}
       {!directoryLoading && (searchQuery.trim() || (directory === "discover" && categoryFilter !== "all") || directoryOffset > 0) && !directoryServerFilterAvailable ? (
-        <div className="mx-3 mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100" role="status">Server-side community search is awaiting the Phase 10.2 database migration. Showing a bounded directory fallback, so results may not cover every community.</div>
+        <div className="mx-3 mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100" role="status">Search is currently limited to communities already loaded. Try a broader search or refresh the directory.</div>
       ) : null}
       {isOffline ? (
         <div className="mx-3 mt-2 rounded-[1.25rem] border border-amber-200/80 bg-amber-50/90 px-3.5 py-2.5 text-[12px] text-amber-950 shadow-sm dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100" role="status">

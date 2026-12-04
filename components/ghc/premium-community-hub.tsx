@@ -191,15 +191,15 @@ function isValidCommunityBoardCursor(value: unknown): value is { before: number;
 }
 
 const HUB_TABS: { id: CommunityHubTab; label: string; icon: React.ReactNode; board?: boolean }[] = [
-  { id: "board", label: "Board", icon: <Hash size={14} />, board: true },
-  { id: "announcements", label: "Updates", icon: <Megaphone size={14} />, board: true },
-  { id: "discussion", label: "Discussion", icon: <Pin size={14} />, board: true },
-  { id: "events", label: "Events", icon: <Calendar size={14} />, board: true },
-  { id: "resources", label: "Resources", icon: <Pin size={14} /> },
-  { id: "chat", label: "Chat", icon: <MessageSquare size={14} /> },
-  { id: "members", label: "Members", icon: <Users size={14} /> },
-  { id: "about", label: "About", icon: <Shield size={14} /> },
-  { id: "mod", label: "Mod", icon: <Settings2 size={14} /> },
+  { id: "board", label: "Posts", icon: <Hash size={15} />, board: true },
+  { id: "chat", label: "Chat", icon: <MessageSquare size={15} /> },
+  { id: "members", label: "Members", icon: <Users size={15} /> },
+  { id: "announcements", label: "Announcements", icon: <Megaphone size={15} />, board: true },
+  { id: "discussion", label: "Discussion", icon: <Pin size={15} />, board: true },
+  { id: "events", label: "Events", icon: <Calendar size={15} />, board: true },
+  { id: "resources", label: "Resources", icon: <Pin size={15} /> },
+  { id: "about", label: "About", icon: <Shield size={15} /> },
+  { id: "mod", label: "Manage", icon: <Settings2 size={15} /> },
 ]
 
 const DEFAULT_RULES = [
@@ -877,7 +877,7 @@ export function PremiumCommunityHub({
     <div className="gh-world-community flex h-full min-h-0 flex-col bg-background text-foreground">
       {/* Cover + identity kit */}
       <header className="shrink-0 border-b border-border/50 bg-card">
-        <div className="relative h-24 overflow-hidden bg-gradient-to-br from-[var(--gh-balance-from)] via-teal-700 to-[var(--gh-balance-to)] sm:h-28">
+        <div className="relative h-32 overflow-hidden bg-gradient-to-br from-[var(--gh-balance-from)] via-teal-700 to-[var(--gh-balance-to)] sm:h-40">
           {coverSrc ? (
             <>
               <LazyImage
@@ -933,8 +933,8 @@ export function PremiumCommunityHub({
             )}
           </div>
           <div className="absolute bottom-2 left-3 right-3">
-            <h1 className="truncate text-base font-bold text-white drop-shadow">{community.name}</h1>
-            <p className="flex flex-wrap items-center gap-x-2 text-[11px] text-white/90">
+            <h1 className="truncate text-xl font-extrabold tracking-tight text-white drop-shadow sm:text-2xl">{community.name}</h1>
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs font-medium text-white/95">
               <span>{community.privacy === "public" ? "Public" : community.privacy === "request" ? "Approval required" : community.privacy === "invite" ? "Invite only" : "Private"}</span>
               <span>·</span>
               <span>{community.memberCount} {community.memberCount === 1 ? "member" : "members"}</span>
@@ -955,7 +955,7 @@ export function PremiumCommunityHub({
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {tags.slice(0, 4).map((tag) => (
-                  <span key={tag} className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                  <span key={tag} className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
                     {tag}
                   </span>
                 ))}
@@ -971,10 +971,12 @@ export function PremiumCommunityHub({
               <button type="button" disabled={chatBusy} onClick={() => void runChatAction("create", "members")} className="rounded-full bg-[var(--gh-green)] px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-60">
                 Create chat
               </button>
-            ) : chatState?.enabled ? (
+            ) : chatState?.enabled && chatState.privacy === "approval" ? (
               <button type="button" disabled={chatBusy || chatState.requestStatus === "pending"} onClick={() => void runChatAction("join")} className="rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-bold disabled:opacity-60">
-                {chatState.requestStatus === "pending" ? "Chat requested" : chatState.privacy === "approval" ? "Request chat access" : "Join chat"}
+                {chatState.requestStatus === "pending" ? "Chat requested" : "Request chat access"}
               </button>
+            ) : chatState?.enabled ? (
+              <span className="text-[10px] text-muted-foreground" role="status">Chat access syncing…</span>
             ) : null
           ) : community.membershipState === "pending" ? (
             <span className="rounded-full border border-amber-300/70 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100" role="status">
@@ -1018,10 +1020,6 @@ export function PremiumCommunityHub({
           )}
         </div>
 
-        <p className="px-3 pb-1 text-[10px] text-muted-foreground">
-          <span className="font-semibold text-foreground">Board</span> = posts & events ·{" "}
-          <span className="font-semibold text-teal-700 dark:text-teal-300">Chat</span> = live member talk
-        </p>
         
         {(community.boardUnread || community.chatUnread) ? (
           <div className="mx-3 mb-2 flex gap-2">
@@ -1062,7 +1060,7 @@ export function PremiumCommunityHub({
 
         {/* Board (content) vs Chat — structured spaces */}
         <div
-          className="flex gap-1 overflow-x-auto px-3 pb-1.5 scrollbar-hide"
+          className="flex flex-wrap gap-1.5 px-3 pb-2.5 pt-1.5"
           role="tablist"
           aria-label="Community spaces"
           onKeyDown={(e) => {
@@ -1100,7 +1098,7 @@ export function PremiumCommunityHub({
                   }
                   setTab(t.id)
                 }}
-                className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none motion-reduce:transform-none ${
+                className={`flex min-h-10 shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none motion-reduce:transform-none ${
                   selected
                     ? isChat
                       ? "bg-[var(--gh-green)] text-white shadow-sm shadow-emerald-700/20"
@@ -1821,13 +1819,13 @@ export function PremiumCommunityHub({
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200"><MessageCircle size={19} /></div>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-foreground">Community chat</p>
-                  <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">Chat is optional and separate from the community Board. Only the group owner can create it; members choose whether to join.</p>
+                  <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">Chat is separate from the community Board. The owner creates it once; active community members automatically get access when the chat is set to Members.</p>
                 </div>
               </div>
               {!community.isJoined ? (
                 <div className="mt-4 rounded-xl bg-muted/60 p-3 text-[12px] text-muted-foreground">Join the community first. Group privacy decides whether membership is immediate or owner-approved.</div>
               ) : chatStateStatus === "loading" ? (
-                <p className="mt-4 rounded-xl bg-muted/50 p-3 text-[12px] text-muted-foreground" role="status" aria-live="polite">Checking your separate Community Chat access…</p>
+                <p className="mt-4 rounded-xl bg-muted/50 p-3 text-[12px] text-muted-foreground" role="status" aria-live="polite">Checking your Community Chat access…</p>
               ) : chatStateStatus === "unavailable" ? (
                 <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-[12px] text-muted-foreground" role="alert"><p>Chat access could not be verified. No join or open action is available until it can be checked.</p><button type="button" onClick={() => void loadChatState()} className="mt-2 min-h-9 rounded-lg border border-border px-3 text-xs font-semibold">Retry access check</button></div>
               ) : !chatState?.enabled ? (
@@ -1847,8 +1845,13 @@ export function PremiumCommunityHub({
                 </div>
               ) : chatState?.requestStatus === "pending" ? (
                 <div className="mt-4 rounded-xl bg-amber-50 p-3 text-[12px] text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">Your chat request is waiting for the owner’s approval.</div>
+              ) : chatState?.privacy === "approval" ? (
+                <button type="button" disabled={chatBusy} onClick={() => void runChatAction("join")} className="mt-4 min-h-11 w-full rounded-xl bg-[var(--gh-green)] px-4 text-xs font-bold text-white disabled:opacity-60">Request chat access</button>
               ) : (
-                <button type="button" disabled={chatBusy} onClick={() => void runChatAction("join")} className="mt-4 min-h-11 w-full rounded-xl bg-[var(--gh-green)] px-4 text-xs font-bold text-white disabled:opacity-60">{chatState?.privacy === "approval" ? "Request to join chat" : "Join community chat"}</button>
+                <div className="mt-4 rounded-xl bg-muted/60 p-3 text-[12px] text-muted-foreground" role="status">
+                  Your active community membership includes this chat. Access is being synchronized; retry the access check if it does not appear shortly.
+                  <button type="button" onClick={() => void loadChatState()} className="mt-2 min-h-9 rounded-lg border border-border px-3 text-xs font-semibold">Refresh chat access</button>
+                </div>
               )}
             </div>
             {chatState?.chatMember ? (
@@ -2150,7 +2153,7 @@ export function PremiumCommunityHub({
                 <Settings2 size={16} /> Moderation console
               </h2>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Join requests, safety reports, and action log. Changes follow community governance durability — not a demo toggle.
+                Review membership requests, reports and recent moderation activity.
               </p>
               <div className="mt-3 flex flex-wrap gap-2 text-[10px] font-semibold">
                 <span className="rounded-full bg-white/80 px-2.5 py-1 ring-1 ring-border dark:bg-card">
@@ -2236,7 +2239,7 @@ export function PremiumCommunityHub({
 
             <section className="rounded-2xl border border-border bg-card p-4" aria-label="Moderation log">
               <h3 className="text-xs font-bold text-foreground">Recent moderation log</h3>
-              <p className="mt-0.5 text-[10px] text-muted-foreground">{serverGovernanceLog !== null ? "Server-backed moderation history loaded" : governanceDurabilityLabel()}</p>
+              <p className="mt-0.5 text-[10px] text-muted-foreground">{serverGovernanceLog !== null ? "Moderation history synced" : "Recent history could not be loaded"}</p>
               {moderationLog.length === 0 ? (
                 <p className="mt-2 text-[12px] text-muted-foreground">No moderation actions yet.</p>
               ) : (
@@ -2340,7 +2343,7 @@ export function PremiumCommunityHub({
             </section>
             {(community as any).stats && (verifiedCommunityRole === "owner" || verifiedCommunityRole === "admin") && (
               <section className="rounded-2xl border border-border bg-card p-4">
-                <h2 className="text-xs font-bold text-foreground">Owner snapshot (aggregate only)</h2>
+                <h2 className="text-sm font-bold text-foreground">Community insights</h2>
                 <div className="mt-2 grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-muted/50 px-2 py-2">
                     <p className="text-sm font-bold">{(community as any).stats.membersJoinedThisWeek ?? 0}</p>
@@ -2377,9 +2380,9 @@ export function PremiumCommunityHub({
               </section>
             )}
             <section className="rounded-2xl border border-border bg-card p-4" aria-label="Community activity digest">
-              <h2 className="text-xs font-bold text-foreground">Activity digest</h2>
+              <h2 className="text-sm font-bold text-foreground">Recent activity</h2>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Non-financial summary of recent community activity.
+                A quick look at what members have been doing.
               </p>
               {activityDigest.summaryLines.length === 0 ? (
                 <p className="mt-2 text-[12px] text-muted-foreground">No activity to summarize yet.</p>
@@ -2574,7 +2577,7 @@ export function PremiumCommunityHub({
             {isMod ? (
               <section className="rounded-2xl border border-border bg-card p-4" aria-label="Moderation log">
                 <h2 className="text-xs font-bold text-foreground">Moderation log</h2>
-                <p className="mt-1 text-[10px] text-muted-foreground">{serverGovernanceLog !== null ? "Server-backed moderation history loaded" : governanceDurabilityLabel()}</p>
+                <p className="mt-1 text-[10px] text-muted-foreground">{serverGovernanceLog !== null ? "Moderation history synced" : "Recent history could not be loaded"}</p>
                 <p className="mt-0.5 text-[10px] text-muted-foreground">
                   Recent moderation actions for this community.
                 </p>

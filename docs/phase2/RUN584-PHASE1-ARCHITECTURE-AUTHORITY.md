@@ -16,7 +16,7 @@ RUN584 consolidates source-derived platform inventory, navigation authority, ser
 - Layout files: **1**
 - API route handlers: **293**
 - CSS files: **6**
-- Supabase SQL migrations: **262**
+- Supabase SQL migrations: **263**
 - Top-level lib domains/modules: **57**
 - Service registry entries detected: **43**
 
@@ -94,7 +94,7 @@ The canonical catalogue owns destination IDs, destination type, category, status
 
 - Catalogue destinations detected: **15**
 - Shell tab panels detected: **7** (${tab}, home, discover, matches, communities, messages, profile)
-- Visible bottom navigation IDs: **home, discover, messages, communities, cart, profile**
+- Visible bottom navigation IDs: **home, ecosystem, marketplace, communities, messages, profile**
 - Deep-link aliases detected: **43**
 
 | Destination | Label | Kind | Category | Registry status |
@@ -187,7 +187,7 @@ Service status must remain truthful. ACTIVE is not a substitute for backend, pay
 | `lib/routing/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/search/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/security/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
-| `lib/server/` | 168 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
+| `lib/server/` | 169 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/social/` | 17 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/social-economy/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/theme/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |

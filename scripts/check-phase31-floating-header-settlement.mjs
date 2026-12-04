@@ -7,6 +7,7 @@ const root = join(fileURLToPath(new URL('..', import.meta.url)))
 const read = (p) => readFileSync(join(root, p), 'utf8')
 const app = read('components/ghc/app.tsx')
 const actions = read('components/ghc/premium-surface-actions.tsx')
+const feedScreen = read('components/ghc/enhanced-feed-screen.tsx')
 const bell = read('components/ghc/notification-bell.tsx')
 const prompt = read('components/ghc/daily-claim-prompt.tsx')
 const wallet = read('features/wallet/wallet-screen.tsx')
@@ -15,8 +16,8 @@ const db = read('lib/server/economy/db.ts')
 const migration = read('supabase/migrations/20261025090001_backfill_daily_claim_48h_metadata.sql')
 const css = read('app/globals.css')
 const checks = [
-  ['old global notification overlay removed from app shell', !app.includes('Global notification entry point') && !app.includes('NotificationBellLazy')],
-  ['notification is in the same shared row after Marketplace and Ecosystem', actions.indexOf('Open Marketplace') < actions.indexOf('Open Ecosystem') && actions.indexOf('<NotificationBell />') > actions.indexOf('Open Ecosystem')],
+  ['notification access remains local to the Feed header, not a global overlay', !app.includes('Global notification entry point') && /<PremiumSurfaceActions showNotifications \/>/.test(read('components/ghc/enhanced-feed-screen.tsx'))],
+  ['notification centre is lazily mounted by the Feed header actions', /const NotificationBell = lazy\(\(\) => import\("\.\/notification-bell"\)\)/.test(actions) && /<NotificationBell \/>/.test(actions) && /showNotifications \?/.test(actions) && /<PremiumSurfaceActions showNotifications \/>/.test(feedScreen)],
   ['notification bell uses gold visual treatment', /text-amber-500/.test(bell) && /border-amber-400/.test(bell)],
   ['daily claim action floats above bottom navigation', /fixed z-\[150\]/.test(prompt) && /--gh-bottom-nav-height/.test(prompt) && /safe-area-inset-bottom/.test(prompt)],
   ['daily claim uses official GHC coin with lightning effects and compact non-modal popover', /<GhcCoinIcon size=\{34\}/.test(prompt) && /gh-daily-lightning-fab-bolt-1/.test(prompt) && /aria-modal="false"/.test(prompt) && /gh-daily-claim-popover/.test(css)],

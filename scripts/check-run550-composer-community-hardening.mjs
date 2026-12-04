@@ -21,7 +21,7 @@ const checks = [
   ['event RSVP exposes pressed state accessibly', /aria-pressed=\{isAttending\}/.test(features)],
   ['resource removal has a full touch target and contextual label', /gh-hit-44 flex h-11 w-11[\s\S]*?aria-label=\{`Remove resource/.test(features)],
   ['community guideline categories and priorities have safe fallbacks', /safeCategory = Object\.prototype\.hasOwnProperty\.call\(categoryIcons, guideline\.category\)/.test(features) && /safePriority = guideline\.priority === 1/.test(features)],
-  ['canonical six-item navigation contract is documented', truth.includes('Feed · Marketplace · Ecosystem · Community · Messages · Profile')],
+  ['canonical six-item navigation contract is documented', truth.includes('Feed · Ecosystem · Marketplace · Community · Messages · Profile')],
 ]
 let failures = 0
 for (const [label, ok] of checks) {

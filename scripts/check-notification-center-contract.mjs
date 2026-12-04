@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-/** Regression contract for global notification access, refresh wiring and accessible status. */
+/** Regression contract for Feed-header notification access, refresh wiring and accessible status. */
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 const root = join(fileURLToPath(new URL("..", import.meta.url)))
 const app = readFileSync(join(root, "components/ghc/app.tsx"), "utf8")
 const actions = readFileSync(join(root, "components/ghc/premium-surface-actions.tsx"), "utf8")
+const feed = readFileSync(join(root, "components/ghc/enhanced-feed-screen.tsx"), "utf8")
 const bell = readFileSync(join(root, "components/ghc/notification-bell.tsx"), "utf8")
 const checks = [
-  ["notification center is lazy-loaded inside the shared compact header actions", /const NotificationBell = lazy\([\s\S]*?import\("\.\/notification-bell"\)/.test(actions) && /<NotificationBell\s*\/>/.test(actions)],
-  ["gold bell sits inline after Marketplace and Ecosystem, with no top-right overlay", actions.indexOf("Open Marketplace") < actions.indexOf("Open Ecosystem") && actions.indexOf("<NotificationBell />") > actions.indexOf("Open Ecosystem") && !app.includes("Global notification entry point")],
+  ["notification center is lazy-loaded in the header action component", /const NotificationBell = lazy\([\s\S]*?import\("\.\/notification-bell"\)/.test(actions) && /<NotificationBell\s*\/>/.test(actions)],
+  ["bell is enabled in the Feed header only, with no global notification overlay", /showNotifications \?/.test(actions) && /<PremiumSurfaceActions showNotifications \/>/.test(feed) && !app.includes("Global notification entry point")],
   ["home red dot no longer incorrectly mirrors all local and economy alerts", /id === "home" && socialAttentionCount > 0/.test(app) && !/id === "home" && \(socialAttentionCount \+ localAttentionCount \+ economyAttentionCount/.test(app)],
   ["bell has a keyboard-visible focus indicator and locale-aware accessible unread label", /focus-visible:ring-2/.test(bell) && /aria-label=\{unread > 0 \?/.test(bell) && /t\("unread"\)/.test(bell) && /t\("notifications"\)/.test(bell)],
   ["notification permission is not requested as a side effect of opening the inbox", /const openPanel = \(\) => \{\s*setOpen\(true\)\s*refresh\(\)/.test(bell) && !/const openPanel = \(\) => \{[\s\S]{0,180}requestBrowserNotificationPermission/.test(bell)],

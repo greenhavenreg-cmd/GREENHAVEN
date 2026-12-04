@@ -12,7 +12,7 @@ const checks = [
   ["attention community routing", /openTarget\(n\) === "community"/.test(read("lib/unified-attention.ts"))],
   ["canonical nav preserved", (() => {
     const nav = read("components/ghc/app.tsx").match(/const NAV_ITEMS = \[([\s\S]*?)\] as const/)?.[1] || ""
-    const expected = [["home", "Feed"], ["marketplace", "Marketplace"], ["ecosystem", "Ecosystem"], ["communities", "Community"], ["messages", "Messages"], ["profile", "Profile"]]
+    const expected = [["home", "Feed"], ["ecosystem", "Ecosystem"], ["marketplace", "Marketplace"], ["communities", "Community"], ["messages", "Messages"], ["profile", "Profile"]]
     const actual = [...nav.matchAll(/\{\s*id:\s*"([^"]+)"[^}]*label:\s*"([^"]+)"/g)].map((m) => [m[1], m[2]])
     return expected.length === actual.length && expected.every(([id, label], i) => actual[i]?.[0] === id && actual[i]?.[1] === label)
   })()],

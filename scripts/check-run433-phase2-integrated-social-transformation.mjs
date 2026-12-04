@@ -13,12 +13,12 @@ const callConfig = read('../app/api/messaging/calls/config/route.ts')
 const notif = read('../lib/notification-targets.ts')
 const checks = [
   ['Community directory includes My, Managed, Invitations and Discover', /type DirectoryTab = "my" \| "managed" \| "invitations" \| "discover"/.test(community)],
-  ['Community workspace keeps Board, Events, Resources, Chat, Members and About distinct', /id: "board"[\s\S]{0,500}id: "events"[\s\S]{0,200}id: "resources"[\s\S]{0,200}id: "chat"[\s\S]{0,200}id: "members"[\s\S]{0,200}id: "about"/.test(hub)],
+  ['Community workspace keeps Posts, Chat, Members, Announcements, Discussion, Events, Resources and About distinct', ['board', 'chat', 'members', 'announcements', 'discussion', 'events', 'resources', 'about'].every((id) => hub.includes(`{ id: \"${id}\"`)) && hub.indexOf('{ id: \"board\"') < hub.indexOf('{ id: \"chat\"') && hub.indexOf('{ id: \"chat\"') < hub.indexOf('{ id: \"members\"')],
   ['Community creation supports resumable account-scoped drafts', /loadCommunityCreateDraft/.test(create) && /saveCommunityCreateDraft/.test(create)],
   ['Community Board has canonical pagination and explicit unavailable state', /canonicalBoardNextCursor/.test(hub) && /canonicalBoardStatus === "unavailable"/.test(hub)],
   ['Community events support create and RSVP actions', /onCreateEvent/.test(hub) && /onRsvp/.test(community)],
   ['Community moderation history is rendered from server governance state', /serverGovernanceLog/.test(hub) && /Recent moderation log/.test(hub)],
-  ['Community chat remains a separate authorization grant from membership', /chatMember/.test(hub) && /Chat is optional and separate/.test(hub)],
+  ['Community Chat follows Members auto-sync and keeps Approval-policy consent separate', /Members join/.test(hub) && /privacy === \"approval\"/.test(hub) && /active community membership includes this chat/i.test(hub)],
   ['Messages inbox includes All, DMs, Groups, Unread, Requests, Communities and Archived', /type InboxFilter = "all" \| "dms" \| "groups" \| "unread" \| "requests" \| "communities" \| "archived"/.test(messaging)],
   ['Conversation details and shared-media workspace are present', /conversationDetailsOpen/.test(messaging) && /sharedMediaOpen/.test(messaging)],
   ['Message search is server-backed and conversation scoped', /\/search\?q=/.test(messaging) && /membership-checked/.test(messaging)],

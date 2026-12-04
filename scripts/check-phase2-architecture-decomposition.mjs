@@ -14,7 +14,7 @@ const checks = [
   ['api.ts uses safe messages', /toClientSafeErrorMessage/.test(read('lib/api.ts'))],
   ['wallet domain provider non-mutating', /canMutateFinances:\s*false/.test(read('contexts/domains/wallet-domain-provider.tsx'))],
   ['wallet read provider non-mutating', /canMutateFinances:\s*false/.test(read('contexts/domains/wallet-read-provider.tsx'))],
-  ['canonical bottom nav order', /BOTTOM_NAV_IDS = \["home", "marketplace", "ecosystem", "communities", "messages", "profile"\]/.test(read('lib/navigation/destinations.ts'))],
+  ['canonical bottom nav order', /BOTTOM_NAV_IDS = \["home", "ecosystem", "marketplace", "communities", "messages", "profile"\]/.test(read('lib/navigation/destinations.ts'))],
   ['app nav items match canonical shell', /id: "marketplace"/.test(read('components/ghc/app.tsx')) && /id: "ecosystem"/.test(read('components/ghc/app.tsx')) && /id: "messages"/.test(read('components/ghc/app.tsx')) && /id: "communities"/.test(read('components/ghc/app.tsx')) && /id: "profile"/.test(read('components/ghc/app.tsx')) && !/NAV_ITEMS[\s\S]{0,800}id: "wallet"/.test(read('components/ghc/app.tsx'))],
   ['header cart opens marketplace cart bucket', /const openCart =/.test(read('components/ghc/premium-surface-actions.tsx')) && /bucket: \"cart\", source: \"header-cart\"/.test(read('components/ghc/premium-surface-actions.tsx')) && /setMarketplaceOpen\(true\)/.test(read('components/ghc/app.tsx'))],
   ['wallet overlay remains reachable', /const openWallet =/.test(read('components/ghc/app.tsx')) && /openWallet\(\)/.test(read('components/ghc/app.tsx'))],

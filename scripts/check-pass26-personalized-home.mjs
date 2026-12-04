@@ -16,8 +16,8 @@ const checks = [
     const nav = app.match(/const NAV_ITEMS = \[([\s\S]*?)\] as const/)?.[1] || ""
     const expected = [
       ["home", "Feed"],
-      ["marketplace", "Marketplace"],
       ["ecosystem", "Ecosystem"],
+      ["marketplace", "Marketplace"],
       ["communities", "Community"],
       ["messages", "Messages"],
       ["profile", "Profile"],

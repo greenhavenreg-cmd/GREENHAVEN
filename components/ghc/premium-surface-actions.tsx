@@ -1,21 +1,26 @@
 "use client"
 
 /**
- * Shared header actions for Marketplace + Cart + notifications.
+ * Shared header actions for Cart + Discovery, with the notification centre enabled on Feed.
  * Compact inline chrome keeps the app header thin and gives content the full width.
  */
-import { useCallback, useEffect, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect, useState } from "react"
 import { Compass, ShoppingCart } from "lucide-react"
 import { getMarketplaceCart } from "@/lib/marketplace/cart"
 import { IdentityService } from "@/lib/identity/identity-service"
+
+const NotificationBell = lazy(() => import("./notification-bell"))
 
 
 export function PremiumSurfaceActions({
   className = "",
   showLabels = false,
+  showNotifications = false,
 }: {
   className?: string
   showLabels?: boolean
+  /** Notifications are surfaced on the Feed header, not duplicated on secondary screens. */
+  showNotifications?: boolean
 }) {
   const [cartCount, setCartCount] = useState(0)
   const syncCartCount = useCallback(() => {
@@ -59,7 +64,7 @@ export function PremiumSurfaceActions({
     "inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2 text-foreground/80 transition hover:bg-emerald-50/80 hover:text-emerald-900 active:scale-95 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
 
   return (
-    <div className={`flex items-center gap-0 ${className}`} role="group" aria-label="GreenHaven discovery and commerce">
+    <div className={`flex items-center gap-0 ${className}`} role="group" aria-label="GreenHaven header actions">
       <button type="button" onClick={openCart} className={btn} aria-label={cartCount > 0 ? `Open Cart, ${cartCount} items` : "Open Cart"} title="Cart">
         <span className="relative inline-flex">
           <ShoppingCart size={17} aria-hidden />
@@ -75,7 +80,11 @@ export function PremiumSurfaceActions({
         <Compass size={17} aria-hidden />
         {showLabels ? <span className="text-[11px] font-bold">Discover</span> : null}
       </button>
-
+      {showNotifications ? (
+        <Suspense fallback={<span className="h-10 w-10 shrink-0" aria-hidden="true" />}>
+          <NotificationBell />
+        </Suspense>
+      ) : null}
     </div>
   )
 }

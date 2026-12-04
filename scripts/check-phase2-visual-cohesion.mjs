@@ -25,7 +25,7 @@ assert.match(app, /\{ id: "messages", icon: MessagesSquare, label: "Messages" \}
 assert.match(app, /\{ id: "profile", icon: UserRound, label: "Profile" \}/)
 assert.match(headerActions, /onClick=\{openCart\}[\s\S]*?onClick=\{openDiscovery\}[\s\S]*?aria-label="Open Discovery"/)
 assert.match(headerActions, /ghc:navigate-tab", \{ detail: "discover" \}/)
-assert.match(destinations, /BOTTOM_NAV_IDS = \["home", "marketplace", "ecosystem", "communities", "messages", "profile"\]/)
+assert.match(destinations, /BOTTOM_NAV_IDS = \["home", "ecosystem", "marketplace", "communities", "messages", "profile"\]/)
 assert.match(post, /className="gh-post-action-dock[^"]*"[^>]*role="toolbar"/)
 // RUN513: vote, quality, comment, save and share share ONE non-wrapping line.
 assert.match(post, /className="gh-post-action-line flex min-w-0 flex-nowrap items-center gap-1"/)

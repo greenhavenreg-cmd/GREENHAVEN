@@ -7,6 +7,7 @@ import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import type { PiBackendPayment } from "pi-backend"
 import { getWalletAuthorization } from "@/lib/server/identity/wallet-authorization"
 import { a2uTestnetGate, testnetOperatorFlag } from "@/lib/server/economy/testnet-unlock"
+import { enforceOperatorMutationRateLimit } from "@/lib/server/security/operator-rate-limit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -45,6 +46,8 @@ export async function POST(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return reply({ ok: false, error: "AUTH_REQUIRED" }, 401)
   if (!authorized(request)) return reply({ ok: false, error: "FORBIDDEN" }, 403)
+  const limited = await enforceOperatorMutationRateLimit("admin-a2u-qualification", 12, 60_000)
+  if (limited) return limited
   if (!testnetQualificationEnabled()) return reply({ ok: false, error: "TESTNET_A2U_QUALIFICATION_GATE_CLOSED" }, 503)
   const parsed = await readBoundedJson(request, 16 * 1024)
   if (!parsed.ok) return reply({ ok: false, error: parsed.error }, parsed.error === "REQUEST_TOO_LARGE" ? 413 : 400)

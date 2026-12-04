@@ -3,7 +3,7 @@
 import { DirectCallSheet } from "@/components/ghc/direct-call-sheet"
 
 import { incomingRequestBadgeCount } from "@/lib/domains/adapters/connection-connect-flow"
-import { messagesAttentionCount } from "@/lib/messaging/unread-attention"
+import { groupsAttentionCount, messagesAttentionCount } from "@/lib/messaging/unread-attention"
 import { IdentityService } from "@/lib/identity/identity-service"
 import { captureReferralCodeFromLocation, flushPendingReferralAttribution } from "@/lib/referral/capture-ref"
 import { notificationSystem, NOTIFICATIONS_CHANGED_EVENT } from "@/lib/notifications"
@@ -271,8 +271,8 @@ Toast.displayName = "Toast"
 /** Canonical primary shell navigation — secondary social surfaces remain reachable from Home/Profile. */
 const NAV_ITEMS = [
   { id: "home", icon: Newspaper, label: "Feed" },
-  { id: "marketplace", icon: ShoppingBag, label: "Marketplace" },
   { id: "ecosystem", icon: LayoutGrid, label: "Ecosystem" },
+  { id: "marketplace", icon: ShoppingBag, label: "Marketplace" },
   { id: "communities", icon: UsersRound, label: "Community" },
   { id: "messages", icon: MessagesSquare, label: "Messages" },
   { id: "profile", icon: UserRound, label: "Profile" },
@@ -381,6 +381,7 @@ export function GHConnectApp() {
   const [socialAttentionCount, setSocialAttentionCount] = useState(0)
   const [economyAttentionCount, setEconomyAttentionCount] = useState(0)
   const unreadMessageCount = useMemo(() => messagesAttentionCount(conversations), [conversations])
+  const unreadCommunityGroupCount = useMemo(() => groupsAttentionCount(conversations), [conversations])
 
   // Section attention indicators use authenticated server counts plus local in-app
   // alerts. Polling and event-driven refresh cover new activity without requiring a tap.
@@ -1367,6 +1368,10 @@ export function GHConnectApp() {
                       try {
                         emitSectionRefresh("messages", { reason: "attention" })
                       } catch { /* */ }
+                    } else if (id === "communities" && unreadCommunityGroupCount > 0) {
+                      try {
+                        emitSectionRefresh("communities", { reason: "attention" })
+                      } catch { /* */ }
                     }
                     scrollActiveTabToTop(activeTab)
                     return
@@ -1421,31 +1426,36 @@ export function GHConnectApp() {
                     />
                   </span>
                     {((id === "home" && socialAttentionCount > 0 && activeTab !== "home") ||
+                      (id === "communities" && unreadCommunityGroupCount > 0 && activeTab !== "communities") ||
                       (id === "messages" && unreadMessageCount > 0 && activeTab !== "messages") ||
                       (id === "profile" && economyAttentionCount > 0 && activeTab !== "profile")) ? (
                       <span
                         role="img"
                         className={
-                          id === "messages"
+                          id === "messages" || id === "communities"
                             ? "absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-card"
                             : "absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-card"
                         }
                         aria-label={
                           id === "home"
                             ? `${socialAttentionCount} unread notification${socialAttentionCount === 1 ? "" : "s"} — open Home again for inbox`
-                            : id === "messages"
-                              ? `${unreadMessageCount} unread message${unreadMessageCount === 1 ? "" : "s"}`
-                              : `${economyAttentionCount} wallet or rewards update${economyAttentionCount === 1 ? "" : "s"}`
+                            : id === "communities"
+                              ? `${unreadCommunityGroupCount} group conversation${unreadCommunityGroupCount === 1 ? "" : "s"} with unread activity`
+                              : id === "messages"
+                                ? `${unreadMessageCount} unread message${unreadMessageCount === 1 ? "" : "s"}`
+                                : `${economyAttentionCount} wallet or rewards update${economyAttentionCount === 1 ? "" : "s"}`
                         }
                         title={
                           id === "home"
                             ? "Unread notifications — tap Home again to open the inbox"
-                            : id === "messages"
-                              ? "Unread messages"
-                              : "Wallet or rewards activity — open Profile → Wallet / Rewards"
+                            : id === "communities"
+                              ? "Unread group conversations"
+                              : id === "messages"
+                                ? "Unread messages"
+                                : "Wallet or rewards activity — open Profile → Wallet / Rewards"
                         }
                       >
-                        {id === "messages" ? (unreadMessageCount > 99 ? "99+" : regional.formatNumber(unreadMessageCount)) : null}
+                        {id === "messages" ? (unreadMessageCount > 99 ? "99+" : regional.formatNumber(unreadMessageCount)) : id === "communities" ? (unreadCommunityGroupCount > 99 ? "99+" : regional.formatNumber(unreadCommunityGroupCount)) : null}
                       </span>
                     ) : null}
                   </span>

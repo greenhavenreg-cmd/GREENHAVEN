@@ -1496,18 +1496,18 @@ export function MessageScreen() {
 
   return (
     <div className="gh-world-messages gh-world-inbox flex h-full min-h-0 flex-col bg-background text-foreground contain-content" data-gh-module="messages" role="region" aria-label={msg("messagesTitle")}>
-      <div className="px-3 pt-2" role="status">
-        {isOffline ? (
-          <p className="rounded-[1.25rem] border border-amber-200/80 bg-amber-50/90 px-3.5 py-2 text-[11px] leading-snug text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+      {isOffline ? (
+        <div className="px-3 pt-2" role="status">
+          <p className="rounded-[1.25rem] border border-amber-200/80 bg-amber-50/90 px-3.5 py-2 text-xs leading-snug text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
             {msg("offlineNotice")}
           </p>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       <header className="shrink-0 border-b border-border/50 bg-card px-3 pb-1 pt-[max(0.2rem,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h1 className="gh-type-title text-[15px] font-bold leading-tight tracking-tight text-foreground">{msg("messagesTitle")}</h1>
-            <p className="text-[10px] leading-tight text-muted-foreground">
+            <h1 className="gh-type-title text-[15px] font-bold leading-tight tracking-tight text-foreground sm:text-lg">{msg("messagesTitle")}</h1>
+            <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
               {msg("messagesSubtitle")}
             </p>
           </div>
@@ -1541,12 +1541,12 @@ export function MessageScreen() {
             </div>
           ) : null}
         </div>
-        <div className="mt-1">
+        <div className="mt-2">
           <ConversationSearchBar searchQuery={query} onSearchChange={(value) => setQuery(value.slice(0, 120))} />
         </div>
 
         <div
-          className="mt-1.5 flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="mt-2 flex min-w-0 items-center gap-1.5 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="tablist"
           aria-label="Inbox filters"
           onKeyDown={(e) => {
@@ -1578,7 +1578,7 @@ export function MessageScreen() {
                 aria-selected={filter === f.id}
                 aria-label={`${f.label}${typeof f.count === "number" && f.count > 0 ? `, ${f.count}` : ""}`}
                 onClick={() => setFilter(f.id)}
-                className={`inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3 text-[10.5px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 ${
+                className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 ${
                   filter === f.id
                     ? "border-emerald-700/20 bg-[var(--gh-green)] text-white"
                     : "border-border/60 bg-background text-muted-foreground hover:bg-muted hover:text-foreground"

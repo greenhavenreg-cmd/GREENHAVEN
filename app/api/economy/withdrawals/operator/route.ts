@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
+import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
 import {
   operatorSetWithdrawalStatus,
   type WithdrawalStatus,
@@ -32,6 +33,8 @@ export async function POST(request: Request) {
   if (!isWithdrawalOperator(auth.userId)) {
     return NextResponse.json({ ok: false, error: "FORBIDDEN" }, { status: 403, headers: __ghNoStore })
   }
+  const limited = await enforceUserMutationRateLimit(auth.userId, "withdrawal-operator-status", 12, 60_000, { failClosed: true })
+  if (limited) return limited
 
   const parsed = await readBoundedJson(request, 4 * 1024)
   if (!parsed.ok) {

@@ -1064,9 +1064,7 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
         leading={<BrandLogo size="header" className="object-left" />}
         compactLeading={<BrandLogo size="compact" className="object-left" />}
         actions={
-          <>
-            <PremiumSurfaceActions />
-          </>
+          <PremiumSurfaceActions showNotifications />
         }
       />
 

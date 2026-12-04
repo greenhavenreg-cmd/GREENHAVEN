@@ -28,8 +28,8 @@ ok("orders role empty states", market.includes("No purchases yet") && market.inc
 ok("CANNOT_BUY_OWN humanized still", market.includes("humanizeClientErrorCode"))
 ok("seller name on cart line", market.includes("Seller · ${item.sellerName}") || market.includes("item.sellerName"))
 
-const app = read("components/ghc/app.tsx")
-ok("bottom nav cart badge uses quantity sum", app.includes("items.reduce") && app.includes("cartBadgeCount"))
+const headerActions = read("components/ghc/premium-surface-actions.tsx")
+ok("header cart badge uses quantity sum", headerActions.includes("items.reduce") && headerActions.includes("cartCount") && headerActions.includes("Open Cart"))
 
 const cartSource = read("components/ghc/marketplace-screen.tsx")
 ok("retry-stable cart idempotency keys are account-scoped", /checkoutKeysRef = useRef\(new Map<string, string>\(\)\)/.test(cartSource) && /checkoutKeysRef\.current\.get\(lineKey\)/.test(cartSource) && /const lineKey = `\$\{checkoutNamespace\}:/.test(cartSource) && /checkoutKeysRef\.current\.delete\(`\$\{checkoutNamespace\}:\$\{item\.listingId\}/.test(cartSource))
