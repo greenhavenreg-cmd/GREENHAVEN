@@ -1,0 +1,40 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
+const root = process.cwd()
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8')
+const checks = []
+const pass = (name, ok) => checks.push({ name, ok: Boolean(ok) })
+
+const composer = read('components/ghc/composer-prompt-bar.tsx')
+const post = read('components/ghc/enhanced-post-card.tsx')
+const feed = read('components/ghc/enhanced-feed-screen.tsx')
+const css = read('app/gh-design-system.css')
+const onboarding = read('components/ghc/onboarding.tsx')
+const app = read('components/ghc/app.tsx')
+const gate = read('lib/onboarding-local.ts')
+const identity = read('lib/identity/identity-service.ts')
+const phase2Doc = read('docs/phase2/RUN587-PHASE2-HOME-FEED-INTEGRATION.md')
+const phase3Doc = read('docs/phase3/RUN587-PHASE3-IDENTITY-ONBOARDING-ENTRY-AUDIT.md')
+
+pass('Composer uses the canonical FoundationCard primitive', composer.includes('import { FoundationCard }') && composer.includes('<FoundationCard'))
+pass('Composer foundation boundary remains opt-in and preserves focus event', composer.includes('data-gh-foundation="composer"') && composer.includes('ghc:focus-composer'))
+pass('Composer preserves photo, video and story launch actions', ['onOpenPhoto', 'onOpenVideo', 'onOpenStory'].every((x) => composer.includes(x)))
+pass('Feed post card adopts foundation tokens only on feed surface', post.includes('data-gh-foundation={surface === "feed" ? "post-card" : undefined}'))
+pass('Feed card token mapping is scoped to the mounted feed', css.includes('.gh-world-feed .gh-post-card[data-gh-foundation="post-card"]'))
+pass('Feed ranking remains in canonical rankFeed path', feed.includes('rankFeed('))
+pass('Topic discovery remains derived from ranked visible posts', feed.includes('const discoveryTopics = useMemo') && feed.includes('[rankedPosts]'))
+pass('Creator and community discovery remain feed-derived', feed.includes('const discoveryCreators = useMemo') && feed.includes('const discoveryCommunities = useMemo'))
+pass('Feed account preferences remain owner-scoped', feed.includes('ghc.feed-preferences.v2:${feedPreferenceOwnerId}'))
+pass('Onboarding has five persisted steps', [1, 2, 3, 4, 5].every((n) => onboarding.includes(`step === ${n}`)))
+pass('Onboarding completion follows successful profile persistence', onboarding.includes('await updateProfile(finalProfilePatch)') && onboarding.includes('await completeOnboarding()'))
+pass('Onboarding retains explicit early-entry/skip path', onboarding.includes('finishSetupForNow') && onboarding.includes('Skip for now'))
+pass('App shell keeps onboarding gate ahead of authenticated surfaces', app.indexOf('resolveUiOnboardingGate') >= 0 && app.indexOf('effectiveOnboarding === "required"') >= 0)
+pass('Onboarding gate fails closed until server identity is verified', gate.includes('if (!input.serverVerified) return "unknown"'))
+pass('Identity facade exposes subscription for identity changes', identity.includes('subscribe(listener: Listener)'))
+pass('Phase 2 integration report documents remaining acceptance', phase2Doc.includes('browser/device visual acceptance'))
+pass('Phase 3 audit documents identity, onboarding, profile and settings', ['Identity lifecycle', 'Onboarding reliability', 'Profile identity', 'Settings and security'].every((x) => phase3Doc.includes(x)))
+
+for (const item of checks) console.log(`${item.ok ? 'PASS' : 'FAIL'} ${item.name}`)
+console.log(`RUN587 Phase 2 + Phase 3 preparation: ${checks.filter((x) => x.ok).length}/${checks.length}`)
+if (checks.some((x) => !x.ok)) process.exit(1)

@@ -49,6 +49,8 @@ const serviceManagedWithoutClientPolicy = new Set([
   'gh_social_challenges', 'gh_social_challenge_participants', 'gh_social_challenge_events',
   'gh_research_audit_events', 'gh_field_reports', 'gh_field_report_evidence',
   'gh_scoped_evidence_uploads', 'gh_evidence_chain_events',
+  // Held Web Push worker heartbeat is service-role-only; no client policy is intentional.
+  'gh_notification_push_worker_state',
 ])
 
 for (const path of sourcePaths) {

@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 /**
  * Unified Global Search — people, public IDs, communities, posts.
  * Debounced query, recent searches, privacy/block filters, stale-result guard.
@@ -102,7 +103,10 @@ export function GlobalSearchModal({
   // Server search lifecycle: an in-flight or failed request must not read as "no results".
   const [serverStatus, setServerStatus] = useState<"idle" | "loading" | "ready" | "failed">("idle")
   const [searchRetry, setSearchRetry] = useState(0)
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
   const requestGen = useRef(0)
+  const searchContextRef = useRef("")
   const [resultGen, setResultGen] = useState<number>(0)
 
   // Search results are snapshots, but already-visible results should not show
@@ -142,6 +146,7 @@ export function GlobalSearchModal({
       setServerPosts([])
       setServerVideos([])
       setServerCreators([])
+      setNextCursor(null)
       return
     }
     const cat =
@@ -155,6 +160,13 @@ export function GlobalSearchModal({
               ? "videos"
               : "all"
     const ac = new AbortController()
+    searchContextRef.current = `${debouncedQuery}:${tab}`
+    setServerOk(false)
+    setServerPeople([])
+    setServerPosts([])
+    setServerVideos([])
+    setServerCreators([])
+    setNextCursor(null)
     setServerStatus("loading")
     void (async () => {
       try {
@@ -169,6 +181,8 @@ export function GlobalSearchModal({
           posts?: typeof serverPosts
           videos?: typeof serverVideos
           creators?: typeof serverCreators
+          nextCursor?: string | null
+          hasMore?: boolean
         }
         if (ac.signal.aborted) return
         if (!res.ok || !data.ok || !data.durable) {
@@ -180,6 +194,7 @@ export function GlobalSearchModal({
         setServerPosts(Array.isArray(data.posts) ? data.posts : [])
         setServerVideos(Array.isArray(data.videos) ? data.videos : [])
         setServerCreators(Array.isArray(data.creators) ? data.creators : [])
+        setNextCursor(typeof data.nextCursor === "string" ? data.nextCursor : null)
         setServerOk(true)
         setServerStatus("ready")
       } catch {
@@ -191,6 +206,25 @@ export function GlobalSearchModal({
     })()
     return () => ac.abort()
   }, [open, debouncedQuery, tab, searchRetry])
+
+  const loadMore = useCallback(async () => {
+    if (!nextCursor || loadingMore || !debouncedQuery || serverStatus !== "ready") return
+    setLoadingMore(true)
+    const requestContext = `${debouncedQuery}:${tab}`
+    try {
+      const cat = tab === "people" || tab === "creators" || tab === "posts" || tab === "videos" ? tab : "all"
+      const res = await fetch(`/api/social/search?q=${encodeURIComponent(debouncedQuery)}&category=${encodeURIComponent(cat)}&limit=20&cursor=${encodeURIComponent(nextCursor)}`, { credentials: "include", headers: { Accept: "application/json" } })
+      const data = await res.json().catch(() => ({})) as { ok?: boolean; durable?: boolean; people?: typeof serverPeople; posts?: typeof serverPosts; videos?: typeof serverVideos; creators?: typeof serverCreators; nextCursor?: string | null }
+      if (searchContextRef.current !== requestContext) return
+      if (!res.ok || !data.ok || !data.durable) throw new Error("SEARCH_PAGE_UNAVAILABLE")
+      setServerPeople((rows) => [...rows, ...(Array.isArray(data.people) ? data.people : [])])
+      setServerPosts((rows) => [...rows, ...(Array.isArray(data.posts) ? data.posts : [])])
+      setServerVideos((rows) => [...rows, ...(Array.isArray(data.videos) ? data.videos : [])])
+      setServerCreators((rows) => [...rows, ...(Array.isArray(data.creators) ? data.creators : [])])
+      setNextCursor(typeof data.nextCursor === "string" ? data.nextCursor : null)
+    } catch { setServerStatus("failed") }
+    finally { setLoadingMore(false) }
+  }, [nextCursor, loadingMore, debouncedQuery, serverStatus, tab])
 
   useEffect(() => {
     if (open) void loadRecentAsync().then(setRecent)
@@ -241,24 +275,7 @@ export function GlobalSearchModal({
         }))
         .slice(0, 16)
     }
-    return (candidates || [])
-      .filter((c) => c?.id && !blocked.has(c.id) && !muted.has(c.id))
-      .filter((c) => c.id !== "current-user")
-      .filter((c) => {
-        const name = (c.name || "").toLowerCase()
-        const loc = `${c.location || ""} ${(c as { city?: string }).city || ""}`.toLowerCase()
-        const bio = (c.bio || "").toLowerCase()
-        const interests = (c.interests || []).join(" ").toLowerCase()
-        const profession = String((c as { profession?: string }).profession || "").toLowerCase()
-        return (
-          name.includes(q) ||
-          loc.includes(q) ||
-          bio.includes(q) ||
-          interests.includes(q) ||
-          profession.includes(q)
-        )
-      })
-      .slice(0, 16)
+    return [] // No cached/local people fallback when the authoritative search source is unavailable.
   }, [candidates, q, blocked, muted, stale, serverOk, serverPeople])
 
   const idHits = useMemo(() => {
@@ -293,17 +310,7 @@ export function GlobalSearchModal({
         }))
         .slice(0, 16)
     }
-    return (posts || [])
-      .filter((p) => p && !(p as { deletedAt?: number }).deletedAt)
-      .filter((p) => !blocked.has(p.authorId) && !muted.has(p.authorId))
-      .filter((p) => {
-        const vis = (p as { visibility?: string }).visibility || "public"
-        if (vis === "private") return false
-        const content = (p.content || "").toLowerCase()
-        const author = (p.authorName || "").toLowerCase()
-        return content.includes(q) || author.includes(q) || (q.startsWith("#") && content.includes(q.slice(1)))
-      })
-      .slice(0, 16)
+    return [] // Never substitute a device cache for server-enforced post visibility.
   }, [posts, q, blocked, muted, stale, serverOk, serverPosts])
 
   const videoHits = useMemo(() => {
@@ -413,7 +420,7 @@ export function GlobalSearchModal({
       : totalResults === 0 && serverStatus === "failed"
         ? {
             title: "Network search is unavailable",
-            detail: "Only matches already on this device can be shown right now. Check your connection and try again.",
+            detail: "Server-verified people, creators and posts are withheld until the authoritative search service is available. Check your connection and try again.",
           }
         : totalResults > 0
       ? {
@@ -458,9 +465,9 @@ export function GlobalSearchModal({
       <div className="relative z-10 flex max-h-[82dvh] min-h-0 flex-col overflow-hidden rounded-b-[1.25rem] bg-card text-foreground shadow-2xl sm:mx-auto sm:mt-8 sm:max-h-[85dvh] sm:w-full sm:max-w-lg sm:rounded-[1.5rem]">
         <div className="flex items-center gap-2 border-b border-border px-3 py-3">
           <Search size={18} className="shrink-0 text-muted-foreground" />
-          <input
+          <GHCSearchField
             autoFocus
-            type="search"
+            
             enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -933,6 +940,13 @@ export function GlobalSearchModal({
                   ))}
               </ul>
             </section>
+          )}
+          {q && serverOk && nextCursor && !stale && (
+            <div className="flex justify-center py-4">
+              <button type="button" onClick={() => void loadMore()} disabled={loadingMore} aria-busy={loadingMore} className="inline-flex min-h-10 items-center rounded-full border border-border bg-card px-5 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40">
+                {loadingMore ? "Loading more…" : "Load more results"}
+              </button>
+            </div>
           )}
         </div>
       </div>

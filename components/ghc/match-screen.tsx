@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 /**
  * Matches — mutual interest opportunities.
  * Like/Interest ≠ Connection. Use Connect → intent picker → unified request.
@@ -389,8 +390,8 @@ export function MatchScreen() {
             activeCount={Number(intentionFilter !== "all") + Number(queryActive)}
             persistentContent={<label className="relative block">
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <input
-                type="search" enterKeyHint="search"
+              <GHCSearchField
+                 enterKeyHint="search"
                 value={matchSearchQuery}
                 onChange={(event) => setMatchSearchQuery(event.target.value)}
                 placeholder="Search matches by name, location or interests…"

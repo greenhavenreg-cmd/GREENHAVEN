@@ -51,6 +51,7 @@ import { RelationshipActions } from "./relationship-actions"
 import { FeedInterstitial, interstitialKindAt } from "./feed-interstitial"
 import { FilterSummary } from "./filtering/filter-summary"
 import { matchesFilterQuery } from "@/lib/filtering/filter-utils"
+import { FoundationCard, FoundationPageHeader, FoundationSectionHeading } from "./design-system/primitives"
 
 const FEED_FILTERS: {
   value: FeedFilter
@@ -1243,8 +1244,13 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
           onTouchEnd={() => void handleTouchEnd()}
         >
           {pullDistance > 0 ? <div className="px-4 py-1 text-center text-[10px] text-muted-foreground">{isRefreshing ? "Refreshing…" : pullDistance > 80 ? "Release to refresh" : "Pull to refresh"}</div> : null}
-          <div className="px-2 pt-2">
-
+          <div className="mx-auto w-full max-w-3xl px-2 pt-2 sm:px-3">
+            <FoundationPageHeader
+              className="mb-3 px-1 pt-1"
+              eyebrow="YOUR GREENHAVEN"
+              title="Your world, in one place"
+              description="Catch up with people, communities and ideas that matter to you."
+            />
             <ProfileStorySection scope="feed" />
 
             <div className="mx-1 mt-2.5 sm:mx-2">
@@ -1278,14 +1284,14 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
               />
             </div>
             {discoveryTopics.length > 0 ? (
-              <section className="gh-card-padding mx-1 mt-3 rounded-2xl border border-border/60 bg-card/80 sm:mx-2" aria-label="Topics in your feed">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-bold tracking-wide text-foreground">Explore conversations</p>
-                    <p className="mt-0.5 text-[10px] text-muted-foreground">Topics appearing in posts you can currently see</p>
-                  </div>
-                  <Compass size={16} className="shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                </div>
+              <div data-gh-foundation="home-feed-discovery">
+              <FoundationCard as="section" className="mx-1 mt-3 sm:mx-2" label="Topics in your feed">
+                <FoundationSectionHeading
+                  className="mb-2"
+                  title="Explore conversations"
+                  description="Topics appearing in posts you can currently see"
+                  action={<Compass size={16} className="shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}
+                />
                 <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-hide" role="group" aria-label="Explore feed topics">
                   {discoveryTopics.map((topic) => (
                     <span key={topic} className="inline-flex shrink-0 items-center overflow-hidden rounded-full border border-border/70 bg-muted/40">
@@ -1314,16 +1320,19 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
                     ))}
                   </div>
                 ) : null}
-              </section>
+              </FoundationCard>
+              </div>
             ) : null}
             {(discoveryCreators.length > 0 || discoveryCommunities.length > 0) ? (
-              <section className="mx-1 mt-3 grid gap-2 sm:mx-2 sm:grid-cols-2" aria-label="People and communities in your feed">
+              <section data-gh-foundation="home-feed-discovery" className="mx-1 mt-3 grid gap-2 sm:mx-2 sm:grid-cols-2" aria-label="People and communities in your feed">
                 {discoveryCreators.length > 0 ? (
-                  <div className="min-w-0 rounded-2xl border border-border/60 bg-card/80 p-3">
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <div><p className="text-[11px] font-bold text-foreground">People to explore</p><p className="text-[10px] text-muted-foreground">Creators already appearing in your feed</p></div>
-                      <Users size={15} className="text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                    </div>
+                  <FoundationCard as="section" className="min-w-0 p-3" label="People to explore">
+                    <FoundationSectionHeading
+                      className="mb-2"
+                      title="People to explore"
+                      description="Creators already appearing in your feed"
+                      action={<Users size={15} className="text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}
+                    />
                     <div className="flex flex-wrap gap-2">
                       {discoveryCreators.map((creator) => (
                         <button key={creator.id} type="button" onClick={() => { try { window.dispatchEvent(new CustomEvent("ghc:open-profile", { detail: { userId: creator.id } })) } catch { onProfile?.(); setTab("discover") } }} aria-label={`Explore ${creator.name}`} className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 py-1 pl-1 pr-3 text-[11px] font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -1332,14 +1341,16 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </FoundationCard>
                 ) : null}
                 {discoveryCommunities.length > 0 ? (
-                  <div className="min-w-0 rounded-2xl border border-border/60 bg-card/80 p-3">
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <div><p className="text-[11px] font-bold text-foreground">Communities in your feed</p><p className="text-[10px] text-muted-foreground">Spaces represented by visible posts</p></div>
-                      <UsersRound size={15} className="text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                    </div>
+                  <FoundationCard as="section" className="min-w-0 p-3" label="Communities in your feed">
+                    <FoundationSectionHeading
+                      className="mb-2"
+                      title="Communities in your feed"
+                      description="Spaces represented by visible posts"
+                      action={<UsersRound size={15} className="text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}
+                    />
                     <div className="flex flex-wrap gap-2">
                       {discoveryCommunities.map((community) => (
                         <button key={community.id} type="button" onClick={() => setTab("communities")} className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-3 text-[11px] font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -1347,7 +1358,7 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </FoundationCard>
                 ) : null}
               </section>
             ) : null}
@@ -1383,7 +1394,7 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
               }
             />
           ) : (
-            <div className="gh-premium-feed-list gh-feed-column gh-section-stack space-y-3 px-0 py-2 sm:space-y-4 sm:px-3 sm:py-3">
+            <div className="gh-premium-feed-list gh-feed-column gh-section-stack mx-auto w-full max-w-3xl space-y-3 px-2 py-2 sm:space-y-4 sm:px-3 sm:py-3">
               {displayPosts.map(({ post, reason }, index) => (
                 <div key={post.id}>
                   {index > 0 && !focusMode && activeFilter === "for-you" && interstitialKindAt(index) ? (

@@ -15,7 +15,7 @@ const registry = read("lib/navigation/service-registry.ts")
 
 const checks = [
   ["shared filter panel is compact and explicitly collapsible on every viewport", panel.includes("defaultExpanded = false") && panel.includes("hidden={!expanded}") && panel.includes("aria-expanded={expanded}") && panel.includes("aria-controls={contentId}") && panel.includes("max-h-[min(52dvh,22rem)]") && panel.includes("max-h-[min(58dvh,26rem)]")],
-  ["shared filter panel exposes live result counts and active-filter count", panel.includes('aria-live="polite"') && panel.includes("activeCount > 0")],
+  ["shared filter panel exposes live result counts and active-filter count", panel.includes('aria-live="polite"') && panel.includes("safeActiveCount > 0")],
   ["community directory uses shared responsive filter workspace", community.includes('title="Community search"') && community.includes("resultCount={visibleGroups.length}")],
   ["GH Chat inbox keeps its dedicated persistent search and accessible conversation filters", messages.includes("<ConversationSearchBar") && messages.includes('id: "groups", label: "Groups"') && messages.includes('id: "dms", label: msg("directMessages")')],
   ["Connections inbox supports tokenized search and removable filters", connections.includes("matchesFilterQuery(query") && connections.includes('ariaLabel="Active connection request filters"') && connections.includes('title="Filter connection requests"') && connections.includes("persistentContent={<label") ],

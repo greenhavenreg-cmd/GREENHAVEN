@@ -37,6 +37,30 @@ export type WalletV2Snapshot = {
   updatedAt: number
 }
 
+/** True only when a wallet snapshot belongs to the exact active canonical account. */
+export function isWalletSnapshotForIdentity(
+  snapshot: Pick<WalletV2Snapshot, "userId"> | null | undefined,
+  expectedUserId: string | null | undefined,
+): boolean {
+  const actual = typeof snapshot?.userId === "string" ? snapshot.userId.trim() : ""
+  const expected = typeof expectedUserId === "string" ? expectedUserId.trim() : ""
+  return Boolean(actual && expected && actual === expected)
+}
+
+/** A wallet is displayable as authoritative only when the server ledger invariants hold. */
+export function isWalletSnapshotReconciled(
+  snapshot: Pick<WalletV2Snapshot, "reconciliation"> | null | undefined,
+): boolean {
+  const reconciliation = snapshot?.reconciliation
+  return Boolean(
+    reconciliation &&
+    reconciliation.availablePlusLockedEqualsLedger === true &&
+    reconciliation.availableNonNegative === true &&
+    reconciliation.pendingNonNegative === true &&
+    reconciliation.ledgerNonNegative === true
+  )
+}
+
 export function emptyWalletV2(userId = ""): WalletV2Snapshot {
   return {
     userId,

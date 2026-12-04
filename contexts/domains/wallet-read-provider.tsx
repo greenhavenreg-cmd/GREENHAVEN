@@ -21,7 +21,8 @@ import {
   WALLET_READ_SEAM_MUTATIONS,
 } from "@/lib/domains/adapters/wallet-read-seam"
 import { domainEvents } from "@/lib/realtime/event-bus"
-import { fetchWalletV2, emptyWalletV2 } from "@/lib/domains/wallet-v2"
+import { fetchWalletV2, emptyWalletV2, isWalletSnapshotForIdentity, isWalletSnapshotReconciled } from "@/lib/domains/wallet-v2"
+import { IdentityService } from "@/lib/identity/identity-service"
 
 export interface WalletReadProviderValue {
   snapshot: WalletReadSnapshot
@@ -35,29 +36,36 @@ const WalletReadContext = createContext<WalletReadProviderValue | null>(null)
 
 export function WalletReadProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshot] = useState<WalletReadSnapshot>(() => {
-    const local = readWalletSnapshot()
     const empty = emptyWalletV2()
-    return { ...local, categories: empty.categories, ledgerBalance: null, escrowLocked: 0, reconciliation: empty.reconciliation }
+    return { status: "loading", availableGhc: null, pendingGhc: null, lockedGhc: null, currency: "GHC", membershipTier: null, source: "empty", updatedAt: Date.now(), categories: empty.categories, ledgerBalance: null, escrowLocked: 0, reconciliation: empty.reconciliation }
   })
   const requestSequence = useRef(0)
+  const activeIdentity = useRef(IdentityService.getCurrentUserId())
   const activeRequest = useRef<AbortController | null>(null)
   const refresh = useCallback(async (): Promise<boolean> => {
     const sequence = ++requestSequence.current
+    const requestUserId = IdentityService.getCurrentUserId()
     activeRequest.current?.abort()
     const controller = new AbortController()
     activeRequest.current = controller
     const timeout = window.setTimeout(() => controller.abort(), 10_000)
-    const local = readWalletSnapshot()
     try {
       const wallet = await fetchWalletV2({ signal: controller.signal })
-      if (sequence !== requestSequence.current) return false
+      if (sequence !== requestSequence.current || requestUserId !== IdentityService.getCurrentUserId()) return false
+      // The API response must be bound to the exact identity that initiated this read.
+      if (!isWalletSnapshotForIdentity(wallet, requestUserId)) {
+        throw new Error("WALLET_IDENTITY_MISMATCH")
+      }
+      if (!isWalletSnapshotReconciled(wallet)) {
+        throw new Error("WALLET_RECONCILIATION_FAILED")
+      }
       setSnapshot({
         status: "ready",
         availableGhc: wallet.available,
         pendingGhc: wallet.pending,
         lockedGhc: wallet.locked,
         currency: "GHC",
-        membershipTier: local.membershipTier,
+        membershipTier: null,
         source: "server",
         updatedAt: wallet.updatedAt,
         categories: wallet.categories,
@@ -67,21 +75,28 @@ export function WalletReadProvider({ children }: { children: ReactNode }) {
       })
       return true
     } catch {
-      if (sequence !== requestSequence.current) return false
+      if (sequence !== requestSequence.current || requestUserId !== IdentityService.getCurrentUserId()) return false
       setSnapshot((previous) => {
         // Preserve the last server-confirmed values on transient failure, but
         // mark them stale. Never replace a known server snapshot with local cache.
         if (previous.source === "server") {
           return { ...previous, status: "error", message: "Wallet refresh failed; showing the last server-confirmed snapshot." }
         }
+        const empty = emptyWalletV2(requestUserId)
         return {
-          ...local,
           status: "error",
-          message: "Authoritative wallet is unavailable; displayed values are not freshly server-confirmed.",
-          categories: emptyWalletV2().categories,
+          availableGhc: null,
+          pendingGhc: null,
+          lockedGhc: null,
+          currency: "GHC",
+          membershipTier: null,
+          source: "error",
+          updatedAt: Date.now(),
+          message: "Wallet data could not be verified against this account and its ledger; no balance is shown until reconciliation succeeds.",
+          categories: empty.categories,
           ledgerBalance: null,
           escrowLocked: 0,
-          reconciliation: emptyWalletV2().reconciliation,
+          reconciliation: empty.reconciliation,
         }
       })
       return false
@@ -90,6 +105,22 @@ export function WalletReadProvider({ children }: { children: ReactNode }) {
       if (sequence === requestSequence.current) activeRequest.current = null
     }
   }, [])
+
+  useEffect(() => {
+    activeIdentity.current = IdentityService.getCurrentUserId()
+    const unsubscribe = IdentityService.subscribe((identity) => {
+      const nextUserId = identity.userId
+      if (nextUserId === activeIdentity.current) return
+      activeIdentity.current = nextUserId
+      requestSequence.current += 1
+      activeRequest.current?.abort()
+      activeRequest.current = null
+      const empty = emptyWalletV2(nextUserId)
+      setSnapshot({ status: "loading", availableGhc: null, pendingGhc: null, lockedGhc: null, currency: "GHC", membershipTier: null, source: "empty", updatedAt: Date.now(), categories: empty.categories, ledgerBalance: null, escrowLocked: 0, reconciliation: empty.reconciliation })
+      if (identity.authState === "authenticated" && identity.verificationState === "server_verified") void refresh()
+    })
+    return unsubscribe
+  }, [refresh])
 
   useEffect(() => {
     void refresh()

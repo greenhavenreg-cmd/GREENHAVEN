@@ -25,7 +25,7 @@ const checks = [
   ["creator exploration opens the existing profile route", feed.includes('new CustomEvent("ghc:open-profile", { detail: { userId: creator.id } })')],
   ["community discovery is derived from visible post community metadata", feed.includes("const discoveryCommunities = useMemo") && feed.includes("post.communityName")],
   ["topic discovery remains derived from ranked visible posts", feed.includes("rankedPosts.slice(0, 40)") && feed.includes("extractHashtags")],
-  ["topic, creator and community rails have accessible labels", feed.includes('aria-label="Topics in your feed"') && feed.includes('aria-label="People and communities in your feed"')],
+  ["topic, creator and community rails have accessible labels", (feed.includes('aria-label="Topics in your feed"') || feed.includes('label="Topics in your feed"')) && feed.includes('aria-label="People and communities in your feed"')],
   ["composer opens with an accessible audience-selection promise", composer.includes("Create a post and choose its audience")],
   ["photo, video and story quick actions have explicit accessible names", composer.includes('aria-label="Create a post with a photo"') && composer.includes('aria-label="Create a post with a video"') && composer.includes('aria-label="Create a story"')],
   ["canonical composer offers public/followers/mutuals/private audience choices", unified.includes('type Audience = "public" | "followers" | "mutuals" | "private"') && unified.includes("Choose post audience")],

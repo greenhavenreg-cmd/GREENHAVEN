@@ -72,6 +72,9 @@ const defaultIdentity = (): SessionIdentity => ({
 
 let identity: SessionIdentity = defaultIdentity()
 const listeners = new Set<Listener>()
+// Monotonic fence for asynchronous authentication attempts. A logout or newer
+// sign-in invalidates every older response before it can restore an identity.
+let transitionGeneration = 0
 
 function emit() {
   const snap = { ...identity }
@@ -120,6 +123,17 @@ export function isStudioPlaceholderId(userId: string | null | undefined): boolea
 }
 
 export const IdentityService = {
+  /** Start a new auth attempt and return its fencing token. */
+  beginTransition(): number {
+    transitionGeneration += 1
+    return transitionGeneration
+  },
+
+  /** Whether an asynchronous auth attempt still owns the identity transition. */
+  isCurrentTransition(transitionId: number): boolean {
+    return Number.isSafeInteger(transitionId) && transitionId === transitionGeneration
+  },
+
   getIdentity(): SessionIdentity {
     return { ...identity }
   },
@@ -203,7 +217,12 @@ export const IdentityService = {
     verifiedByServer?: boolean
     /** From POST /api/auth/pi — false for returning Pioneers who finished GH onboarding */
     needsOnboarding?: boolean
+    /** Optional auth-attempt fence; stale asynchronous responses are ignored. */
+    transitionId?: number
   }): SessionIdentity {
+    if (input.transitionId !== undefined && !this.isCurrentTransition(input.transitionId)) {
+      return this.getIdentity()
+    }
     const hasUid = Object.prototype.hasOwnProperty.call(input, "uid")
     const piUid = String(input.uid || "").trim() || null
     const canonicalUserId = String(input.canonicalUserId || "").trim() || null
@@ -352,6 +371,7 @@ export const IdentityService = {
 
   /** Clear session identity (logout / hard reset) */
   clear() {
+    transitionGeneration += 1
     identity = defaultIdentity()
     emit()
   },

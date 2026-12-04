@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 import { useState, useMemo, useRef, useCallback, useEffect, memo, type KeyboardEvent } from "react"
 import { Send, Smile, Paperclip, X, Search, MessageCircle, Pin, Archive, VolumeX, AudioLines, FileText, Play, Phone, Video, Images, Info , Mic } from "lucide-react"
 import type { Conversation } from "@/lib/ghc-types"
@@ -106,8 +107,8 @@ export function ConversationSearchBar({ searchQuery, onSearchChange }: { searchQ
     <div className="relative">
       <div className="relative flex items-center">
         <Search size={16} className="pointer-events-none absolute left-3 text-muted-foreground" />
-        <input aria-label="Search name or message…"
-          type="search" enterKeyHint="search"
+        <GHCSearchField aria-label="Search name or message…"
+           enterKeyHint="search"
           placeholder="Search name or message…"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}

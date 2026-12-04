@@ -221,3 +221,89 @@ export function rankAndFilter(
   out.sort((a, b) => b.relevance - a.relevance)
   return out.slice(0, limit)
 }
+
+
+/**
+ * Bounded, relevance-aware round-robin across verticals.
+ *
+ * Each round visits the verticals in descending order of their next candidate's
+ * score (ties broken by vertical name, so output is deterministic), so the most
+ * relevant item overall is never pushed below a weaker item from another
+ * vertical. Within a vertical the input order is preserved. `maxPerBucket`
+ * bounds exposure per vertical; `identity` removes duplicates without ending
+ * the walk early when a duplicate is skipped.
+ */
+export function interleaveByRelevance<T>(
+  buckets: Map<string, T[]>,
+  score: (item: T) => number,
+  opts: { limit: number; maxPerBucket?: number; identity?: (item: T) => string },
+): T[] {
+  const limit = Math.max(1, Math.floor(opts.limit))
+  const maxPer = Math.max(1, Math.floor(opts.maxPerBucket ?? Number.MAX_SAFE_INTEGER))
+  const offsets = new Map<string, number>()
+  const taken = new Map<string, number>()
+  const seen = new Set<string>()
+  const output: T[] = []
+  const nextOf = (key: string): T | undefined => {
+    const list = buckets.get(key)
+    if (!list) return undefined
+    let offset = offsets.get(key) || 0
+    while (offset < list.length && opts.identity && seen.has(opts.identity(list[offset]))) offset += 1
+    offsets.set(key, offset)
+    return list[offset]
+  }
+  while (output.length < limit) {
+    const round = [...buckets.keys()]
+      .filter((key) => (taken.get(key) || 0) < maxPer && nextOf(key) !== undefined)
+      .sort((a, b) => {
+        const diff = score(nextOf(b) as T) - score(nextOf(a) as T)
+        return diff !== 0 && Number.isFinite(diff) ? diff : a.localeCompare(b)
+      })
+    if (!round.length) break
+    for (const key of round) {
+      const candidate = nextOf(key)
+      if (candidate === undefined) continue
+      offsets.set(key, (offsets.get(key) || 0) + 1)
+      taken.set(key, (taken.get(key) || 0) + 1)
+      if (opts.identity) seen.add(opts.identity(candidate))
+      output.push(candidate)
+      if (output.length >= limit) break
+    }
+  }
+  return output
+}
+
+/**
+ * Cross-vertical ranking policy for the universal discovery surface.
+ * First applies the exact same privacy/visibility gates as rankAndFilter,
+ * then uses bounded round-robin exposure so a single dense vertical cannot
+ * monopolize the first page. Relevance order is preserved within each kind.
+ * This is a presentation policy, not a substitute for server-side access control.
+ */
+export function rankCrossVertical(
+  docs: RankableDocument[],
+  query: string,
+  ctx: SearchPrivacyContext,
+  opts?: {
+    location?: LocationFilter | null
+    verifiedOnly?: boolean
+    professionalCategory?: string | null
+    limit?: number
+    maxPerKind?: number
+  },
+): Array<RankableDocument & { relevance: number }> {
+  const limit = Math.max(1, Math.min(100, Math.floor(opts?.limit ?? 40)))
+  const maxPerKind = Math.max(1, Math.min(20, Math.floor(opts?.maxPerKind ?? 8)))
+  const ranked = rankAndFilter(docs, query, ctx, { ...opts, limit: Math.max(limit * 4, limit) })
+  const buckets = new Map<string, typeof ranked>()
+  for (const item of ranked) {
+    const bucket = buckets.get(item.kind) || []
+    bucket.push(item)
+    buckets.set(item.kind, bucket)
+  }
+  return interleaveByRelevance(buckets, (item) => item.relevance, {
+    limit,
+    maxPerBucket: maxPerKind,
+    identity: (item) => `${item.kind}:${item.id}`,
+  })
+}

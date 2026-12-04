@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 import { emitRewardClaimed, emitDailyRewardClaimed } from "@/lib/rewards/claim-events"
 
 import { apiRequest } from "@/lib/client/api-request"
@@ -1322,7 +1323,7 @@ const claimPendingReward = useCallback(
                 activeCount={Number(Boolean(historyQuery.trim())) + Number(historyStatus !== "all") + Number(Boolean(historyFrom)) + Number(Boolean(historyTo))}
                 persistentContent={<label className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-background px-3">
                   <Search size={15} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <input id="rewards-history-search" type="search" enterKeyHint="search" value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} placeholder="Search reason, activity or reference" className="h-10 min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-muted-foreground/70" />
+                  <GHCSearchField id="rewards-history-search"  enterKeyHint="search" value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} placeholder="Search reason, activity or reference" className="h-10 min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-muted-foreground/70" />
                   {historyQuery ? <button type="button" onClick={() => setHistoryQuery("")} className="rounded-full p-1 text-muted-foreground hover:bg-muted" aria-label="Clear search"><X size={14} /></button> : null}
                 </label>}
               >

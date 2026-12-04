@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 import { fetchWithTimeout } from "@/lib/client/fetch-timeout"
 import { MembershipScreenSkeleton } from "@/components/ghc/skeleton-loaders"
 
@@ -1377,7 +1378,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
               activeCount={Number(planTierFilter !== "all") + Number(Boolean(planSearch.trim()))}
               persistentContent={<div className="relative block">
                 <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <input type="search" enterKeyHint="search" value={planSearch} onChange={(event) => setPlanSearch(event.target.value.slice(0, 80))} placeholder="Search benefits, tools or tier…" aria-label="Search membership plans and benefits" aria-describedby="membership-plan-result-count" maxLength={80} className="min-h-10 w-full rounded-xl border border-border bg-background pl-9 pr-10 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40" />
+                <GHCSearchField  enterKeyHint="search" value={planSearch} onChange={(event) => setPlanSearch(event.target.value.slice(0, 80))} placeholder="Search benefits, tools or tier…" aria-label="Search membership plans and benefits" aria-describedby="membership-plan-result-count" maxLength={80} className="min-h-10 w-full rounded-xl border border-border bg-background pl-9 pr-10 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40" />
                 {planSearch ? <button type="button" onClick={() => setPlanSearch("")} className="absolute right-2 top-1/2 min-h-8 -translate-y-1/2 rounded-full px-2 text-[10px] font-bold text-muted-foreground hover:bg-muted" aria-label="Clear plan search">Clear</button> : null}
               </div>}
             >

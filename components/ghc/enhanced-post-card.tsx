@@ -580,6 +580,7 @@ function EnhancedPostCardInner({
       style={{ contentVisibility: "auto", containIntrinsicSize: "320px" }}
       data-post-id={post.id}
       data-post-surface={surface}
+      data-gh-foundation={surface === "feed" ? "post-card" : undefined}
       data-sentiment={(() => { const t = safeCommunityCountTotal([upvoteCount, downvoteCount]); if (t < 5) return "none"; const r = upvoteCount / t; return r >= 0.7 ? "positive" : r <= 0.35 ? "critical" : "mixed" })()}
       tabIndex={onOpenPost ? 0 : undefined}
       aria-busy={curationBusy || undefined}

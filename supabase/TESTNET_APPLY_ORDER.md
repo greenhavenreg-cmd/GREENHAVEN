@@ -1,7 +1,7 @@
 # GreenHaven Testnet migration review order
 
 **Generated from:** `supabase/migrations/*.sql` and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
-**Current source inventory:** 258 migrations.
+**Current source inventory:** 262 migrations.
 
 > **This is a review order, not permission to apply.** It does not prove remote migration history, database compatibility, or Testnet/Mainnet readiness. Never run `supabase db push` while any pending migration is held for review, approval, validation, or marked proposal. Supabase CLI does not enforce these classifications.
 
@@ -282,6 +282,10 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 256 | `20261203090001_gh_post_feed_view_counts.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 257 | `20261203100001_run573_engagement_roster_pagination.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 258 | `20261203110001_run574_unique_post_viewers.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 259 | `20261203190000_run594_atomic_matching_block_boundary.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 260 | `20261203200000_run596_phase7_search_keyset.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 261 | `20261203210000_run597_search_mute_privacy.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 262 | `20261203220000_run598_phase7_matching_transactional_outbox.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 
 ## Classification meanings
 

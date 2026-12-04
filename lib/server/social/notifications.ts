@@ -51,7 +51,7 @@ async function rpc(name: string, body: Record<string, unknown>): Promise<{
   }
 }
 
-/** Fire-and-forget safe: never throws into social mutation success path. */
+/** Returns durable notification RPC success so critical callers can reconcile retries. */
 export async function emitSocialNotification(input: {
   recipientUserId: string
   actorUserId: string
@@ -62,10 +62,10 @@ export async function emitSocialNotification(input: {
   body: string
   dedupeKey: string
   metadata?: Record<string, unknown>
-}): Promise<void> {
-  if (!input.recipientUserId || !input.dedupeKey) return
-  if (input.recipientUserId === input.actorUserId) return
-  await rpc("gh_social_notification_create", {
+}): Promise<boolean> {
+  if (!input.recipientUserId || !input.dedupeKey) return false
+  if (input.recipientUserId === input.actorUserId) return true
+  const result = await rpc("gh_social_notification_create", {
     p_recipient_id: input.recipientUserId,
     p_actor_id: input.actorUserId,
     p_type: input.type,
@@ -85,7 +85,8 @@ export async function emitSocialNotification(input: {
         counterpartyId: input.actorUserId,
       }),
     },
-  }).catch(() => null)
+  })
+  return result.ok
 }
 
 export async function listSocialNotifications(

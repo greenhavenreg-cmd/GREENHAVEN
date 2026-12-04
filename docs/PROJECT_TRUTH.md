@@ -1,11 +1,26 @@
-# Current project truth — 0.338.224 RUN571 (2026-12-03)
+# Current project truth — 0.338.236 RUN604 (2026-12-03)
 
 **Current status:** **NOT APPROVED**
 
-**Current package candidate:** `gh-connect@0.338.224`  
-**Current source version:** `0.338.224`  
+**Current package candidate:** `gh-connect@0.338.236`  
+**Current source version:** `0.338.236`  
 **Authoritative user-supplied baseline:** RUN547 (`0.338.200`)  
+**Current working candidate:** RUN604 (`0.338.236`), derived from RUN603 (`0.338.235`)  
 **Working parent candidate:** RUN570 (`0.338.223`)
+
+
+
+## RUN604 — Phase 7 ranking and Phase 8 service readiness
+
+RUN604 (`0.338.236`) adds privacy-preserving cross-vertical ranking, offline precision/recall/NDCG/exposure metrics and per-service accountable-team/support-queue/readiness metadata. This is source-level capability, not live ranking or staffed-support acceptance. Refund design is fixed to Pi Testnet A2U to the original buyer and an idempotent GHC buyer-ledger credit; provider execution is not yet activated. Human operator session roles/step-up and immutable moderation audit enforcement require deferred schema work. Migration hold remains active; RUN547 is accepted; RUN604 is review-only and production remains NOT APPROVED.
+
+## RUN576 — Vercel deployment preflight and RUN562 gate diagnostics
+
+The supplied Vercel log reported RUN562 onboarding at 109/110 and exited before Next.js compilation. Re-running the exact RUN562 checker from the uploaded RUN575 archive passes 110/110; the device-PIN runtime test passes 15 invariants. RUN576 adds a prebuild/static gate that verifies package/lock/app-release synchronization, Node 24.15.0 pinning, Vercel root/cache/install/build contracts, RUN562 gate registration and its actual 110/110 summary. It does not weaken onboarding checks. The deployment failure is not reproducible from this archive; the failed Vercel commit/artifact must be compared to the uploaded source. RUN576 focused source checks pass; full supported-runtime prebuild/typecheck/lint/build remain outstanding because this environment has Node 22.16.0 and no `node_modules`. No GitHub, Vercel or Supabase mutation. RUN547 remains accepted; RUN576 is review-only; production NOT APPROVED. See `docs/RUN576-VERCEL-DEPLOYMENT-PREFLIGHT-2026-12-03.md`.
+
+## RUN575 — Search/filter unification across released surfaces
+
+RUN575 aligns the search-input contract across Discovery, Matches, Communities, Connection Requests, Messages, Marketplace, Events, Services, Rewards, Membership, Ecosystem directory and Global Search. A shared forwarded-ref native search field applies consistent bounded input, mobile keyboard, autocomplete and accessibility defaults while retaining each module's existing query state and server/domain filtering. Events and Services now use the shared collapsible filter workspace with persistent search, truthfully labelled loaded-page counts, removable active-filter chips and clear-all behavior. Shared filter counts are sanitized before presentation. The dedicated RUN575 gate is registered in static verification and prebuild. Focused checks: 24/24; RUN303 25/25; RUN304 30/30; RUN546 40/40; RUN547 52/52; Events 14/14; RUN455 13/13; RUN481 10/10; RUN549 12/12; RUN573 13/13; RUN574 9/9. A transpile-only syntax scan covered 211 TS/TSX files with zero syntax diagnostics; full `npm run verify:static` passed and the prebuild dry-run discovered 545 checks. Full supported-runtime typecheck/lint/build and browser/device acceptance remain outstanding. No database, Supabase, GitHub or Vercel mutation. RUN547 remains accepted; RUN575 is review-only; production NOT APPROVED. See `docs/RUN575-SEARCH-FILTER-UNIFICATION-2026-12-03.md`.
 
 ## RUN571 — Device and transaction PIN entry UX refinement
 
@@ -151,3 +166,10 @@ RUN554 (`0.338.207`) audits the owner profile surface from the profile card thro
 RUN555 preserves the optional viewer saved-state field through both initial and paginated profile timeline mapping, then passes that state into the canonical owner post card. Profile engagement events can therefore update the saved indicator without replacing the durable save mutation owner. The Edit Profile sheet now exposes modal dialog semantics, labelled title, keyboard focus containment, Escape handling that respects in-flight saves, and focus restoration.
 
 **Verification:** RUN555 focused contract 20/20; RUN554 profile contract 80/80; Phase 3 Profile 16/16; Phase 4 Identity Snapshot 8/8; Phase 6 Profile Performance 23/23; Phase 7 Premium Profile 9/9; Phase 8 Profile & Matching 14/14; Social Story/Profile Media 13/13. Full supported-runtime build remains pending Node `^24.15.0`; this candidate does not change the accepted RUN547 baseline or production approval status.
+
+
+## RUN600 — Phase 9 operator audit identity
+
+RUN600 removes caller-claimed actor identity from Treasury investigation case writes. The server assigns the existing `service:operator-key` audit principal, and the UI no longer presents a free-text operator identity field. A shared operator key still cannot identify an individual human; individual attribution requires a verified operator session/SSO contract. RUN600 source contract passes 10/10. Phase 9 remains in progress; this increment is not release certification. Node 24.15.x dependency-backed checks, database rehearsal and Testnet/operator acceptance remain outstanding. Supabase migrations remain unapplied until after Phase 10. No production, GitHub or Vercel mutation.
+
+RUN604 audit correction: generic operator refund endpoint is request-only; provider-confirmed outcomes are blocked unless recorded through an independently verified provider adapter. This is a source-level safety improvement, not evidence that refunds can currently execute.

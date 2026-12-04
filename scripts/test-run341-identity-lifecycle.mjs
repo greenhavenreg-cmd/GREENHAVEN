@@ -105,5 +105,33 @@ const noProviderSubject = IdentityService.setFromPi({ canonicalUserId: 'gh-user-
 assert.equal(noProviderSubject.userId, LOCAL_STUDIO_USER_ID)
 assert.equal(noProviderSubject.verificationState, 'unverified')
 
-console.log('PASS — RUN342 canonical identity principal (44 assertions)')
+// An older asynchronous auth response must not overwrite a newer transition.
+IdentityService.clear()
+const staleAttempt = IdentityService.beginTransition()
+const currentAttempt = IdentityService.beginTransition()
+assert.equal(IdentityService.isCurrentTransition(staleAttempt), false)
+assert.equal(IdentityService.isCurrentTransition(currentAttempt), true)
+const beforeStaleResponse = IdentityService.setFromPi({
+  uid: 'pi-uid-stale', canonicalUserId: 'gh-user-stale',
+  accessToken: 'stale-secret', verifiedByServer: true, transitionId: staleAttempt,
+})
+assert.equal(beforeStaleResponse.userId, LOCAL_STUDIO_USER_ID)
+assert.equal(beforeStaleResponse.piUserId, null)
+assert.equal(beforeStaleResponse.accessToken, null)
+const currentIdentity = IdentityService.setFromPi({
+  uid: 'pi-uid-current', canonicalUserId: 'gh-user-current',
+  accessToken: 'current-secret', verifiedByServer: true, transitionId: currentAttempt,
+})
+assert.equal(currentIdentity.userId, 'gh-user-current')
+const afterLogout = IdentityService.beginTransition()
+IdentityService.clear()
+assert.equal(IdentityService.isCurrentTransition(afterLogout), false)
+const ignoredAfterLogout = IdentityService.setFromPi({
+  uid: 'pi-uid-current', canonicalUserId: 'gh-user-current',
+  accessToken: 'current-secret', verifiedByServer: true, transitionId: afterLogout,
+})
+assert.equal(ignoredAfterLogout.userId, LOCAL_STUDIO_USER_ID)
+assert.equal(ignoredAfterLogout.accessToken, null)
+
+console.log('PASS — RUN588 identity transition fencing (59 assertions)')
 IdentityService.clear()

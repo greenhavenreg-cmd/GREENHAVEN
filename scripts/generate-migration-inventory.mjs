@@ -40,6 +40,10 @@ const reviewRequired = new Set([
   '20261203090001_gh_post_feed_view_counts.sql',
   '20261203100001_run573_engagement_roster_pagination.sql',
   '20261203110001_run574_unique_post_viewers.sql',
+  '20261203190000_run594_atomic_matching_block_boundary.sql',
+  '20261203200000_run596_phase7_search_keyset.sql',
+  '20261203210000_run597_search_mute_privacy.sql',
+  '20261203220000_run598_phase7_matching_transactional_outbox.sql',
   '20261129100001_run518_service_role_select_grants.sql',
   '20261129120001_run520_payout_failure_auto_refund.sql',
   '20261129130001_platform_checkout_pi_internal_spend.sql',
@@ -289,6 +293,10 @@ const notes = {
   '20261125120000_run396_pi_payout_history_rpc.sql': 'Run #396 adds a read-only owner-scoped Pi payout history RPC for the Wallet UI. REVIEW_REQUIRED: validate clean replay, fixed search_path, service_role-only execution, row ownership isolation, bounded result count and no sensitive destination/idempotency leakage on disposable PostgreSQL before target-history reconciliation and explicit Testnet approval. Does not alter balances or payout state.',
   '20261126090001_run429_durable_community_invitations.sql': 'RUN429 adds durable community invitations using the canonical gh_communities/gh_community_members domain. REVIEW_REQUIRED: validate clean replay on disposable PostgreSQL, exact Testnet migration-history reconciliation, service_role-only RPC ACLs, RLS deny-client behavior, reciprocal block checks, duplicate/expiry/idempotency semantics, member-count invariants, notification dedupe and two-account invite/accept/decline tests. Acceptance grants Community membership only; Chat remains a separate grant. Not applied to any Supabase project; do not apply to Mainnet.',
   '20261201170300_run543_community_outgoing_join_requests.sql': 'RUN543 outgoing Community join-request list and cancellation RPCs. REVIEW_REQUIRED: validate pending/approved/cancel race behavior, owner scoping, role/ACL/search_path, and exact gh_community_members constraints on disposable PostgreSQL and Testnet. The functions are called only by authenticated server routes and execution is service_role-only. Do not apply until migration history is reconciled.',
+  '20261203190000_run594_atomic_matching_block_boundary.sql': 'RUN594 matching/block atomic boundary. REVIEW_REQUIRED: validate pair advisory-lock ordering across match signals and block writes, both-direction block denial, self-pair rejection, duplicate/retry semantics, transaction rollback and service_role-only ACLs on disposable PostgreSQL. Reconcile target migration history before any Testnet application; do not apply during Phases 7–10.',
+  '20261203200000_run596_phase7_search_keyset.sql': 'RUN596 server-authoritative search keyset pagination. REVIEW_REQUIRED: validate signed actor/query/category-scoped cursors, expiry/tamper rejection, deterministic timestamp/id ordering, visibility filters, bounded page sizes, query plans/indexes and RPC grants on disposable PostgreSQL. Verify two-account privacy and stable pagination on Testnet after explicit migration approval; do not apply during Phases 7–10.',
+  '20261203210000_run597_search_mute_privacy.sql': 'RUN597 adds muted-author exclusion to people/posts/videos/creator search RPCs. REVIEW_REQUIRED: validate mute and bilateral block combinations, follower/public visibility, cursor stability, SQL plan/index impact and service_role-only ACLs on disposable PostgreSQL; run two-account mute/unmute privacy acceptance on Testnet after explicit approval. Do not apply during Phases 7–10.',
+  '20261203220000_run598_phase7_matching_transactional_outbox.sql': 'RUN598 transactional matching notification outbox. REVIEW_REQUIRED: validate same-transaction signal/event enqueue, event uniqueness, lease claim/heartbeat/ack/fail/replay fencing, retry/backoff/dead-letter behavior, stale signal suppression, block suppression, mutual-match dual-recipient delivery and worker secret authorization on disposable PostgreSQL. Reconcile schema and migration history before any Testnet application; keep migrations unapplied until after Phase 10.',
 }
 
 function classify(file) {

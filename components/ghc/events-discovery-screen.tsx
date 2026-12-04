@@ -1,5 +1,8 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
+import { FilterPanel } from "./filtering/filter-panel"
+import { FilterSummary } from "./filtering/filter-summary"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { CalendarDays, ExternalLink, MapPin, RefreshCw, Search, Users, Video } from "lucide-react"
 import { openCommunity } from "@/lib/navigation/navigate"
@@ -128,22 +131,34 @@ export function EventsDiscoveryScreen({ onBack }: { onBack?: () => void }) {
         <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium">Community events</span>
       </header>
 
-      <div className="grid shrink-0 gap-2 border-b border-border/60 p-3 sm:grid-cols-[minmax(0,1fr)_180px]">
-        <label className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <input value={query} onChange={(event) => setQuery(event.target.value.slice(0, 120))} placeholder="Search events or communities" className="h-11 w-full rounded-xl border border-border bg-card pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label="Search events" />
-        </label>
-        <label className="sr-only" htmlFor="events-category">Event category</label>
-        <select id="events-category" value={category} onChange={(event) => setCategory(event.target.value as CommunityEventCategory | "")} className="h-11 rounded-xl border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary">
-          {CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-        </select>
+      <div className="shrink-0 border-b border-border/60 p-3">
+        <FilterPanel
+          title="Filter events"
+          description="Search community events and narrow the directory by event category."
+          resultCount={events.length}
+          resultCountLabel="loaded"
+          activeCount={Number(Boolean(query.trim())) + Number(Boolean(category))}
+          persistentContent={<label className="relative block">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <GHCSearchField value={query} onChange={(event) => setQuery(event.target.value.slice(0, 120))} placeholder="Search events or communities" className="h-11 w-full rounded-xl border border-border bg-card pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label="Search events" />
+          </label>}
+        >
+          <label className="block text-xs font-semibold text-muted-foreground" htmlFor="events-category">Event category</label>
+          <select id="events-category" value={category} onChange={(event) => setCategory(event.target.value as CommunityEventCategory | "")} className="h-11 w-full rounded-xl border border-border bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            {CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+          <FilterSummary items={[
+            ...(query.trim() ? [{ id: "query", label: `Search: ${query.trim()}`, onRemove: () => setQuery("") }] : []),
+            ...(category ? [{ id: "category", label: filterLabel, onRemove: () => setCategory("") }] : []),
+          ]} onClearAll={() => { setQuery(""); setCategory("") }} ariaLabel="Active event filters" />
+        </FilterPanel>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
         {error ? <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm"><span>{error}</span><button type="button" onClick={() => { requestRef.current?.abort(); const controller = new AbortController(); requestRef.current = controller; setError(null); setLoading(true); void loadPage(0, false, controller.signal).catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Events could not be loaded") }).finally(() => { if (!controller.signal.aborted) setLoading(false) }) }} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3"><RefreshCw className="h-4 w-4" /> Retry</button></div> : null}
         {rsvpError ? <p role="alert" className="mb-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{rsvpError}</p> : null}
         {loading ? <div className="grid gap-3 sm:grid-cols-2"><div className="h-40 animate-pulse rounded-2xl bg-muted" /><div className="h-40 animate-pulse rounded-2xl bg-muted" /></div> : null}
-        {!loading && events.length === 0 && !error ? <div className="mx-auto flex max-w-sm flex-col items-center py-16 text-center"><CalendarDays className="mb-3 h-9 w-9 text-muted-foreground" /><h2 className="text-sm font-semibold">No upcoming events found</h2><p className="mt-1 text-xs text-muted-foreground">Try another search or category. Events appear here when communities publish them.</p></div> : null}
+        {!loading && events.length === 0 && !error ? <div className="mx-auto flex max-w-sm flex-col items-center py-16 text-center"><CalendarDays className="mb-3 h-9 w-9 text-muted-foreground" /><h2 className="text-sm font-semibold">{hasMore ? "No matching events in this batch" : "No upcoming events found"}</h2><p className="mt-1 text-xs text-muted-foreground">{hasMore ? "More event pages are available. Load more to continue searching before concluding there are no matches." : "Try another search or category. Events appear here when communities publish them."}</p></div> : null}
         {!loading && events.length > 0 ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {events.map((event) => <article key={event.id} className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
             <div className="mb-3 flex items-center justify-between gap-2"><span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-semibold capitalize">{event.category}</span>{event.status === "ongoing" ? <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">Happening now</span> : null}</div>

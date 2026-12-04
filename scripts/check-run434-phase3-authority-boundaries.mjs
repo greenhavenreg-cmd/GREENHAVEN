@@ -18,6 +18,7 @@ const identity = read('lib/server/identity/pi-identity-store.ts')
 const session = read('lib/server/identity/session-store.ts')
 const integrity = read('lib/server/identity/auth-integrity.ts')
 const outbox = read('docs/proposals/PHASE-I-TRANSACTIONAL-OUTBOX-DESIGN.sql')
+const outboxMigrationFiles = readdirSync(new URL('../supabase/migrations/', import.meta.url)).filter((name) => /create table (if not exists )?public\.gh_domain_outbox\s*\(/i.test(read(`supabase/migrations/${name}`)))
 const migrations = readdirSync(new URL('../supabase/migrations/', import.meta.url)).map((name) => read(`supabase/migrations/${name}`)).join('\n')
 const checks = [
   ['single shared GHC spend transport owns the RPC endpoint', spend.includes('/rest/v1/rpc/ghc_execute_spend') && walletSpend.includes('executeGhcSpendRpc') && marketplacePay.includes('executePlatformInternalSpend') && platformCheckout.includes('executeGhcSpendRpc')],
@@ -36,7 +37,7 @@ const checks = [
   ['Pi UID is mapped to canonical GH identity through the durable identity store', auth.includes('verifyPiAccessToken(token)') && auth.includes('getByPiAppUid(piUser.uid)') && identity.includes('dbInsertNew')],
   ['production session validation re-reads durable storage and rejects memory-only sessions', session.includes('always re-read so revocation') && session.includes('SESSION_DURABILITY_UNAVAILABLE')],
   ['session-grade security requires durable session store and gh_session', integrity.includes('requireDurableSessionStore()') && integrity.includes('return requireGhSession(headers)')],
-  ['generic transactional outbox remains proposal-only and not a duplicate migration', outbox.includes('PROPOSAL ONLY') && !migrations.includes('gh_domain_outbox')],
+  ['generic transactional outbox has exactly one canonical migration (RUN598) and the design stays labelled as a proposal', outbox.includes('PROPOSAL ONLY') && outboxMigrationFiles.length === 1 && outboxMigrationFiles[0] === '20261203220000_run598_phase7_matching_transactional_outbox.sql'],
 ]
 let failed = 0
 for (const [name, pass] of checks) {

@@ -859,9 +859,13 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
   }, [tick])
 
   const wallet = data?.wallet
-  const balance = authoritativeWallet.availableGhc ?? wallet?.balance ?? 0
-  const pending = authoritativeWallet.pendingGhc ?? wallet?.pending ?? 0
-  const locked = authoritativeWallet.lockedGhc ?? wallet?.locked ?? 0
+  // Financial balances are never bootstrapped from a local/domain cache. Until
+  // the account-bound server snapshot is confirmed, show an unavailable value
+  // state rather than a plausible but unverified balance.
+  const balance = authoritativeWallet.availableGhc ?? 0
+  const pending = authoritativeWallet.pendingGhc ?? 0
+  const locked = authoritativeWallet.lockedGhc ?? 0
+  const walletConfirmed = authoritativeWallet.status === "ready" && authoritativeWallet.source === "server"
   const escrowLocked = authoritativeWallet.escrowLocked ?? 0
   const earned = wallet?.lifetimeEarned ?? (wallet as { earned?: number })?.earned ?? 0
   const spent = wallet?.lifetimeSpent ?? (wallet as { spent?: number })?.spent ?? 0
@@ -952,7 +956,6 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
     return stacked
   }, [txs, rewards])
 
-  const pendingSum = pendingHolds.reduce((s, h) => s + h.amount, 0)
 
 
 
@@ -1094,14 +1097,9 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
   }, [walletOnline, pendingHolds.length, pendingHolds.map((h) => h.id + ":" + h.claimState).join("|"), tick])
 
 
-  // When wallet authority is present, trust its pending exclusively so Rewards and Wallet
-  // never disagree. Local pendingSum is only a bootstrap while authority is still loading.
-  const displayPending =
-    authoritativeWallet.status === "ready" || authoritativeWallet.status === "error"
-      ? pending
-      : pending > 0
-        ? pending
-        : pendingSum
+  // Pending GHC is server-authoritative too; local hold caches never bootstrap
+  // the financial amount shown in the wallet hero.
+  const displayPending = pending
 
   const monthInsight = useMemo(() => {
     const movement = summarizeGhcMonthlyMovement(txs)
@@ -1465,7 +1463,7 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
     events: ["ghc:daily-reward-claimed", "ghc:wallet-synced", "ghc:wallet-updated", "ghc:payment-updated"],
   })
 
-const lowBalance = balance === 0 && displayPending === 0
+const lowBalance = walletConfirmed && balance === 0 && displayPending === 0
   const walletSnapshotStale = authoritativeWallet.status === "error" || authoritativeWallet.status === "unavailable"
   const showAuthorityBanner = offline || refreshFailed || walletSnapshotStale
   const socialFunding = socialEconomy?.curation
@@ -1550,7 +1548,7 @@ const lowBalance = balance === 0 && displayPending === 0
             onOpenPending={() => setShowPendingSheet(true)}
             selectedRail={assetRail}
             onSelectRail={(rail) => setAssetRail(rail)}
-            ghcVerified={authoritativeWallet.status === "ready" && authoritativeWallet.source === "server"}
+            ghcVerified={walletConfirmed}
             primaryActions={
               <WalletPrimaryActions
                 embedded

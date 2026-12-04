@@ -8,6 +8,7 @@
 import { useEffect, useRef } from "react"
 import { Image as ImageIcon, Video, Sparkles, ShieldCheck } from "lucide-react"
 import { DurableImage } from "./durable-image"
+import { FoundationCard } from "./design-system/primitives"
 
 export type ComposerPromptBarProps = {
   avatarLetter?: string
@@ -44,12 +45,12 @@ export function ComposerPromptBar({
   }, [])
 
   return (
-    <section
-      id="gh-profile-composer"
-      data-composer-root
-      className={`rounded-[1.25rem] border border-border/70 bg-card px-3 py-3 shadow-[var(--gh-card-shadow)] ${className}`}
-      aria-label="Create a post"
-    >
+    <div data-gh-foundation="composer" data-composer-root id="gh-profile-composer">
+      <FoundationCard
+        as="section"
+        className={`rounded-[1.25rem] border border-border/70 bg-card px-3 py-3 shadow-[var(--gh-card-shadow)] ${className}`}
+        label="Create a post"
+      >
       <div className="mb-2 flex items-center justify-between gap-3 px-0.5">
         <div className="min-w-0">
           <p className="text-[12px] font-bold tracking-tight text-foreground">Start a conversation</p>
@@ -125,7 +126,8 @@ export function ComposerPromptBar({
         <ShieldCheck size={12} className="shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
         Choose your audience in the composer before you publish
       </p>
-    </section>
+      </FoundationCard>
+    </div>
   )
 }
 

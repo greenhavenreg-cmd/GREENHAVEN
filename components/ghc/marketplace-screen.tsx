@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 import { DurableImage } from "./durable-image"
 import { secureUUID } from "@/lib/secure-id"
 import { isPiOnlyCommerceClient } from "@/lib/client/pi-only-commerce"
@@ -2952,9 +2953,9 @@ export function MarketplaceScreen({
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                 aria-hidden
               />
-              <input
+              <GHCSearchField
                 ref={searchRef}
-                type="search" enterKeyHint="search"
+                 enterKeyHint="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); e.stopPropagation(); setQuery("") } }}

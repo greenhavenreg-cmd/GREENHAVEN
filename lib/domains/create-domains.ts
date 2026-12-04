@@ -22,8 +22,8 @@ import { createVerificationDomain } from "./verification-domain"
 import { createMarketplaceDomain } from "./marketplace-domain"
 import { createPaymentDomain } from "./payment-domain"
 import { createSearchDomain } from "./search-domain"
-import { getBoundDomainServices } from "./compat"
-export { getBoundDomainServices }
+import { getBoundDomainServices as readBoundDomainServices } from "./service-registry"
+export { getBoundDomainServices } from "./service-registry"
 import {
   createLocalReportRepository,
   createLocalMessageRepository,
@@ -565,12 +565,12 @@ export function createDomainServices(
 
   const marketplace = createMarketplaceDomain({
     currentUserId: uid,
-    getServices: () => getBoundDomainServices(),
+    getServices: () => readBoundDomainServices<DomainServices>(),
   })
 
   const payment = createPaymentDomain({
     currentUserId: uid,
-    getServices: () => getBoundDomainServices(),
+    getServices: () => readBoundDomainServices<DomainServices>(),
   })
 
   const search = createSearchDomain({
@@ -581,7 +581,7 @@ export function createDomainServices(
     getConversations: () => getState().conversations || [],
     getListings: () => {
       try {
-        return getBoundDomainServices()?.marketplace?.listListings?.({ status: "active" }) || []
+        return readBoundDomainServices<DomainServices>()?.marketplace?.listListings?.({ status: "active" }) || []
       } catch {
         return []
       }

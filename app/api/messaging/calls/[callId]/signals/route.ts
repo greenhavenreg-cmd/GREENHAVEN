@@ -3,6 +3,7 @@ import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { checkDurableRateLimit } from "@/lib/server/security/control-plane"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { socialRpc } from "@/lib/server/social/rpc"
+import { validateCallSignalPayload } from "@/lib/calls/signal-policy.mjs"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -38,8 +39,10 @@ export async function POST(request: Request, ctx: Ctx) {
   if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: parsed.error === "REQUEST_TOO_LARGE" ? 413 : 400, headers: { "Cache-Control": "no-store" } })
   const kind = typeof parsed.value.kind === "string" ? parsed.value.kind : ""
   const payload = parsed.value.payload
-  if (!SIGNALS.has(kind) || !payload || typeof payload !== "object" || Array.isArray(payload)) return NextResponse.json({ ok: false, error: "INVALID_SIGNAL" }, { status: 400, headers: { "Cache-Control": "no-store" } })
-  const result = await socialRpc("gh_call_signal_append", { p_call_id: callId, p_actor_id: auth.userId, p_signal_kind: kind, p_payload: payload })
+  if (!SIGNALS.has(kind)) return NextResponse.json({ ok: false, error: "INVALID_SIGNAL" }, { status: 400, headers: { "Cache-Control": "no-store" } })
+  const validated = validateCallSignalPayload(kind, payload)
+  if (!validated.ok) return NextResponse.json({ ok: false, error: validated.error }, { status: 400, headers: { "Cache-Control": "no-store" } })
+  const result = await socialRpc("gh_call_signal_append", { p_call_id: callId, p_actor_id: auth.userId, p_signal_kind: kind, p_payload: validated.payload })
   if (!result.ok) return NextResponse.json({ ok: false, error: "CALL_SIGNAL_WRITE_UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store" } })
   const data = result.data && typeof result.data === "object" ? result.data as Record<string, unknown> : {}
   if (data.ok !== true) return NextResponse.json({ ok: false, error: typeof data.error === "string" ? data.error : "CALL_SIGNAL_REJECTED" }, { status: 409, headers: { "Cache-Control": "no-store" } })

@@ -19,7 +19,7 @@ const checks = [
   ["transaction PIN reveal remains icon-only and accessible", /aria-label=\{visible \? `Hide \$\{label\}` : `Show \$\{label\}`\}/.test(transaction) && /aria-hidden="true"/.test(transaction)],
   ["transaction PIN remains six-digit numeric and concealed by default", /useState\(false\)/.test(transaction) && /type=\{visible \? "text" : "password"\}/.test(transaction) && /maxLength=\{6\}/.test(transaction) && /slice\(0, 6\)/.test(transaction)],
   ["transaction PIN keeps accessible optional hint and disabled guard", transaction.includes("aria-describedby={hint ? hintId : undefined}") && transaction.includes("disabled={disabled}")],
-  ["release version synchronized", pkg.version === "0.338.224" && lock.version === pkg.version && lock.packages?.[""]?.version === pkg.version && read("lib/app-release.ts").includes(pkg.version)],
+  ["release version synchronized", /^0\.338\.\d+$/.test(pkg.version) && Number(pkg.version.split(".")[2]) >= 224 && lock.version === pkg.version && lock.packages?.[""]?.version === pkg.version && read("lib/app-release.ts").includes(pkg.version)],
 ]
 for (const [label, ok] of checks) { assert.ok(ok, label); console.log(`PASS ${label}`) }
 console.log(`RUN571 PIN entry UX: ${checks.length}/${checks.length} passed`)

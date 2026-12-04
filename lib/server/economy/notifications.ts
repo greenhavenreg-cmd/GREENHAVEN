@@ -4,7 +4,7 @@
  */
 
 import { hasPrivilegedDatabase, readGhcServerEnv, type GhcServerEnv } from "./env"
-import { getProcessGhcStore } from "./store"
+import { publishGhcStoreEvent } from "./store-event-bridge"
 import { buildCorrelationEnvelope } from "./correlation"
 import { supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
 
@@ -126,7 +126,7 @@ export async function recordGhcNotification(input: {
   }
   memoryNotifs.push(row)
   try {
-    getProcessGhcStore().pushEvent(userId, input.eventType, input.metadata || {}, input.referenceId)
+    publishGhcStoreEvent({ userId, type: input.eventType, payload: input.metadata || {}, referenceId: input.referenceId })
   } catch {
     /* */
   }

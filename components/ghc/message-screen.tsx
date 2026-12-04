@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 /**
  * Messages — inbox + thread UI.
  * Performance: focused context, message window, tab-leave cleanup.
@@ -1203,10 +1204,10 @@ export function MessageScreen() {
             <label htmlFor="gh-message-search" className="sr-only">Search recent messages</label>
             <div className="flex items-center gap-2">
               <Search size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-              <input
+              <GHCSearchField
                 ref={messageSearchInputRef}
                 id="gh-message-search"
-                type="search"
+                
                 value={messageSearchQuery}
                 onChange={(event) => setMessageSearchQuery(event.target.value.slice(0, 120))}
                 onKeyDown={(event) => {

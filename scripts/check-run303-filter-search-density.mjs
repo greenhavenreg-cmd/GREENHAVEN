@@ -24,7 +24,7 @@ test('filter toggle exposes expanded state and controlled content', /aria-expand
 test('filter tray state changes only from explicit user interaction', panel.includes('onClick={() => setExpanded((value) => !value)}'))
 test('primary search slot remains visible when filters are collapsed', panel.includes('persistentContent ? <div'))
 test('filter result count remains live and compact', /aria-live="polite"/.test(panel) && /results/.test(panel))
-test('active filter count is surfaced in the collapsed disclosure label', /activeCount > 0 \? `Filters · \$\{activeCount\}`/.test(panel))
+test('active filter count is surfaced in the collapsed disclosure label', /safeActiveCount > 0 \? `Filters · \$\{safeActiveCount\}`/.test(panel))
 test('filter content is not forced visible on desktop', /hidden={!expanded}/.test(panel) && !/hidden sm:block/.test(panel))
 test('community search remains outside the collapsible facet tray', /persistentContent={<div className="relative">/.test(community))
 test('community topics, access and directory facets remain collapsible', community.includes('aria-label="Community directory"') && community.includes('aria-label="Access filter"'))

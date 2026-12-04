@@ -366,6 +366,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
     if (authAttemptRef.current) return;
     let diagnosticStage = "PI_BOOTSTRAP_START";
     authAttemptRef.current = true;
+    const identityTransitionId = IdentityService.beginTransition();
     setHasError(false);
     setRestoredPurchases(null);
     setAuthLifecycle(INITIAL_AUTH_LIFECYCLE);
@@ -434,6 +435,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
         if (!bridged && !allowLocalAuthFallback()) {
           throw new Error("PI_SERVER_VERIFY_FAILED")
         }
+        if (!IdentityService.isCurrentTransition(identityTransitionId)) return;
         // Provide local state SDK only for an explicitly permitted local preview.
         const localSdk = createLocalSdkLite(
           bridged?.ghUserId || parentCredentials.appId || "app-studio-user"
@@ -450,6 +452,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
           ...(bridged
             ? { verifiedByServer: true, needsOnboarding: bridged.needsOnboarding }
             : {}),
+          transitionId: identityTransitionId,
         });
         setAuthLifecycle((s) =>
           transitionAuth(s, "READY", {
@@ -750,6 +753,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
           }
         }
 
+        if (!IdentityService.isCurrentTransition(identityTransitionId)) return;
         IdentityService.setFromPi({
           uid: identity.uid,
           canonicalUserId: ghUserId,
@@ -758,6 +762,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
           accessToken: identity.accessToken,
           verifiedByServer: serverVerified,
           needsOnboarding: serverVerified ? needsOnboarding : true,
+          transitionId: identityTransitionId,
         });
 
         if (serverVerified) {
@@ -936,10 +941,12 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
           }
           const piUser = pi.auth.getUser?.() || null;
           sdkInstance = createSdk(sdkLite, pi);
-          IdentityService.setFromPi({
+          if (!IdentityService.isCurrentTransition(identityTransitionId)) return;
+        IdentityService.setFromPi({
             uid: piUser?.uid || null,
             username: piUser?.username || null,
             displayName: piUser?.username || null,
+            transitionId: identityTransitionId,
           });
         } catch (loginErr) {
           debugWarn("PiAuth", "Hybrid login failed, using SDKLite only:", loginErr);
@@ -951,7 +958,8 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
             const wPi = (window as unknown as { Pi?: { getUser?: () => { uid?: string; username?: string } | null } }).Pi;
             const u = wPi?.getUser?.() || null;
             if (u?.uid) {
-              IdentityService.setFromPi({ uid: u.uid, username: u.username || null });
+              if (!IdentityService.isCurrentTransition(identityTransitionId)) return;
+              IdentityService.setFromPi({ uid: u.uid, username: u.username || null, transitionId: identityTransitionId });
             }
           } catch { /* */ }
         }
@@ -1146,6 +1154,8 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = () => {
     writeSignedOutFlag(true);
+    // Invalidate any in-flight Pi/API response before clearing local auth state.
+    IdentityService.clear();
     setIsAuthenticated(false);
     setSdk(null);
     setProducts(null);
@@ -1153,6 +1163,20 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
     setAuthLifecycle(INITIAL_AUTH_LIFECYCLE);
     setHasError(true);
     setAuthMessage("You are signed out. Tap Sign in with Pi to continue.");
+    // Revoke the durable GreenHaven session and clear its HttpOnly cookie. Pi's
+    // global provider authorization is intentionally not revoked by this route.
+    void fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+      keepalive: true,
+    }).then((response) => {
+      if (!response.ok) {
+        window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Signed out locally, but server session revocation could not be confirmed. Reconnect and sign out again.", type: "info" } }));
+      }
+    }).catch(() => {
+      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Signed out locally. Server session revocation is pending because the connection is unavailable.", type: "info" } }));
+    });
   };
 
   const reinitialize = async () => {

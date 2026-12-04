@@ -18,6 +18,7 @@ const test = (name, ok) => {
 const pkg = JSON.parse(read('package.json'))
 const release = read('lib/app-release.ts')
 const prebuild = String(pkg.scripts?.['prebuild:checks'] || '')
+const verify = String(pkg.scripts?.['verify:static'] || '')
 const engines = pkg.engines?.node || ''
 const truth = existsSync(join(root, 'docs/PROJECT_TRUTH.md')) ? read('docs/PROJECT_TRUTH.md') : ''
 const securityHeaders = existsSync(join(root, 'scripts/check-security-headers.mjs'))
@@ -58,7 +59,29 @@ test('resilience checker exists', resilience.length > 50)
 test('service worker policy test exists', sw.length > 50)
 test('production remains explicitly not approved in project truth', /NOT APPROVED/.test(truth) || /not approved/i.test(truth))
 test('phase 10 platform acceptance doc exists in canonical or preserved historical documentation', hasProjectDoc('docs/PHASE-10-PLATFORM-ACCEPTANCE-2026-11-08.md'))
-test('phase 10 checker is registered in prebuild', prebuild.includes('check-phase10-platform-acceptance.mjs'))
+test('phase 10 checker is registered in prebuild and static verification', prebuild.includes('check-phase10-platform-acceptance.mjs') && verify.includes('check-phase10-platform-acceptance.mjs'))
+
+// A platform acceptance gate is only useful when its focused source and runtime
+// regressions are part of both release paths. Keep this inventory explicit.
+const phase10Checks = [
+  'check-phase10-release-closure.mjs',
+  'check-phase10-marketplace-integrity.mjs',
+  'check-phase10-filtering.mjs',
+  'test-phase10-filtering.mjs',
+  'check-phase102-filter-contract.mjs',
+  'test-phase102-filter-contract.mjs',
+  'check-phase10-navigation-media.mjs',
+  'test-phase10-navigation-media.mjs',
+  'check-phase10-resilience.mjs',
+  'check-phase10-settings-performance.mjs',
+  'check-global-accessibility-phase10.mjs',
+  'test-phase10-service-worker-policy.mjs',
+  'check-phase10-testnet-release-gate.mjs',
+]
+for (const gate of phase10Checks) {
+  test(`Phase 10 acceptance regression is registered in prebuild: ${gate}`, prebuild.includes(gate))
+  test(`Phase 10 acceptance regression is registered in static verification: ${gate}`, verify.includes(gate))
+}
 test('completion register documents programme phases 1-10', existsSync(join(root, 'docs/PROGRAMME-COMPLETION-REGISTER-2026-11-08.md')))
 
 const failed = checks.filter((x) => !x).length

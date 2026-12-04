@@ -10,7 +10,7 @@ const filters = read('components/ghc/filtering/filter-panel.tsx')
 const release = read('lib/app-release.ts')
 const pkg = JSON.parse(read('package.json'))
 const checks = [
-  ['community directory search remains immediately available', /persistentContent=\{<div className="relative">[\s\S]*type="search"/.test(directory)],
+  ['community directory search remains immediately available', /persistentContent=\{<div className="relative">[\s\S]*<GHCSearchField/.test(directory)],
   ['community search uses a compact mobile control height', /min-h-10 w-full rounded-xl border border-border bg-card/.test(directory)],
   ['directory navigation is outside the collapsible filter workspace', directory.indexOf('data-community-directory-tabs="true"') > directory.indexOf('</FilterPanel>')],
   ['all four directory destinations remain available at a glance', ['my', 'managed', 'invitations', 'discover'].every((tab) => directory.includes(`directory === "${tab}"`))],

@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 import { DurableImage } from "./durable-image"
 /**
  * ShareSheet V1.1 — tighter layout, recent chats, empty-state CTAs.
@@ -344,8 +345,8 @@ export function ShareSheet({
             <div className="space-y-2">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <input aria-label="Search people to share with"
-                  type="search" enterKeyHint="search"
+                <GHCSearchField aria-label="Search people to share with"
+                   enterKeyHint="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={tab === "private" ? "Search chats…" : "Search communities…"}

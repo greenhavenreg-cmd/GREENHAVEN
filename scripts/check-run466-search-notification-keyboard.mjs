@@ -28,7 +28,7 @@ assert(!/aria-selected="false"/.test(bar), "search bar options no longer hard-co
 assert(/-webkit-search-cancel-button/.test(read("app/globals.css")), "native search clear button hidden (custom clear buttons exist)")
 const plural = read("lib/ui/plural.ts")
 assert(/n === 1 \? singular : pluralForm/.test(plural), "plural helper")
-assert(/resultCount === 1 \? "result" : "results"/.test(read("components/ghc/filtering/filter-panel.tsx")), "filter result count is pluralised")
+assert(/safeResultCount === 1 \? "result" : "results"/.test(read("components/ghc/filtering/filter-panel.tsx")), "filter result count is pluralised")
 
 if (failures) { console.error(`RUN466 check failed: ${failures} assertion(s)`); process.exit(1) }
 console.log("RUN466 search, notification keyboard and count-label contract passed")

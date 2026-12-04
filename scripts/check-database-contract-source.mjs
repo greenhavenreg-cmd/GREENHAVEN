@@ -60,15 +60,15 @@ const expectedRequired = [
   'gh_marketplace_listings','gh_marketplace_orders','gh_content_events',
   'gh_media_assets','gh_social_notifications','gh_conversations','gh_messages',
   'gh_user_profiles','ghc_transactions','ghc_payment_intents',
-  'ghc_membership_entitlements','ghc_withdrawal_requests',
+  'ghc_membership_entitlements','ghc_withdrawal_requests','gh_domain_outbox','gh_domain_outbox_replay_audit',
 ]
 const proposalOnly = ['ghc_community_join_reasons', 'ghc_economic_telemetry']
 const missing = expectedRequired.filter(n => !tables.has(n))
 const proposalAccidentallyExecutable = proposalOnly.filter(n => tables.has(n))
 
 if (files.length < 150) throw new Error(`Expected at least 150 clean migrations, found ${files.length}`)
-// RUN384 restores the two already-live direct-call tables to canonical migration source.
-if (tables.size !== 173) throw new Error(`Expected 173 executable GreenHaven tables in source, found ${tables.size}`)
+// RUN598 adds the transactional domain outbox and its append-only replay audit table.
+if (tables.size !== 175) throw new Error(`Expected 175 executable GreenHaven tables in source, found ${tables.size}`)
 if (missing.length) throw new Error(`Missing required executable GreenHaven tables: ${missing.join(', ')}`)
 if (proposalAccidentallyExecutable.length) throw new Error(`Proposal-only tables became executable: ${proposalAccidentallyExecutable.join(', ')}`)
 

@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 import { isDemoDataAllowed } from "@/lib/demo-data-policy"
 
 import { IdentityService } from "@/lib/identity/identity-service"
@@ -1662,8 +1663,8 @@ export function CommunitiesScreen() {
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden
               />
-              <input
-                type="search" enterKeyHint="search"
+              <GHCSearchField
+                 enterKeyHint="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={msg("searchCommunity")}

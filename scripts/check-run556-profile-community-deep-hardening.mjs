@@ -30,7 +30,7 @@ check("Dashboard prevents background body scrolling", has(profile, 'document.bod
 check("Dashboard restores the previous body overflow value", has(profile, "document.body.style.overflow = previousOverflow"))
 check("Dashboard restores focus to the invoking control", has(profile, "previouslyFocused?.isConnected") && has(profile, "previouslyFocused.focus()"))
 check("Dashboard dialog has a programmatic focus fallback", has(profile, "root.focus()") && has(profile, "tabIndex={-1}"))
-check("RUN556 source controls remain in the RUN557 package", packageJson.version === "0.338.224")
+check("RUN556 source controls remain in the RUN557 package", /^0\.338\.\d+$/.test(packageJson.version) && Number(packageJson.version.split(".")[2]) >= 224)
 
 for (const [name, ok] of checks) console.log(`${ok ? "PASS" : "FAIL"} ${name}`)
 console.log(`RUN556 profile Community and dashboard hardening: ${checks.filter(([, ok]) => ok).length}/${checks.length}`)

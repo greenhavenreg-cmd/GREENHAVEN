@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 import { promptDialog } from "@/lib/ui/global-interactions"
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense, type ReactNode } from "react"
 import { useGHC } from "@/contexts/ghc-context"
@@ -1735,8 +1736,8 @@ export function SettingsScreen({
       <div className="shrink-0 border-b border-border/50 px-4 py-2.5">
         <div className="relative">
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <input
-            type="search" enterKeyHint="search"
+          <GHCSearchField
+             enterKeyHint="search"
             value={settingsQuery}
             onChange={(e) => setSettingsQuery(e.target.value)}
             placeholder={msg("searchSettings")}

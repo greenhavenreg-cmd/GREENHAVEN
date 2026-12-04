@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 /**
  * GreenHaven Ecosystem — canonical service directory.
  * All cards derive from lib/navigation/service-registry.
@@ -412,8 +413,8 @@ export function GreenHavenEcosystemScreen({
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
             aria-hidden
           />
-          <input
-            type="search"
+          <GHCSearchField
+            
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search services"

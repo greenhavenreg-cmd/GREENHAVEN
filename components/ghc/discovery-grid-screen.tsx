@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 import { primaryRelationshipCta, discoverEmptyAfterFilters } from "@/lib/discovery/call-to-connect-copy"
 
 /**
@@ -600,8 +601,8 @@ export function DiscoveryGridScreen() {
           </div>
           <div className="flex min-h-9 min-w-0 flex-[1.4] items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-3 py-1.5 shadow-sm">
             <Search size={14} className="shrink-0 text-muted-foreground" aria-hidden />
-            <input
-              type="search"
+            <GHCSearchField
+              
               enterKeyHint="search"
               autoComplete="off"
               value={query}

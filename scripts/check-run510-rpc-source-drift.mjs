@@ -26,8 +26,6 @@ export const KNOWN_SOURCE_GAPS = [
   "gh_notification_push_subscription_release_endpoint", "gh_notification_push_subscription_revoke_device",
   "gh_research_election_tally_submit", "gh_session_issue_with_cap",
   // Notification push schema/RPCs: intentionally a proposal, not applied.
-  // Transactional outbox: intentionally a proposal (docs/proposals), not applied.
-  "gh_outbox_ack", "gh_outbox_claim", "gh_outbox_fail", "gh_outbox_heartbeat", "gh_outbox_replay",
 ]
 const walk = (dir, out = []) => {
   for (const name of readdirSync(dir)) {

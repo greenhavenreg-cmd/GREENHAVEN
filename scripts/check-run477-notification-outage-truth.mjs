@@ -16,7 +16,7 @@ const checks = [
   ["quote link failure is reported as quoteAttached:false", /quoteAttached = link\.ok/.test(posts) && /quoteAttached/.test(posts.split("return NextResponse.json({ ok: true, durable: true")[1] || "")],
   ["quote link is scoped to the author's own post", /gh_posts\?id=eq\.\$\{encodeURIComponent\(id\)\}&author_id=eq\.\$\{encodeURIComponent\(auth\.userId\)\}`,\s*\{\s*method: "PATCH"[\s\S]{0,200}quote_of_post_id/.test(posts)],
   ["match signal upsert uses the timeout-bounded RPC client", /supabaseRpc\("ghc_match_signal_upsert"/.test(signal) && !/fetch\(/.test(signal)],
-  ["match signal peer lookup degrades to not-mutual instead of throwing", /mutual = peer\.ok && Array\.isArray\(peer\.data\)/.test(signal)],
+  ["match signal uses the atomic database outbox and performs no non-transactional peer lookup", /notificationQueued: true/.test(signal) && /ghc_match_signal_upsert/.test(signal) && !/peer\.ok|peer\.data/.test(signal)],
 ]
 for (const [name, pass] of checks) { console.log(`${pass ? "PASS" : "FAIL"} ${name}`); assert.ok(pass, name) }
 console.log(`RUN477 notification outage-truth and post write audit: ${checks.length}/${checks.length} passed`)

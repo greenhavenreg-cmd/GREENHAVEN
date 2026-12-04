@@ -1,11 +1,10 @@
-RUN571 refines the GreenHaven device-unlock and transaction/withdrawal PIN entry experience. The device screen now uses a compact input with an icon-only eye control inside the field and concise copy. The shared six-digit transaction PIN field receives the same inline reveal treatment. Existing PIN policies and security boundaries are preserved.
+# GreenHaven GH-CONNECT
 
-See `docs/RUN571-PIN-ENTRY-UX-2026-12-03.md` and `docs/UPGRADE-WORKLOG-0.338.224.md`. RUN547 remains the accepted baseline; RUN571 is a review candidate only; production remains NOT APPROVED.
+**Current source version:** `0.338.236`  
+**Working candidate:** RUN604 — Phase 7 ranking evaluation and Phase 8 service readiness  
+**Accepted user-designated baseline:** RUN547 (`0.338.200`)  
+Production status: **NOT APPROVED**. Review candidate only.
 
-# GreenHaven GH-CONNECT — RUN571 device and transaction PIN entry UX
+RUN604 adds privacy-preserving cross-vertical discovery ranking, offline ranking-evaluation metrics and per-service readiness/support ownership metadata. Provider refund execution, human operator roles/step-up, immutable moderation audit enforcement, database rehearsal and live Testnet/device acceptance remain open. See `docs/RUN604-PHASE7-RANKING-PHASE8-SERVICE-READINESS-2026-12-04.md`.
 
-**Package:** `gh-connect@0.338.224`  
-**Current source version:** `0.338.224`  
-**Review candidate:** RUN571, derived from RUN570 (`0.338.223`)
-
-Production status: **NOT APPROVED**. Focused PIN UX and security regression checks do not replace the required Node 24.15.0 build, full typecheck/lint, or live Testnet/device acceptance.
+Preserve the established Next.js, Supabase and Pi architecture, authorization boundaries, financial invariants and data ownership. Supabase migrations are intentionally not applied during Phases 7–9; migration application is deferred until after Phase 10. No GitHub push, Vercel deployment, provider transaction or Production/Mainnet mutation is implied by this source archive.

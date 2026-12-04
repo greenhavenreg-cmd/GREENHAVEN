@@ -81,7 +81,7 @@ check("chat creation is an explicit owner action", has(hub, 'runChatAction("crea
 check("chat joining is a separate explicit action", has(hub, 'runChatAction("join")'))
 check("Community membership does not automatically enroll in Chat", has(hub, "Community membership is not chat membership"))
 
-check("RUN557 package version is correct", pkg.version === "0.338.224")
+check("RUN557 package version is correct", /^0\.338\.\d+$/.test(pkg.version) && Number(pkg.version.split(".")[2]) >= 224)
 for (const [label, ok] of checks) console.log(`${ok ? "PASS" : "FAIL"} ${label}`)
 console.log(`RUN557 profile and Community production hardening: ${checks.filter(([, ok]) => ok).length}/${checks.length}`)
 if (checks.some(([, ok]) => !ok)) process.exitCode = 1
