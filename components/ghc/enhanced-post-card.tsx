@@ -1160,6 +1160,7 @@ function EnhancedPostCardInner({
         <button type="button" onClick={() => openRoster("reactions")} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" aria-label={`View ${socialLikeTotal} people who reacted to this post`}>
           <span aria-hidden="true">{visibleReactionEntries.slice(0, 2).map(([type]) => reactionEmoji[type] || "✨").join(" ") || "✨"}</span> <span className="tabular-nums">{socialLikeTotal.toLocaleString()}</span> <span>reactions</span>
         </button>
+        {visibleShareCount > 0 ? <span className="inline-flex min-h-8 items-center gap-1.5 px-1 tabular-nums" aria-label={`${visibleShareCount.toLocaleString()} shares`}><Share2 size={12} aria-hidden /> {visibleShareCount.toLocaleString()} shares</span> : null}
         <span className="inline-flex min-h-8 items-center gap-1.5 px-1 tabular-nums" aria-label={`${displayedViewerCount.toLocaleString()} ${viewerCountLabel}`}>
           <Eye size={12} aria-hidden /> {displayedViewerCount.toLocaleString()} {viewerCountLabel}
         </span>
@@ -1195,7 +1196,7 @@ function EnhancedPostCardInner({
       <div className="border-t border-border/35" />
       <PostActionBar
         liked={Boolean(isLiked || (post as { likedByMe?: boolean }).likedByMe)}
-        likeCount={socialLikeTotal}
+        likeCount={visibleLikeCount}
         onLike={() => {
           // Tap = social like + reactions (independent from quality curation and GHC rewards).
           if (onLike) onLike(post.id)

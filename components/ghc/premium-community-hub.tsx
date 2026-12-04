@@ -36,6 +36,8 @@ import {
   RefreshCw,
   Search,
   Plus,
+  MoreHorizontal,
+  ChevronDown,
 } from "lucide-react"
 import { shareText } from "@/lib/pi-native"
 import { LazyImage } from "./lazy-image"
@@ -202,6 +204,8 @@ const HUB_TABS: { id: CommunityHubTab; label: string; icon: React.ReactNode; boa
   { id: "mod", label: "Manage", icon: <Settings2 size={15} /> },
 ]
 
+const PRIMARY_HUB_TAB_IDS: CommunityHubTab[] = ["board", "chat", "members", "about"]
+
 const DEFAULT_RULES = [
   "Be respectful — no harassment or hate.",
   "Stay on topic for this community.",
@@ -297,11 +301,23 @@ export function PremiumCommunityHub({
 }) {
   const [welcomeTick, setWelcomeTick] = useState<number>(0)
   const [tab, setTab] = useState<CommunityHubTab>(community.isJoined ? "board" : "about")
+  const [moreTabsOpen, setMoreTabsOpen] = useState(false)
+  const moreTabsRef = useRef<HTMLDivElement>(null)
+  const moreTabsButtonRef = useRef<HTMLButtonElement>(null)
   const [showJoinConfirm, setShowJoinConfirm] = useState(false)
   const [invitationBusy, setInvitationBusy] = useState(false)
 
   useEffect(() => {
-    return onCloseTransientUI(() => setShowJoinConfirm(false))
+    if (!moreTabsOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !moreTabsRef.current?.contains(event.target)) setMoreTabsOpen(false)
+    }
+    window.addEventListener("pointerdown", onPointerDown, true)
+    return () => window.removeEventListener("pointerdown", onPointerDown, true)
+  }, [moreTabsOpen])
+
+  useEffect(() => {
+    return onCloseTransientUI(() => { setShowJoinConfirm(false); setMoreTabsOpen(false) })
   }, [])
   const [muteBusy, setMuteBusy] = useState(false)
   const [chatState, setChatState] = useState<{ enabled: boolean; privacy: "members" | "approval"; chatMember: boolean; requestStatus?: string | null; owner: boolean } | null>(null)
@@ -463,8 +479,8 @@ export function PremiumCommunityHub({
     return sortCommunityBoardPosts(filtered, boardSort)
   }, [boardFilter, boardQuery, boardSort, renderedBoardPosts, viewerId])
 
-  // Community membership is not chat membership. A member must explicitly join
-  // the channel (or be approved) before the UI exposes any chat-opening action.
+  // Members-policy chat access is synchronized from active Community membership by RUN616.
+  // Approval-policy access remains owner-reviewed; the server chatMember snapshot is authoritative.
   const effectiveCanChat = !!community.isJoined && !!canChat && !!chatState?.enabled && !!chatState?.chatMember
 
   const upcoming = useMemo(() => getUpcomingEvents(events).slice(0, 5), [events])
@@ -877,7 +893,7 @@ export function PremiumCommunityHub({
     <div className="gh-world-community flex h-full min-h-0 flex-col bg-background text-foreground">
       {/* Cover + identity kit */}
       <header className="shrink-0 border-b border-border/50 bg-card">
-        <div className="relative h-32 overflow-hidden bg-gradient-to-br from-[var(--gh-balance-from)] via-teal-700 to-[var(--gh-balance-to)] sm:h-40">
+        <div className="relative h-24 overflow-hidden bg-gradient-to-br from-[var(--gh-balance-from)] via-teal-700 to-[var(--gh-balance-to)] sm:h-36">
           {coverSrc ? (
             <>
               <LazyImage
@@ -1020,103 +1036,117 @@ export function PremiumCommunityHub({
           )}
         </div>
 
-        
-        {(community.boardUnread || community.chatUnread) ? (
-          <div className="mx-3 mb-2 flex gap-2">
-            {(community.boardUnread || 0) > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
-                Board · {community.boardUnread} new
-              </span>
-            )}
-            {(community.chatUnread || 0) > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800 dark:bg-teal-950/40 dark:text-teal-200">
-                Chat · {community.chatUnread} unread
-              </span>
-            )}
-          </div>
-        ) : null}
-
-        {community.isJoined && ((community.boardUnread || 0) > 0 || (community.chatUnread || 0) > 0) ? (
-          <div className="mx-3 mb-2 rounded-2xl border border-border/60 bg-muted/35 p-2.5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold text-foreground">Continue where attention is needed</p>
-                <p className="mt-0.5 text-[10px] text-muted-foreground">Jump directly to the space with new activity.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if ((community.boardUnread || 0) > 0) setTab("board")
-                  else if ((community.chatUnread || 0) > 0 && effectiveCanChat) onOpenChat?.()
-                  else setTab("chat")
-                }}
-                className="min-h-11 shrink-0 rounded-full bg-[var(--gh-green)] px-3 text-[10px] font-bold text-white"
-              >
-                {(community.boardUnread || 0) > 0 ? "Review board" : effectiveCanChat ? "Open chat" : "View chat"}
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        {/* Board (content) vs Chat — structured spaces */}
+        {/* Primary destinations stay visible; secondary destinations live in More. */}
         <div
-          className="flex flex-wrap gap-1.5 px-3 pb-2.5 pt-1.5"
+          className="flex items-center gap-1.5 px-3 pb-2.5 pt-1.5"
           role="tablist"
           aria-label="Community spaces"
-          onKeyDown={(e) => {
-            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return
-            e.preventDefault()
-            const idx = HUB_TABS.findIndex((x) => x.id === tab)
-            if (idx < 0) return
-            let next = idx
-            if (e.key === "ArrowRight") next = (idx + 1) % HUB_TABS.length
-            if (e.key === "ArrowLeft") next = (idx - 1 + HUB_TABS.length) % HUB_TABS.length
-            if (e.key === "Home") next = 0
-            if (e.key === "End") next = HUB_TABS.length - 1
-            const target = HUB_TABS[next]
-            if (target.id === "chat") {
-              setTab("chat")
-              return
-            }
-            setTab(target.id)
-          }}
+            onKeyDown={(e) => {
+              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return
+              e.preventDefault()
+              const onMoreTab = e.target instanceof HTMLElement && Boolean(e.target.closest("[data-community-more-tab]"))
+              const moreIndex = PRIMARY_HUB_TAB_IDS.length
+              const activeIndex = onMoreTab || !PRIMARY_HUB_TAB_IDS.includes(tab) ? moreIndex : PRIMARY_HUB_TAB_IDS.indexOf(tab)
+              const next = e.key === "Home" ? 0 : e.key === "End" ? moreIndex
+                : e.key === "ArrowRight" ? (activeIndex + 1) % (moreIndex + 1)
+                : (activeIndex - 1 + moreIndex + 1) % (moreIndex + 1)
+              if (next === moreIndex) {
+                setMoreTabsOpen(true)
+                moreTabsButtonRef.current?.focus()
+              } else {
+                const nextId = PRIMARY_HUB_TAB_IDS[next]
+                setTab(nextId)
+                setMoreTabsOpen(false)
+                e.currentTarget.querySelector<HTMLButtonElement>(`[data-community-tab="${nextId}"]`)?.focus()
+              }
+            }}
         >
-          {(isMod ? HUB_TABS : HUB_TABS.filter((t) => t.id !== "mod")).map((t) => {
-            const selected = tab === t.id
-            const isChat = t.id === "chat"
-            return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => {
-                  if (isChat) {
-                    setTab("chat")
-                    return
-                  }
-                  setTab(t.id)
-                }}
-                className={`flex min-h-10 shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none motion-reduce:transform-none ${
-                  selected
-                    ? isChat
-                      ? "bg-[var(--gh-green)] text-white shadow-sm shadow-emerald-700/20"
-                      : "bg-primary text-primary-foreground shadow-sm"
-                    : isChat
-                      ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-200"
-                      : "bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                {t.icon}
-                {t.label}
-              </button>
-            )
-          })}
+          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain scrollbar-hide">
+            {HUB_TABS.filter((item) => PRIMARY_HUB_TAB_IDS.includes(item.id)).map((item) => {
+              const selected = tab === item.id
+              const isChat = item.id === "chat"
+              const unread = item.id === "board" ? Number(community.boardUnread || 0) : item.id === "chat" ? Number(community.chatUnread || 0) : 0
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  data-community-tab={item.id}
+                  aria-selected={selected}
+                  aria-label={`${item.label}${unread > 0 ? `, ${unread} unread` : ""}`}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => { setTab(item.id); setMoreTabsOpen(false) }}
+                  className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none motion-reduce:transform-none ${
+                    selected ? (isChat ? "bg-[var(--gh-green)] text-white shadow-sm" : "bg-primary text-primary-foreground shadow-sm")
+                    : isChat ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-200"
+                    : "bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  {item.icon}
+                  {item.label}
+                  {unread > 0 ? <span className={`min-w-4 rounded-full px-1 text-center text-[10px] tabular-nums ${selected ? "bg-white/20 text-white" : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200"}`}>{unread > 99 ? "99+" : unread}</span> : null}
+                </button>
+              )
+            })}
+          </div>
+          <div ref={moreTabsRef} className="relative shrink-0" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMoreTabsOpen(false) }} onKeyDown={(event) => { if (event.key === "Escape") { setMoreTabsOpen(false); moreTabsButtonRef.current?.focus() } }}>
+            <button
+              ref={moreTabsButtonRef}
+              type="button"
+              role="tab"
+              aria-selected={!PRIMARY_HUB_TAB_IDS.includes(tab)}
+              tabIndex={!PRIMARY_HUB_TAB_IDS.includes(tab) ? 0 : -1}
+              data-community-more-tab="true"
+              aria-haspopup="menu"
+              aria-expanded={moreTabsOpen}
+              aria-current={!PRIMARY_HUB_TAB_IDS.includes(tab) ? "page" : undefined}
+              onClick={() => setMoreTabsOpen((open) => !open)}
+              className={`inline-flex min-h-10 items-center gap-1 rounded-full border px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${!PRIMARY_HUB_TAB_IDS.includes(tab) ? "border-primary/30 bg-primary/10 text-primary" : "border-border/70 bg-card text-muted-foreground hover:bg-muted"}`}
+            >
+              <MoreHorizontal size={15} aria-hidden />
+              More
+              <ChevronDown size={13} aria-hidden />
+            </button>
+            {moreTabsOpen ? (
+              <div role="menu" aria-label="More community sections" className="absolute right-0 top-full z-30 mt-2 w-52 rounded-2xl border border-border/70 bg-card p-1.5 shadow-xl">
+                {HUB_TABS.filter((item) => !PRIMARY_HUB_TAB_IDS.includes(item.id) && (item.id !== "mod" || isMod)).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    aria-current={tab === item.id ? "page" : undefined}
+                    onClick={() => { setTab(item.id); setMoreTabsOpen(false); moreTabsButtonRef.current?.focus() }}
+                    className={`flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold ${tab === item.id ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"}`}
+                  >
+                    {item.icon}
+                    <span className="flex-1">{item.label}</span>
+                    {item.id === "board" && Number(community.boardUnread || 0) > 0 ? <span>{community.boardUnread}</span> : null}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
         </div>
       </header>
 
       <div role="region" aria-label={`${community.name} community content`} tabIndex={0} className="gh-scroll-stable min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-2 scrollbar-hide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 [touch-action:pan-y]">
+        {community.isJoined && ((community.boardUnread || 0) > 0 || (community.chatUnread || 0) > 0) ? (
+          <div className="mb-3 rounded-xl border border-border/60 bg-muted/35 p-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-foreground">New activity in your community</p>
+                <p className="mt-0.5 text-[10px] text-muted-foreground">{Number(community.boardUnread || 0) > 0 ? `${community.boardUnread} new board updates` : `${community.chatUnread} unread chat messages`}</p>
+              </div>
+              <button type="button" onClick={() => {
+                if (Number(community.boardUnread || 0) > 0) setTab("board")
+                else if (effectiveCanChat) onOpenChat?.()
+                else setTab("chat")
+              }} className="min-h-10 shrink-0 rounded-full bg-[var(--gh-green)] px-3 text-[10px] font-bold text-white">
+                {Number(community.boardUnread || 0) > 0 ? "View posts" : effectiveCanChat ? "Open chat" : "View chat"}
+              </button>
+            </div>
+          </div>
+        ) : null}
         {/* Join with eyes open */}
         {showJoinConfirm && !community.isJoined && (
           <div className="mb-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-3 dark:border-amber-900 dark:bg-amber-950/40">

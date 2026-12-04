@@ -20,4 +20,12 @@
 - `RUN616-COMMUNITY-MESSAGING-AUDIT-AND-CHAT-MEMBERSHIP-REPAIR-2026-12-04.md` — Community Chat membership automation source repair.
 - `RUN617-COMMUNITY-MESSAGES-VISUAL-REFINEMENT-2026-12-04.md` — Community and Messages hierarchy/copy refinement.
 - `RUN618-OPERATOR-MUTATION-RATE-LIMIT-HARDENING-2026-12-04.md` — fail-closed operator mutation throttles and Community unread navigation attention.
+- `RUN619-PASS22-COMMUNITY-CHAT-CONTRACT-REPAIR-2026-12-04.md` — Community Chat contract assertion repaired to validate the current implementation rather than removed legacy labels.
+- `RUN620-COMMUNITY-MESSAGES-PROFILE-AND-FEED-UX-AUDIT-2026-12-04.md` — mobile Community header/navigation reduction, unread attention relocation, Profile post reaction wiring and cross-surface UX audit.
 
+
+- `RUN621-MESSAGE-SCROLL-READER-POSITION-2026-12-04.md` — conversation reader-position and pull-to-refresh reliability.
+- `RUN622-SOCIAL-RELIABILITY-ACCESSIBILITY-2026-12-04.md` — reconnect reconciliation, attachment failure isolation and social accessibility baseline.
+- `RUN623-MEDIA-SEND-RECONCILIATION-AND-RETRY-2026-12-04.md` — explicit media-send confirmation, idempotent optimistic retry and in-session attachment recovery.
+
+- `RUN624-FEED-POST-DETAIL-ACTION-PARITY-2026-12-04.md` — Feed and Post Detail Like/Save/Comment/Share/Report parity using canonical handlers and accessible report controls.

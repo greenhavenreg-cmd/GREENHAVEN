@@ -4628,3 +4628,33 @@ input[type="search"]::-webkit-search-decoration {
 @media (prefers-reduced-motion: reduce) {
   .gh-bottom-nav, .gh-app-header { transition: none !important; }
 }
+
+
+/* RUN622 — social-surface accessibility and motion baseline.
+   Keep the focus indicator visible even where component utilities remove the
+   browser outline. Use the foreground token so the indicator adapts to theme. */
+:where(
+  [data-gh-module="feed"],
+  [data-gh-module="profile"],
+  [data-gh-module="messages"],
+  [data-gh-module="communities"],
+  .gh-world-community
+) :where(button, a, input, select, textarea, [role="button"], [role="menuitem"], [tabindex]):focus-visible {
+  outline: 2px solid var(--ring, var(--foreground)) !important;
+  outline-offset: 2px;
+  scroll-margin-block: 0.75rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(
+    [data-gh-module="feed"],
+    [data-gh-module="profile"],
+    [data-gh-module="messages"],
+    [data-gh-module="communities"],
+    .gh-world-community
+  ) :where(button, a, [role="button"], [role="menuitem"]) {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

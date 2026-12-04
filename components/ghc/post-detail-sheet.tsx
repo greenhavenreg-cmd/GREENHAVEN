@@ -2,12 +2,13 @@
 
 import { DurableVideo } from "./durable-video"
 import { useEffect, useMemo, useState } from "react"
-import { X, MessageCircle, Share2, Clock3, LoaderCircle, Image as ImageIcon } from "lucide-react"
+import { X, MessageCircle, Share2, Clock3, LoaderCircle, Image as ImageIcon, Bookmark, ThumbsUp } from "lucide-react"
 import type { Post } from "@/lib/ghc-types"
 import { timeAgo } from "@/lib/ghc-data"
 import { LazyImage } from "./lazy-image"
 import { downloadMedia } from "@/lib/media/download-media"
 import { useDialogA11y } from "@/hooks/use-dialog-a11y"
+import { ReportChooser } from "./report-chooser"
 
 const REACTION_EMOJI: Record<string, string> = {
   like: "❤️", love: "😍", support: "💪", inspire: "✨", insight: "💡", celebrate: "🎉",
@@ -22,6 +23,11 @@ export function PostDetailSheet({
   onShare,
   onOpenMedia,
   loadComments,
+  isLiked = false,
+  isSaved = false,
+  onLike,
+  onSave,
+  onReport,
 }: {
   post: Post | null
   open: boolean
@@ -30,6 +36,11 @@ export function PostDetailSheet({
   onShare: (postId: string) => void
   onOpenMedia?: (url: string, caption?: string) => void
   loadComments?: (postId: string) => Promise<unknown>
+  isLiked?: boolean
+  isSaved?: boolean
+  onLike?: (postId: string) => void | Promise<void>
+  onSave?: (postId: string) => void | Promise<void>
+  onReport?: (postId: string, reason: string, details?: string) => void | Promise<void>
 }) {
   const [loadingComments, setLoadingComments] = useState(false)
   const [commentsLoadError, setCommentsLoadError] = useState(false)
@@ -153,9 +164,14 @@ export function PostDetailSheet({
             )}
           </div>
         </div>
-        <footer className="flex shrink-0 gap-2 border-t border-border/50 bg-card p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-          <button type="button" onClick={() => onComments(post.id)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700"><MessageCircle size={17} />{commentCount ? `View all ${commentCount} comments` : "Write a comment"}</button>
-          <button type="button" onClick={() => onShare(post.id)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border px-4 text-sm font-bold text-foreground hover:bg-muted"><Share2 size={17} />Share</button>
+        <footer className="shrink-0 border-t border-border/50 bg-card p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+          <div className="flex flex-wrap items-center gap-2">
+            {onLike ? <button type="button" onClick={() => void onLike(post.id)} aria-pressed={isLiked} className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border px-3 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${isLiked ? "border-emerald-600 bg-emerald-600 text-white" : "border-border text-foreground hover:bg-muted"}`}><ThumbsUp size={17} fill={isLiked ? "currentColor" : "none"} />{likes.toLocaleString()}</button> : null}
+            {onSave ? <button type="button" onClick={() => void onSave(post.id)} aria-pressed={isSaved} aria-label={isSaved ? "Remove saved post" : "Save post"} className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border px-3 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${isSaved ? "border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300" : "border-border text-foreground hover:bg-muted"}`}><Bookmark size={17} fill={isSaved ? "currentColor" : "none"} /><span className="hidden sm:inline">{isSaved ? "Saved" : "Save"}</span></button> : null}
+            <button type="button" onClick={() => onComments(post.id)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700"><MessageCircle size={17} />{commentCount ? `View ${commentCount} comments` : "Write a comment"}</button>
+            <button type="button" onClick={() => onShare(post.id)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border px-4 text-sm font-bold text-foreground hover:bg-muted"><Share2 size={17} />Share</button>
+            {onReport ? <ReportChooser label="Report" targetType="post" targetId={post.id} compact onSubmit={(reason, _type, details) => { void onReport(post.id, reason, details) }} /> : null}
+          </div>
         </footer>
       </section>
     </div>

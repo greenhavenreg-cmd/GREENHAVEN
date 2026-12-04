@@ -304,7 +304,7 @@ export interface GHCContextType {
   pinMessage: (conversationId: string, messageId: string) => Promise<void>
   unpinMessage: (conversationId: string, messageId: string) => Promise<void>
   sendVoiceNote: (conversationId: string, audioBlob: Blob, waveform: number[]) => Promise<void>
-  sendMediaMessage: (conversationId: string, mediaUrl: string, type: "image" | "file" | "video", fileName?: string) => Promise<void>
+  sendMediaMessage: (conversationId: string, mediaUrl: string, type: "image" | "file" | "video", fileName?: string, clientMessageId?: string) => Promise<boolean>
   scheduleMessage: (conversationId: string, text: string, scheduledFor: number) => Promise<void>
   sendDisappearingMessage: (conversationId: string, text: string, expiresInSeconds?: number) => Promise<void>
   saveDraft: (conversationId: string, text: string) => void
@@ -5936,24 +5936,28 @@ const dismissMatchCelebration = useCallback(() => {
   )
 
   const sendMediaMessage = useCallback(
-    async (conversationId: string, mediaUrl: string, type: "image" | "file" | "video", fileName?: string) => {
+    async (conversationId: string, mediaUrl: string, type: "image" | "file" | "video", fileName?: string, suppliedClientMessageId?: string) => {
       const url = String(mediaUrl || "").trim()
       // Fail closed: never claim cross-device delivery for blob/data URLs.
       if (!url || url.startsWith("blob:") || url.startsWith("data:")) {
         addToast("Upload the file to the server first, then send it in chat", "error")
-        return
+        return false
       }
       try {
         const { isDurableMediaUrl } = await import("@/lib/media/durable-url")
         if (!isDurableMediaUrl(url) && !/^https?:\/\//i.test(url)) {
           addToast("Only server-stored media can be sent in chat", "error")
-          return
+          return false
         }
       } catch { /* */ }
 
       const text =
         type === "image" ? "📷 Photo" : type === "video" ? "🎥 Video" : `📎 ${fileName || "File"}`
-      const clientMessageId = generateId()
+      const clientMessageId = String(suppliedClientMessageId || generateId()).trim()
+      if (!clientMessageId || clientMessageId.length > 80) {
+        addToast("This attachment could not be sent safely. Please try again.", "error")
+        return false
+      }
       const attachment = {
         id: generateId(),
         type,
@@ -5974,7 +5978,9 @@ const dismissMatchCelebration = useCallback(() => {
           c.id === conversationId
             ? {
                 ...c,
-                messages: [...(c.messages || []), optimistic],
+                messages: (c.messages || []).some((message) => message.id === clientMessageId)
+                  ? (c.messages || []).map((message) => message.id === clientMessageId ? { ...message, ...optimistic, status: "sending" as const } : message)
+                  : [...(c.messages || []), optimistic],
                 lastMessage: text,
                 lastMessageTime: Date.now(),
               }
@@ -6010,7 +6016,7 @@ const dismissMatchCelebration = useCallback(() => {
             typeof res.error === "string" ? `Could not send media (${res.error})` : "Could not send media message",
             "error"
           )
-          return
+          return false
         }
         const serverMsg = res.message as { id?: string } | undefined
         setState((s) => ({
@@ -6034,6 +6040,7 @@ const dismissMatchCelebration = useCallback(() => {
           ),
         }))
         analytics.trackEvent("media_sent", { conversationId, type, durable: true }, state.profile.displayName)
+        return true
       } catch {
         setState((s) => ({
           ...s,
@@ -6049,6 +6056,7 @@ const dismissMatchCelebration = useCallback(() => {
           ),
         }))
         addToast("Could not send media message", "error")
+        return false
       }
     },
     [state.profile?.id, state.profile.displayName, addToast]

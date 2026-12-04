@@ -10,9 +10,9 @@ const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
 const checks = [
   ["Community primary destinations lead with Posts, Chat and Members", /id: "board", label: "Posts"[\s\S]*?id: "chat", label: "Chat"[\s\S]*?id: "members", label: "Members"/.test(hub)],
   ["Community tabs retain announcements, discussion, events, resources and About", ["Announcements", "Discussion", "Events", "Resources", "About"].every((label) => hub.includes(`label: "${label}"`))],
-  ["Moderator tools remain role-gated and discoverable as Manage", /id: "mod", label: "Manage"/.test(hub) && /isMod \? HUB_TABS/.test(hub)],
-  ["Community cover and identity use a stronger responsive hierarchy", /h-32[\s\S]*?sm:h-40/.test(hub) && /text-xl font-extrabold[\s\S]*?sm:text-2xl/.test(hub)],
-  ["Community navigation wraps instead of forcing a crowded horizontal strip", /flex flex-wrap gap-1\.5 px-3 pb-2\.5 pt-1\.5/.test(hub)],
+  ["Moderator tools remain role-gated and discoverable as Manage", /id: "mod", label: "Manage"/.test(hub) && /item.id !== "mod" \|\| isMod/.test(hub)],
+  ["Community cover and identity use a stronger responsive hierarchy", /h-24[\s\S]*?sm:h-36/.test(hub) && /text-xl font-extrabold[\s\S]*?sm:text-2xl/.test(hub)],
+  ["Community navigation keeps four primary destinations and groups secondary destinations in More", /PRIMARY_HUB_TAB_IDS[\s\S]*?\["board", "chat", "members", "about"\]/.test(hub) && /More community sections/.test(hub)],
   ["Prototype/developer-facing moderation copy is removed", !/not a demo toggle|governance durability|Server-backed moderation history loaded/i.test(hub)],
   ["Moderation history fallback is honest and user-facing", /Recent history could not be loaded/.test(hub)],
   ["Messages inbox does not reserve empty offline-banner space", /\{isOffline \? \([\s\S]*?\) : null\}/.test(messages)],

@@ -78,8 +78,8 @@ export function ReportChooser({
         onClick={() => setOpen(true)}
         className={
           compact
-            ? "inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-red-600"
-            : "inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-red-600"
+            ? "inline-flex min-h-11 items-center justify-center gap-1 rounded-full px-2 text-xs font-semibold text-muted-foreground hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            : "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-2 text-xs font-semibold text-muted-foreground hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
         }
       >
         <Flag size={14} aria-hidden="true" />

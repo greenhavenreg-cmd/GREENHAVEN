@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, type ReactNode } from "react"
 import { useRegionalContext } from "@/contexts/regional-context"
 import { getWorkflowMessage } from "@/lib/i18n/workflows"
 import { Camera,  Share2, MoreVertical, X, Edit2, Lock, HelpCircle, Eye, EyeOff, Heart, MessageCircle } from "lucide-react"
-import type { Post, PostEditMedia, Profile } from "@/lib/ghc-types"
+import type { Post, PostEditMedia, PostReaction, Profile } from "@/lib/ghc-types"
 import { INTERESTS } from "@/lib/ghc-data"
 import { timeAgo } from "@/lib/ghc-data"
 import { LazyImage } from "./lazy-image"
@@ -559,7 +559,9 @@ export function OwnPostCard({
   isLiked = false,
   isSaved = false,
   onLike,
+  onReact,
   onComment,
+  onOpenPost,
   onShare,
   onSave,
   onEdit,
@@ -572,7 +574,9 @@ export function OwnPostCard({
   isLiked?: boolean
   isSaved?: boolean
   onLike?: (postId: string) => void
+  onReact?: (postId: string, reaction: PostReaction["type"]) => void | boolean | Promise<void | boolean>
   onComment?: (postId: string) => void
+  onOpenPost?: (postId: string) => void
   onShare?: (postId: string) => void
   onSave?: (postId: string) => void
   onEdit?: (postId: string, content: string, media?: PostEditMedia) => void
@@ -590,7 +594,9 @@ export function OwnPostCard({
       onLike={(postId, _isDouble) => {
         onLike?.(postId)
       }}
+      onReact={onReact}
       onComment={() => onComment?.(post.id)}
+      onOpenPost={onOpenPost}
       onShare={() => onShare?.(post.id)}
       onSave={(postId) => {
         onSave?.(postId)

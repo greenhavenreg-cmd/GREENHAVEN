@@ -167,9 +167,15 @@ export function MessageScreen() {
   const [olderLoading, setOlderLoading] = useState(false)
   const [olderError, setOlderError] = useState("")
   const olderScrollRef = useRef<{ height: number; top: number } | null>(null)
+  // Preserve the reader's position when new messages arrive; only follow the tail
+  // when the reader was already near it or explicitly sends a message.
+  const stickToBottomRef = useRef(true)
+  const pullStartYRef = useRef<number | null>(null)
   const olderRequestRef = useRef<AbortController | null>(null)
   const [isOffline, setIsOffline] = useState(false)
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
+  const [pendingMediaRetries, setPendingMediaRetries] = useState<Array<{ id: string; conversationId: string; url: string; kind: "image" | "video" | "file"; fileName: string; createdAt: number }>>([])
+  const [retryingMediaId, setRetryingMediaId] = useState<string | null>(null)
   const [replyToId, setReplyToId] = useState<string | null>(null)
   const [replyPreview, setReplyPreview] = useState<string | null>(null)
   const [messageSearchOpen, setMessageSearchOpen] = useState(false)
@@ -352,15 +358,33 @@ export function MessageScreen() {
           setThreadContext(null)
         }
         setSelectedId(id)
+        stickToBottomRef.current = true
         setDraft("")
         setWindowSize(MESSAGE_WINDOW)
         markedRef.current = null
       })
     }
     const onReconcile = () => {
-      // Reconnect must never discard an unsent, conversation-scoped draft.
+      // Reconnect must refresh durable inbox + active thread state without
+      // replacing the conversation-scoped draft or moving the reader.
+      const conversationId = selectedId
+      const wasFollowingLatest = stickToBottomRef.current
       setWindowSize(MESSAGE_WINDOW)
       markedRef.current = null
+      void (async () => {
+        try {
+          await messaging.refreshConversations?.()
+          if (conversationId) {
+            await loadConversationMessages?.(conversationId)
+          }
+          // Preserve the reader's intent across reconciliation. The message
+          // list effect will follow the bottom only if they were already there.
+          stickToBottomRef.current = wasFollowingLatest
+        } catch {
+          // A failed refresh is not proof that the conversation is empty.
+          // Keep the last known messages and allow the next reconciliation.
+        }
+      })()
     }
     window.addEventListener("ghc:navigate-tab", onTab as EventListener)
     window.addEventListener("ghc:tab-change", onTab as EventListener)
@@ -372,7 +396,7 @@ export function MessageScreen() {
       window.removeEventListener("ghc:open-conversation", onOpenConversation as EventListener)
       window.removeEventListener("ghc:messaging-reconcile", onReconcile as EventListener)
     }
-  }, [conversations])
+  }, [conversations, selectedId, messaging.refreshConversations, loadConversationMessages])
 
   // Flush deep-link open once conversations hydrate
   useEffect(() => {
@@ -811,9 +835,12 @@ export function MessageScreen() {
       if (scroller && previous) {
         scroller.scrollTop = previous.top + (scroller.scrollHeight - previous.height)
         olderScrollRef.current = null
+        stickToBottomRef.current = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 120
         return
       }
-      bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" })
+      if (stickToBottomRef.current) {
+        bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" })
+      }
     })
     return () => cancelAnimationFrame(id)
   }, [selectedId, messages.length])
@@ -823,6 +850,7 @@ export function MessageScreen() {
     stopTyping()
     startTransition(() => {
       setSelectedId(id)
+      stickToBottomRef.current = true
       // The selectedId effect restores this conversation's own draft. Do not
       // delete the previous thread's draft when switching conversations.
       setDraft("")
@@ -883,6 +911,7 @@ export function MessageScreen() {
       }
       setStatusMsg(isOffline ? "Queued — will sync when online" : "Message sent")
       window.setTimeout(() => setStatusMsg(null), 2000)
+      stickToBottomRef.current = true
       requestAnimationFrame(() => {
         bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
       })
@@ -1247,6 +1276,10 @@ export function MessageScreen() {
           role="log"
           aria-label={isCommunity ? "Community chat messages" : "Conversation messages"}
           aria-relevant="additions"
+          onScroll={(event) => {
+            const el = event.currentTarget
+            stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 120
+          }}
           style={{ WebkitOverflowScrolling: "touch", contentVisibility: "auto" }}
         >
           {allMessages.length > windowSize ? (
@@ -1359,6 +1392,36 @@ export function MessageScreen() {
               This conversation is muted — you still receive messages here; notifications stay quiet.
             </p>
           ) : null}
+          {pendingMediaRetries.some((item) => item.conversationId === selectedId) ? (
+            <div className="mb-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3" role="status" aria-live="polite">
+              <div className="mb-2 text-xs font-medium">Some uploaded attachments still need to be sent</div>
+              <div className="space-y-2">
+                {pendingMediaRetries.filter((item) => item.conversationId === selectedId).map((item) => (
+                  <div key={item.id} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="min-w-0 flex-1 truncate">{item.fileName}</span>
+                    <button
+                      type="button"
+                      className="min-h-11 shrink-0 rounded-lg border border-border px-3 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      disabled={retryingMediaId === item.id || typeof sendMediaMessage !== "function"}
+                      onClick={() => {
+                        if (retryingMediaId) return
+                        setRetryingMediaId(item.id)
+                        void sendMediaMessage(item.conversationId, item.url, item.kind, item.fileName, item.id)
+                          .then((sent) => {
+                            if (sent) setPendingMediaRetries((current) => current.filter((entry) => entry.id !== item.id))
+                            else setStatusMsg("Attachment send was not confirmed. You can retry again.")
+                          })
+                          .catch(() => setStatusMsg("Attachment send failed. You can retry again."))
+                          .finally(() => setRetryingMediaId(null))
+                      }}
+                    >
+                      {retryingMediaId === item.id ? "Retrying…" : "Retry send"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <MessageInput
             messageText={draft}
             onMessageChange={handleDraftChange}
@@ -1367,6 +1430,10 @@ export function MessageScreen() {
               /* MessageInput owns the emoji sheet */
             }}
             onAttachmentClick={() => {
+              if (typeof sendMediaMessage !== "function") {
+                toastError("Attachments are temporarily unavailable. Your message draft is safe; please try again shortly.")
+                return
+              }
               try {
                 const input = document.createElement("input")
                 input.type = "file"
@@ -1377,48 +1444,72 @@ export function MessageScreen() {
                   if (!files.length || !selectedId) return
                   try {
                     const { uploadDurableMedia, mediaUploadErrorMessage } = await import("@/lib/media/upload-client")
+                    const failedFiles: string[] = []
                     for (const file of files) {
-                      const kind = file.type.startsWith("image/")
-                        ? "image"
-                        : file.type.startsWith("video/")
-                          ? "video"
-                          : "file"
-                      const up = await uploadDurableMedia(file, {
-                        category: file.type.startsWith("image/")
-                          ? "images"
+                      try {
+                        const kind = file.type.startsWith("image/")
+                          ? "image"
                           : file.type.startsWith("video/")
-                            ? "videos"
-                            : file.type.startsWith("audio/")
-                              ? "audio"
-                              : "documents",
-                        onProgress: (label) => {
-                          try {
-                            window.dispatchEvent(
-                              new CustomEvent("ghc:toast", {
-                                detail: { message: String(label || "Uploading…"), type: "info" },
-                              })
-                            )
-                          } catch { /* */ }
-                        },
-                      })
-                      if (!up.ok || !("url" in up && up.url)) {
-                        const failMsg =
-                          !up.ok
-                            ? mediaUploadErrorMessage(up)
-                            : "Upload failed"
-                        window.dispatchEvent(
-                          new CustomEvent("ghc:toast", {
-                            detail: {
-                              message: failMsg,
-                              type: "error",
-                            },
-                          })
-                        )
-                        continue
+                            ? "video"
+                            : "file"
+                        const up = await uploadDurableMedia(file, {
+                          category: file.type.startsWith("image/")
+                            ? "images"
+                            : file.type.startsWith("video/")
+                              ? "videos"
+                              : file.type.startsWith("audio/")
+                                ? "audio"
+                                : "documents",
+                          onProgress: (label) => {
+                            try {
+                              window.dispatchEvent(
+                                new CustomEvent("ghc:toast", {
+                                  detail: { message: String(label || `Uploading ${file.name}…`), type: "info" },
+                                })
+                              )
+                            } catch { /* */ }
+                          },
+                        })
+                        if (!up.ok || !("url" in up && up.url)) {
+                          failedFiles.push(file.name)
+                          const failMsg = !up.ok ? mediaUploadErrorMessage(up) : "Upload failed"
+                          window.dispatchEvent(new CustomEvent("ghc:toast", {
+                            detail: { message: `${file.name}: ${failMsg}`, type: "error" },
+                          }))
+                          continue
+                        }
+                        // A durable upload is not a delivered message. Require the
+                        // message sender and surface send failures separately.
+                        if (typeof sendMediaMessage !== "function") {
+                          failedFiles.push(file.name)
+                          window.dispatchEvent(new CustomEvent("ghc:toast", {
+                            detail: { message: `${file.name} uploaded but could not be sent. Please retry from this conversation.`, type: "error" },
+                          }))
+                          continue
+                        }
+                        const retryMessageId = secureUUID()
+                        const sent = await sendMediaMessage(selectedId, up.url, kind as "image" | "video" | "file", file.name, retryMessageId)
+                        if (!sent) {
+                          setPendingMediaRetries((current) => [...current.filter((item) => !(item.conversationId === selectedId && item.url === up.url)), {
+                            id: retryMessageId,
+                            conversationId: selectedId,
+                            url: up.url,
+                            kind: kind as "image" | "video" | "file",
+                            fileName: file.name,
+                            createdAt: Date.now(),
+                          }])
+                          failedFiles.push(file.name)
+                        }
+                      } catch {
+                        failedFiles.push(file.name)
+                        window.dispatchEvent(new CustomEvent("ghc:toast", {
+                          detail: { message: `${file.name} could not be completed. Other attachments will continue.`, type: "error" },
+                        }))
                       }
-                      if (typeof sendMediaMessage === "function") {
-                        await sendMediaMessage(selectedId, up.url, kind as "image" | "video" | "file", file.name)
-                      }
+                    }
+                    if (failedFiles.length) {
+                      setStatusMsg(`${failedFiles.length} attachment${failedFiles.length === 1 ? "" : "s"} need attention`)
+                      window.setTimeout(() => setStatusMsg(null), 3000)
                     }
                   } catch {
                     try {
@@ -1465,7 +1556,18 @@ export function MessageScreen() {
                           window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Voice note uploaded but could not be sent. Please try again.", type: "error" } }))
                           return
                         }
-                        await sendMediaMessage(selectedId, up.url, "file", file.name)
+                        const retryMessageId = secureUUID()
+                        const sent = await sendMediaMessage(selectedId, up.url, "file", file.name, retryMessageId)
+                        if (!sent) {
+                          setPendingMediaRetries((current) => [...current.filter((item) => !(item.conversationId === selectedId && item.url === up.url)), {
+                            id: retryMessageId,
+                            conversationId: selectedId,
+                            url: up.url,
+                            kind: "file",
+                            fileName: file.name,
+                            createdAt: Date.now(),
+                          }])
+                        }
                       } catch (err) {
                         const msg = err instanceof Error ? err.message : "Voice note failed"
                         try {
@@ -1610,14 +1712,13 @@ export function MessageScreen() {
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2"
         style={{ WebkitOverflowScrolling: "touch" }}
         onTouchStart={(e) => {
-          const el = e.currentTarget
-          if (el.scrollTop <= 0) (el as HTMLElement & { _pullY?: number })._pullY = e.touches[0]?.clientY
+          pullStartYRef.current = e.currentTarget.scrollTop <= 0 ? e.touches[0]?.clientY ?? null : null
         }}
+        onTouchCancel={() => { pullStartYRef.current = null }}
         onTouchEnd={(e) => {
-          const el = e.currentTarget as HTMLElement & { _pullY?: number }
-          const start = el._pullY
-          el._pullY = undefined
-          if (start == null || el.scrollTop > 0 || inboxRefreshing) return
+          const start = pullStartYRef.current
+          pullStartYRef.current = null
+          if (start == null || e.currentTarget.scrollTop > 0 || inboxRefreshing) return
           const dy = (e.changedTouches[0]?.clientY || 0) - start
           if (dy < 72) return
           setInboxRefreshing(true)

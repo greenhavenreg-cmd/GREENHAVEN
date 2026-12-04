@@ -1516,6 +1516,11 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
         onShare={(postId) => setSharePostId(postId)}
         onOpenMedia={(url, caption) => setLightbox({ url, caption })}
         loadComments={loadPostComments}
+        isLiked={Boolean(selectedPostId && likedPosts.includes(selectedPostId))}
+        isSaved={Boolean(selectedPostId && bookmarkedPostIds.includes(selectedPostId))}
+        onLike={handleLike}
+        onSave={handleSave}
+        onReport={(postId, reason, details) => reportContent?.("post", postId, reason, details)}
       />
       <MediaLightbox
         open={Boolean(lightbox)}

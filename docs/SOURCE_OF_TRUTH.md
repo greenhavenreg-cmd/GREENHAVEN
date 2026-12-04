@@ -4,6 +4,8 @@ RUN547 (`0.338.200`) remains the user's accepted baseline. RUN604 (`gh-connect@0
 
 **Current source version:** `0.338.236`
 
+**Latest generated review candidate (4 December 2026):** RUN620, derived from the supplied RUN619 archive. RUN620 contains source-only Community, Messages, Profile and Feed UX changes; it is not user-accepted, deployed or production-certified. The previously designated source baseline remains unchanged until the user explicitly accepts a successor. See `docs/RUN620-COMMUNITY-MESSAGES-PROFILE-AND-FEED-UX-AUDIT-2026-12-04.md`.
+
 RUN601 additionally binds creator reward funding actor attribution to the verified server session rather than caller-supplied `operatorId`. Phase 10 is active in RUN604: the platform acceptance meta-gate now requires all Phase 10 source/runtime regression checks in both prebuild and static verification. The navigation/media source and runtime tests were found missing from `verify:static` and have now been added. Supabase migrations remain unapplied until after Phase 10. Node 24.15.x dependency-backed checks, browser/device, database rehearsal and Testnet/operator acceptance remain outstanding. No GitHub push, Vercel deployment, provider action or live financial mutation was performed.
 
 # SOURCE OF TRUTH — RUN592 review candidate (2026-12-03)
