@@ -5,6 +5,7 @@ const root = process.cwd()
 const screen = fs.readFileSync(path.join(root, "components/ghc/marketplace-screen.tsx"), "utf8")
 const cart = fs.readFileSync(path.join(root, "lib/marketplace/cart.ts"), "utf8")
 const app = fs.readFileSync(path.join(root, "components/ghc/app.tsx"), "utf8")
+const headerActions = fs.readFileSync(path.join(root, "components/ghc/premium-surface-actions.tsx"), "utf8")
 
 const checks = [
   ["cart persistence contract", /gh_marketplace_cart_v1/.test(cart)],
@@ -13,7 +14,9 @@ const checks = [
   ["server order creation at checkout", /socialCreateMarketplaceOrder/.test(screen)],
   ["server payment path preserved", /socialPayMarketplaceOrder/.test(screen)],
   ["Pi payment handoff preserved", /openPayForListing/.test(screen)],
-  ["bottom navigation opens real cart", /bucket: "cart"/.test(app)],
+  ["header Cart action opens the real cart bucket", /const openCart = \(\) =>[\s\S]*?ghc:open-marketplace[\s\S]*?bucket: "cart"[\s\S]*?source: "header-cart"/.test(headerActions)],
+  ["application shell handles marketplace open events", /window\.addEventListener\("ghc:open-marketplace", openMarketplace\)/.test(app)],
+  ["marketplace screen accepts and selects the cart bucket", /bucketNext === "sell"[\s\S]*?bucketNext === "cart"[\s\S]*?setBucket\(bucketNext as typeof bucket\)/.test(screen)],
   ["cart is distinct from Orders", /bucket === "cart"/.test(screen) && /bucket === "orders"/.test(screen)],
   ["no fabricated marketplace inventory", /Only real seller listings/.test(screen)],
 ]
