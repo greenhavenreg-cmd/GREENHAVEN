@@ -101,7 +101,7 @@ export function MessageScreen() {
   const messaging = useGHCMessaging()
   const currentIdentityId = IdentityService.getCurrentUserId()
   const { conversations: rawConversations, sendMessage, sendMediaMessage,
-    loadConversationMessages, markConversationRead } = messaging
+    loadConversationMessages, markConversationRead, refreshConversations } = messaging
   const {
     deleteMessage,
     replyToMessage,
@@ -141,8 +141,7 @@ export function MessageScreen() {
     candidates: Array.isArray(candidates) ? candidates : [],
     following: Array.isArray(following) ? following : [],
     followers: Array.isArray(followers) ? followers : [],
-    refreshConversations: (messaging as { refreshConversations?: () => Promise<unknown> }).refreshConversations,
-    loadConversations: (messaging as { loadConversations?: () => Promise<unknown> }).loadConversations,
+    refreshConversations,
   }
 
   const conversations = useMemo(
@@ -255,11 +254,8 @@ export function MessageScreen() {
     if (document.visibilityState === "hidden") return
     // Refresh open thread and keep inbox list current (names, unread, order)
     try {
-      await ghc.refreshConversations?.()
+      await ghc.refreshConversations()
     } catch { /* optional on context */ }
-    try {
-      await (ghc as { loadConversations?: () => Promise<unknown> }).loadConversations?.()
-    } catch { /* */ }
     if (selectedId) {
       await loadConversationMessages?.(selectedId)
     }
@@ -373,7 +369,7 @@ export function MessageScreen() {
       markedRef.current = null
       void (async () => {
         try {
-          await messaging.refreshConversations?.()
+          await refreshConversations()
           if (conversationId) {
             await loadConversationMessages?.(conversationId)
           }
@@ -396,7 +392,7 @@ export function MessageScreen() {
       window.removeEventListener("ghc:open-conversation", onOpenConversation as EventListener)
       window.removeEventListener("ghc:messaging-reconcile", onReconcile as EventListener)
     }
-  }, [conversations, selectedId, messaging.refreshConversations, loadConversationMessages])
+  }, [conversations, selectedId, refreshConversations, loadConversationMessages])
 
   // Flush deep-link open once conversations hydrate
   useEffect(() => {
@@ -608,8 +604,7 @@ export function MessageScreen() {
       const payload = await response.json().catch(() => null)
       if (!response.ok || !payload?.ok || !payload?.conversationId) throw new Error(payload?.error || "GROUP_CREATE_UNAVAILABLE")
       setGroupCreateOpen(false); setGroupTitle(""); setGroupRequestId(""); setGroupInviteIds([]); setConversationDetailsOpen(false)
-      await ghc.refreshConversations?.()
-      await (ghc as { loadConversations?: () => Promise<unknown> }).loadConversations?.()
+      await ghc.refreshConversations()
       window.dispatchEvent(new CustomEvent("ghc:group-invites-refresh"))
       window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: `Group created. ${Number(payload.invitedCount) || 0} invitations sent; members join after accepting.`, type: "success" } }))
     } catch (error) {
@@ -1724,10 +1719,9 @@ export function MessageScreen() {
           setInboxRefreshing(true)
           void (async () => {
             try {
-              await ghc.refreshConversations?.()
+              await ghc.refreshConversations()
             } catch { /* */ }
             try {
-              await (ghc as { loadConversations?: () => Promise<unknown> }).loadConversations?.()
             } catch { /* */ }
             try {
               window.dispatchEvent(new CustomEvent("ghc:messages-refresh", { detail: { reason: "pull" } }))

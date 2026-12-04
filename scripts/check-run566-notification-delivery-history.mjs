@@ -140,7 +140,7 @@ check(files.proposal.includes('SKIP LOCKED'), 'outbox claims are concurrency-saf
 check(files.proposal.includes('UNIQUE(notification_id, subscription_id)'), 'outbox fanout is idempotent per device')
 check(files.proposal.includes('provider_accepted_at'), 'outbox records provider acceptance timestamp')
 check(files.proposal.includes('gh_notification_push_attempts'), 'outbox records attempt history')
-check(files.docs.includes('RUN547 remains the accepted'), 'docs preserve accepted source-of-truth boundary')
+check(read('docs/SOURCE_OF_TRUTH.md').includes('RUN624 user-supplied baseline'), 'source-of-truth document preserves the current RUN624 user-designated baseline')
 check(files.docs.includes('NOT APPROVED'), 'docs preserve production release gate')
 check(files.docs.includes('Supabase Cron') && files.docs.includes('Vault'), 'docs explain the approved scheduler/Vault setup path')
 check(fs.existsSync('supabase/proposals/20261202_notification_push_scheduler.sql'), 'scheduler SQL remains a separate unapplied proposal')

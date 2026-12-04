@@ -1,14 +1,13 @@
-# Current project truth — 0.338.236 RUN604 (2026-12-03)
+# Current project truth — 0.338.236 RUN625 (2026-12-04)
 
 **Current status:** **NOT APPROVED**
 
 **Current package candidate:** `gh-connect@0.338.236`  
 **Current source version:** `0.338.236`  
-**Authoritative user-supplied baseline:** RUN547 (`0.338.200`)  
-**Current working candidate:** RUN604 (`0.338.236`), derived from RUN603 (`0.338.235`)  
-**Working parent candidate:** RUN570 (`0.338.223`)
+**Authoritative user-supplied baseline:** RUN624 (`GREENHAVEN-0_338_236-RUN624-PREBUILD-CHECK-FIX-2026-12-04.zip`)  
+**Current working candidate:** RUN625 (`0.338.236`), derived directly from RUN624; review-only and not yet user-accepted or production-certified.
 
-
+RUN625 repairs the messaging inbox refresh contract and associated React dependencies. The source-only candidate has not been deployed. Supported Node 24.15.x typecheck, lint, Next.js build and live operational acceptance remain release gates. Pi-funded GHC acquisition and paid business checkout remain gated; Testnet/Mainnet and financial safety boundaries remain unchanged.
 
 ## RUN604 — Phase 7 ranking and Phase 8 service readiness
 

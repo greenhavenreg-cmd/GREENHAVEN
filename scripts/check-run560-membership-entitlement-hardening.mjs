@@ -114,8 +114,8 @@ add("Build", "vercel.json build command invokes the same root guard", vercel.inc
 add("Build", "Next.js is declared in project dependencies", Boolean(pkg.dependencies?.next || pkg.devDependencies?.next))
 add("Build", "package and lockfile versions are synchronized", /^0\.338\.\d+$/.test(pkg.version) && Number(pkg.version.split(".")[2]) >= 224 && lock.version === pkg.version && lock.packages?.[""]?.version === pkg.version)
 add("Build", "application release identity is synchronized", release.includes(`APP_RELEASE_VERSION = "${pkg.version}"`))
-add("Build", "accepted RUN547 baseline remains unchanged", projectTruth.includes("Authoritative user-supplied baseline:** RUN547 (`0.338.200`)"))
-add("Build", "RUN560 remains a review candidate and production is not approved", projectTruth.includes("RUN560") && projectTruth.includes("NOT APPROVED") && currentContext.includes("accepted archive remains RUN547"))
+add("Build", "user-designated RUN624 baseline remains unchanged", projectTruth.includes("Authoritative user-supplied baseline:** RUN624"))
+add("Build", "RUN560 remains a review candidate and production is not approved", projectTruth.includes("RUN560") && projectTruth.includes("NOT APPROVED") && currentContext.includes("RUN624 archive is the authoritative source baseline") && currentContext.includes("RUN625"))
 add("Build", "no membership SQL migration is introduced by this increment", !readdirSync("supabase/migrations").some((name) => /run559/i.test(name)))
 
 

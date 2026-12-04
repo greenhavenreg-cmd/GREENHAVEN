@@ -29,3 +29,5 @@
 - `RUN623-MEDIA-SEND-RECONCILIATION-AND-RETRY-2026-12-04.md` — explicit media-send confirmation, idempotent optimistic retry and in-session attachment recovery.
 
 - `RUN624-FEED-POST-DETAIL-ACTION-PARITY-2026-12-04.md` — Feed and Post Detail Like/Save/Comment/Share/Report parity using canonical handlers and accessible report controls.
+
+- `RUN625-MESSAGING-INBOX-REFRESH-CONTRACT-REPAIR-2026-12-04.md` — typed durable inbox refresh contract, reconnect/group/pull-to-refresh reconciliation, React dependency cleanup and regression gates.

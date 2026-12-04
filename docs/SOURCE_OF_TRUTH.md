@@ -1,12 +1,15 @@
-# SOURCE OF TRUTH — RUN604 review candidate (2026-12-03)
+# SOURCE OF TRUTH — RUN624 user-supplied baseline / RUN625 review candidate (2026-12-04)
 
-RUN547 (`0.338.200`) remains the user's accepted baseline. RUN604 (`gh-connect@0.338.236`) is the latest source-only working candidate, derived from RUN603 (`0.338.235`); it is not accepted or production-certified.
+**Authoritative user-supplied baseline:** `GREENHAVEN-0_338_236-RUN624-PREBUILD-CHECK-FIX-2026-12-04.zip` (`gh-connect@0.338.236`). The user explicitly designated this archive as the source of truth on 4 December 2026; it supersedes earlier GreenHaven/GH-CONNECT archives and snapshots.
+
+**Current source-only review candidate:** RUN625, derived directly from the RUN624 archive. RUN625 repairs the messaging inbox refresh contract and associated React dependency warnings, updates the stale RUN496 voice-note source assertion to accept the current idempotency argument, and classifies current 4 December engineering notes for documentation hygiene. RUN625 does not replace the user-designated RUN624 baseline until the user accepts the generated candidate.
 
 **Current source version:** `0.338.236`
+**Current package version:** `0.338.236` (no package version bump). The messaging refresh now uses the authenticated, no-store `/api/messaging/conversations` read helper; it validates successful responses before updating canonical provider state and retains the last known inbox on failures. The screen's reconnect, section refresh, group creation and pull-to-refresh paths use this one typed contract; the undeclared legacy `loadConversations` call has been removed.
 
-**Latest generated review candidate (4 December 2026):** RUN620, derived from the supplied RUN619 archive. RUN620 contains source-only Community, Messages, Profile and Feed UX changes; it is not user-accepted, deployed or production-certified. The previously designated source baseline remains unchanged until the user explicitly accepts a successor. See `docs/RUN620-COMMUNITY-MESSAGES-PROFILE-AND-FEED-UX-AUDIT-2026-12-04.md`.
+**Verification boundary:** RUN625 adds an 11/11 source-contract regression check to `prebuild:checks` and `verify:static`. Focused checks RUN545 (37/37), RUN621 (9/9), RUN623 (11/11), RUN624 (11/11), RUN496 (4/4 after updating its assertion to accept the existing stable idempotency key) and RUN625 (11/11) passed in the working environment. The full static chain is being re-run after documentation-hygiene remediation. The sandbox runtime is Node 22.16.0 while this project requires Node `^24.15.0`; therefore supported-runtime prebuild, TypeScript, ESLint and Next.js production build cannot be certified here.
 
-RUN601 additionally binds creator reward funding actor attribution to the verified server session rather than caller-supplied `operatorId`. Phase 10 is active in RUN604: the platform acceptance meta-gate now requires all Phase 10 source/runtime regression checks in both prebuild and static verification. The navigation/media source and runtime tests were found missing from `verify:static` and have now been added. Supabase migrations remain unapplied until after Phase 10. Node 24.15.x dependency-backed checks, browser/device, database rehearsal and Testnet/operator acceptance remain outstanding. No GitHub push, Vercel deployment, provider action or live financial mutation was performed.
+Production release remains **NOT APPROVED**. No GitHub push, Vercel deployment, Supabase migration, production database mutation, provider call, or live financial mutation was performed. Pi-funded GHC acquisition and paid business checkout remain gated. Testnet/Mainnet compatibility and all financial authorization boundaries are preserved.
 
 # SOURCE OF TRUTH — RUN592 review candidate (2026-12-03)
 
@@ -69,7 +72,7 @@ External blockers remain: Testnet and Mainnet migration histories must be reconc
 
 ## Legacy documents
 
-The legacy documents section retains historical release records and verification fixtures for traceability. Their old version pointers do not override the accepted RUN547 baseline or this current candidate record.
+The legacy documents section retains historical release records and verification fixtures for traceability. Their old RUN547 baseline statements and version pointers are historical snapshots only; they do not override the user-designated RUN624 baseline or the RUN625 review-candidate record.
 The RUN385 harmonized-programme increment remains documented in `docs/PHASE-7-8-HARMONIZED-PROGRAM-2026-11-24.md`; its historical RUN548 follow-on record remains `docs/UPGRADE-WORKLOG-0.338.201.md`. These are historical traceability references, not the current candidate.
 
 ## Historical Testnet evidence — RUN333

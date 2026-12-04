@@ -7,13 +7,13 @@
 
 ## Executive summary
 
-- sourceFiles: **2085**
+- sourceFiles: **2091**
 - appRouteEntrypoints: **309**
 - pageFiles: **12**
 - apiRouteHandlers: **291**
 - componentFiles: **222**
 - cssFiles: **6**
-- localImportEdges: **3997**
+- localImportEdges: **3999**
 - unresolvedLocalImports: **0**
 - cyclicComponents: **0**
 - typeCoupledComponents: **1**
@@ -944,6 +944,12 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/check-run616-community-chat-membership-automation.mjs` | 1 |
 | `scripts/check-run617-community-visual-system.mjs` | 1 |
 | `scripts/check-run618-operator-mutation-throttles.mjs` | 1 |
+| `scripts/check-run620-community-profile-ux.mjs` | 1 |
+| `scripts/check-run621-message-scroll-reader-position.mjs` | 1 |
+| `scripts/check-run622-social-reliability-accessibility.mjs` | 1 |
+| `scripts/check-run623-media-send-retry-contract.mjs` | 1 |
+| `scripts/check-run624-post-detail-action-parity.mjs` | 1 |
+| `scripts/check-run625-messaging-inbox-refresh-contract.mjs` | 1 |
 | `scripts/check-scoped-evidence-engine.mjs` | 1 |
 | `scripts/check-secret-patterns.mjs` | 1 |
 | `scripts/check-section-refresh.mjs` | 1 |
@@ -1500,7 +1506,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `app/gh-premium-overhaul.css` | 12231 | 94 | 4 | 15 | 2 | No |
 | `app/gh-success-moment.css` | 17462 | 128 | 2 | 51 | 2 | No |
 | `app/gh-wallet-premium.css` | 8076 | 53 | 18 | 28 | 19 | No |
-| `app/globals.css` | 172227 | 1185 | 426 | 231 | 226 | No |
+| `app/globals.css` | 173277 | 1187 | 431 | 231 | 226 | No |
 
 - Token source: `lib/design-system/tokens.ts`
 - Foundation primitives detected: 10

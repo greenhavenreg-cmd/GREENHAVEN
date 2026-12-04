@@ -276,7 +276,7 @@ export function GlobalSearchModal({
         .slice(0, 16)
     }
     return [] // No cached/local people fallback when the authoritative search source is unavailable.
-  }, [candidates, q, blocked, muted, stale, serverOk, serverPeople])
+  }, [q, blocked, muted, stale, serverOk, serverPeople])
 
   const idHits = useMemo(() => {
     if (!q || stale) return []
@@ -311,7 +311,7 @@ export function GlobalSearchModal({
         .slice(0, 16)
     }
     return [] // Never substitute a device cache for server-enforced post visibility.
-  }, [posts, q, blocked, muted, stale, serverOk, serverPosts])
+  }, [q, stale, serverOk, serverPosts])
 
   const videoHits = useMemo(() => {
     if (!q || stale || !serverOk) return []

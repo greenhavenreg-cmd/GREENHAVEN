@@ -440,6 +440,7 @@ export const GHCMessagingContext = createContext<{
   sendMessage: GHCContextType["sendMessage"]
   sendMediaMessage: GHCContextType["sendMediaMessage"]
   loadConversationMessages: GHCContextType["loadConversationMessages"]
+  refreshConversations: () => Promise<{ ok: boolean; count: number; durable?: boolean }>
   markConversationRead: GHCContextType["markConversationRead"]
   pinConversation: GHCContextType["pinConversation"]
   unpinConversation: GHCContextType["unpinConversation"]
@@ -4853,6 +4854,31 @@ const dismissMatchCelebration = useCallback(() => {
   }, [domains, addToast])
 
 
+  /** Refresh the authenticated inbox from the durable messaging API.
+   * Never replace the last known inbox when the request fails or returns an
+   * invalid payload; callers can safely retry during reconnect/recovery.
+   */
+  const refreshConversations = useCallback(async (): Promise<{ ok: boolean; count: number; durable?: boolean }> => {
+    try {
+      const { apiListConversations } = await import("@/lib/messaging/server-messaging-sync")
+      const remote = await apiListConversations(100)
+      if (!remote?.httpOk || remote?.ok !== true || !Array.isArray(remote.conversations)) {
+        return { ok: false, count: 0, durable: Boolean(remote?.durable) }
+      }
+      const rows = remote.conversations.filter(
+        (conversation: unknown): conversation is Conversation =>
+          Boolean(conversation && typeof conversation === "object" &&
+            typeof (conversation as { id?: unknown }).id === "string" &&
+            (conversation as { id: string }).id.trim()),
+      )
+      setState((current) => ({ ...current, conversations: rows }))
+      return { ok: true, count: rows.length, durable: Boolean(remote.durable) }
+    } catch (error) {
+      errorLogger.logWarning("Messaging inbox refresh failed; retaining last known conversations", { error })
+      return { ok: false, count: 0 }
+    }
+  }, [])
+
   /** Phase 6: hydrate messages for one thread from durable API. */
   const loadConversationMessages = useCallback(
     async (conversationId: string): Promise<{ ok: boolean; count: number; durable?: boolean }> => {
@@ -8208,6 +8234,7 @@ const dismissMatchCelebration = useCallback(() => {
       sendMessage,
       sendMediaMessage,
       loadConversationMessages,
+      refreshConversations,
       markConversationRead,
       pinConversation,
       unpinConversation,
@@ -8243,6 +8270,7 @@ const dismissMatchCelebration = useCallback(() => {
       sendMessage,
       sendMediaMessage,
       loadConversationMessages,
+      refreshConversations,
       markConversationRead,
       pinConversation,
       unpinConversation,
