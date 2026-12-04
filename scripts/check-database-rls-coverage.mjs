@@ -51,6 +51,9 @@ const serviceManagedWithoutClientPolicy = new Set([
   'gh_scoped_evidence_uploads', 'gh_evidence_chain_events',
   // Held Web Push worker heartbeat is service-role-only; no client policy is intentional.
   'gh_notification_push_worker_state',
+  // RUN598 transactional outbox tables are private: no direct client/table grants;
+  // access is mediated by narrowly scoped SECURITY DEFINER RPCs with explicit ACLs.
+  'gh_domain_outbox', 'gh_domain_outbox_replay_audit',
 ])
 
 for (const path of sourcePaths) {
