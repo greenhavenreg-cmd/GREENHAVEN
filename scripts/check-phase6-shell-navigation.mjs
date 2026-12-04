@@ -8,6 +8,7 @@ const lock = JSON.parse(read('package-lock.json'))
 const app = read('components/ghc/app.tsx')
 const notFound = read('app/not-found.tsx')
 const destinations = read('lib/navigation/destinations.ts')
+const headerActions = read('components/ghc/premium-surface-actions.tsx')
 const onboarding = read('lib/onboarding-local.ts')
 const sessionLock = read('components/ghc/session-lock-screen.tsx')
 const checks = [
@@ -30,10 +31,10 @@ const checks = [
   ['not-found recovery supports keyboard focus and accessible title', notFound.includes('homeRef.current?.focus()') && notFound.includes('aria-labelledby="not-found-title"')],
   ['existing onboarding gate remains in place', app.includes('resolveUiOnboardingGate') && onboarding.includes('resolveUiOnboardingGate')],
   ['session lock continues preserving mounted app state', sessionLock.includes('Never unmount children') && sessionLock.includes('{children}')],
-  ['primary navigation is Feed Ecosystem Discovery Messages Profile', destinations.includes('export const BOTTOM_NAV_IDS = ["home", "ecosystem", "discover", "messages", "profile"]')],
-  ['visible navigation order is Feed, Ecosystem, Discovery, Messages, Profile', /const NAV_ITEMS = \[\s*\{ id: "home", icon: Newspaper, label: "Feed" \},\s*\{ id: "ecosystem", icon: LayoutGrid, label: "Ecosystem" \},\s*\{ id: "discover", icon: Compass, label: "Discovery" \},\s*\{ id: "messages", icon: MessagesSquare, label: "Messages" \},\s*\{ id: "profile", icon: UserRound, label: "Profile" \},\s*\] as const/.test(app)],
-  ['Ecosystem bottom tab opens the existing ecosystem surface and reflects active state', /if \(id === "ecosystem"\)[\s\S]{0,220}ghc:open-ecosystem/.test(app) && /id === "ecosystem" \? ecosystemOpen/.test(app)],
-  ['Cart header action opens the cart bucket while notification bell remains', /ShoppingCart/.test(read('components/ghc/premium-surface-actions.tsx')) && /bucket: "cart", source: "header-cart"/.test(read('components/ghc/premium-surface-actions.tsx')) && /<NotificationBell \/>/.test(read('components/ghc/premium-surface-actions.tsx'))],
+  ['primary navigation matches the canonical six destinations', destinations.includes('export const BOTTOM_NAV_IDS = ["home", "marketplace", "ecosystem", "communities", "messages", "profile"]')],
+  ['visible navigation order is Feed, Marketplace, Ecosystem, Community, Messages, Profile', /const NAV_ITEMS = \[\s*\{ id: "home", icon: Newspaper, label: "Feed" \},\s*\{ id: "marketplace", icon: ShoppingBag, label: "Marketplace" \},\s*\{ id: "ecosystem", icon: LayoutGrid, label: "Ecosystem" \},\s*\{ id: "communities", icon: UsersRound, label: "Community" \},\s*\{ id: "messages", icon: MessagesSquare, label: "Messages" \},\s*\{ id: "profile", icon: UserRound, label: "Profile" \},\s*\] as const/.test(app)],
+  ['Ecosystem bottom tab opens the existing ecosystem surface and reflects active state', /if \(id === "ecosystem"\)[\s\S]{0,700}ghc:open-ecosystem/.test(app) && /id === "ecosystem" \? ecosystemOpen/.test(app)],
+  ['Cart then Discover header actions route to canonical destinations', /onClick=\{openCart\}[\s\S]*?onClick=\{openDiscovery\}/.test(headerActions) && /bucket: "cart", source: "header-cart"/.test(headerActions) && /ghc:navigate-tab", \{ detail: "discover" \}/.test(headerActions)],
   ['Ecosystem is removed from header actions', !/openEcosystem|Open Ecosystem|LayoutGrid/.test(read('components/ghc/premium-surface-actions.tsx'))],
   ['primary navigation remains visible while Ecosystem is open', /if \(ecosystemOpen\)[\s\S]{0,1600}\{renderBottomNavigation\(\)\}/.test(app) && /if \(ecosystemOpen\) \{\s*setEcosystemOpen\(false\)/.test(app)],
   ['header cart retains a live item-count badge', /cartCount > 0/.test(read('components/ghc/premium-surface-actions.tsx')) && /ghc:marketplace-cart-changed/.test(read('components/ghc/premium-surface-actions.tsx'))],

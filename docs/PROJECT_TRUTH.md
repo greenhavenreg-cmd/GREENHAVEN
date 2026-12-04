@@ -124,7 +124,7 @@ RUN550 repairs the Pass 40 navigation truth mismatch by documenting the already-
 
 ## Canonical navigation
 
-The visible six-item bottom navigation remains: Home · Discover · Messages · Communities · Cart · Profile. Matches remains available as a secondary/deep-link tab; Wallet remains an overlay. The canonical IDs are maintained in `lib/navigation/destinations.ts` and are not duplicated as a second router.
+The visible six-item bottom navigation is Feed · Marketplace · Ecosystem · Community · Messages · Profile. Discover remains available through the trailing header shortcut and secondary/deep-link tab; Cart remains in the header with its live item count. Matches remains available as a secondary/deep-link tab; Wallet remains an overlay. The canonical IDs are maintained in `lib/navigation/destinations.ts` and are not duplicated as a second router.
 
 ## RUN551 — Poll status prebuild assertion repair
 
