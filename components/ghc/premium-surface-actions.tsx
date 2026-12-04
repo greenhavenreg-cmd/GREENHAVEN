@@ -27,17 +27,24 @@ export function PremiumSurfaceActions({
     }
   }, [])
 
+  // Identity transitions change the cart namespace. Clear the previous badge
+  // before reading the newly active account's local cart snapshot.
+  const handleIdentityChange = useCallback(() => {
+    setCartCount(0)
+    syncCartCount()
+  }, [syncCartCount])
+
   useEffect(() => {
     syncCartCount()
     window.addEventListener("ghc:marketplace-cart-changed", syncCartCount)
     window.addEventListener("focus", syncCartCount)
-    const unsubscribeIdentity = IdentityService.subscribe(syncCartCount)
+    const unsubscribeIdentity = IdentityService.subscribe(handleIdentityChange)
     return () => {
       window.removeEventListener("ghc:marketplace-cart-changed", syncCartCount)
       window.removeEventListener("focus", syncCartCount)
       unsubscribeIdentity()
     }
-  }, [syncCartCount])
+  }, [syncCartCount, handleIdentityChange])
 
   const openDiscovery = () => {
     try { window.dispatchEvent(new CustomEvent("ghc:navigate-tab", { detail: "discover" })) } catch { /* */ }
