@@ -37,3 +37,7 @@ No migrations, provider calls, wallet/ledger mutations, Git pushes or deployment
 - Previously unwired security/financial gates are now enforced in `verify:static` and `prebuild:checks`.
 - Verified in a Node 22 sandbox without dependencies: all `verify:static` commands pass. The Node 24.15.0 runtime check and the TypeScript-dependent JSX duplicate-props gate cannot run here and remain open, as do typecheck, lint, Next.js build, database rehearsal and device acceptance. Production remains NOT APPROVED.
 
+
+## Additional release-gate remediation
+
+The static RLS coverage checker was present and passing but was not wired into either `verify:static` or `prebuild:checks`. RUN604 audit remediation now runs it at the start of both chains, so missing explicit RLS enablement and unreviewed no-policy tables fail the standard static/prebuild gates. This is a source inventory check only; it does not connect to or certify any deployed database.
