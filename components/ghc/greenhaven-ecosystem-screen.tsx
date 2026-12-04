@@ -153,7 +153,7 @@ function ServiceCard({
         </span>
       </span>
       <span className="mt-2 flex min-h-5 w-full items-center justify-between gap-1">
-        {badge ? <span className={`rounded-full px-2 py-1 text-[9px] font-bold leading-none ${badge.className}`}>{badge.label}</span> : <span className="text-[9px] font-semibold text-emerald-700 dark:text-emerald-300">Available</span>}
+        {badge ? <span className={`rounded-full px-2 py-1 text-[10px] font-bold leading-none ${badge.className}`}>{badge.label}</span> : <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">Available</span>}
         {interactive ? <ChevronRight size={14} className="shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden /> : null}
       </span>
     </button>

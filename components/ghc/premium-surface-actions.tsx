@@ -57,7 +57,7 @@ export function PremiumSurfaceActions({
         <span className="relative inline-flex">
           <ShoppingCart size={17} aria-hidden />
           {cartCount > 0 ? (
-            <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-background">
+            <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-background">
               {cartCount > 99 ? "99+" : cartCount}
             </span>
           ) : null}
