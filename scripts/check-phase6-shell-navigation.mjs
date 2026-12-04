@@ -30,7 +30,14 @@ const checks = [
   ['not-found recovery supports keyboard focus and accessible title', notFound.includes('homeRef.current?.focus()') && notFound.includes('aria-labelledby="not-found-title"')],
   ['existing onboarding gate remains in place', app.includes('resolveUiOnboardingGate') && onboarding.includes('resolveUiOnboardingGate')],
   ['session lock continues preserving mounted app state', sessionLock.includes('Never unmount children') && sessionLock.includes('{children}')],
-  ['primary navigation is Home Discover Messages Communities Cart Profile', destinations.includes('export const BOTTOM_NAV_IDS = ["home", "discover", "messages", "communities", "cart", "profile"]')],
+  ['primary navigation is Feed Ecosystem Discovery Messages Profile', destinations.includes('export const BOTTOM_NAV_IDS = ["home", "ecosystem", "discover", "messages", "profile"]')],
+  ['visible navigation order is Feed, Ecosystem, Discovery, Messages, Profile', /const NAV_ITEMS = \[\s*\{ id: "home", icon: Newspaper, label: "Feed" \},\s*\{ id: "ecosystem", icon: LayoutGrid, label: "Ecosystem" \},\s*\{ id: "discover", icon: Compass, label: "Discovery" \},\s*\{ id: "messages", icon: MessagesSquare, label: "Messages" \},\s*\{ id: "profile", icon: UserRound, label: "Profile" \},\s*\] as const/.test(app)],
+  ['Ecosystem bottom tab opens the existing ecosystem surface and reflects active state', /if \(id === "ecosystem"\)[\s\S]{0,220}ghc:open-ecosystem/.test(app) && /id === "ecosystem" \? ecosystemOpen/.test(app)],
+  ['Cart header action opens the cart bucket while notification bell remains', /ShoppingCart/.test(read('components/ghc/premium-surface-actions.tsx')) && /bucket: "cart", source: "header-cart"/.test(read('components/ghc/premium-surface-actions.tsx')) && /<NotificationBell \/>/.test(read('components/ghc/premium-surface-actions.tsx'))],
+  ['Ecosystem is removed from header actions', !/openEcosystem|Open Ecosystem|LayoutGrid/.test(read('components/ghc/premium-surface-actions.tsx'))],
+  ['primary navigation remains visible while Ecosystem is open', /if \(ecosystemOpen\)[\s\S]{0,1600}\{renderBottomNavigation\(\)\}/.test(app) && /if \(ecosystemOpen\) \{\s*setEcosystemOpen\(false\)/.test(app)],
+  ['header cart retains a live item-count badge', /cartCount > 0/.test(read('components/ghc/premium-surface-actions.tsx')) && /ghc:marketplace-cart-changed/.test(read('components/ghc/premium-surface-actions.tsx'))],
+
   ['Phase 6 documentation exists', hasProjectDoc('docs/PHASE-06-APP-SHELL-NAVIGATION-ONBOARDING.md')],
 ]
 let failed = 0

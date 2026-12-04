@@ -3,7 +3,7 @@
 import { DirectCallSheet } from "@/components/ghc/direct-call-sheet"
 
 import { incomingRequestBadgeCount } from "@/lib/domains/adapters/connection-connect-flow"
-import { groupsAttentionCount, messagesAttentionCount } from "@/lib/messaging/unread-attention"
+import { messagesAttentionCount } from "@/lib/messaging/unread-attention"
 import { IdentityService } from "@/lib/identity/identity-service"
 import { captureReferralCodeFromLocation, flushPendingReferralAttribution } from "@/lib/referral/capture-ref"
 import { notificationSystem, NOTIFICATIONS_CHANGED_EVENT } from "@/lib/notifications"
@@ -16,7 +16,7 @@ import type { Candidate } from "@/lib/ghc-types"
 import { usePiAuth } from "@/contexts/pi-auth-context"
 import { useRegionalContext } from "@/contexts/regional-context"
 import { getShellMessage } from "@/lib/i18n/shell"
-import { Compass, MessagesSquare, Newspaper, ShoppingCart, UserRound, Users, X } from "lucide-react"
+import { Compass, LayoutGrid, MessagesSquare, Newspaper, ShoppingBag, UsersRound, UserRound, X } from "lucide-react"
 import { ErrorBoundary } from "@/lib/error-boundary"
 import { toUserFacingError } from "@/lib/user-facing-error"
 import { ConsentGate } from "./consent-gate"
@@ -28,7 +28,6 @@ import { DailyWelcomeMoment } from "./daily-welcome-moment"
 import { SkipToContent } from "./skip-to-content"
 import { AccessibilityAnnouncer } from "./accessibility-announcer"
 import { AccessibleStatus } from "./accessible-status"
-import { getMarketplaceCart } from "@/lib/marketplace/cart"
 import { GlobalHotkeys } from "./global-hotkeys"
 import { GlobalInteractionDialog } from "./global-interaction-dialog"
 import { PaymentRecoveryListener } from "./payment-recovery-listener"
@@ -271,11 +270,11 @@ Toast.displayName = "Toast"
 // Memoized navigation items to prevent recalculation
 /** Canonical primary shell navigation — secondary social surfaces remain reachable from Home/Profile. */
 const NAV_ITEMS = [
-  { id: "home", icon: Newspaper, label: "Home" },
-  { id: "discover", icon: Compass, label: "Discover" },
+  { id: "home", icon: Newspaper, label: "Feed" },
+  { id: "marketplace", icon: ShoppingBag, label: "Marketplace" },
+  { id: "ecosystem", icon: LayoutGrid, label: "Ecosystem" },
+  { id: "communities", icon: UsersRound, label: "Community" },
   { id: "messages", icon: MessagesSquare, label: "Messages" },
-  { id: "communities", icon: Users, label: "Communities" },
-  { id: "cart", icon: ShoppingCart, label: "Cart" },
   { id: "profile", icon: UserRound, label: "Profile" },
 ] as const
 
@@ -382,7 +381,6 @@ export function GHConnectApp() {
   const [socialAttentionCount, setSocialAttentionCount] = useState(0)
   const [economyAttentionCount, setEconomyAttentionCount] = useState(0)
   const unreadMessageCount = useMemo(() => messagesAttentionCount(conversations), [conversations])
-  const unreadGroupCount = useMemo(() => groupsAttentionCount(conversations), [conversations])
 
   // Section attention indicators use authenticated server counts plus local in-app
   // alerts. Polling and event-driven refresh cover new activity without requiring a tap.
@@ -693,31 +691,6 @@ export function GHConnectApp() {
   /** Service id to focus when Ecosystem opens (e.g. marketplace) */
   const [ecosystemFocus, setEcosystemFocus] = useState<string | null>(null)
   const [marketplaceOpen, setMarketplaceOpen] = useState(false)
-  const [cartBadgeCount, setCartBadgeCount] = useState(0)
-  useEffect(() => {
-    const syncCartBadge = () => {
-      try {
-        const items = getMarketplaceCart()
-        setCartBadgeCount(
-          Array.isArray(items)
-            ? items.reduce((n, it) => n + Math.max(0, Number(it.quantity) || 0), 0)
-            : 0,
-        )
-      } catch {
-        setCartBadgeCount(0)
-      }
-    }
-    syncCartBadge()
-    window.addEventListener("ghc:marketplace-cart-changed", syncCartBadge)
-    window.addEventListener("focus", syncCartBadge)
-    // Recompute the badge when authentication switches the active cart namespace.
-    const unsubscribeIdentity = IdentityService.subscribe(syncCartBadge)
-    return () => {
-      window.removeEventListener("ghc:marketplace-cart-changed", syncCartBadge)
-      window.removeEventListener("focus", syncCartBadge)
-      unsubscribeIdentity()
-    }
-  }, [])
 
   const [marketplaceListingId, setMarketplaceListingId] = useState<string | null>(null)
   const [marketplaceOrderId, setMarketplaceOrderId] = useState<string | null>(null)
@@ -1325,6 +1298,174 @@ export function GHConnectApp() {
     )
   }
 
+  // Shared primary navigation stays mounted on Ecosystem, Marketplace and primary tab surfaces.
+  const renderBottomNavigation = () => (
+    <>
+      {/* Bottom navigation — stable flex sibling with an invariant footprint.
+          It never collapses or reappears in response to scroll/touch events. */}
+      <nav
+        className={`gh-bottom-nav relative z-40 flex w-full shrink-0 items-end border-t border-border/50 bg-card/95 backdrop-blur-md px-1 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pt-1 sm:px-2 transition-opacity duration-150 ease-out ${
+          showCreateHub || immersiveReading ? "opacity-0 pointer-events-none" : "opacity-100"
+        }`}
+        aria-label={getShellMessage("mainNavigation", regional.locale)}
+        role="navigation"
+        aria-hidden={showCreateHub || immersiveReading}
+        inert={showCreateHub || immersiveReading}
+        style={{
+          minHeight: "var(--gh-bottom-nav-height)",
+          flexBasis: "var(--gh-bottom-nav-height)",
+          /* Keep the shell geometry invariant while content scrolls. */
+          boxShadow: "none",
+        }}
+      >
+        <div className="flex w-full items-stretch justify-between gap-0.5">
+          {NAV_ITEMS.map(({ id, icon: Icon }) => {
+            const localizedLabel = id === "home" ? "Feed" : id === "marketplace" ? "Marketplace" : id === "ecosystem" ? "Ecosystem" : id === "communities" ? "Community" : getShellMessage(id as "messages" | "profile", regional.locale)
+            const isActive = id === "ecosystem" ? ecosystemOpen : id === "marketplace" ? marketplaceOpen : !ecosystemOpen && activeTab === id
+            return (
+              <button
+                key={id}
+                type="button"
+                onPointerDown={() => {
+                  if (id === "ecosystem" || id === "marketplace" || !isPrimaryTab(id as any)) return
+                  try {
+                    window.dispatchEvent(new CustomEvent("ghc:prefetch-tab", { detail: id }))
+                  } catch { /* */ }
+                }}
+                onClick={() => {
+                  if (id === "ecosystem") {
+                    if (marketplaceOpen) {
+                      setMarketplaceOpen(false)
+                      setMarketplaceListingId(null)
+                      setMarketplaceOrderId(null)
+                      setMarketplaceResponseAt(null)
+                      setMarketplaceResponseAction(null)
+                      setMarketplaceBucket(null)
+                    }
+                    try { window.dispatchEvent(new CustomEvent("ghc:open-ecosystem", { detail: {} })) } catch { /* */ }
+                    return
+                  }
+                  if (id === "marketplace") {
+                    try { window.dispatchEvent(new CustomEvent("ghc:open-marketplace", { detail: { bucket: "browse", source: "bottom-navigation" } })) } catch { /* */ }
+                    return
+                  }
+                  if (marketplaceOpen) {
+                    setMarketplaceOpen(false)
+                    setMarketplaceListingId(null)
+                    setMarketplaceOrderId(null)
+                    setMarketplaceResponseAt(null)
+                    setMarketplaceResponseAction(null)
+                    setMarketplaceBucket(null)
+                  }
+                  if (isActive) {
+                    if (id === "home" && socialAttentionCount > 0) {
+                      try {
+                        window.dispatchEvent(new CustomEvent("ghc:open-notifications", { detail: { filter: "all" } }))
+                        emitSectionRefresh("feed", { reason: "attention" })
+                      } catch { /* */ }
+                    } else if (id === "messages" && unreadMessageCount > 0) {
+                      try {
+                        emitSectionRefresh("messages", { reason: "attention" })
+                      } catch { /* */ }
+                    }
+                    scrollActiveTabToTop(activeTab)
+                    return
+                  }
+                  try {
+                    window.dispatchEvent(new CustomEvent("ghc:navigate-tab", { detail: id }))
+                  } catch {
+                    /* */
+                  }
+                  if (isPrimaryTab(id as any)) {
+                    if (ecosystemOpen) {
+                      setEcosystemOpen(false)
+                      setEcosystemFocus(null)
+                    }
+                    startTransition(() => setTab(id as any))
+                    if (id === "home") {
+                      try {
+                        emitSectionRefresh("feed", { reason: "tab" })
+                      } catch { /* */ }
+                    }
+                  }
+                }}
+                className={`group relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1.5 transition-colors duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-background motion-safe:active:scale-95 ${
+                  isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                }`}
+                aria-label={id === "home" ? (isActive ? "Feed (Home), current tab" : "Go to Feed (Home)") : isActive ? `${localizedLabel}, ${getShellMessage("currentTab", regional.locale)}` : `${getShellMessage("goTo", regional.locale)} ${localizedLabel}`}
+                aria-current={isActive ? "page" : undefined}
+              >
+                <span
+                  className={`absolute inset-x-3 top-0 h-0.5 rounded-full transition-all duration-200 ${
+                    isActive ? "bg-primary opacity-100 scale-x-100" : "bg-transparent opacity-0 scale-x-50"
+                  }`}
+                  aria-hidden
+                />
+                <span
+                  className={
+                    (id as string) === "create"
+                      ? "gh-create-fab flex h-12 w-12 -translate-y-2 items-center justify-center rounded-full text-white"
+                      : `flex h-8 w-10 items-center justify-center rounded-lg transition-colors ${
+                          isActive ? "bg-primary/10" : "bg-transparent"
+                        }`
+                  }
+                >
+                  <span className="relative inline-flex">
+                    <span className="relative inline-flex">
+                    <Icon
+                      size={(id as string) === "create" ? 22 : 20}
+                      strokeWidth={(id as string) === "create" ? 2.5 : isActive ? 2.5 : 2}
+                      fill="none"
+                      aria-hidden="true"
+                      className={(id as string) === "create" ? "text-white" : undefined}
+                    />
+                  </span>
+                    {((id === "home" && socialAttentionCount > 0 && activeTab !== "home") ||
+                      (id === "messages" && unreadMessageCount > 0 && activeTab !== "messages") ||
+                      (id === "profile" && economyAttentionCount > 0 && activeTab !== "profile")) ? (
+                      <span
+                        role="img"
+                        className={
+                          id === "messages"
+                            ? "absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-card"
+                            : "absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-card"
+                        }
+                        aria-label={
+                          id === "home"
+                            ? `${socialAttentionCount} unread notification${socialAttentionCount === 1 ? "" : "s"} — open Home again for inbox`
+                            : id === "messages"
+                              ? `${unreadMessageCount} unread message${unreadMessageCount === 1 ? "" : "s"}`
+                              : `${economyAttentionCount} wallet or rewards update${economyAttentionCount === 1 ? "" : "s"}`
+                        }
+                        title={
+                          id === "home"
+                            ? "Unread notifications — tap Home again to open the inbox"
+                            : id === "messages"
+                              ? "Unread messages"
+                              : "Wallet or rewards activity — open Profile → Wallet / Rewards"
+                        }
+                      >
+                        {id === "messages" ? (unreadMessageCount > 99 ? "99+" : regional.formatNumber(unreadMessageCount)) : null}
+                      </span>
+                    ) : null}
+                  </span>
+                </span>
+                <span
+                  className={`max-w-full truncate text-[10px] font-bold leading-none tracking-tight ${
+                    isActive ? "text-primary" : "text-muted-foreground"
+                  }`}
+                >
+                  {localizedLabel}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </nav>
+    </>
+  )
+
+
   if (walletOpen) {
     return (
       <>
@@ -1416,6 +1557,7 @@ export function GHConnectApp() {
                 </Suspense>
               </div>
             </ScreenBoundary>
+            {renderBottomNavigation()}
             <GlobalInteractionDialog />
             {renderToastHost(false)}
           </div>
@@ -1424,7 +1566,8 @@ export function GHConnectApp() {
     )
   }
 
-  /* Secondary full-screen flows — no bottom navigation in the tree */
+
+  /* Ecosystem replaces the content surface while retaining primary navigation. */
   if (ecosystemOpen) {
     return (
       <>
@@ -1451,6 +1594,7 @@ export function GHConnectApp() {
                 </Suspense>
               </div>
             </ScreenBoundary>
+            {renderBottomNavigation()}
             <GlobalInteractionDialog />
             {renderToastHost(false)}
           </div>
@@ -1578,161 +1722,7 @@ export function GHConnectApp() {
         initialMode={globalComposeMode}
       />
 
-      {/* Bottom navigation — stable flex sibling with an invariant footprint.
-          It never collapses or reappears in response to scroll/touch events. */}
-      <nav
-        className={`gh-bottom-nav relative z-40 flex w-full shrink-0 items-end border-t border-border/50 bg-card/95 backdrop-blur-md px-1 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pt-1 sm:px-2 transition-opacity duration-150 ease-out ${
-          showCreateHub || immersiveReading ? "opacity-0 pointer-events-none" : "opacity-100"
-        }`}
-        aria-label={getShellMessage("mainNavigation", regional.locale)}
-        role="navigation"
-        aria-hidden={showCreateHub || immersiveReading}
-        inert={showCreateHub || immersiveReading}
-        style={{
-          minHeight: "var(--gh-bottom-nav-height)",
-          flexBasis: "var(--gh-bottom-nav-height)",
-          /* Keep the shell geometry invariant while content scrolls. */
-          boxShadow: "none",
-        }}
-      >
-        <div className="flex w-full items-stretch justify-between gap-0.5">
-          {NAV_ITEMS.map(({ id, icon: Icon }) => {
-            const localizedLabel = id === "discover" ? "Discover" : getShellMessage(id as "home" | "messages" | "communities" | "cart" | "profile", regional.locale)
-            const isActive = id === "cart" ? marketplaceOpen : activeTab === id
-            return (
-              <button
-                key={id}
-                type="button"
-                onPointerDown={() => {
-                  if (id === "cart" || !isPrimaryTab(id as any)) return
-                  try {
-                    window.dispatchEvent(new CustomEvent("ghc:prefetch-tab", { detail: id }))
-                  } catch { /* */ }
-                }}
-                onClick={() => {
-                  // Cart is the commerce basket/checkout surface, separate from Marketplace browse and Orders.
-                  if (id === "cart") {
-                    setMarketplaceOpen(true)
-                    try {
-                      window.dispatchEvent(
-                        new CustomEvent("ghc:open-marketplace", {
-                          detail: { bucket: "cart", source: "bottom-cart" },
-                        }),
-                      )
-                    } catch { /* */ }
-                    return
-                  }
-                  if (isActive) {
-                    if (id === "home" && socialAttentionCount > 0) {
-                      try {
-                        window.dispatchEvent(new CustomEvent("ghc:open-notifications", { detail: { filter: "all" } }))
-                        emitSectionRefresh("feed", { reason: "attention" })
-                      } catch { /* */ }
-                    } else if (id === "messages" && unreadMessageCount > 0) {
-                      try {
-                        emitSectionRefresh("messages", { reason: "attention" })
-                      } catch { /* */ }
-                    }
-                    scrollActiveTabToTop(activeTab)
-                    return
-                  }
-                  try {
-                    window.dispatchEvent(new CustomEvent("ghc:navigate-tab", { detail: id }))
-                  } catch {
-                    /* */
-                  }
-                  if (isPrimaryTab(id)) {
-                    startTransition(() => setTab(id))
-                    if (id === "home") {
-                      try {
-                        emitSectionRefresh("feed", { reason: "tab" })
-                      } catch { /* */ }
-                    }
-                  }
-                }}
-                className={`group relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1.5 transition-colors duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-background motion-safe:active:scale-95 ${
-                  isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
-                }`}
-                aria-label={isActive ? `${localizedLabel}, ${getShellMessage("currentTab", regional.locale)}` : `${getShellMessage("goTo", regional.locale)} ${localizedLabel}`}
-                aria-current={isActive ? "page" : undefined}
-              >
-                <span
-                  className={`absolute inset-x-3 top-0 h-0.5 rounded-full transition-all duration-200 ${
-                    isActive ? "bg-primary opacity-100 scale-x-100" : "bg-transparent opacity-0 scale-x-50"
-                  }`}
-                  aria-hidden
-                />
-                <span
-                  className={
-                    (id as string) === "create"
-                      ? "gh-create-fab flex h-12 w-12 -translate-y-2 items-center justify-center rounded-full text-white"
-                      : `flex h-8 w-10 items-center justify-center rounded-lg transition-colors ${
-                          isActive ? "bg-primary/10" : "bg-transparent"
-                        }`
-                  }
-                >
-                  <span className="relative inline-flex">
-                    <span className="relative inline-flex">
-                    <Icon
-                      size={(id as string) === "create" ? 22 : 20}
-                      strokeWidth={(id as string) === "create" ? 2.5 : isActive ? 2.5 : 2}
-                      fill="none"
-                      aria-hidden="true"
-                      className={(id as string) === "create" ? "text-white" : undefined}
-                    />
-                    {id === "cart" && cartBadgeCount > 0 ? (
-                      <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-card">
-                        {cartBadgeCount > 99 ? "99+" : cartBadgeCount}
-                      </span>
-                    ) : null}
-                  </span>
-                    {((id === "home" && socialAttentionCount > 0 && activeTab !== "home") ||
-                      (id === "messages" && unreadMessageCount > 0 && activeTab !== "messages") ||
-                      (id === "communities" && unreadGroupCount > 0 && activeTab !== "communities") ||
-                      (id === "profile" && economyAttentionCount > 0 && activeTab !== "profile")) ? (
-                      <span
-                        role="img"
-                        className={
-                          id === "messages"
-                            ? "absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-card"
-                            : "absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-card"
-                        }
-                        aria-label={
-                          id === "home"
-                            ? `${socialAttentionCount} unread notification${socialAttentionCount === 1 ? "" : "s"} — open Home again for inbox`
-                            : id === "messages"
-                              ? `${unreadMessageCount} unread message${unreadMessageCount === 1 ? "" : "s"}`
-                              : id === "communities"
-                                ? `${unreadGroupCount} community update${unreadGroupCount === 1 ? "" : "s"}`
-                                : `${economyAttentionCount} wallet or rewards update${economyAttentionCount === 1 ? "" : "s"}`
-                        }
-                        title={
-                          id === "home"
-                            ? "Unread notifications — tap Home again to open the inbox"
-                            : id === "messages"
-                              ? "Unread messages"
-                              : id === "communities"
-                                ? "Community activity"
-                                : "Wallet or rewards activity — open Profile → Wallet / Rewards"
-                        }
-                      >
-                        {id === "messages" ? (unreadMessageCount > 99 ? "99+" : regional.formatNumber(unreadMessageCount)) : null}
-                      </span>
-                    ) : null}
-                  </span>
-                </span>
-                <span
-                  className={`max-w-full truncate text-[10px] font-bold leading-none tracking-tight ${
-                    isActive ? "text-primary" : "text-muted-foreground"
-                  }`}
-                >
-                  {localizedLabel}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      </nav>
+      {renderBottomNavigation()}
 
       {showCreateHub ? (
         <Suspense fallback={null}>
