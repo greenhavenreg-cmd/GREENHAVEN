@@ -17,6 +17,11 @@ export type RestResult<T> =
   | { ok: true; data: T; status: number; headers: Headers }
   | { ok: false; status: number; error: string; body?: unknown; headers: Headers }
 
+/** Narrows the REST result before any access to its success-only data field. */
+export function isRestSuccess<T>(result: RestResult<T>): result is Extract<RestResult<T>, { ok: true }> {
+  return result.ok === true
+}
+
 export function getServiceSupabaseConfig(): SupabaseRestConfig | null {
   const env = readGhcServerEnv()
   if (!env.supabaseUrl || !env.supabaseServiceRoleKey) return null

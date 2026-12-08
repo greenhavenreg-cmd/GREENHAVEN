@@ -7,7 +7,7 @@
 
 import { createHash, randomBytes } from "crypto"
 import { readGhcServerEnv, hasPrivilegedDatabase } from "@/lib/server/economy/env"
-import { supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
+import {supabaseRpc, supabaseRest, isRestSuccess} from "@/lib/server/supabase/rest-client"
 
 export type ConversationKind = "direct" | "group" | "community"
 
@@ -204,14 +204,14 @@ export async function listConversationsForUser(
   if (dbConfigured()) {
     const memQ = `gh_conversation_members?gh_user_id=eq.${encodeURIComponent(uid)}&left_at=is.null&select=conversation_id&limit=${limit}`
     const memRes = await rest<Array<{ conversation_id: string }>>(memQ)
-    if (!memRes.ok || !Array.isArray(memRes.data)) throw new Error("CONVERSATION_MEMBERS_UNAVAILABLE")
+    if (!isRestSuccess(memRes) || !Array.isArray(memRes.data)) throw new Error("CONVERSATION_MEMBERS_UNAVAILABLE")
     {
       const ids = memRes.data.map((r) => r.conversation_id).filter(Boolean)
       if (ids.length === 0) return []
       const inList = ids.map(encodeURIComponent).join(",")
       const convQ = `gh_conversations?id=in.(${inList})&select=*&order=updated_at.desc`
       const convRes = await rest<Array<Record<string, unknown>>>(convQ)
-      if (!convRes.ok || !Array.isArray(convRes.data)) throw new Error("CONVERSATIONS_UNAVAILABLE")
+      if (!isRestSuccess(convRes) || !Array.isArray(convRes.data)) throw new Error("CONVERSATIONS_UNAVAILABLE")
       {
         const out: DurableConversation[] = []
         const conversationIds = convRes.data.map((row) => String(row.id || "")).filter(Boolean)
@@ -229,13 +229,13 @@ export async function listConversationsForUser(
               })
             : Promise.resolve({ ok: true, status: 200, data: [] as Array<{ conversation_id: string; unread_count: number | string }> }),
         ])
-        if (!memberRows.ok || !Array.isArray(memberRows.data)) {
+        if (!isRestSuccess(memberRows) || !Array.isArray(memberRows.data)) {
           throw new Error("CONVERSATION_PREFERENCES_UNAVAILABLE")
         }
-        if (!allMemberRows.ok || !Array.isArray(allMemberRows.data)) {
+        if (!isRestSuccess(allMemberRows) || !Array.isArray(allMemberRows.data)) {
           throw new Error("CONVERSATION_MEMBERSHIP_UNAVAILABLE")
         }
-        if (!unreadResult.ok || !Array.isArray(unreadResult.data)) {
+        if (!isRestSuccess(unreadResult) || !Array.isArray(unreadResult.data)) {
           throw new Error("CONVERSATION_UNREAD_COUNTS_UNAVAILABLE")
         }
         const membersByConversation = new Map<string, string[]>()
@@ -333,7 +333,7 @@ export async function getMessagingPreference(userId: string): Promise<{
   const result = await rest<Array<{ who_can_message: string; who_can_message_configured: boolean; online_status: string; online_status_configured: boolean }>>(
     `gh_messaging_preferences?user_id=eq.${encodeURIComponent(uid)}&select=who_can_message,who_can_message_configured,online_status,online_status_configured&limit=1`
   )
-  if (!result.ok || !Array.isArray(result.data)) return null
+  if (!isRestSuccess(result) || !Array.isArray(result.data)) return null
   const row = result.data[0]
   if (!row) return { whoCanMessage: "everyone", onlineStatus: "everyone", configured: false, whoCanMessageConfigured: false, onlineStatusConfigured: false }
   const whoCanMessage = row.who_can_message
@@ -360,7 +360,7 @@ export async function setMessagingPreference(input: {
     const current = await rest<Array<{ who_can_message_configured: boolean; online_status_configured: boolean }>>(
       `gh_messaging_preferences?user_id=eq.${encodeURIComponent(uid)}&select=who_can_message_configured,online_status_configured&limit=1`
     )
-    if (!current.ok || !Array.isArray(current.data)) return { ok: false, error: "PREFERENCE_READ_FAILED" }
+    if (!isRestSuccess(current) || !Array.isArray(current.data)) return { ok: false, error: "PREFERENCE_READ_FAILED" }
     const row = current.data[0]
     if (!row) {
       const body: Record<string, unknown> = { user_id: uid, updated_at: updatedAt }
@@ -404,7 +404,7 @@ async function getMutuallyConnectedUserIds(viewerId: string, subjectIds: string[
   const follows = await rest<Array<{ follower_id: string; following_id: string }>>(
     `gh_follows?or=(and(follower_id.eq.${encodeURIComponent(viewer)},following_id.in.(${inList})),and(follower_id.in.(${inList}),following_id.eq.${encodeURIComponent(viewer)}))&select=follower_id,following_id&limit=1000`
   )
-  if (!follows.ok || !Array.isArray(follows.data)) return null
+  if (!isRestSuccess(follows) || !Array.isArray(follows.data)) return null
   const viewerFollows = new Set(follows.data.filter((row) => row.follower_id === viewer).map((row) => row.following_id))
   const followsViewer = new Set(follows.data.filter((row) => row.following_id === viewer).map((row) => row.follower_id))
   for (const subject of subjects) if (viewerFollows.has(subject) && followsViewer.has(subject)) connected.add(subject)
@@ -416,7 +416,7 @@ async function getMutuallyConnectedUserIds(viewerId: string, subjectIds: string[
   )
   // If match signals are unavailable, reciprocal follows already verified above remain valid;
   // other peers fail closed rather than being treated as matches.
-  if (!matches.ok || !Array.isArray(matches.data)) return connected
+  if (!isRestSuccess(matches) || !Array.isArray(matches.data)) return connected
   const viewerLikes = new Set(matches.data.filter((row) => row.from_user_id === viewer && (row.signal === "like" || row.signal === "superlike")).map((row) => row.to_user_id))
   const peersLikeViewer = new Set(matches.data.filter((row) => row.to_user_id === viewer && (row.signal === "like" || row.signal === "superlike")).map((row) => row.from_user_id))
   for (const subject of remaining) if (viewerLikes.has(subject) && peersLikeViewer.has(subject)) connected.add(subject)
@@ -446,7 +446,7 @@ async function getVisiblePresencePeerIds(viewerId: string, subjectIds: string[])
       `ghc_user_blocks?or=(and(blocker_id.eq.${encodeURIComponent(viewer)},blocked_id.in.(${inList})),and(blocker_id.in.(${inList}),blocked_id.eq.${encodeURIComponent(viewer)}))&select=blocker_id,blocked_id&limit=1000`
     ),
   ])
-  if (!preferences.ok || !Array.isArray(preferences.data) || !blocks.ok || !Array.isArray(blocks.data)) return visible
+  if (!isRestSuccess(preferences) || !Array.isArray(preferences.data) || !isRestSuccess(blocks) || !Array.isArray(blocks.data)) return visible
   const preferenceById = new Map(preferences.data.map((row) => [row.user_id, row]))
   const blocked = new Set<string>()
   for (const row of blocks.data) {
@@ -476,7 +476,7 @@ export async function canReceiveDirectMessage(senderId: string, recipientId: str
     const knownUser = await rest<Array<{ gh_user_id: string }>>(
       `gh_pi_identities?gh_user_id=eq.${encodeURIComponent(recipient)}&select=gh_user_id&limit=1`
     )
-    if (!knownUser.ok || !Array.isArray(knownUser.data)) return { allowed: false, error: "STORE_UNAVAILABLE" }
+    if (!isRestSuccess(knownUser) || !Array.isArray(knownUser.data)) return { allowed: false, error: "STORE_UNAVAILABLE" }
     if (!knownUser.data.length) return { allowed: false, error: "PRIVACY_RESTRICTED" }
   } else if (isProd()) {
     return { allowed: false, error: "STORE_UNAVAILABLE" }
@@ -798,7 +798,7 @@ async function validateSharedPostForConversation(input: { senderId: string; conv
   const postResult = await rest<Array<{ id: string; author_id: string; visibility: string; deleted_at: string | null }>>(
     `gh_posts?id=eq.${encodeURIComponent(input.postId)}&select=id,author_id,visibility,deleted_at&limit=1`
   )
-  if (!postResult.ok || !Array.isArray(postResult.data)) return { ok: false, error: "STORE_UNAVAILABLE" }
+  if (!isRestSuccess(postResult) || !Array.isArray(postResult.data)) return { ok: false, error: "STORE_UNAVAILABLE" }
   const post = postResult.data[0]
   if (!post || post.deleted_at) return { ok: false, error: "INVALID_SHARED_POST" }
   const authorId = String(post.author_id || "")
@@ -813,7 +813,7 @@ async function validateSharedPostForConversation(input: { senderId: string; conv
     const blocks = await rest<Array<{ blocker_id: string; blocked_id: string }>>(
       `ghc_user_blocks?or=(and(blocker_id.eq.${encodeURIComponent(authorId)},blocked_id.in.(${inList})),and(blocker_id.in.(${inList}),blocked_id.eq.${encodeURIComponent(authorId)}))&select=blocker_id,blocked_id&limit=1000`
     )
-    if (!blocks.ok || !Array.isArray(blocks.data)) return { ok: false, error: "STORE_UNAVAILABLE" }
+    if (!isRestSuccess(blocks) || !Array.isArray(blocks.data)) return { ok: false, error: "STORE_UNAVAILABLE" }
     if (blocks.data.length) return { ok: false, error: "SHARED_POST_PRIVATE" }
   }
 
@@ -828,14 +828,14 @@ async function validateSharedPostForConversation(input: { senderId: string; conv
     const follows = await rest<Array<{ follower_id: string }>>(
       `gh_follows?following_id=eq.${encodeURIComponent(authorId)}&follower_id=in.(${audienceIn})&select=follower_id&limit=200`
     )
-    if (!follows.ok || !Array.isArray(follows.data)) return { ok: false, error: "STORE_UNAVAILABLE" }
+    if (!isRestSuccess(follows) || !Array.isArray(follows.data)) return { ok: false, error: "STORE_UNAVAILABLE" }
     const allowed = new Set(follows.data.map((row) => row.follower_id))
     return audience.every((userId) => allowed.has(userId)) ? { ok: true } : { ok: false, error: "SHARED_POST_PRIVATE" }
   }
   const mutualFollows = await rest<Array<{ follower_id: string; following_id: string }>>(
     `gh_follows?or=(and(follower_id.in.(${audienceIn}),following_id.eq.${encodeURIComponent(authorId)}),and(follower_id.eq.${encodeURIComponent(authorId)},following_id.in.(${audienceIn})))&select=follower_id,following_id&limit=400`
   )
-  if (!mutualFollows.ok || !Array.isArray(mutualFollows.data)) return { ok: false, error: "STORE_UNAVAILABLE" }
+  if (!isRestSuccess(mutualFollows) || !Array.isArray(mutualFollows.data)) return { ok: false, error: "STORE_UNAVAILABLE" }
   const followsAuthor = new Set(mutualFollows.data.filter((row) => row.following_id === authorId).map((row) => row.follower_id))
   const followedByAuthor = new Set(mutualFollows.data.filter((row) => row.follower_id === authorId).map((row) => row.following_id))
   return audience.every((userId) => followsAuthor.has(userId) && followedByAuthor.has(userId))
@@ -951,7 +951,7 @@ export async function appendMessage(input: {
       const policy = await rest<Array<{ retention_seconds: number }>>(
         `gh_messaging_expiry_policies?conversation_id=eq.${encodeURIComponent(cid)}&select=retention_seconds&limit=1`
       )
-      if (!policy.ok || !Array.isArray(policy.data)) return { ok: false, error: "EXPIRY_POLICY_UNAVAILABLE" }
+      if (!isRestSuccess(policy) || !Array.isArray(policy.data)) return { ok: false, error: "EXPIRY_POLICY_UNAVAILABLE" }
       const retention = Number(policy.data[0]?.retention_seconds || 0)
       if (retention > 0) expiresAt = new Date(t + retention * 1000).toISOString()
     }
@@ -1062,7 +1062,7 @@ export async function softDeleteMessage(input: {
     if (!res.ok) return { ok: false, error: "DELETE_FAILED" }
     if (Array.isArray(res.data) && res.data.length > 0) return { ok: true }
     const probe = await rest<Array<{ sender_id?: string }>>(`${base}&select=sender_id&limit=1`)
-    if (!probe.ok || !Array.isArray(probe.data)) return { ok: false, error: "DELETE_FAILED" }
+    if (!isRestSuccess(probe) || !Array.isArray(probe.data)) return { ok: false, error: "DELETE_FAILED" }
     const row = probe.data[0]
     if (!row) return { ok: false, error: "NOT_FOUND" }
     if (row.sender_id !== uid) return { ok: false, error: "FORBIDDEN" }
@@ -1126,7 +1126,7 @@ async function markMessagesDelivered(conversationId: string, recipientId: string
   const existing = await rest<Array<{ message_id: string }>>(
     `gh_message_receipts?conversation_id=eq.${encodeURIComponent(conversationId)}&recipient_id=eq.${encodeURIComponent(recipientId)}&message_id=in.(${inList})&select=message_id`
   )
-  if (!existing.ok || !Array.isArray(existing.data)) return false
+  if (!isRestSuccess(existing) || !Array.isArray(existing.data)) return false
   const existingIds = new Set(existing.data.map((row) => row.message_id))
   const missing = ids.filter((id) => !existingIds.has(id))
   if (missing.length) {
@@ -1247,7 +1247,7 @@ export async function markConversationRead(input: {
       method: "POST",
       body: JSON.stringify({ p_user_id: uid, p_conversation_id: cid }),
     })
-    if (!marked.ok || marked.data !== true) return { ok: false, error: "RECEIPT_UPDATE_FAILED" }
+    if (!isRestSuccess(marked) || marked.data !== true) return { ok: false, error: "RECEIPT_UPDATE_FAILED" }
   } else if (isProd()) {
     return { ok: false, error: "STORE_UNAVAILABLE" }
   }

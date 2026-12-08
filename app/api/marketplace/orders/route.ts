@@ -15,7 +15,7 @@ import {
   type ServerMarketOrder,
 } from "@/lib/server/marketplace/order-store"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
-import { supabaseRpc } from "@/lib/server/supabase/rest-client"
+import {supabaseRpc, isRestSuccess} from "@/lib/server/supabase/rest-client"
 import { humanizeMarketplaceOrderError } from "@/lib/server/marketplace/marketplace-integrity"
 import { notifyMarketplaceWorkflow } from "@/lib/server/social/marketplace-workflow-notifications"
 
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     const converted = await supabaseRpc<Record<string, unknown>>("gh_marketplace_order_create_from_offer", {
       p_order_id: genOrderId(), p_offer_id: offerId, p_buyer_id: auth.userId, p_key: idempotencyKey, p_quantity: quantity,
     }, { timeoutMs: 12_000 })
-    if (!converted.ok || converted.data?.ok !== true) {
+    if (!isRestSuccess(converted) || converted.data?.ok !== true) {
       const error = String(converted.data?.error || "OFFER_CHECKOUT_UNAVAILABLE")
       const status = error === "OFFER_NOT_FOUND" ? 404 : error === "FORBIDDEN" ? 403 : ["OFFER_NOT_CHECKOUT_READY", "OFFER_EXPIRED", "LISTING_UNAVAILABLE", "LISTING_CHANGED", "INSUFFICIENT_STOCK", "VARIANT_UNAVAILABLE", "VARIANT_SELECTION_REQUIRED", "IDEMPOTENCY_CONFLICT"].includes(error) ? 409 : error === "INVALID_INPUT" ? 400 : 503
       return NextResponse.json({ ok: false, error, available: converted.data?.available }, { status, headers: { "Cache-Control": "no-store, private" } })
