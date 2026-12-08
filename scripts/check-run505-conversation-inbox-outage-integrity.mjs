@@ -6,8 +6,9 @@ import { readFileSync } from "node:fs"
 const store = readFileSync("lib/server/messaging/message-store.ts", "utf8")
 const route = readFileSync("app/api/messaging/conversations/route.ts", "utf8")
 const checks = [
-  ["member lookup outage is surfaced", /if \(!memRes\.ok \|\| !Array\.isArray\(memRes\.data\)\) throw new Error\("CONVERSATION_MEMBERS_UNAVAILABLE"\)/.test(store)],
-  ["conversation lookup outage is surfaced", /if \(!convRes\.ok \|\| !Array\.isArray\(convRes\.data\)\) throw new Error\("CONVERSATIONS_UNAVAILABLE"\)/.test(store)],
+  ["message store uses the shared discriminated-union success guard", /import \{[^}]*isRestSuccess[^}]*\} from "@\/lib\/server\/supabase\/rest-client"/.test(store)],
+  ["member lookup outage is surfaced", /if \(!isRestSuccess\(memRes\) \|\| !Array\.isArray\(memRes\.data\)\) throw new Error\("CONVERSATION_MEMBERS_UNAVAILABLE"\)/.test(store)],
+  ["conversation lookup outage is surfaced", /if \(!isRestSuccess\(convRes\) \|\| !Array\.isArray\(convRes\.data\)\) throw new Error\("CONVERSATIONS_UNAVAILABLE"\)/.test(store)],
   ["self preference lookup outage is surfaced", /CONVERSATION_PREFERENCES_UNAVAILABLE/.test(store)],
   ["membership lookup outage is surfaced", /CONVERSATION_MEMBERSHIP_UNAVAILABLE/.test(store)],
   ["unread-count RPC outage is surfaced", /CONVERSATION_UNREAD_COUNTS_UNAVAILABLE/.test(store)],
