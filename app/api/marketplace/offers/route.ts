@@ -26,13 +26,20 @@ export async function POST(request: Request) {
   const key = String(request.headers.get("Idempotency-Key") || parsed.value.idempotencyKey || "").trim()
   if (!listingId || listingId.length > 160 || variantId.length > 120 || !Number.isFinite(price) || price <= 0 || price > 1_000_000 || /[eE]/.test(priceText) || pricePrecision > 8 || message.length > 500 || /[\u0000-\u001f\u007f]/.test(message) || !/^[A-Za-z0-9._:-]{8,128}$/.test(key)) return NextResponse.json({ ok: false, error: "INVALID_OFFER" }, { status: 400, headers })
   const r = await supabaseRpc<Record<string, unknown>>("gh_marketplace_offer_create", { p_id: securePrefixedId("moff"), p_listing_id: listingId, p_variant_id: variantId || null, p_buyer_id: auth.userId, p_price: price, p_message: message, p_key: key }, { timeoutMs: 10_000 })
-  if (!isRestSuccess(r) || r.data?.ok !== true) { const error = String(r.data?.error || "OFFER_UNAVAILABLE"); const status = error === "LISTING_NOT_FOUND" ? 404 : error === "CANNOT_OFFER_OWN" || error === "FORBIDDEN" ? 403 : error === "LISTING_UNAVAILABLE" || error === "VARIANT_UNAVAILABLE" || error === "VARIANT_SELECTION_REQUIRED" || error === "IDEMPOTENCY_CONFLICT" ? 409 : error === "INVALID_INPUT" || error === "INVALID_OFFER_PRICE" || error === "UNSUPPORTED_CURRENCY" ? 400 : 503; return NextResponse.json({ ok: false, error }, { status, headers }) }
-  const offer = r.data.offer && typeof r.data.offer === "object" ? r.data.offer as Record<string, unknown> : {}
+  // Narrow the transport result before reading its success-only data field.
+  if (!isRestSuccess(r)) return NextResponse.json({ ok: false, error: "OFFER_UNAVAILABLE" }, { status: 503, headers })
+  const payload = r.data
+  if (payload?.ok !== true) {
+    const error = String(payload?.error || "OFFER_UNAVAILABLE")
+    const status = error === "LISTING_NOT_FOUND" ? 404 : error === "CANNOT_OFFER_OWN" || error === "FORBIDDEN" ? 403 : error === "LISTING_UNAVAILABLE" || error === "VARIANT_UNAVAILABLE" || error === "VARIANT_SELECTION_REQUIRED" || error === "IDEMPOTENCY_CONFLICT" ? 409 : error === "INVALID_INPUT" || error === "INVALID_OFFER_PRICE" || error === "UNSUPPORTED_CURRENCY" ? 400 : 503
+    return NextResponse.json({ ok: false, error }, { status, headers })
+  }
+  const offer = payload.offer && typeof payload.offer === "object" ? payload.offer as Record<string, unknown> : {}
   const notification = await notifyMarketplaceWorkflow({
     kind: "offer_received", recipientUserId: offer.seller_id, actorUserId: auth.userId,
     resourceId: offer.id,
   })
-  return NextResponse.json({ ok: true, durable: true, duplicate: Boolean(r.data.duplicate), offer: r.data.offer, notification }, { status: r.data.duplicate ? 200 : 201, headers })
+  return NextResponse.json({ ok: true, durable: true, duplicate: Boolean(payload.duplicate), offer: payload.offer, notification }, { status: payload.duplicate ? 200 : 201, headers })
 }
 
 export async function GET(request: Request) {
@@ -45,6 +52,8 @@ export async function GET(request: Request) {
   const raw = Number(url.searchParams.get("limit") || 30)
   const limit = Number.isFinite(raw) ? Math.min(50, Math.max(1, Math.floor(raw))) : 30
   const r = await supabaseRpc<Record<string, unknown>>("gh_marketplace_offers_for_user", { p_user_id: auth.userId, p_role: role, p_limit: limit }, { timeoutMs: 8_000 })
-  if (!isRestSuccess(r) || r.data?.ok !== true) return NextResponse.json({ ok: false, error: "OFFERS_UNAVAILABLE" }, { status: 503, headers })
-  return NextResponse.json({ ok: true, durable: true, role, offers: Array.isArray(r.data.offers) ? r.data.offers : [] }, { headers })
+  if (!isRestSuccess(r)) return NextResponse.json({ ok: false, error: "OFFERS_UNAVAILABLE" }, { status: 503, headers })
+  const payload = r.data
+  if (payload?.ok !== true) return NextResponse.json({ ok: false, error: "OFFERS_UNAVAILABLE" }, { status: 503, headers })
+  return NextResponse.json({ ok: true, durable: true, role, offers: Array.isArray(payload.offers) ? payload.offers : [] }, { headers })
 }
