@@ -34,7 +34,7 @@ const checks = [
   ['handoff preserves same-asset boundary', /relatedAsset !== undefined && !areSameWorkflowAsset/.test(helper)],
   ['sync labels distinguish confirmation from unknown', /Confirmed by GreenHaven/.test(helper) && /Status unavailable/.test(helper)],
   ['checkout recovery uses shared asset and idempotency validation', /normalizeWorkflowAsset/.test(checkoutGroups) && /normalizeWorkflowCorrelationId/.test(checkoutGroups)],
-  ['checkout recovery validates canonical order references', /normalizeWorkflowReference\(x\)/.test(checkoutGroups)],
+  ['checkout recovery validates canonical order references', /orderIds\.some\(\s*\(\s*(\w+)\s*\)\s*=>\s*!normalizeWorkflowReference\(\s*\1\s*\)\s*\)/.test(checkoutGroups)],
   ['runtime test is registered in prebuild and pretypecheck', packageJson.scripts['prebuild:checks'].includes('test-run651-cross-service-workflow.mjs') && packageJson.scripts.pretypecheck.includes('test-run651-cross-service-workflow.mjs')],
   ['runtime test is registered in static verification', packageJson.scripts['verify:static'].includes('check-run651-cross-service-workflow.mjs')],
   ['all eleven feature entrypoints export shared workflow contracts', modules.every(([, path]) => read(path).includes('@/lib/active-upgrades/workflow-integrity'))],
