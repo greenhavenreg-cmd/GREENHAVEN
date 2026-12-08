@@ -32,6 +32,7 @@ const checks = [
   ['task assignment is persisted on task records', /add column if not exists assigned_to uuid/i.test(sql)],
   ['task assignment requires active non-viewer member', /ASSIGNEE_NOT_ACTIVE_PROJECT_MEMBER/.test(tasks) && /canBeAssignedProductivityTask/.test(tasks) && /return role === "admin" \|\| role === "editor" \|\| role === "member"/.test(read('lib/server/productivity/contracts.ts'))],
   ['members can update status only while editors/admins can edit assigned-task details', /ASSIGNEE_STATUS_ONLY/.test(tasks) && /canEditDetails/.test(tasks) && /ASSIGNEE_FIELDS_NOT_ALLOWED/.test(tasks) && /task_updated/.test(sql) && /Edit details/.test(ui)],
+  ['assigned editors/admins can persist task detail edits through the authenticated PATCH endpoint', /const saveAssignedTask=async\(task:Task\)/.test(ui) && /method:"PATCH"/.test(ui) && /title:nextTitle,description:assignedEditDescription,priority:assignedEditPriority,dueAt:/.test(ui) && /editingAssignedTask!==task.id/.test(ui) && /ASSIGNEE_FIELDS_NOT_ALLOWED/.test(tasks)],
   ['assigned task visibility requires active membership', /gh_productivity_project_members\?member_user_id/.test(tasks) && /role !== "viewer"/.test(tasks)],
   ['recurrence frequency and interval are bounded', /frequency in \('daily','weekly','monthly'\)/i.test(sql) && /interval_count between 1 and 30/i.test(sql)],
   ['recurrence weekdays are validated', /weekdays_valid/i.test(sql) && /array\[0,1,2,3,4,5,6\]/i.test(sql)],
