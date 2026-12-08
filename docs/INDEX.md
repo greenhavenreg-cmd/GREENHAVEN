@@ -20,3 +20,6 @@
 RUN646 adds authenticated economic overview and referral attribution integrity on top of RUN644. See `docs/UPGRADE-WORKLOG-0.338.258.md`. It is a source-level candidate; it has not been production-certified.
 
 - RUN651 cross-service workflow integrity: `UPGRADE-WORKLOG-0.338.263.md`
+
+## Testnet application record — RUN657 (2026-12-08)
+- `testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md` — Records the Testnet-only migration overlay, remote migration versions, post-application checks, held migrations and required follow-up gates. It does not certify production deployment or Mainnet readiness.

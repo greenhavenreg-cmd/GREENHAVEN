@@ -7,7 +7,7 @@
 
 import { createHash, randomBytes } from "crypto"
 import { readGhcServerEnv, hasPrivilegedDatabase } from "@/lib/server/economy/env"
-import { supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
+import { isRestSuccess, supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
 
 export type ConversationKind = "direct" | "group" | "community"
 
@@ -160,9 +160,13 @@ async function rest<T>(
       body: init?.body ?? undefined,
       timeoutMs: 8000,
     })
-    if (r.status === 204) return { ok: r.ok, status: r.status, data: null }
-    const data = (r.ok ? r.data : r.body) as T | null
-    return { ok: r.ok, status: r.status, data: data ?? null }
+    // supabaseRest exposes a discriminated union: only its success branch has `data`.
+    // Normalize it here for the messaging store's legacy { ok, status, data } callers,
+    // while retaining the shared guard as the single authority for branch narrowing.
+    if (isRestSuccess(r)) {
+      return { ok: true, status: r.status, data: r.status === 204 ? null : (r.data ?? null) }
+    }
+    return { ok: false, status: r.status, data: (r.body as T | null) ?? null }
   } catch {
     return { ok: false, status: 0, data: null }
   }

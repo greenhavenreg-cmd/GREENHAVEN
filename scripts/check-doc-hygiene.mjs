@@ -9,6 +9,7 @@ const required = new Set([
   // Only current operating documents are mandatory. Historical reports may be
   // archived or omitted from a clean release bundle without breaking the build.
   'docs/INDEX.md',
+  'docs/testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md',
   'docs/CURRENT-SOURCE-OF-TRUTH-2026-11-26.md',
   'docs/CURRENT-SOURCE-OF-TRUTH-2026-11-27.md',
   'docs/CURRENT-SOURCE-OF-TRUTH-2026-11-28.md',
