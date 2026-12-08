@@ -135,6 +135,13 @@ export interface Profile {
     services?: string[]
     locationLabel?: string
     hours?: string
+    tagline?: string
+    websiteUrl?: string
+    logoUrl?: string
+    coverUrl?: string
+    brandColor?: string
+    primaryCtaLabel?: string
+    primaryCtaUrl?: string
     businessVerified?: boolean
   }
 }
@@ -171,6 +178,8 @@ export interface Settings {
   /** Communities list visible on public profile */
   showCommunities?: boolean
   showLocation: boolean
+  /** Explicit consent for Nearby / location-based Discovery ranking. Default false. */
+  locationDiscoveryEnabled?: boolean
   locationRadius: number // miles
   ageMin: number
   ageMax: number

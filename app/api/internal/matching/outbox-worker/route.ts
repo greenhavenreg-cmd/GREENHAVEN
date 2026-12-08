@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { runOutboxBatch, type OutboxEvent } from "@/lib/server/outbox/transactional-outbox"
 import { emitSocialNotification } from "@/lib/server/social/notifications"
 import { supabaseRest } from "@/lib/server/supabase/rest-client"
+import { socialDomainOutboxHandler } from "@/lib/server/outbox/social-domain-events"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -63,6 +64,23 @@ async function deliverMatchingSignal(event: OutboxEvent) {
 
 export async function GET(request: Request) {
   if (!authorized(request)) return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401, headers })
-  const result = await runOutboxBatch({ "matching.signal.recorded": deliverMatchingSignal }, 25)
+  const result = await runOutboxBatch({
+    "matching.signal.recorded": deliverMatchingSignal,
+    "connection.request.created": socialDomainOutboxHandler,
+    "connection.request.accepted": socialDomainOutboxHandler,
+    "community.invitation.created": socialDomainOutboxHandler,
+    "community.membership.approved": socialDomainOutboxHandler,
+    "community.membership.removed": socialDomainOutboxHandler,
+    "chat.message.sent": socialDomainOutboxHandler,
+    "chat.group.invited": socialDomainOutboxHandler,
+    "chat.message.recalled": socialDomainOutboxHandler,
+    "wallet.ghc.transfer.completed": socialDomainOutboxHandler,
+    "wallet.ghc.transfer.reversed": socialDomainOutboxHandler,
+    "rewards.claim.completed": socialDomainOutboxHandler,
+    "membership.entitlement.activated": socialDomainOutboxHandler,
+    "membership.entitlement.renewed": socialDomainOutboxHandler,
+    "payments.pi.intent.completed": socialDomainOutboxHandler,
+    "payments.pi.intent.refunded": socialDomainOutboxHandler,
+  }, 25)
   return NextResponse.json(result, { status: result.ok ? 200 : 503, headers })
 }

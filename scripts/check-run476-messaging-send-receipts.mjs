@@ -7,7 +7,7 @@ const helper = ms.slice(ms.indexOf("async function ensureSendReceipts("), ms.ind
 assert(helper.length > 0 && /attempt < 2/.test(helper), "send receipts are retried once")
 assert(/resolution=ignore-duplicates/.test(helper), "send receipts ignore duplicates so replays are safe")
 
-const send = ms.slice(ms.indexOf("if (dbConfigured()) {\n    const ins = await rest"), ms.indexOf("const list = memMessages.get(cid) || []"))
+const send = ms.slice(ms.indexOf("export async function appendMessage("), ms.indexOf("export async function softDeleteMessage("))
 assert(/ensureSendReceipts\(cid, msg\.id, uid\)/.test(send), "fresh sends write receipts through the shared helper")
 assert(/ensureSendReceipts\(cid, prior\.id, uid\)/.test(send), "idempotent replays backfill missing receipts")
 assert(!/if \(isProd\(\)\) return \{ ok: false, error: "PERSIST_FAILED" \}/.test(send) && /return \{ ok: false, error: "PERSIST_FAILED" \}/.test(send), "a rejected insert is PERSIST_FAILED in every environment")

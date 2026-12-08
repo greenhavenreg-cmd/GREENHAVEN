@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { assertOperatorKey } from "@/lib/server/marketplace/operational-rpc"
 import { renewMembershipFromVerifiedIntent } from "@/lib/server/membership/renewal-workflow"
+import { recordGhcNotification } from "@/lib/server/economy/notifications"
 
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 
@@ -32,5 +33,16 @@ export async function POST(request: Request) {
 
   const result = await renewMembershipFromVerifiedIntent({ paymentIntentId, userId })
   if (result.ok !== true) return reply({ ...result, ok: false }, 409)
-  return reply({ ...result, ok: true }, 200)
+  // renewal-workflow validates the completed provider intent and commits the
+  // entitlement before this informational, idempotent notification is emitted.
+  const notification = await recordGhcNotification({
+    userId,
+    eventType: "MEMBERSHIP_RENEWED",
+    title: "Membership renewed",
+    body: "Your GreenHaven membership renewal has been confirmed.",
+    referenceId: paymentIntentId,
+    dedupeKey: `membership-renewed:${paymentIntentId}:${userId}`,
+    metadata: { kind: "membership_renewal", paymentIntentId },
+  }).catch(() => ({ ok: false }))
+  return reply({ ...result, ok: true, notification: notification.ok ? "delivered" : "unavailable" }, 200)
 }

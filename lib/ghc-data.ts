@@ -232,6 +232,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showInterests: true,
   showCommunities: true,
   showLocation: true,
+  locationDiscoveryEnabled: false,
   locationRadius: 50,
   ageMin: 18,
   ageMax: 45,

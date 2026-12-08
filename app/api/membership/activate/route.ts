@@ -28,9 +28,25 @@ import { queueReferralReward } from "@/lib/server/referral/referral-service"
 import { isVerifiedPiMembershipIntent } from "@/lib/server/membership/renewal-policy"
 import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 import { executePlatformAtomicPurchase } from "@/lib/server/payments/platform-checkout"
+import { recordGhcNotification } from "@/lib/server/economy/notifications"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
+
+/** Informational membership event; the entitlement/payment authority is already committed. */
+async function notifyMembershipActivated(input: { userId: string; tier: "vip" | "vvip"; referenceId: string; source: "pi" | "ghc" }) {
+  const referenceId = String(input.referenceId || "").trim()
+  if (!referenceId || referenceId.length > 180 || /[\u0000-\u001f\u007f]/.test(referenceId)) return { ok: false }
+  return recordGhcNotification({
+    userId: input.userId,
+    eventType: "MEMBERSHIP_ACTIVATED",
+    title: `${input.tier.toUpperCase()} membership activated`,
+    body: `Your ${input.tier.toUpperCase()} membership is active.`,
+    referenceId,
+    dedupeKey: `membership-activated:${input.source}:${referenceId}:${input.userId}`,
+    metadata: { tier: input.tier, source: input.source, kind: "membership_activation", referenceId },
+  }).catch(() => ({ ok: false }))
+}
 
 async function rpcPurchaseMembership(input: {
   userId: string
@@ -211,11 +227,24 @@ export async function POST(request: Request) {
       (!existingResult.entitlement.expiresAt ||
         existingResult.entitlement.expiresAt > Date.now() + 60_000)
     ) {
+      // An idempotent membership retry also repairs a notification that may
+      // have failed after the original entitlement commit. Only first-party
+      // GHC/PI purchase references are eligible; external/admin grants are not.
+      const existingSource = existingResult.entitlement.source
+      const notification = (existingSource === "pi" || existingSource === "ghc") && existingResult.entitlement.purchaseRef
+        ? await notifyMembershipActivated({
+            userId: auth.userId,
+            tier: existingResult.entitlement.tier as "vip" | "vvip",
+            referenceId: existingResult.entitlement.purchaseRef,
+            source: existingSource,
+          })
+        : { ok: false }
       return NextResponse.json(
         {
           ok: true,
           entitlement: existingResult.entitlement,
           alreadyActive: true,
+          notification: notification.ok ? "delivered" : "unavailable",
           message: "Membership already active for this tier",
         },
         { status: 200 }
@@ -313,8 +342,9 @@ export async function POST(request: Request) {
         { status: 503, headers: { "Cache-Control": "no-store" } },
       )
     }
+    const notification = await notifyMembershipActivated({ userId: auth.userId, tier, referenceId: intent.id, source: "pi" })
     return NextResponse.json(
-      { ok: true, entitlement: grant.entitlement },
+      { ok: true, entitlement: grant.entitlement, notification: notification.ok ? "delivered" : "unavailable" },
       { headers: { "Cache-Control": "no-store" } },
     )
   }
@@ -378,7 +408,8 @@ export async function POST(request: Request) {
       membershipReferenceId: referenceId,
       chargedGhc: price,
     }).catch(() => undefined)
-    return NextResponse.json({ ok: true, entitlement: loaded.entitlement, spend: purchase.spend, idempotent: purchase.idempotent })
+    const notification = await notifyMembershipActivated({ userId: auth.userId, tier, referenceId, source: "ghc" })
+    return NextResponse.json({ ok: true, entitlement: loaded.entitlement, spend: purchase.spend, idempotent: purchase.idempotent, notification: notification.ok ? "delivered" : "unavailable" })
   }
 
   if (allowMemoryServer()) {
@@ -407,7 +438,8 @@ export async function POST(request: Request) {
       membershipReferenceId: String(spend.tx?.id || referenceId),
       chargedGhc: price,
     }).catch(() => undefined)
-    return NextResponse.json({ ok: true, entitlement, spend: spend.tx })
+    const notification = await notifyMembershipActivated({ userId: auth.userId, tier, referenceId: String(spend.tx?.id || referenceId), source: "ghc" })
+    return NextResponse.json({ ok: true, entitlement, spend: spend.tx, notification: notification.ok ? "delivered" : "unavailable" })
   }
 
   return NextResponse.json(

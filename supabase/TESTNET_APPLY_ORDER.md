@@ -1,13 +1,17 @@
 # GreenHaven Testnet migration review order
 
 **Generated from:** `supabase/migrations/*.sql` and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
-**Current source inventory:** 263 migrations.
+**Current source inventory:** 274 migrations.
 
 > **This is a review order, not permission to apply.** It does not prove remote migration history, database compatibility, or Testnet/Mainnet readiness. Never run `supabase db push` while any pending migration is held for review, approval, validation, or marked proposal. Supabase CLI does not enforce these classifications.
 
 ## Current Testnet application overlay — RUN443 (26 November 2026)
 
 Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. Seven operations were applied across RUN442/RUN443. RUN442: RUN384 FK indexes `20261126153605` (17/17), RUN384 server REST grants `20261126153609` (13/13), RUN390 read grants `20261126153614`. RUN443: RUN388 quota RPC `20261126161545`, RUN396 payout history `20261126161553`, RUN405 account-discovery replacement `20261126161603`, RUN429 Community invitations with RUN441 lock-order correction `20261126161651`. Testnet history: 247 rows, 246 distinct names; duplicate RUN406 remains. Generated versions differ from source timestamps; do not replay, run db push, repair or hand-edit history until row-by-row reconciliation. RUN405 backfill was not invoked. RUN429 two-connection concurrency rehearsal remains outstanding. See `docs/RUN443-TESTNET-MIGRATION-APPLICATION-REPORT-2026-11-26.md`. Mainnet was not accessed.
+
+## RUN657 Testnet application overlay — 8 December 2026
+
+Eleven post-RUN572 migrations were applied directly to Testnet in the order and with the remote migration versions recorded in `docs/testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md`. The Supabase migration API generated remote version IDs that differ from local source timestamps. Do not replay those files or run `supabase db push` until the mapping is reconciled. Seven migrations remain held: RUN641, RUN644, RUN648, RUN649, RUN650, RUN655 and RUN656. In particular, RUN655/RUN656 still require disposable PostgreSQL 17 integration and concurrency acceptance.
 
 ## Required operator procedure
 
@@ -287,6 +291,17 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 261 | `20261203210000_run597_search_mute_privacy.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 262 | `20261203220000_run598_phase7_matching_transactional_outbox.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 263 | `20261204120000_run616_community_chat_membership_automation.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 264 | `20261205100000_phaseA_premium_service_entitlements.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 265 | `20261205120000_phaseB_creator_research_premium_entitlements.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 266 | `20261207110000_run641_messaging_scheduler_expiry.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 267 | `20261207120000_run642_social_privacy_list_rpcs.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 268 | `20261207130000_run644_community_governance_lifecycle.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 269 | `20261207140000_run645_referral_attribution_concurrency.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 270 | `20261207170000_run648_marketplace_seller_relationships.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 271 | `20261207180000_run649_verified_marketplace_reviews.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 272 | `20261207190000_run650_marketplace_offers_returns_storefront.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 273 | `20261207210000_run655_atomic_social_domain_outbox_producers.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 274 | `20261208200000_run656_social_graph_atomicity_and_relationship_integrity.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 
 ## Classification meanings
 

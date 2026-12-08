@@ -1,33 +1,22 @@
-# RUN604 — Phase 7 ranking evaluation and Phase 8 service ownership
+# Documentation index — current RUN646 candidate
 
-- `RUN604-PHASE7-RANKING-PHASE8-SERVICE-READINESS-2026-12-04.md` — cross-vertical discovery ranking and service-by-service operational ownership metadata.
-- `UPGRADE-WORKLOG-0.338.236.md` — implementation and verification record.
-- `RUN603-PHASE1-10-AUDIT-REFUND-VERIFICATION-BOUNDARY-2026-12-03.md` — previous source audit and refund confirmation safety boundary.
+## Current economic integrity and referral hardening — RUN646 (2026-12-07)
+- `RUN642-COMMUNITY-AND-SOCIAL-INTEGRITY-2026-12-07.md` — Community membership truth, follow/mute/restrict integrity, notification persistence and validation limits.
+- `UPGRADE-WORKLOG-0.338.258.md` — RUN646 economic integrity implementation and validation record.
+- `UPGRADE-WORKLOG-0.338.255.md` — RUN643 Community RSVP lifecycle.
 
-## Current engineering updates — 4 December 2026
+## Messaging lifecycle and security — RUN641 (2026-12-07)
+- `RUN641-MESSAGING-LIFECYCLE-AND-SECURITY-2026-12-07.md` — scheduled delivery, expiry redaction, worker lifecycle, test matrix and deployment gates.
+- `RUN641-ENCRYPTION-AND-GROUP-CALL-ARCHITECTURE.md` — E2EE key-management and multiparty SFU architecture decisions.
+- `UPGRADE-WORKLOG-0.338.253.md` — RUN641 implementation and validation record.
 
-- `RUN605-VERCEL-HOBBY-CRON-BLOCKER-2026-12-04.md` — scheduler compatibility repair.
-- `RUN606-RUN547-PREBUILD-ASSERTION-FIX-2026-12-04.md` — stale prebuild assertion correction.
-- `RUN607-ECOSYSTEM-DIRECTORY-REDESIGN-2026-12-04.md` — Ecosystem navigation and directory UX.
-- `RUN608-PRIMARY-NAVIGATION-AND-HEADER-CART-2026-12-04.md` — primary navigation and cart placement.
-- `RUN609-NAVIGATION-REBALANCE-2026-12-04.md` — navigation rebalance.
-- `RUN610-OVERLAY-TYPOGRAPHY-GATE-FIX-2026-12-04.md` — overlay typography regression repair.
-- `RUN611-CART-ACCOUNT-SWITCH-GATE-REPAIR-2026-12-04.md` — account-isolated cart repair.
-- `RUN612-PHASE2-VISUAL-COHESION-AND-NAVIGATION-GATE-REPAIR-2026-12-04.md` — visual cohesion and navigation gate repair.
-- `RUN613-PASS26-PERSONALIZED-HOME-NAV-GATE-REPAIR-2026-12-04.md` — home navigation contract repair.
-- `RUN614-MARKETPLACE-CART-NAV-GATE-REPAIR-2026-12-04.md` — marketplace cart contract repair.
-- `RUN615-FEED-HEADER-NOTIFICATION-AND-NAV-ORDER-2026-12-04.md` — Feed notifications and navigation order.
-- `RUN616-COMMUNITY-MESSAGING-AUDIT-AND-CHAT-MEMBERSHIP-REPAIR-2026-12-04.md` — Community Chat membership automation source repair.
-- `RUN617-COMMUNITY-MESSAGES-VISUAL-REFINEMENT-2026-12-04.md` — Community and Messages hierarchy/copy refinement.
-- `RUN618-OPERATOR-MUTATION-RATE-LIMIT-HARDENING-2026-12-04.md` — fail-closed operator mutation throttles and Community unread navigation attention.
-- `RUN619-PASS22-COMMUNITY-CHAT-CONTRACT-REPAIR-2026-12-04.md` — Community Chat contract assertion repaired to validate the current implementation rather than removed legacy labels.
-- `RUN620-COMMUNITY-MESSAGES-PROFILE-AND-FEED-UX-AUDIT-2026-12-04.md` — mobile Community header/navigation reduction, unread attention relocation, Profile post reaction wiring and cross-surface UX audit.
+## Source and release status
+- `CURRENT_BUILD_CONTEXT.md`, `SOURCE_OF_TRUTH.md`, `PROJECT_TRUTH.md` and `README.md` identify RUN646 (`0.338.258`) as the current source-only review candidate. RUN547 (`0.338.200`) remains the accepted baseline.
+- RUN641's scheduler/expiry migration remains unapplied and its feature flags remain disabled pending review, rehearsal and worker configuration.
+- Production certification remains blocked on Node 24.15.x build/typecheck, database acceptance, multi-account concurrency and browser/device acceptance.
 
+## Latest working candidate — RUN646 (`0.338.258`)
 
-- `RUN621-MESSAGE-SCROLL-READER-POSITION-2026-12-04.md` — conversation reader-position and pull-to-refresh reliability.
-- `RUN622-SOCIAL-RELIABILITY-ACCESSIBILITY-2026-12-04.md` — reconnect reconciliation, attachment failure isolation and social accessibility baseline.
-- `RUN623-MEDIA-SEND-RECONCILIATION-AND-RETRY-2026-12-04.md` — explicit media-send confirmation, idempotent optimistic retry and in-session attachment recovery.
+RUN646 adds authenticated economic overview and referral attribution integrity on top of RUN644. See `docs/UPGRADE-WORKLOG-0.338.258.md`. It is a source-level candidate; it has not been production-certified.
 
-- `RUN624-FEED-POST-DETAIL-ACTION-PARITY-2026-12-04.md` — Feed and Post Detail Like/Save/Comment/Share/Report parity using canonical handlers and accessible report controls.
-
-- `RUN625-MESSAGING-INBOX-REFRESH-CONTRACT-REPAIR-2026-12-04.md` — typed durable inbox refresh contract, reconnect/group/pull-to-refresh reconciliation, React dependency cleanup and regression gates.
+- RUN651 cross-service workflow integrity: `UPGRADE-WORKLOG-0.338.263.md`

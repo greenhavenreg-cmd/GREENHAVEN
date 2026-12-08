@@ -735,11 +735,19 @@ export function CommunitiesScreen() {
         if (ok && payload?.durable === true && payload?.community) {
           setPlatformSnapshots((prev) => {
             const entries = Object.entries(prev).filter(([key]) => key !== selectedCommunityId).slice(-29)
-            return Object.fromEntries([...entries, [selectedCommunityId, payload.community]])
+            return Object.fromEntries([...entries, [selectedCommunityId, { ...payload.community, cancelledEvents: prev[selectedCommunityId]?.cancelledEvents || [] }]])
           })
         }
       })
       .catch(() => {})
+    void fetch(`/api/communities/${encodeURIComponent(selectedCommunityId)}/platform?view=moderation`, { credentials: "include", cache: "no-store", signal: controller.signal })
+      .then(async (r) => ({ ok: r.ok, payload: await r.json().catch(() => ({})) }))
+      .then(({ ok, payload }) => {
+        if (controller.signal.aborted || activeCommunityIdentityRef.current !== requestIdentity) return
+        if (ok && payload?.durable === true && Array.isArray(payload?.moderation?.cancelledEvents)) {
+          setPlatformSnapshots((prev) => ({ ...prev, [selectedCommunityId]: { ...(prev[selectedCommunityId] || {}), cancelledEvents: payload.moderation.cancelledEvents } }))
+        }
+      }).catch(() => {})
       .finally(() => { if (!controller.signal.aborted && activeCommunityIdentityRef.current === requestIdentity) setPlatformLoading(false) })
     return () => controller.abort()
   }, [selectedCommunityId, hubKey, communityIdentityId])
@@ -987,6 +995,7 @@ export function CommunitiesScreen() {
           announcements: Array.isArray(snapshot.announcements) ? snapshot.announcements : base.announcements,
           events: Array.isArray(snapshot.events) ? snapshot.events : base.events,
           resources: Array.isArray(snapshot.resources) ? snapshot.resources : (base as any).resources,
+          cancelledEvents: Array.isArray(snapshot.cancelledEvents) ? snapshot.cancelledEvents : [],
         } as CommunityRow
       })()
     : null
@@ -1375,11 +1384,45 @@ export function CommunitiesScreen() {
           }}
           boardPosts={boardPostsFor(selected)}
           events={selected.events || []}
+          cancelledEvents={(selected as any).cancelledEvents || []}
           polls={joined ? communityPollsById[selectedPollCacheKey] || [] : []}
           pollsLoading={joined && communityPollsReady[selectedPollCacheKey] !== true && communityPollsUnavailable[selectedPollCacheKey] !== true}
           pollsUnavailable={joined && communityPollsUnavailable[selectedPollCacheKey] === true}
           onCreatePoll={joined && communityPollsReady[selectedPollCacheKey] === true && communityPollsUnavailable[selectedPollCacheKey] !== true ? (input) => publishCommunityPoll(selected.id, input) : undefined}
           onVotePoll={joined && communityPollsReady[selectedPollCacheKey] === true && communityPollsUnavailable[selectedPollCacheKey] !== true ? (pollId, optionId) => voteCommunityPoll(selected.id, pollId, optionId) : undefined}
+          onManageAnnouncement={async (announcementId, action, input) => {
+            try {
+              const response = await fetch(`/api/communities/${encodeURIComponent(selected.id)}/platform`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: `announcement_${action}`, announcementId, ...(input || {}) }) })
+              const payload = await response.json().catch(() => ({}))
+              if (!response.ok || payload?.durable !== true) { addToast(payload?.error || "Announcement change could not be saved", "error"); return false }
+              setPlatformSnapshots((previous) => { const snapshot = previous[selected.id] || {}; const rows = Array.isArray(snapshot.announcements) ? snapshot.announcements : []; return { ...previous, [selected.id]: { ...snapshot, announcements: action === "delete" ? rows.filter((item: any) => item.id !== announcementId) : rows.map((item: any) => item.id === announcementId ? (action === "update" ? { ...item, ...input } : { ...item, pinned: action === "pin" }) : item) } } })
+              addToast(action === "delete" ? "Announcement deleted" : action === "pin" ? "Announcement pinned" : "Announcement unpinned", "success")
+              setHubKey((k) => k + 1)
+              return true
+            } catch { addToast("Could not reach the Community service", "error"); return false }
+          }}
+          onManageEvent={async (eventId, action) => {
+            try {
+              const response = await fetch(`/api/communities/${encodeURIComponent(selected.id)}/platform`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: action === "cancel" ? "event_cancel" : "event_restore", eventId }) })
+              const payload = await response.json().catch(() => ({}))
+              if (!response.ok || payload?.durable !== true) { addToast(payload?.error || "Event change could not be saved", "error"); return false }
+              setPlatformSnapshots((previous) => { const snapshot = previous[selected.id] || {}; const rows = Array.isArray(snapshot.events) ? snapshot.events : []; return { ...previous, [selected.id]: { ...snapshot, events: action === "cancel" ? rows.map((item: any) => item.id === eventId ? { ...item, status: "cancelled" } : item) : rows.map((item: any) => item.id === eventId ? { ...item, status: "scheduled" } : item) } } })
+              addToast(action === "cancel" ? "Event cancelled" : "Event restored", "success")
+              setHubKey((k) => k + 1)
+              return true
+            } catch { addToast("Could not reach the Community service", "error"); return false }
+          }}
+          onManageResource={async (resourceId, action) => {
+            try {
+              const response = await fetch(`/api/communities/${encodeURIComponent(selected.id)}/platform`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: `resource_${action}`, resourceId }) })
+              const payload = await response.json().catch(() => ({}))
+              if (!response.ok || payload?.durable !== true) { addToast(payload?.error || "Resource change could not be saved", "error"); return false }
+              setPlatformSnapshots((previous) => { const snapshot = previous[selected.id] || {}; const rows = Array.isArray(snapshot.resources) ? snapshot.resources : []; return { ...previous, [selected.id]: { ...snapshot, resources: action === "delete" ? rows.filter((item: any) => item.id !== resourceId) : rows.map((item: any) => item.id === resourceId ? { ...item, pinned: action === "pin" } : item) } } })
+              addToast(action === "delete" ? "Resource removed" : action === "pin" ? "Resource pinned" : "Resource unpinned", "success")
+              setHubKey((k) => k + 1)
+              return true
+            } catch { addToast("Could not reach the Community service", "error"); return false }
+          }}
           onCreateResource={async (input) => {
             try {
               const response = await fetch(`/api/communities/${encodeURIComponent(selected.id)}/platform`, {
@@ -1406,6 +1449,12 @@ export function CommunitiesScreen() {
           onRsvp={async (eventId, attending) => {
             if (!rsvpCommunityEvent) return false
             const ok = await rsvpCommunityEvent(selected.id, eventId, attending ? "going" : "declined")
+            if (ok) setHubKey((k) => k + 1)
+            return ok
+          }}
+          onSetRsvp={async (eventId, status) => {
+            if (!rsvpCommunityEvent) return false
+            const ok = await rsvpCommunityEvent(selected.id, eventId, status)
             if (ok) setHubKey((k) => k + 1)
             return ok
           }}

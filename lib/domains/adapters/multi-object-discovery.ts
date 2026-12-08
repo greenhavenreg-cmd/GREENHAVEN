@@ -40,7 +40,7 @@ export const DISCOVERY_SOURCE_STATUS = {
   communities: { source: "community_registry", ready: true },
   events: { source: "community_registry.events", ready: true },
   activities: { source: "community_registry.board+events", ready: true },
-  services: { source: "marketplace_listings_kind_service", ready: true },
+  services: { source: "marketplace_listings_api_kind_service", ready: true },
 } as const
 
 function sharedInterestHit(tags: string[], viewerInterests: string[]): string | undefined {
@@ -81,7 +81,7 @@ function mapCommunity(
     communityInterestMatch: hit,
     sharedInterests: hit ? [hit] : undefined,
   })
-  if (!reasons.length && c.region && viewer.city) {
+  if (!reasons.length && viewer.locationDiscoveryEnabled === true && c.region && viewer.city) {
     reasons.push({
       code: "community_region",
       label: "Region",
@@ -122,13 +122,15 @@ function mapEventSafe(
   const startsAtMs = safeEpoch(e?.startsAt)
   const endsAtMs = safeEpoch(e?.endsAt)
   if (!eventId || !title || startsAtMs == null) return null
+  const organizerId = safeObjectId(e.createdBy)
+  if (organizerId && [...(viewer.blockedUserIds || []), ...(viewer.mutedUserIds || [])].includes(organizerId)) return null
   if (endsAtMs != null && endsAtMs <= startsAtMs) return null
   // Discovery is for upcoming or currently-running events, never stale past events.
   if ((endsAtMs ?? startsAtMs) < Date.now()) return null
   const tags = [...(Array.isArray(community.tags) ? community.tags : []), community.category, title].map((value) => safeText(value, 80)).filter(Boolean)
   const hit = sharedInterestHit(tags, viewer.interests || [])
   const location = safeText(e.location, 120)
-  const inArea = Boolean(viewer.city && location && location.toLowerCase().includes(String(viewer.city).toLowerCase()))
+  const inArea = Boolean(viewer.locationDiscoveryEnabled === true && viewer.city && location && location.toLowerCase().includes(String(viewer.city).toLowerCase()))
   const reasons = buildExplainableReasons({ eventTopicMatch: hit, eventInArea: inArea || undefined })
   return {
     id: `${safeObjectId(community.id)}_${eventId}`,
@@ -142,7 +144,7 @@ function mapEventSafe(
     isOnline: e.isOnline === true,
     communityId: safeObjectId(community.id),
     communityName: safeText(community.name, 100),
-    organizerId: safeObjectId(e.createdBy) || undefined,
+    organizerId: organizerId || undefined,
     reasons,
     rankScore: (hit ? 8 : 0) + (inArea ? 5 : 0),
   }
@@ -161,6 +163,8 @@ function mapActivityFromBoard(
     if (post.kind !== "question" && post.kind !== "resource" && post.kind !== "poll") continue
     const postId = safeObjectId(post.id)
     const body = safeText(post.body, 500)
+    const authorId = safeObjectId(post.authorId)
+    if (authorId && [...(viewer.blockedUserIds || []), ...(viewer.mutedUserIds || [])].includes(authorId)) continue
     if (!postId || seenPostIds.has(postId) || !body) continue
     seenPostIds.add(postId)
     const hit = sharedInterestHit(
@@ -180,7 +184,7 @@ function mapActivityFromBoard(
       status: post.pinned ? "pinned" : "open",
       communityId,
       communityName: safeText(community.name, 100),
-      organizerId: safeObjectId(post.authorId) || undefined,
+      organizerId: authorId || undefined,
       organizerName: safeText(post.authorName, 100) || undefined,
       reasons,
       rankScore: hit ? 6 : 2,
@@ -216,7 +220,9 @@ export function loadServiceListingsSafe(): Array<Record<string, unknown>> {
   }
 }
 
-function mapService(raw: Record<string, unknown>, viewer: ViewerDiscoveryContext): ServiceCandidate {
+function mapService(raw: Record<string, unknown>, viewer: ViewerDiscoveryContext): ServiceCandidate | null {
+  const sellerId = safeObjectId(raw.sellerId)
+  if (!sellerId || [...(viewer.blockedUserIds || []), ...(viewer.mutedUserIds || [])].includes(sellerId)) return null
   const tags = [...(Array.isArray(raw.tags) ? raw.tags : []), safeText(raw.category, 80)].map((value) => safeText(value, 80)).filter(Boolean).slice(0, 30)
   const hit = sharedInterestHit(tags, viewer.interests || [])
   const title = safeText(raw.title, 120) || "Service"
@@ -233,7 +239,7 @@ function mapService(raw: Record<string, unknown>, viewer: ViewerDiscoveryContext
     category: "services",
     displayName: title,
     subtitle: safeText(raw.description, 120) || undefined,
-    providerId: safeObjectId(raw.sellerId),
+    providerId: sellerId,
     serviceCategory: safeText(raw.category, 80),
     tags: tags.filter(Boolean),
     locationLabel: safeText(raw.location, 100) || null,
@@ -246,7 +252,8 @@ function mapService(raw: Record<string, unknown>, viewer: ViewerDiscoveryContext
 export function searchDiscoveryObjects(
   query: DiscoveryQuery,
   viewer: ViewerDiscoveryContext,
-  peopleRaw: RawDiscoveryCandidate[] = []
+  peopleRaw: RawDiscoveryCandidate[] = [],
+  serviceListings?: Array<Record<string, unknown>>
 ): DomainResult<DiscoveryCandidate[]> {
   const requestedLimit = Number(query.limit ?? 36)
   const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.floor(requestedLimit))) : 36
@@ -306,12 +313,15 @@ export function searchDiscoveryObjects(
   }
 
   if (category === "services") {
-    const list = loadServiceListingsSafe()
+    const sourceListings = Array.isArray(serviceListings) ? serviceListings : loadServiceListingsSafe()
+    const list = sourceListings
+      .filter((listing) => listing && typeof listing === "object" && !Array.isArray(listing) && listing.kind === "service" && listing.status === "active")
       .map((l) => mapService(l, viewer))
+      .filter((item): item is ServiceCandidate => Boolean(item))
       .sort((a, b) => (b.rankScore || 0) - (a.rankScore || 0))
       .slice(0, limit)
     return list.length
-      ? { ok: true, data: list, source: "session" }
+      ? { ok: true, data: list, source: Array.isArray(serviceListings) ? "server" : "session" }
       : { ok: true, data: [], source: "empty" }
   }
 

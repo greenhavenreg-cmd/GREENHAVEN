@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Bell, Calendar, CheckCircle2, ChevronRight, Clock, FileText, Heart, MapPin, MessageSquare, Pin, Share2, ThumbsUp, Trash2, Users, X } from "lucide-react"
+import { Bell, Calendar, CheckCircle2, ChevronRight, Clock, FileText, Heart, MapPin, MessageSquare, Pencil, Pin, Share2, ThumbsUp, Trash2, Users, X } from "lucide-react"
 import type {
   Announcement,
   Poll,
@@ -15,7 +15,14 @@ import { safeCommunityResourceUrl } from "@/lib/domains/adapters/community-parti
 import { safeCommunityCount, safeCommunityCountTotal } from "@/lib/active-upgrades/community"
 
 // Announcements Component
-export function AnnouncementCard({ announcement, onDismiss }: { announcement: Announcement; onDismiss?: () => void }) {
+export function AnnouncementCard({ announcement, onDismiss, onDelete, onPin, onEdit }: { announcement: Announcement; onDismiss?: () => void; onDelete?: () => void; onPin?: (pinned: boolean) => void; onEdit?: (input: { title: string; content: string; type: Announcement["type"] }) => Promise<boolean> }) {
+  const [editing, setEditing] = useState(false)
+  const [editTitle, setEditTitle] = useState(announcement.title)
+  const [editContent, setEditContent] = useState(announcement.content)
+  const [editType, setEditType] = useState<Announcement["type"]>(announcement.type)
+  const [editBusy, setEditBusy] = useState(false)
+  const [editError, setEditError] = useState(false)
+  const [deleteArmed, setDeleteArmed] = useState(false)
   const type = ["info", "important", "celebration", "maintenance"].includes(announcement.type) ? announcement.type : "info"
   const typeLabels = { info: "Update", important: "Important", celebration: "Celebration", maintenance: "Maintenance" }
   const createdAt = Number.isFinite(Number(announcement.createdAt)) && Number(announcement.createdAt) > 0 ? new Date(Number(announcement.createdAt)) : null
@@ -40,9 +47,30 @@ export function AnnouncementCard({ announcement, onDismiss }: { announcement: An
             ) : null}
           </div>
           <h3 className="mt-1 text-[13px] font-bold leading-5">{announcement.title}</h3>
-          <p className="mt-1 whitespace-pre-wrap break-words text-[12px] leading-[1.6] text-current/80">{announcement.content}</p>
+          {editing && onEdit ? (
+            <form className="mt-2 grid gap-2" onSubmit={async (event) => { event.preventDefault(); if (editBusy || !editTitle.trim() || !editContent.trim()) return; setEditBusy(true); setEditError(false); try { const ok = await onEdit({ title: editTitle.trim(), content: editContent.trim(), type: editType }); if (ok) setEditing(false); else setEditError(true) } catch { setEditError(true) } finally { setEditBusy(false) } }}>
+              <input aria-label="Announcement title" maxLength={160} value={editTitle} onChange={(event) => setEditTitle(event.target.value)} className="min-h-10 rounded-lg border border-border bg-background px-2 text-sm" required />
+              <textarea aria-label="Announcement content" maxLength={10000} value={editContent} onChange={(event) => setEditContent(event.target.value)} className="rounded-lg border border-border bg-background px-2 py-2 text-sm" rows={4} required />
+              <select aria-label="Announcement type" value={editType} onChange={(event) => setEditType(event.target.value as Announcement["type"])} className="min-h-9 rounded-lg border border-border bg-background px-2 text-xs"><option value="info">Update</option><option value="important">Important</option><option value="celebration">Celebration</option><option value="maintenance">Maintenance</option></select>
+              {editError ? <p className="text-xs text-rose-700" role="alert">Announcement edit was not saved.</p> : null}
+              <div className="flex gap-2"><button type="submit" disabled={editBusy} className="min-h-9 rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-60">{editBusy ? "Saving…" : "Save changes"}</button><button type="button" onClick={() => { setEditing(false); setEditError(false); setEditTitle(announcement.title); setEditContent(announcement.content); setEditType(announcement.type) }} className="min-h-9 rounded-lg border border-border px-3 text-xs">Cancel</button></div>
+            </form>
+          ) : <p className="mt-1 whitespace-pre-wrap break-words text-[12px] leading-[1.6] text-current/80">{announcement.content}</p>}
         </div>
-        {onDismiss ? (
+        {onEdit && !editing ? <button type="button" onClick={() => setEditing(true)} className="gh-hit-44 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-background/80" aria-label="Edit announcement"><Pencil size={15} /></button> : null}
+        {onPin ? (
+          <button type="button" onClick={() => onPin(!announcement.pinned)} className="gh-hit-44 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50" aria-label={announcement.pinned ? "Unpin announcement" : "Pin announcement"}>
+            <Pin size={15} />
+          </button>
+        ) : null}
+        {onDelete ? (
+          <>
+            <button type="button" onClick={() => { if (deleteArmed) { onDelete?.(); setDeleteArmed(false) } else setDeleteArmed(true) }} className="gh-hit-44 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50" aria-label={deleteArmed ? "Confirm delete announcement" : "Delete announcement"}>
+              {deleteArmed ? <span className="text-[10px] font-bold">Confirm</span> : <Trash2 size={15} />}
+            </button>
+            {deleteArmed ? <button type="button" onClick={() => setDeleteArmed(false)} className="min-h-9 rounded-lg border border-border px-2 text-[10px]">Keep</button> : null}
+          </>
+        ) : onDismiss ? (
           <button type="button" onClick={onDismiss} className="gh-hit-44 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50" aria-label="Dismiss announcement">
             <X size={15} />
           </button>
@@ -168,99 +196,108 @@ export function PollCard({
 }
 
 // Events Component
-export function EventCard({ event, onAttend }: { event: ScheduledEvent & { rsvpStatus?: string | null }; onAttend?: (attending: boolean) => Promise<boolean> | boolean | void }) {
-  const [isAttending, setIsAttending] = useState(event.rsvpStatus === "going")
+export function EventCard({ event, onAttend, onSetRsvp, onCancel, onRestore }: {
+  event: ScheduledEvent & { rsvpStatus?: string | null }
+  onAttend?: (attending: boolean) => Promise<boolean> | boolean | void
+  onSetRsvp?: (status: "going" | "maybe" | "declined") => Promise<boolean> | boolean | void
+  onCancel?: () => Promise<boolean> | boolean
+  onRestore?: () => Promise<boolean> | boolean
+}) {
+  const [rsvpStatus, setRsvpStatus] = useState<"going" | "maybe" | "declined" | null>(
+    event.rsvpStatus === "going" || event.rsvpStatus === "maybe" || event.rsvpStatus === "declined" ? event.rsvpStatus : null,
+  )
   const [busy, setBusy] = useState(false)
   const [rsvpError, setRsvpError] = useState(false)
+  const [cancelBusy, setCancelBusy] = useState(false)
+  const [cancelError, setCancelError] = useState(false)
+  const [cancelArmed, setCancelArmed] = useState(false)
   const safeVirtualLink = safeCommunityResourceUrl(event.virtualLink)
 
   useEffect(() => {
-    setIsAttending(event.rsvpStatus === "going")
+    setRsvpStatus(event.rsvpStatus === "going" || event.rsvpStatus === "maybe" || event.rsvpStatus === "declined" ? event.rsvpStatus : null)
     setRsvpError(false)
   }, [event.id, event.rsvpStatus])
 
-  const handleAttend = async () => {
-    if (busy || !onAttend) return
-    const next = !isAttending
+  const updateRsvp = async (next: "going" | "maybe" | "declined") => {
+    if (busy || (!onSetRsvp && !onAttend)) return
     setBusy(true)
     setRsvpError(false)
     try {
-      const result = await onAttend(next)
-      if (result !== false) setIsAttending(next)
-      else setRsvpError(true)
+      const result = onSetRsvp
+        ? await onSetRsvp(next)
+        : await onAttend?.(next === "going")
+      if (result === false) setRsvpError(true)
+      else setRsvpStatus(next)
     } catch {
       setRsvpError(true)
-    } finally { setBusy(false) }
+    } finally {
+      setBusy(false)
+    }
   }
+
+  const rsvpOptions: Array<{ value: "going" | "maybe" | "declined"; label: string }> = onSetRsvp
+    ? [
+        { value: "going", label: "Going" },
+        { value: "maybe", label: "Maybe" },
+        { value: "declined", label: "Not going" },
+      ]
+    : [
+        { value: "going", label: "Going" },
+        { value: "declined", label: "Not going" },
+      ]
 
   return (
     <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-start gap-2">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-base dark:bg-emerald-950/40" aria-hidden>
-            📅
-          </div>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-base dark:bg-emerald-950/40" aria-hidden>📅</div>
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-bold text-foreground">{event.title}</h3>
             <p className="mt-0.5 text-[11px] text-muted-foreground">{formatEventDate(event)}</p>
           </div>
         </div>
-        <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold capitalize text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-100">
-          {event.status}
-        </span>
+        <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold capitalize text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-100">{event.status}</span>
       </div>
 
-      {event.description ? (
-        <p className="mb-3 text-[13px] leading-relaxed text-muted-foreground">{event.description}</p>
+      {event.description ? <p className="mb-3 text-[13px] leading-relaxed text-muted-foreground">{event.description}</p> : null}
+      <div className="mb-3 space-y-1 text-xs text-muted-foreground">
+        {event.location ? <div className="flex items-center gap-2"><MapPin size={14} /><span>{event.location}</span></div> : null}
+        {safeVirtualLink ? <div className="flex items-center gap-2"><Users size={14} /><a href={safeVirtualLink} target="_blank" rel="noopener noreferrer nofollow" className="text-blue-600 hover:underline">Join Virtual Meeting</a></div> : null}
+        {event.attendees ? <div className="flex items-center gap-2"><Users size={14} /><span>{event.attendees.length} attending</span></div> : null}
+      </div>
+
+      {onSetRsvp || onAttend ? (
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label={`RSVP for ${event.title}`}>
+          {rsvpOptions.map((option) => (
+            <button key={option.value} type="button" onClick={() => void updateRsvp(option.value)} disabled={busy}
+              aria-pressed={rsvpStatus === option.value}
+              className={`min-h-10 rounded-xl border px-2 py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:opacity-60 ${rsvpStatus === option.value ? "border-emerald-600 bg-emerald-600 text-white" : "border-border bg-background text-foreground hover:border-emerald-400"}`}>
+              {busy && rsvpStatus !== option.value ? "Saving…" : option.label}
+            </button>
+          ))}
+        </div>
       ) : null}
-
-      <div className="space-y-1 text-xs text-muted-foreground mb-3">
-        {event.location && (
-          <div className="flex items-center gap-2">
-            <MapPin size={14} />
-            <span>{event.location}</span>
-          </div>
-        )}
-        {safeVirtualLink && (
-          <div className="flex items-center gap-2">
-            <Users size={14} />
-            <a
-              href={safeVirtualLink}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              className="text-blue-600 hover:underline"
-            >
-              Join Virtual Meeting
-            </a>
-          </div>
-        )}
-        {event.attendees && (
-          <div className="flex items-center gap-2">
-            <Users size={14} />
-            <span>{event.attendees.length} attending</span>
-          </div>
-        )}
-      </div>
-
-      <button type="button"
-        onClick={handleAttend}
-        disabled={busy || !onAttend}
-        aria-pressed={isAttending}
-        className={`min-h-10 w-full rounded-xl px-3 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
-          isAttending
-            ? "bg-emerald-600 text-white hover:bg-emerald-700"
-            : "border border-emerald-300 bg-background text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300"
-        }`}
-      >
-        {busy ? "Saving…" : isAttending ? "✓ Attending · Cancel" : "Attend"}
-      </button>
+      {busy ? <p className="mt-2 text-xs text-muted-foreground" role="status">Saving your RSVP…</p> : null}
       {rsvpError ? <p className="mt-2 text-xs text-rose-700 dark:text-rose-300" role="alert">Your RSVP was not saved. Please retry.</p> : null}
+      {((onCancel && event.status !== "cancelled" && event.status !== "ended") || (onRestore && event.status === "cancelled")) ? (
+        <div className="mt-3 border-t border-border/70 pt-2">
+          {onCancel && event.status !== "cancelled" && event.status !== "ended" ? (
+            <>
+              <button type="button" disabled={cancelBusy} onClick={async () => { if (cancelBusy) return; if (!cancelArmed) { setCancelArmed(true); return } setCancelBusy(true); setCancelError(false); try { const ok = await onCancel?.(); if (ok === false) setCancelError(true); else setCancelArmed(false) } catch { setCancelError(true) } finally { setCancelBusy(false) } }} className="min-h-9 rounded-lg px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60 dark:text-rose-300 dark:hover:bg-rose-950/30">{cancelBusy ? "Saving…" : cancelArmed ? "Confirm cancellation" : "Cancel event"}</button>
+              {cancelArmed ? <button type="button" onClick={() => setCancelArmed(false)} className="ml-1 min-h-9 rounded-lg border border-border px-3 text-xs">Keep event</button> : null}
+            </>
+          ) : null}
+          {onRestore && event.status === "cancelled" ? <button type="button" disabled={cancelBusy} onClick={async () => { if (cancelBusy) return; setCancelBusy(true); setCancelError(false); try { const ok = await onRestore?.(); if (ok === false) setCancelError(true) } catch { setCancelError(true) } finally { setCancelBusy(false) } }} className="min-h-9 rounded-lg px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 dark:text-emerald-300 dark:hover:bg-emerald-950/30">{cancelBusy ? "Saving…" : "Restore event"}</button> : null}
+          {cancelError ? <p className="mt-1 text-xs text-rose-700 dark:text-rose-300" role="alert">Event change was not saved. Retry.</p> : null}
+        </div>
+      ) : null}
     </div>
   )
 }
 
 // Pinned Resources Component
-export function PinnedResourceCard({ resource, onRemove }: { resource: PinnedResource; onRemove?: () => void }) {
+export function PinnedResourceCard({ resource, onRemove, onPin }: { resource: PinnedResource; onRemove?: () => void; onPin?: (pinned: boolean) => void }) {
+  const [removeArmed, setRemoveArmed] = useState(false)
   const safeResourceUrl = safeCommunityResourceUrl(resource.url)
   const resourceIcons = {
     document: "📄",
@@ -295,13 +332,18 @@ export function PinnedResourceCard({ resource, onRemove }: { resource: PinnedRes
           </a>
         )}
       </div>
+      {onPin ? (
+        <button type="button" onClick={() => onPin(!Boolean((resource as any).pinned))} className="gh-hit-44 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition hover:bg-amber-200" aria-label={(resource as any).pinned ? "Unpin resource" : "Pin resource"}>
+          <Pin size={16} className="text-amber-700" />
+        </button>
+      ) : null}
       {onRemove && (
         <button type="button"
-          onClick={onRemove}
-          className="gh-hit-44 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition hover:bg-amber-200"
-          aria-label={`Remove resource ${resource.title || "resource"}`}
+          onClick={() => { if (removeArmed) { onRemove?.(); setRemoveArmed(false) } else setRemoveArmed(true) }}
+          className="gh-hit-44 flex h-11 min-w-11 shrink-0 items-center justify-center rounded-xl px-2 text-[10px] font-bold transition hover:bg-amber-200"
+          aria-label={removeArmed ? `Confirm remove resource ${resource.title || "resource"}` : `Remove resource ${resource.title || "resource"}`}
         >
-          <X size={16} className="text-amber-700" />
+          {removeArmed ? "Confirm" : <X size={16} className="text-amber-700" />}
         </button>
       )}
     </div>

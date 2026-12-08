@@ -17,6 +17,7 @@ import {
 } from "@/lib/server/economy/store"
 import { checkDurableRateLimit, durableRateLimitStatus, durableRateLimitCode } from "@/lib/server/security/control-plane"
 import { readBoundedText } from "@/lib/server/http/read-bounded-text"
+import { recordGhcNotification } from "@/lib/server/economy/notifications"
 
 const MAX_REWARD_CLAIM_BODY_BYTES = 4_096
 
@@ -78,12 +79,26 @@ export async function POST(request: Request) {
       )
     }
     const wallet = await rpcWalletSnapshot(auth.userId)
+    // This event is emitted only after the authoritative claim RPC returns a
+    // transaction reference. Stable dedupe lets a retry repair a missed notice.
+    const notification = result.transactionId
+      ? await recordGhcNotification({
+          userId: auth.userId,
+          eventType: "GHC_REWARD_CLAIMED",
+          title: "Reward claimed",
+          body: `Your reward credit of ${result.amount} GHC is now available.`,
+          referenceId: String(result.transactionId),
+          dedupeKey: `reward-claim:${String(result.transactionId)}:${auth.userId}`,
+          metadata: { amount: result.amount, currency: "GHC", holdId, transactionId: result.transactionId, kind: "reward_claim" },
+        }).catch(() => ({ ok: false }))
+      : { ok: false }
     return jsonOk({
       ok: true,
       alreadyClaimed: result.alreadyClaimed,
       transactionId: result.transactionId,
       amount: result.amount,
       redeemableAt: result.redeemableAt,
+      notification: notification.ok ? "delivered" : "unavailable",
       wallet,
     })
   }
@@ -97,10 +112,20 @@ export async function POST(request: Request) {
       const status = result.error === "NOT_YET_REDEEMABLE" ? 409 : result.error === "SOURCE_NOT_REDEEMABLE" ? 403 : 404
       return jsonErr(result.error, result.error === "NOT_YET_REDEEMABLE" ? "This daily claim is locked for 48 hours after claiming" : result.error, status)
     }
+    const notification = await recordGhcNotification({
+      userId: auth.userId,
+      eventType: "GHC_REWARD_CLAIMED",
+      title: "Reward claimed",
+      body: `Your reward credit of ${result.amount} GHC is now available.`,
+      referenceId: String(result.tx.id),
+      dedupeKey: `reward-claim:${String(result.tx.id)}:${auth.userId}`,
+      metadata: { amount: result.amount, currency: "GHC", holdId, transactionId: result.tx.id, kind: "reward_claim" },
+    }).catch(() => ({ ok: false }))
     return jsonOk({
       ok: true,
       alreadyClaimed: result.alreadyClaimed,
       transactionId: result.tx.id,
+      notification: notification.ok ? "delivered" : "unavailable",
       amount: result.amount,
       transaction: result.tx,
       mode: "memory",

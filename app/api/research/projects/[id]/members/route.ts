@@ -50,5 +50,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     ? await supabaseRest<Array<Record<string, unknown>>>(`gh_research_members?id=eq.${encodeURIComponent(String(prior.id))}&project_id=eq.${encodeURIComponent(id)}&status=eq.revoked&select=id,user_id,role,status,created_at`, { method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify({ role, status: "invited", invited_by: auth.userId, updated_at: payload.updated_at }) })
     : await supabaseRest<Array<Record<string, unknown>>>("gh_research_members?select=id,user_id,role,status,created_at", { method: "POST", headers: { "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(payload) })
   if (!saved.ok || !saved.data?.[0]) return NextResponse.json({ ok: false, error: "RESEARCH_INVITE_FAILED" }, { status: 503, headers: NO_STORE })
+  await supabaseRest("gh_research_audit_events", { method: "POST", headers: { "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ project_id: id, actor_user_id: auth.userId, action: "member.invited", target_type: "research_member", target_id: String(saved.data[0].id), details: { memberUserId: userId, role } }) })
   return NextResponse.json({ ok: true, member: saved.data[0] }, { status: 201, headers: NO_STORE })
 }

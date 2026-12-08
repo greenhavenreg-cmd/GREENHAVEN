@@ -18,6 +18,10 @@ export type DiscoveryRankContext = {
   blockedIds?: string[]
   mutedIds?: string[]
   processedIds?: Iterable<string>
+  /** Pending connection requests and dismissed candidates are suppressed from recommendation cards. */
+  pendingRequestIds?: string[]
+  passedIds?: string[]
+  excludedIds?: string[]
   /** Soft intent filter: all | friends | professional | collaborate | mentor | learn | dating */
   connectionMode?: string
 }
@@ -71,15 +75,18 @@ export function filterDiscoveryPool(
     [...(ctx.processedIds || [])].map(normalizeId).filter(Boolean),
   )
   const alreadyMatched = new Set((ctx.matchIds || []).map(normalizeId).filter(Boolean))
+  const pending = new Set((ctx.pendingRequestIds || []).map(normalizeId).filter(Boolean))
+  const passed = new Set((ctx.passedIds || []).map(normalizeId).filter(Boolean))
+  const excluded = new Set((ctx.excludedIds || []).map(normalizeId).filter(Boolean))
 
   const list = Array.isArray(candidates) ? candidates : []
   return list.filter((c) => {
     if (!c || typeof c !== "object") return false
     const id = normalizeId(c.id)
     if (!id || id === selfId || id === "current-user") return false
-    if (blocked.has(id) || muted.has(id) || processed.has(id)) return false
-    // Already mutual matches still appear in Matches — de-emphasize in Find by excluding
-    if (alreadyMatched.has(id)) return false
+    if (blocked.has(id) || muted.has(id) || processed.has(id) || excluded.has(id)) return false
+    // Do not keep resurfacing already-mutual, pending-request or explicitly passed peers.
+    if (alreadyMatched.has(id) || pending.has(id) || passed.has(id)) return false
     const name = typeof c.name === "string" ? c.name.trim() : ""
     if (!name) return false
     return true

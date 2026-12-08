@@ -20,6 +20,7 @@ export type ReferralStatus = {
   invitedCount?: number
   pendingRewardCount?: number
   postedRewardCount?: number
+  blockedRewardCount?: number
   pendingRewardGhc?: number
   postedRewardGhc?: number
   settlementEnabled?: boolean
@@ -63,6 +64,7 @@ export async function fetchReferralStatus(signal?: AbortSignal): Promise<Referra
     invitedCount: Number(data?.invitedCount) || 0,
     pendingRewardCount: Number(data?.pendingRewardCount) || 0,
     postedRewardCount: Number(data?.postedRewardCount) || 0,
+    blockedRewardCount: Number(data?.blockedRewardCount) || 0,
     pendingRewardGhc: Number(data?.pendingRewardGhc) || 0,
     postedRewardGhc: Number(data?.postedRewardGhc) || 0,
     settlementEnabled: Boolean(data?.settlementEnabled),

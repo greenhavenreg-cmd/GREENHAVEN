@@ -115,7 +115,7 @@ const groups = [
     read('lib/app-release.ts').includes(pkg.version),
     existsSync('docs/RUN565-NOTIFICATION-SECOND-PASS-HARDENING-2026-12-02.md'),
     existsSync('docs/UPGRADE-WORKLOG-0.338.218.md'),
-    read('docs/SOURCE_OF_TRUTH.md').includes('Authoritative user-supplied baseline') && read('docs/SOURCE_OF_TRUTH.md').includes('RUN624'),
+    read('docs/SOURCE_OF_TRUTH.md').includes('RUN547 remains the accepted baseline'),
     read('docs/PROJECT_TRUTH.md').includes('RUN565'),
     read('VERIFIED_MANIFEST.txt').includes(`project_version=${pkg.version}`),
     read('package.json').includes('check:run565-notification-hardening'),

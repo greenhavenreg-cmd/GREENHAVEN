@@ -1,6 +1,8 @@
 "use client"
 
 import { GHCSearchField } from "./filtering/ghc-search-field"
+import { DurableSellerReviews } from "./marketplace/durable-seller-reviews"
+import { MarketplaceOperationsPanel } from "./marketplace-operations-panel"
 import { DurableImage } from "./durable-image"
 import { secureUUID } from "@/lib/secure-id"
 import { isPiOnlyCommerceClient } from "@/lib/client/pi-only-commerce"
@@ -73,7 +75,6 @@ import {
   DELIVERY_MODE_LABELS,
   encodeShippingInfo,
   formatDeliveryLine,
-  formatRating,
   parseDeliveryMode,
   type DeliveryMode,
   type ListingReportReason,
@@ -87,7 +88,6 @@ import { SurfaceIntro } from "./ui/product-surface"
 import { LazyImage } from "./lazy-image"
 import { MarketplaceAddressesPanel } from "./marketplace-addresses"
 import { ListingGridSkeleton } from "./marketplace-skeleton"
-import { featuredReviews, summarizeVerifiedRatings } from "@/lib/marketplace/review-quality"
 import { sellerTrustBadges, stockBadge } from "@/lib/marketplace/listing-badges"
 import { computeLandedCost, formatLandedCostLine } from "@/lib/marketplace/landed-cost"
 import { checklistProgress, sellerChecklist } from "@/lib/marketplace/seller-checklist"
@@ -96,6 +96,8 @@ import { normalizeListingSearch } from "@/lib/active-upgrades/marketplace"
 import { isPromotedNow, limitPromotedShare, promotionLabel } from "@/lib/marketplace/boost-disclosure"
 import { averageHoursToComplete, completedRevenueByCurrency, restockCandidates, staleListings, topSellingListings } from "@/lib/marketplace/seller-insights"
 import { returnGuideFor } from "@/lib/marketplace/returns"
+import { SellerFollowButton } from "./marketplace/seller-follow-button"
+import { ListingQuestionsPanel } from "./marketplace/listing-questions-panel"
 import { readRecentlyViewed, recordRecentlyViewed } from "@/lib/marketplace/recently-viewed"
 import { downloadMedia } from "@/lib/media/download-media"
 import { socialFetchMarketplaceSaved, socialToggleMarketplaceSaved } from "@/lib/social/client"
@@ -125,6 +127,7 @@ import {
 } from "@/lib/marketplace/listing-fee-client"
 import { sanitizeAmountInput } from "@/lib/wallet/amount-input"
 import { getMarketplaceOrderCurrency, type MarketplaceCurrency } from "@/lib/marketplace/checkout-contract"
+import { MarketplaceProTools } from "@/components/ghc/premium/marketplace-pro-tools"
 
 /** Mirrors MAX_PRICE_DECIMALS in app/api/marketplace/listings/route.ts; the server stays the authority. */
 const MARKETPLACE_PRICE_MAX_DECIMALS = 8
@@ -439,6 +442,21 @@ function ListingDetail({
   const [mediaIndex, setMediaIndex] = useState(0)
   const [selectedVariantId, setSelectedVariantId] = useState(listing.variants?.find((variant) => variant.active && (variant.available ?? variant.stockOnHand) > 0)?.id || "")
   useEffect(() => {
+    const controller = new AbortController()
+    setSellerStorefrontState("loading")
+    fetch(`/api/marketplace/storefront?sellerId=${encodeURIComponent(listing.sellerId)}`, { credentials: "include", cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok || data.ok !== true) throw new Error("STOREFRONT_UNAVAILABLE")
+        const row = data.storefront && typeof data.storefront === "object" ? data.storefront as { displayName?: unknown; bio?: unknown } : null
+        setSellerStorefront(row ? { displayName: typeof row.displayName === "string" ? row.displayName : undefined, bio: typeof row.bio === "string" ? row.bio : undefined } : null)
+        setSellerStorefrontState("ready")
+      })
+      .catch(() => { if (!controller.signal.aborted) setSellerStorefrontState("unavailable") })
+    return () => controller.abort()
+  }, [listing.sellerId])
+
+  useEffect(() => {
     const selectedStillAvailable = listing.variants?.some((variant) =>
       variant.id === selectedVariantId && variant.active && (variant.available ?? variant.stockOnHand) > 0
     )
@@ -447,6 +465,14 @@ function ListingDetail({
   }, [listing.id, listing.variants, selectedVariantId])
   const [saved, setSaved] = useState(false)
   const [saveBusy, setSaveBusy] = useState(false)
+  const [offerOpen, setOfferOpen] = useState(false)
+  const [offerPrice, setOfferPrice] = useState("")
+  const [offerMessage, setOfferMessage] = useState("")
+  const [offerBusy, setOfferBusy] = useState(false)
+  const [offerFeedback, setOfferFeedback] = useState("")
+  const [offerError, setOfferError] = useState(false)
+  const [sellerStorefront, setSellerStorefront] = useState<{ displayName?: string; bio?: string } | null>(null)
+  const [sellerStorefrontState, setSellerStorefrontState] = useState<"loading" | "ready" | "unavailable">("loading")
   const media = mediaItems[mediaIndex] || mediaItems[0]
   const activeVariants = listing.variants?.filter((variant) => variant.active) || []
   const selectedVariant = activeVariants.find((variant) => variant.id === selectedVariantId)
@@ -466,6 +492,37 @@ function ListingDetail({
   const communitySuggestions = useMemo(() => suggestedCommunitiesFor(listing, 5), [listing])
   const when = listedWhen(listing.createdAt)
   const locationLine = [listing.location, when].filter(Boolean).join(" · ")
+  const submitMarketplaceOffer = async () => {
+    const amount = Number(offerPrice)
+    const referencePrice = selectedVariant?.price ?? listing.price
+    if (!Number.isFinite(amount) || amount <= 0 || amount > referencePrice) {
+      setOfferError(true)
+      setOfferFeedback("Enter a valid offer no higher than the selected listing or variant price.")
+      return
+    }
+    setOfferBusy(true)
+    setOfferFeedback("")
+    setOfferError(false)
+    const idempotencyKey = `offer-${crypto.randomUUID()}`
+    try {
+      const response = await fetch("/api/marketplace/offers", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify({ listingId: listing.id, variantId: selectedVariant?.id || undefined, offerPrice: amount, message: offerMessage.trim(), idempotencyKey }),
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok || result.ok !== true) throw new Error(String(result.error || "OFFER_UNAVAILABLE"))
+      setOfferFeedback("Offer sent to the seller. You can track its status in your marketplace offers.")
+      setOfferMessage("")
+      setOfferOpen(false)
+    } catch (error) {
+      setOfferError(true)
+      setOfferFeedback(error instanceof Error && error.message === "AUTH_REQUIRED" ? "Sign in to make an offer." : "Could not send your offer. Please retry.")
+    } finally {
+      setOfferBusy(false)
+    }
+  }
   const domainTrust = getMarketplaceDomain()
   const sellerTrust = useMemo(() => {
     try {
@@ -474,13 +531,7 @@ function ListingDetail({
       return null
     }
   }, [domainTrust, listing.sellerId])
-  const sellerReviews = useMemo(() => {
-    try {
-      return domainTrust?.getReviewsForSeller?.(listing.sellerId)?.slice(0, 5) || []
-    } catch {
-      return []
-    }
-  }, [domainTrust, listing.sellerId])
+
   const [reportOpen, setReportOpen] = useState(false)
   const [reportReason, setReportReason] = useState<ListingReportReason>("misleading")
   const [reportNote, setReportNote] = useState("")
@@ -646,6 +697,14 @@ function ListingDetail({
           ) : null}
         </div>
 
+        {sellerStorefrontState === "ready" && sellerStorefront ? (
+          <section className="mx-4 mt-2 rounded-2xl border border-border/60 bg-card p-3" aria-label="Seller storefront profile">
+            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Seller storefront</p>
+            <p className="mt-1 text-sm font-bold text-foreground">{sellerStorefront.displayName || "GreenHaven seller"}</p>
+            {sellerStorefront.bio ? <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{sellerStorefront.bio}</p> : null}
+          </section>
+        ) : null}
+
         {/* Message seller card */}
         <div className="mx-4 mt-2 rounded-2xl border border-border/60 bg-card p-3 shadow-sm">
           <p className="mb-2 flex items-center gap-2 text-[13px] font-bold text-foreground">
@@ -671,7 +730,13 @@ function ListingDetail({
           >
             Send message
           </button>
+          {!isOwner ? <div className="mt-2 flex items-center justify-between gap-3">
+            <p className="text-[11px] leading-relaxed text-muted-foreground">Follow this storefront to keep up with new listings.</p>
+            <SellerFollowButton sellerId={listing.sellerId} />
+          </div> : null}
         </div>
+
+        <ListingQuestionsPanel listingId={listing.id} isSeller={isOwner} />
 
         {/* Action row */}
         <div className="mt-3 flex items-start justify-around border-b border-border/50 px-2 py-3">
@@ -829,8 +894,7 @@ function ListingDetail({
                 {sellerTrust?.displayName || "Seller on GreenHaven"}
               </p>
               <p className="truncate text-[12px] text-muted-foreground">
-                {formatRating(Number(sellerTrust?.averageRating) || 0, Number(sellerTrust?.reviewCount) || 0)}
-                {sellerTrust?.completedOrders ? ` · ${sellerTrust.completedOrders} completed` : ""}
+                {sellerTrust?.completedOrders ? `${sellerTrust.completedOrders} completed orders` : "Order history not available"}
               </p>
               {sellerTrust?.identityVerified ? (
                 <p className="mt-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">Identity signals present</p>
@@ -853,23 +917,7 @@ function ListingDetail({
               Message
             </button>
           </div>
-          {sellerReviews.length > 0 ? (
-            <ul className="mt-3 space-y-2">
-              {summarizeVerifiedRatings(sellerReviews).count > 0 ? (
-                <li className="text-[11px] font-semibold text-muted-foreground">
-                  {summarizeVerifiedRatings(sellerReviews).average.toFixed(1)}★ from {summarizeVerifiedRatings(sellerReviews).count} verified purchase{summarizeVerifiedRatings(sellerReviews).count === 1 ? "" : "s"}
-                </li>
-              ) : null}
-              {featuredReviews(sellerReviews, 3).map((r) => (
-                <li key={r.id} className="rounded-xl border border-border/50 bg-muted/20 px-3 py-2">
-                  <p className="text-[11px] font-bold text-foreground">{r.rating}/5</p>
-                  <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{r.text}</p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-[11px] text-muted-foreground">No completed-order reviews yet.</p>
-          )}
+          <DurableSellerReviews sellerId={listing.sellerId} isSeller={isOwner} />
           {reportOpen ? (
             <div className="mt-3 space-y-2 rounded-xl border border-amber-500/30 bg-amber-50/50 p-3 dark:bg-amber-950/20">
               <p className="text-[11px] font-semibold text-foreground">Report this listing</p>
@@ -1069,7 +1117,7 @@ function ListingDetail({
             {hasVariants ? (
               <div className="mt-3 space-y-1.5">
                 <label htmlFor={`variant-${listing.id}`} className="text-[11px] font-semibold text-foreground">Choose a SKU variant</label>
-                <select id={`variant-${listing.id}`} value={selectedVariantId} onChange={(event) => setSelectedVariantId(event.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm">
+                <select id={`variant-${listing.id}`} value={selectedVariantId} onChange={(event) => { setSelectedVariantId(event.target.value); const nextVariant = activeVariants.find((variant) => variant.id === event.target.value); if (offerOpen && nextVariant) setOfferPrice(String(nextVariant.price)) }} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm">
                   <option value="">Select variant</option>
                   {activeVariants.map((variant) => <option key={variant.id} value={variant.id} disabled={(variant.available ?? variant.stockOnHand) < 1}>{variant.label} · {variant.sku} · {variant.price} {variant.currency} · {variant.available ?? variant.stockOnHand} available</option>)}
                 </select>
@@ -1079,6 +1127,23 @@ function ListingDetail({
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               Price and availability are provided by the seller. Review payment details before confirming.
             </p>
+            {!isOwner && listing.status === "active" ? (
+              <div className="mt-3 rounded-xl border border-border/70 bg-muted/20 p-3">
+                {!offerOpen ? (
+                  <button type="button" disabled={hasVariants && !selectedVariant} onClick={() => { setOfferPrice(String(selectedVariant?.price ?? listing.price)); setOfferFeedback(""); setOfferOpen(true) }} className="min-h-10 w-full rounded-full border border-emerald-700/40 px-3 text-xs font-bold text-emerald-800 disabled:opacity-50 dark:text-emerald-200">{hasVariants && !selectedVariant ? "Choose a variant to make an offer" : "Make an offer"}</button>
+                ) : (
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold text-foreground" htmlFor={`offer-price-${listing.id}`}>Your offer ({selectedVariant?.currency || listing.currency})</label>
+                    <input id={`offer-price-${listing.id}`} type="number" min="0.00000001" max={selectedVariant?.price ?? listing.price} step="0.00000001" value={offerPrice} onChange={(event) => setOfferPrice(event.target.value)} className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" />
+                    <label className="block text-xs font-semibold text-foreground" htmlFor={`offer-message-${listing.id}`}>Message (optional)</label>
+                    <textarea id={`offer-message-${listing.id}`} value={offerMessage} onChange={(event) => setOfferMessage(event.target.value.slice(0, 500))} rows={2} maxLength={500} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" placeholder="Add a short note for the seller" />
+                    <div className="flex gap-2"><button type="button" disabled={offerBusy} onClick={() => void submitMarketplaceOffer()} className="min-h-10 flex-1 rounded-full bg-emerald-700 px-3 text-xs font-bold text-white disabled:opacity-50">{offerBusy ? "Sending…" : "Send offer"}</button><button type="button" disabled={offerBusy} onClick={() => setOfferOpen(false)} className="min-h-10 rounded-full border border-border px-3 text-xs font-semibold">Cancel</button></div>
+                    <p className="text-[10px] text-muted-foreground">The seller must accept or counter your offer. An accepted offer expires and inventory is reserved only when you check out.</p>
+                  </div>
+                )}
+                {offerFeedback ? <p role="status" className={`mt-2 text-xs ${offerError ? "text-red-600" : "text-emerald-700 dark:text-emerald-300"}`}>{offerFeedback}</p> : null}
+              </div>
+            ) : null}
             {canBuy ? (
               <>
                 <div className="mt-3 grid grid-cols-2 gap-2">
@@ -1910,6 +1975,7 @@ function SellerCommandCenter({
           </div>
         )
       })()}
+      <div className="px-3"><MarketplaceProTools listings={listings} available={listingsAvailable && !loading} /></div>
       <div className="grid gap-2 p-3 sm:grid-cols-2">
         <button type="button" onClick={onNewListing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--gh-green)] px-4 text-sm font-bold text-white"><Plus size={15} /> Create listing</button>
         <button type="button" onClick={onOpenOrders} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-bold"><Package size={15} /> Manage seller orders{needsAttention ? ` · ${needsAttention}` : ""}</button>
@@ -3109,7 +3175,8 @@ export function MarketplaceScreen({
         ) : null}
         {bucket === "mine" ? (
           <div className="p-1">
-            <div className="mx-auto w-full max-w-[var(--gh-marketplace-max,84rem)]">
+            <div className="mx-auto w-full max-w-[var(--gh-marketplace-max,84rem)] space-y-4">
+              <MarketplaceOperationsPanel onOpenOrders={() => { setOrderRoleFilter("buying"); setBucket("orders") }} />
               <SellerCommandCenter
                 listings={mineListings}
                 orders={durableOrders}
@@ -3600,6 +3667,7 @@ export function MarketplaceScreen({
           />
         ) : bucket === "orders" ? (
           <div className="space-y-3">
+            <MarketplaceOperationsPanel onOpenOrders={() => setOrderRoleFilter("buying")} />
             <MarketplaceAddressesPanel />
             <FilterPanel
               title="Filter your orders"
@@ -3877,14 +3945,16 @@ export function MarketplaceScreen({
                                 }
                                 setReviewBusy(true)
                                 try {
-                                  const domain = getMarketplaceDomain()
-                                  const res = await domain?.submitReview?.({
-                                    orderId: o.id,
-                                    rating: reviewRating,
-                                    text: reviewText.trim(),
+                                  const idempotencyKey = `review:${o.id}:${crypto.randomUUID()}`
+                                  const response = await fetch("/api/marketplace/reviews", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+                                    cache: "no-store",
+                                    body: JSON.stringify({ orderId: o.id, rating: reviewRating, text: reviewText.trim() }),
                                   })
-                                  if (!res || res.ok === false) {
-                                    throw new Error((res as { error?: string } | null)?.error || "Review failed")
+                                  const result = await response.json().catch(() => null) as { ok?: boolean; error?: string; durable?: boolean } | null
+                                  if (!response.ok || result?.ok !== true || result.durable !== true) {
+                                    throw new Error(result?.error || "Review could not be saved. Check the order and try again.")
                                   }
                                   setReviewDraftOrderId(null)
                                   setReviewText("")

@@ -80,8 +80,19 @@ export function buyGhcWithPiEnabled(): boolean {
  * - When unset, the flag is ON only in a Testnet runtime (PI_NETWORK=testnet outside
  *   Vercel Production). Mainnet, unknown networks and Production stay OFF.
  */
+const FAIL_CLOSED_TESTNET_OPERATOR_FLAGS = new Set([
+  // These controls can reserve or transfer user value. A Testnet runtime alone
+  // is never sufficient authorization to enable them.
+  "PI_EARNINGS_PAYOUT_REQUESTS_ENABLED",
+  "PI_EARNINGS_PAYOUT_EXECUTION_ENABLED",
+  "PI_EARNINGS_AUTO_EXECUTE",
+])
+
 export function testnetOperatorFlag(name: string): boolean {
-  return configuredFlag(name) ?? isTestnetRuntime()
+  const configured = configuredFlag(name)
+  if (configured !== undefined) return configured
+  if (FAIL_CLOSED_TESTNET_OPERATOR_FLAGS.has(name)) return false
+  return isTestnetRuntime()
 }
 
 export const A2U_TESTNET_FLAGS = [

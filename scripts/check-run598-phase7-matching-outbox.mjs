@@ -11,7 +11,7 @@ const checks = [
   ['claim uses row locking', /FOR UPDATE SKIP LOCKED/i.test(migration)],
   ['matching write and event enqueue share RPC transaction', /CREATE OR REPLACE FUNCTION public\.ghc_match_signal_upsert/i.test(migration) && /gh_outbox_enqueue\(/.test(migration)],
   ['pair advisory lock and bilateral block guard retained', /pg_advisory_xact_lock/.test(migration) && /RELATIONSHIP_BLOCKED/.test(migration)],
-  ['client route no longer emits notification after write', !/emitSocialNotification|gh_social_notification_create/.test(route) && /notificationQueued: true/.test(route)],
+  ['client route no longer emits notification after write', !/emitSocialNotification|gh_social_notification_create/.test(route) && /notificationQueued: signal === \"like\" \\|\\| signal === \"superlike\"/.test(route)],
   ['worker validates cron secret', /CRON_SECRET/.test(worker) && /timingSafeEqual/.test(worker)],
   ['worker retries failures through outbox transport', /runOutboxBatch/.test(worker) && /MATCH_STATE_UNAVAILABLE/.test(worker)],
   ['worker revalidates current signal and bilateral blocks before delivery', /const \[current, reverse, blocks\] = await Promise\.all/.test(worker) && /blocks\.data\.length > 0/.test(worker) && /current\.data\[0\]/.test(worker)],

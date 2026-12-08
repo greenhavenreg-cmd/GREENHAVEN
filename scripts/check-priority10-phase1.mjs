@@ -23,7 +23,7 @@ const checks = [
   ["information centre links to existing shared-media view", /setConversationDetailsOpen\(false\); setSharedMediaOpen\(true\)/.test(screen)],
   ["information centre preserves profile navigation", /ghc:open-profile/.test(screen)],
   ["Escape closes the information centre", /if \(conversationDetailsOpen\) \{\s*setConversationDetailsOpen\(false\)/.test(screen)],
-  ["unimplemented preference contracts are not falsely represented as persisted", /not presented as configured here unless their durable settings are confirmed/.test(screen)],
+  ["read-receipt and quick-reaction preferences are wired to durable per-conversation saves", /Read receipts/.test(screen) && /Quick reaction/.test(screen) && /saveConversationPreference/.test(screen) && /failed save is rolled back/.test(screen)],
   ["four phases are explicitly defined", /Phase 1 — Conversation foundation/.test(plan) && /Phase 2 — Durable media/.test(plan) && /Phase 3 — Real-time audio\/video calling/.test(plan) && /Phase 4 — Community communications/.test(plan)],
   ["35 workstreams are mapped", /35 workstreams/.test(plan) && /35\./.test(plan)],
   ["research sources cover Supabase and WebRTC", /supabase.com\/docs\/guides\/realtime\/authorization/.test(plan) && /webrtc.org\/getting-started\/peer-connections/.test(plan)],

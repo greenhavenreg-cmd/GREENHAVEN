@@ -76,6 +76,8 @@ import { matchesFilterQuery } from "@/lib/filtering/filter-utils"
 import { WalletWithdrawalPinCard } from "@/components/ghc/wallet-withdrawal-pin-card"
 import { normalizePiTransactionIntent, paymentPurposeLabel, type PiTransactionProjection } from "@/lib/domains/pi-transaction-normalizer"
 import { EconomyOutcomeCentre } from "@/components/ghc/economy-outcome-centre"
+import { EconomicOverviewPanel } from "@/components/ghc/economic-overview-panel"
+import { FinancialActivityCenter } from "@/components/ghc/financial-activity-center"
 
 const formatGhc = formatGhcShared
 
@@ -1668,6 +1670,8 @@ const lowBalance = walletConfirmed && balance === 0 && displayPending === 0
           </button>
           {showMoreInsights ? (
             <>
+          <EconomicOverviewPanel />
+          <FinancialActivityCenter />
           <EconomyOutcomeCentre
             availableGhc={balance}
             pendingGhc={displayPending}

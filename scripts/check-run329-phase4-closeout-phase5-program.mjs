@@ -8,7 +8,7 @@ const docCandidates = [
 const docPath = docCandidates.find((candidate) => existsSync(candidate))
 const doc = docPath ? readFileSync(docPath, 'utf8') : ''
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
-const truth = readFileSync('docs/SOURCE_OF_TRUTH.md', 'utf8')
+const truth = readFileSync('docs/archive/historical-implementation-records/docs__SOURCE_OF_TRUTH.md', 'utf8')
 const checks = [
   ['Phase 4 closeout document exists in canonical or historical location', Boolean(docPath)],
   ['all five roadmap runs are explicitly present', ['RUN327','RUN328','RUN329','RUN330','RUN331'].every((run) => doc.includes(`### ${run}`))],
@@ -20,7 +20,7 @@ const checks = [
   ['marketplace checkout keeps payment authority server-side', /client-authored paid status/.test(doc) && /verified Pi SDK\/server evidence/.test(doc)],
   ['database and runtime environment limits are stated honestly', /no `psql`/.test(doc) && /Node `22\.16\.0`/.test(doc) && /45 recorded rows/.test(doc)],
   ['no automatic migration push or Mainnet activation is introduced', /no automatic `db push`/.test(doc) && /Mainnet remains untouched/.test(doc)],
-  ['RUN329 programme is recorded in source of truth', /RUN329 Phase 4 source closeout and Phase 5 five-run \/ 50-upgrade programme/.test(truth)],
+  ['historical source archive preserves the RUN329 programme record', /RUN329 Phase 4 source closeout and Phase 5 five-run \/ 50-upgrade programme/.test(truth)],
   ['RUN329 gate is registered in static and prebuild checks', ['verify:static','prebuild:checks'].every((key) => (pkg.scripts[key] || '').includes('check-run329-phase4-closeout-phase5-program.mjs'))],
 ]
 let failed = 0

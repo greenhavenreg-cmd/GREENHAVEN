@@ -18,7 +18,7 @@ const routes = [
 ].map((p) => [p, r(p)])
 const checks = [
   ["shared gate exports testnetOperatorFlag and a2uTestnetGate", /export function testnetOperatorFlag/.test(gate) && /export function a2uTestnetGate/.test(gate)],
-  ["unset operator flags default on only in a Testnet runtime", /configuredFlag\(name\) \?\? isTestnetRuntime\(\)/.test(gate)],
+  ["unset non-financial operator flags default on only in Testnet while payout flags fail closed", /const configured = configuredFlag\(name\)[\s\S]*?return isTestnetRuntime\(\)/.test(gate) && /FAIL_CLOSED_TESTNET_OPERATOR_FLAGS/.test(gate) && ["PI_EARNINGS_PAYOUT_REQUESTS_ENABLED", "PI_EARNINGS_PAYOUT_EXECUTION_ENABLED", "PI_EARNINGS_AUTO_EXECUTE"].every((name) => gate.includes(`"${name}"`))],
   ["Testnet runtime still excludes Vercel Production and requires PI_NETWORK=testnet", /network === "testnet" && vercelEnvironment !== "production"/.test(gate)],
   ["withdrawal route uses the shared gate and reports missing names", /a2uTestnetGate\(resolvePiSandbox\(\)\)/.test(wd) && /missing: gate\.missing/.test(wd)],
   ["every A2U surface uses the shared gate", routes.every(([, t]) => /a2uTestnetGate/.test(t))],

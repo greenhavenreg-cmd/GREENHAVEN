@@ -36,6 +36,7 @@ export function ReferralShareCard({
     | "invitedCount"
     | "pendingRewardCount"
     | "postedRewardCount"
+    | "blockedRewardCount"
     | "pendingRewardGhc"
     | "postedRewardGhc"
     | "settlementEnabled"
@@ -103,6 +104,7 @@ export function ReferralShareCard({
         invitedCount: status.invitedCount ?? 0,
         pendingRewardCount: status.pendingRewardCount ?? 0,
         postedRewardCount: status.postedRewardCount ?? 0,
+        blockedRewardCount: status.blockedRewardCount ?? 0,
         pendingRewardGhc: status.pendingRewardGhc ?? 0,
         postedRewardGhc: status.postedRewardGhc ?? 0,
         settlementEnabled: status.settlementEnabled,
@@ -345,6 +347,12 @@ export function ReferralShareCard({
                 <p className="text-[10px] font-medium text-muted-foreground">Posted</p>
               </div>
             </div>
+          ) : null}
+
+          {stats?.blockedRewardCount ? (
+            <p className="text-[11px] text-muted-foreground">
+              {stats.blockedRewardCount} referral reward{stats.blockedRewardCount === 1 ? "" : "s"} blocked or reversed after eligibility/reconciliation checks.
+            </p>
           ) : null}
 
           {stats?.settlementEnabled === false ? (

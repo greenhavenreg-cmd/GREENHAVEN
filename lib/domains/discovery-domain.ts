@@ -45,6 +45,8 @@ export interface RecommendationSignals {
   profession?: string
   education?: string
   locationEnabled?: boolean
+  /** Age-band similarity is opt-in; no age signal is used by default. */
+  ageSimilarityEnabled?: boolean
   activityBoost?: boolean
   followingIds?: string[]
   intentions?: string[] // user-selected modes: dating, friendship, networking
@@ -64,6 +66,11 @@ export function createDiscoveryDomain(deps: {
   getMutedUsers?: () => string[]
   getFollowingIds?: () => string[]
   getFriendIds?: () => string[]
+  getMatchIds?: () => string[]
+  getPendingRequestIds?: () => string[]
+  /** Explicitly dismissed/pass candidates are not reintroduced into recommendations. */
+  getPassedUserIds?: () => string[]
+  getLocationRadius?: () => number
   /** When location discovery is allowed by settings */
   locationDiscoveryEnabled?: () => boolean
 }) {
@@ -81,6 +88,16 @@ export function createDiscoveryDomain(deps: {
     return filterDiscoveryCandidates(deps.getCandidates() || [], blocked)
   }
 
+  function suggestionPool(): Candidate[] {
+    const suppressed = new Set([
+      ...(deps.getFriendIds?.() || []),
+      ...(deps.getMatchIds?.() || []),
+      ...(deps.getPendingRequestIds?.() || []),
+      ...(deps.getPassedUserIds?.() || []),
+    ])
+    return safePool().filter((candidate) => !suppressed.has(candidate.id))
+  }
+
   /**
    * Single recommendation scorer — consolidates personalized helpers + graph signals.
    */
@@ -94,14 +111,19 @@ export function createDiscoveryDomain(deps: {
     const following = new Set(signals.followingIds || deps.getFollowingIds?.() || [])
     const friends = new Set(deps.getFriendIds?.() || [])
     const mutuals = new Set(signals.mutualConnectionIds || [])
-    const locationOk = signals.locationEnabled ?? deps.locationDiscoveryEnabled?.() ?? true
+    // Only the persisted owner-controlled setting can grant location use; a
+    // request-level signal may disable it but cannot turn it on.
+    const locationGranted = deps.locationDiscoveryEnabled?.() === true
+    const locationOk = locationGranted && signals.locationEnabled !== false
 
-    // Baseline buckets from existing personalized engine (not a second system)
+    // Baseline buckets from the shared personalized helper. Location is included
+    // only after explicit permission; age similarity is opt-in and never defaults
+    // to a fabricated age when the profile has no age value.
     const buckets = getPersonalizedRecommendations(
       pool,
       interests,
-      location,
-      typeof profile.age === "number" ? profile.age : 25
+      locationOk ? location : "",
+      signals.ageSimilarityEnabled === true && Number.isFinite(profile.age) ? profile.age : undefined,
     )
     const weightById = new Map<string, { score: number; reasons: string[] }>()
 
@@ -198,19 +220,17 @@ export function createDiscoveryDomain(deps: {
     },
 
     recommended(signals?: RecommendationSignals, limit = 20): ScoredCandidate[] {
-      const scored = scoreCandidates(safePool(), signals)
-      return scored.filter((s) => s.score > 0).slice(0, limit)
+      const scored = scoreCandidates(suggestionPool(), signals)
+      return scored.filter((row) => row.score > 0).slice(0, Math.max(1, Math.min(100, Math.floor(limit))))
     },
 
     /** Friend-like suggestions (not already friends) */
     suggestedFriends(limit = 15): ScoredCandidate[] {
-      const friends = new Set(deps.getFriendIds?.() || [])
-      const pool = safePool().filter((c) => !friends.has(c.id))
-      return scoreCandidates(pool, { sharedInterestBoost: true }).slice(0, limit)
+      return scoreCandidates(suggestionPool(), { sharedInterestBoost: true }).slice(0, Math.max(1, Math.min(100, Math.floor(limit))))
     },
 
     professionals(profession?: string, limit = 15): Candidate[] {
-      const pool = safePool()
+      const pool = suggestionPool()
       const prof = profession || deps.getProfile().profession
       const filtered = prof
         ? filterByProfession(pool, [prof])
@@ -220,29 +240,36 @@ export function createDiscoveryDomain(deps: {
         .slice(0, limit)
     },
 
-    /** Placeholder community cards from candidate tags until community entities exist */
-    communities(limit = 10): Candidate[] {
-      return safePool()
-        .filter((c) => (c as any).community || (c.interests || []).length >= 3)
-        .slice(0, limit)
+    /**
+     * Community discovery must be backed by real community entities. Candidate
+     * people are never re-labelled as communities; the dedicated community
+     * directory remains the source until a typed community provider is injected.
+     */
+    communities(_limit = 10): Candidate[] {
+      return []
     },
 
     newUsers(limit = 15): Candidate[] {
       const week = 7 * 24 * 60 * 60 * 1000
-      const pool = safePool().filter((c) => {
-        const joined = (c as any).joinedAt as number | undefined
-        if (joined) return Date.now() - joined < week
-        return false
+      const now = Date.now()
+      const pool = suggestionPool().filter((candidate) => {
+        const raw = candidate.joinedAt
+        const joined = typeof raw === "number" && Number.isFinite(raw)
+          ? (raw < 100_000_000_000 ? raw * 1000 : raw)
+          : typeof raw === "string" ? Date.parse(raw) : Number.NaN
+        return Number.isFinite(joined) && joined <= now && now - joined < week
       })
-      if (pool.length) return scoreCandidates(pool).map((s) => s.candidate).slice(0, limit)
-      return getOnlineUsers(safePool()).slice(0, limit)
+      return scoreCandidates(pool).map((row) => row.candidate).slice(0, Math.max(1, Math.min(100, Math.floor(limit))))
     },
 
     nearby(limit = 12): Candidate[] {
-      if (deps.locationDiscoveryEnabled && !deps.locationDiscoveryEnabled()) return []
+      // Fail closed: nearby ranking requires an explicit location-discovery grant.
+      if (deps.locationDiscoveryEnabled?.() !== true) return []
       const profile = deps.getProfile()
       const loc = [profile.city, profile.country].filter(Boolean).join(", ")
-      return getNearbyCandidates(safePool(), loc || "Unknown", 50).slice(0, limit)
+      const configuredRadius = Number(deps.getLocationRadius?.() ?? 50)
+      const radiusKm = Number.isFinite(configuredRadius) ? Math.max(1, Math.min(500, configuredRadius)) : 50
+      return getNearbyCandidates(suggestionPool(), loc || "Unknown", radiusKm, Math.max(1, Math.min(100, Math.floor(limit))))
     },
 
     search(query: string, filters?: Partial<DiscoveryFilters>): Candidate[] {
@@ -256,15 +283,15 @@ export function createDiscoveryDomain(deps: {
     },
 
     trending(limit = 12): Candidate[] {
-      return getTrendingCandidates(safePool()).slice(0, limit)
+      return getTrendingCandidates(suggestionPool()).slice(0, limit)
     },
 
     verified(limit = 12): Candidate[] {
-      return getVerifiedAccounts(safePool()).slice(0, limit)
+      return getVerifiedAccounts(suggestionPool()).slice(0, limit)
     },
 
     online(limit = 12): Candidate[] {
-      const online = safePool().filter((c) => c.online || (c as any).isOnline)
+      const online = suggestionPool().filter((c) => c.online || (c as any).isOnline)
       return online.slice(0, limit)
     },
 
@@ -279,7 +306,7 @@ export function createDiscoveryDomain(deps: {
         profession?: string
       }
     ): Candidate[] | ScoredCandidate[] {
-      const limit = options?.limit ?? 20
+      const limit = Math.max(1, Math.min(100, Math.floor(options?.limit ?? 20)))
       switch (surface) {
         case "people":
           return this.people().slice(0, limit)

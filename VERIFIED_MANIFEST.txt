@@ -2,13 +2,13 @@ GH-CONNECT VERIFIED SOURCE MANIFEST
 ==================================
 inventory_status=OK
 duplicate_version_prefixes=
-project_version=0.338.236
+project_version=0.338.269
 manifest_format_version=1
-canonical_migrations=263
+canonical_migrations=274
 classification_required=125
 classification_requires_approval=1
 classification_proposal=2
-classification_review_required=135
+classification_review_required=146
 source=supabase/migrations/*.sql
 
 IMPORTANT: This manifest inventories repository files only. It does NOT prove migrations are applied to any Supabase project.
@@ -285,3 +285,14 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [REVIEW_REQUIRED] size=8152 path=supabase/migrations/20261203210000_run597_search_mute_privacy.sql
 [REVIEW_REQUIRED] size=12395 path=supabase/migrations/20261203220000_run598_phase7_matching_transactional_outbox.sql
 [REVIEW_REQUIRED] size=6348 path=supabase/migrations/20261204120000_run616_community_chat_membership_automation.sql
+[REVIEW_REQUIRED] size=4143 path=supabase/migrations/20261205100000_phaseA_premium_service_entitlements.sql
+[REVIEW_REQUIRED] size=1525 path=supabase/migrations/20261205120000_phaseB_creator_research_premium_entitlements.sql
+[REVIEW_REQUIRED] size=16030 path=supabase/migrations/20261207110000_run641_messaging_scheduler_expiry.sql
+[REVIEW_REQUIRED] size=2063 path=supabase/migrations/20261207120000_run642_social_privacy_list_rpcs.sql
+[REVIEW_REQUIRED] size=20802 path=supabase/migrations/20261207130000_run644_community_governance_lifecycle.sql
+[REVIEW_REQUIRED] size=2578 path=supabase/migrations/20261207140000_run645_referral_attribution_concurrency.sql
+[REVIEW_REQUIRED] size=13262 path=supabase/migrations/20261207170000_run648_marketplace_seller_relationships.sql
+[REVIEW_REQUIRED] size=8505 path=supabase/migrations/20261207180000_run649_verified_marketplace_reviews.sql
+[REVIEW_REQUIRED] size=37267 path=supabase/migrations/20261207190000_run650_marketplace_offers_returns_storefront.sql
+[REVIEW_REQUIRED] size=31038 path=supabase/migrations/20261207210000_run655_atomic_social_domain_outbox_producers.sql
+[REVIEW_REQUIRED] size=19736 path=supabase/migrations/20261208200000_run656_social_graph_atomicity_and_relationship_integrity.sql

@@ -109,6 +109,7 @@ export async function getReferralStatus(userId: string): Promise<{
   invitedCount?: number
   pendingRewardCount?: number
   postedRewardCount?: number
+  blockedRewardCount?: number
   pendingRewardGhc?: number
   postedRewardGhc?: number
   settlementEnabled?: boolean
@@ -135,6 +136,7 @@ export async function getReferralStatus(userId: string): Promise<{
       invitedCount: nonNegativeCount(summary.invitedCount),
       pendingRewardCount: nonNegativeCount(summary.pendingRewardCount),
       postedRewardCount: nonNegativeCount(summary.postedRewardCount),
+      blockedRewardCount: nonNegativeCount(summary.blockedRewardCount),
       pendingRewardGhc: nonNegativeFinite(summary.pendingRewardGhc),
       postedRewardGhc: nonNegativeFinite(summary.postedRewardGhc),
       settlementEnabled: settlementEnabled(),

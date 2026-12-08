@@ -51,5 +51,6 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const updated = await supabaseRest<Array<Record<string, unknown>>>(`gh_research_members?id=eq.${encodeURIComponent(memberId)}&project_id=eq.${encodeURIComponent(id)}${statusGuard}&select=id,user_id,role,status,updated_at`, { method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(patch) })
   if (!updated.ok) return NextResponse.json({ ok: false, error: "RESEARCH_MEMBER_UPDATE_FAILED" }, { status: 503, headers: NO_STORE })
   if (!updated.data?.[0]) return NextResponse.json({ ok: false, error: action === "accept" ? "INVITATION_NOT_ACCEPTABLE" : "NOT_FOUND" }, { status: action === "accept" ? 409 : 404, headers: NO_STORE })
+  await supabaseRest("gh_research_audit_events", { method: "POST", headers: { "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ project_id: id, actor_user_id: auth.userId, action: `member.${action}`, target_type: "research_member", target_id: memberId, details: { memberUserId: String(member.user_id), role: String(updated.data[0].role || member.role), status: String(updated.data[0].status || "") } }) })
   return NextResponse.json({ ok: true, member: updated.data[0] }, { headers: NO_STORE })
 }

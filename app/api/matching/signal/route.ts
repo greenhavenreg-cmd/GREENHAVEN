@@ -88,7 +88,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       durable: true,
-      notificationQueued: true,
+      notificationQueued: signal === "like" || signal === "superlike",
       signal,
       targetUserId,
       row,

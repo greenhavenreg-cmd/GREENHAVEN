@@ -27,11 +27,11 @@ import {
   EmptyMessagesState,
 } from "./message-components"
 import type { Conversation, MatchEntry, Message } from "@/lib/ghc-types"
-import { Users, MessageCircle, ArrowRight, ShieldCheck, Sparkles, Search, Images, X, FileText, AudioLines, Info, Inbox, UserRound, MailOpen, UserPlus, Archive, Phone, Video } from "lucide-react"
+import { Users, MessageCircle, ArrowRight, ShieldCheck, Sparkles, Search, Images, X, FileText, AudioLines, Info, Inbox, UserRound, MailOpen, UserPlus, Archive, Phone, Video, Clock3 } from "lucide-react"
 import { LazyImage } from "./lazy-image"
 import { navigateTo } from "@/lib/navigation/navigate"
 import { isDurableMessagingEnabled } from "@/lib/messaging/durable-flag"
-import { apiTouchConversationPresence, apiListMessages } from "@/lib/messaging/server-messaging-sync"
+import { apiTouchConversationPresence, apiListMessages, apiGetConversationPrefs, apiSetConversationPrefs } from "@/lib/messaging/server-messaging-sync"
 import { isCommunityMessagingConversation } from "@/lib/messaging/conversation-classification"
 import { buildRelationshipOutcome } from "@/lib/relationship-outcomes"
 import { FilterSummary } from "./filtering/filter-summary"
@@ -85,8 +85,10 @@ function mapOlderMessage(raw: Record<string, unknown>): Message | null {
       const a = item as Record<string, unknown>
       const url = String(a.url || "")
       if (!url || url.startsWith("blob:") || url.startsWith("data:")) return []
-      const type = String(a.type || "file")
-      return [{ id: String(a.id || ""), type: (["image", "gif", "file", "voice", "video"].includes(type) ? type : "file") as NonNullable<Message["mediaAttachments"]>[number]["type"], url, fileName: typeof a.fileName === "string" ? a.fileName : undefined, mimeType: typeof a.mimeType === "string" ? a.mimeType : undefined, size: typeof a.size === "number" ? a.size : undefined, duration: typeof a.duration === "number" ? a.duration : undefined }]
+      const rawType = String(a.type || "file")
+      const mimeType = typeof a.mimeType === "string" ? a.mimeType : undefined
+      const type = rawType === "file" && mimeType?.toLowerCase().startsWith("audio/") ? "voice" : rawType
+      return [{ id: String(a.id || ""), type: (["image", "gif", "file", "voice", "video"].includes(type) ? type : "file") as NonNullable<Message["mediaAttachments"]>[number]["type"], url, fileName: typeof a.fileName === "string" ? a.fileName : undefined, mimeType, size: typeof a.size === "number" ? a.size : typeof a.sizeBytes === "number" ? a.sizeBytes : undefined, duration: typeof a.duration === "number" ? a.duration : undefined }]
     }),
     reactionCounts: raw.reactionCounts && typeof raw.reactionCounts === "object" ? raw.reactionCounts as Record<string, number> : {},
     viewerReactions: Array.isArray(raw.viewerReactions) ? raw.viewerReactions.filter((v): v is string => typeof v === "string") : [],
@@ -101,10 +103,15 @@ export function MessageScreen() {
   const messaging = useGHCMessaging()
   const currentIdentityId = IdentityService.getCurrentUserId()
   const { conversations: rawConversations, sendMessage, sendMediaMessage,
-    loadConversationMessages, markConversationRead, refreshConversations } = messaging
+    loadConversationMessages, markConversationRead } = messaging
   const {
     deleteMessage,
+    editMessage,
     replyToMessage,
+    addMessageReaction,
+    pinMessage,
+    unpinMessage,
+    reportContent,
     matches,
     friends,
     candidates,
@@ -113,7 +120,12 @@ export function MessageScreen() {
     blockedUsers,
   } = useGHC() as unknown as {
     deleteMessage?: (conversationId: string, messageId: string, deleteForEveryone?: boolean) => Promise<void>
+    editMessage?: (conversationId: string, messageId: string, newText: string) => Promise<boolean>
     replyToMessage?: (conversationId: string, replyToMessageId: string, text: string) => Promise<boolean>
+    addMessageReaction?: (conversationId: string, messageId: string, emoji: string) => Promise<void>
+    pinMessage?: (conversationId: string, messageId: string) => Promise<void>
+    unpinMessage?: (conversationId: string, messageId: string) => Promise<void>
+    reportContent?: (targetType: "user" | "post" | "comment" | "message" | "story" | "group", targetId: string, reason: string, details?: string) => Promise<void>
     matches?: MatchEntry[]
     friends?: unknown[]
     candidates?: unknown[]
@@ -141,7 +153,8 @@ export function MessageScreen() {
     candidates: Array.isArray(candidates) ? candidates : [],
     following: Array.isArray(following) ? following : [],
     followers: Array.isArray(followers) ? followers : [],
-    refreshConversations,
+    refreshConversations: (messaging as { refreshConversations?: () => Promise<unknown> }).refreshConversations,
+    loadConversations: (messaging as { loadConversations?: () => Promise<unknown> }).loadConversations,
   }
 
   const conversations = useMemo(
@@ -159,6 +172,18 @@ export function MessageScreen() {
   const [draftConversationId, setDraftConversationId] = useState<string | null>(null)
   const lastScreenSendRef = useRef<{ key: string; at: number }>({ key: "", at: 0 })
   const [sending, setSending] = useState(false)
+  const [schedulePanelOpen, setSchedulePanelOpen] = useState(false)
+  const [scheduleAt, setScheduleAt] = useState("")
+  const [scheduleBusy, setScheduleBusy] = useState(false)
+  const [scheduleFeatureAvailable, setScheduleFeatureAvailable] = useState(false)
+  const [scheduledItems, setScheduledItems] = useState<Array<{ id: string; body: string; scheduledAt: string; status: string }>>([])
+  const [scheduledItemsLoading, setScheduledItemsLoading] = useState(false)
+  const [cancellingScheduleId, setCancellingScheduleId] = useState<string | null>(null)
+  const [expiryRetention, setExpiryRetention] = useState<number | null>(null)
+  const [expiryLoaded, setExpiryLoaded] = useState(false)
+  const [expiryFeatureAvailable, setExpiryFeatureAvailable] = useState(false)
+  const [expiryBusy, setExpiryBusy] = useState(false)
+  const [expiryError, setExpiryError] = useState("")
   const [windowSize, setWindowSize] = useState(MESSAGE_WINDOW)
   const [olderMessages, setOlderMessages] = useState<Message[]>([])
   const [olderConversationId, setOlderConversationId] = useState<string | null>(null)
@@ -173,7 +198,7 @@ export function MessageScreen() {
   const olderRequestRef = useRef<AbortController | null>(null)
   const [isOffline, setIsOffline] = useState(false)
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
-  const [pendingMediaRetries, setPendingMediaRetries] = useState<Array<{ id: string; conversationId: string; url: string; kind: "image" | "video" | "file"; fileName: string; createdAt: number }>>([])
+  const [pendingMediaRetries, setPendingMediaRetries] = useState<Array<{ id: string; conversationId: string; url: string; kind: "image" | "video" | "file" | "voice"; fileName: string; createdAt: number }>>([])
   const [retryingMediaId, setRetryingMediaId] = useState<string | null>(null)
   const [replyToId, setReplyToId] = useState<string | null>(null)
   const [replyPreview, setReplyPreview] = useState<string | null>(null)
@@ -191,11 +216,20 @@ export function MessageScreen() {
   const [groupInviteIds, setGroupInviteIds] = useState<string[]>([])
   const [groupCreateBusy, setGroupCreateBusy] = useState(false)
   const [contactShareBusy, setContactShareBusy] = useState(false)
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null)
+  const [editingMessageText, setEditingMessageText] = useState("")
+  const [savingMessageEdit, setSavingMessageEdit] = useState(false)
+  const [forwardingMessageId, setForwardingMessageId] = useState<string | null>(null)
+  const [forwardTargetId, setForwardTargetId] = useState("")
+  const [forwardingBusy, setForwardingBusy] = useState(false)
   const [contactShareRequest, setContactShareRequest] = useState<{ conversationId: string; id: string } | null>(null)
   const messageSearchInputRef = useRef<HTMLInputElement>(null)
   const [peerPresence, setPeerPresence] = useState<PeerPresence | null>(null)
   const [threadContext, setThreadContext] = useState<{ type?: string; orderId?: string; listingId?: string } | null>(null)
   const [presenceSynced, setPresenceSynced] = useState(false)
+  const [conversationPrefs, setConversationPrefs] = useState<{ readReceiptsEnabled: boolean; quickReaction: string; loaded: boolean }>({ readReceiptsEnabled: true, quickReaction: "❤️", loaded: false })
+  const [savingConversationPref, setSavingConversationPref] = useState<string | null>(null)
+  const [conversationPrefsError, setConversationPrefsError] = useState("")
   const typingActiveRef = useRef(false)
   const typingIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const durablePreferred = isDurableMessagingEnabled()
@@ -254,8 +288,11 @@ export function MessageScreen() {
     if (document.visibilityState === "hidden") return
     // Refresh open thread and keep inbox list current (names, unread, order)
     try {
-      await ghc.refreshConversations()
+      await ghc.refreshConversations?.()
     } catch { /* optional on context */ }
+    try {
+      await (ghc as { loadConversations?: () => Promise<unknown> }).loadConversations?.()
+    } catch { /* */ }
     if (selectedId) {
       await loadConversationMessages?.(selectedId)
     }
@@ -369,7 +406,7 @@ export function MessageScreen() {
       markedRef.current = null
       void (async () => {
         try {
-          await refreshConversations()
+          await messaging.refreshConversations?.()
           if (conversationId) {
             await loadConversationMessages?.(conversationId)
           }
@@ -392,7 +429,7 @@ export function MessageScreen() {
       window.removeEventListener("ghc:open-conversation", onOpenConversation as EventListener)
       window.removeEventListener("ghc:messaging-reconcile", onReconcile as EventListener)
     }
-  }, [conversations, selectedId, refreshConversations, loadConversationMessages])
+  }, [conversations, selectedId, messaging.refreshConversations, loadConversationMessages])
 
   // Flush deep-link open once conversations hydrate
   useEffect(() => {
@@ -574,6 +611,97 @@ export function MessageScreen() {
 
   const selectedIsCommunity = selected ? isCommunityConversation(selected) : false
 
+  // Conversation controls are viewer-specific and must be hydrated from the
+  // authenticated durable endpoint; never infer privacy settings from defaults.
+  useEffect(() => {
+    let active = true
+    if (!selectedId) return
+    setConversationPrefs({ readReceiptsEnabled: true, quickReaction: "❤️", loaded: false })
+    setConversationPrefsError("")
+    void apiGetConversationPrefs(selectedId).then((result) => {
+      if (!active) return
+      if (!result.httpOk || result.ok !== true) {
+        setConversationPrefsError("Conversation settings could not be loaded. Your saved settings have not been changed.")
+        return
+      }
+      setConversationPrefs({
+        readReceiptsEnabled: typeof result.read_receipts_enabled === "boolean" ? result.read_receipts_enabled : true,
+        quickReaction: typeof result.quick_reaction === "string" && result.quick_reaction ? result.quick_reaction : "❤️",
+        loaded: true,
+      })
+    }).catch(() => {
+      if (active) setConversationPrefsError("Conversation settings are temporarily unavailable.")
+    })
+    return () => { active = false }
+  }, [selectedId])
+
+  const saveConversationPreference = async (key: "readReceiptsEnabled" | "quickReaction", value: boolean | string) => {
+    if (!selectedId || savingConversationPref) return
+    const previous = conversationPrefs
+    setSavingConversationPref(key)
+    setConversationPrefsError("")
+    setConversationPrefs((current) => ({ ...current, [key]: value }))
+    try {
+      const result = await apiSetConversationPrefs(selectedId, key === "readReceiptsEnabled"
+        ? { readReceiptsEnabled: value as boolean }
+        : { quickReaction: value as string })
+      if (!result.httpOk || result.ok !== true || result.durable !== true) {
+        setConversationPrefs(previous)
+        setConversationPrefsError("That setting was not saved to your account. Please try again.")
+        return
+      }
+    } catch {
+      setConversationPrefs(previous)
+      setConversationPrefsError("That setting could not be saved. Check your connection and retry.")
+    } finally {
+      setSavingConversationPref(null)
+    }
+  }
+
+  const saveMessageEdit = async () => {
+    if (!selectedId || !editingMessageId || savingMessageEdit) return
+    const nextText = editingMessageText.trim()
+    if (!nextText || nextText.length > 8000) return
+    setSavingMessageEdit(true)
+    try {
+      const saved = await editMessage?.(selectedId, editingMessageId, nextText)
+      if (saved !== true) return
+      setEditingMessageId(null)
+      setEditingMessageText("")
+    } finally {
+      setSavingMessageEdit(false)
+    }
+  }
+
+  const forwardSelectedMessage = async () => {
+    if (!forwardingMessageId || !forwardTargetId || forwardingBusy) return
+    const source = [...(selected?.messages || []), ...(olderConversationId === selectedId ? olderMessages : [])].find((item) => item.id === forwardingMessageId)
+    if (!source || source.isDeleted || source.isDeletedForEveryone) return
+    setForwardingBusy(true)
+    try {
+      const content = String(source.text || "").trim()
+      if (!content) {
+        toastError("This message has no text to forward. Attachments are not forwarded from this action.")
+        return
+      }
+      const senderLabel = source.senderId === IdentityService.getCurrentUserId() || source.senderId === "current-user"
+        ? "you"
+        : selected && (selected.conversationType === "group" || isCommunityConversation(selected))
+          ? `a member of ${selected.groupName || selected.participantName || "this conversation"}`
+          : (selected?.participantName || "a conversation member")
+      const forwardedText = `↪ Forwarded from ${senderLabel}:\n\n${content.slice(0, 7920)}`
+      const sent = await sendMessage?.(forwardTargetId, forwardedText)
+      if (!sent) throw new Error("FORWARD_NOT_CONFIRMED")
+      setForwardingMessageId(null)
+      setForwardTargetId("")
+      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Message forwarded", type: "success" } }))
+    } catch {
+      toastError("The message could not be forwarded. Please try again.")
+    } finally {
+      setForwardingBusy(false)
+    }
+  }
+
   useEffect(() => {
     if (!conversationDetailsOpen || !selected?.participantId || selectedIsCommunity || selected.conversationType === "group") return
     let active = true
@@ -604,7 +732,8 @@ export function MessageScreen() {
       const payload = await response.json().catch(() => null)
       if (!response.ok || !payload?.ok || !payload?.conversationId) throw new Error(payload?.error || "GROUP_CREATE_UNAVAILABLE")
       setGroupCreateOpen(false); setGroupTitle(""); setGroupRequestId(""); setGroupInviteIds([]); setConversationDetailsOpen(false)
-      await ghc.refreshConversations()
+      await ghc.refreshConversations?.()
+      await (ghc as { loadConversations?: () => Promise<unknown> }).loadConversations?.()
       window.dispatchEvent(new CustomEvent("ghc:group-invites-refresh"))
       window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: `Group created. ${Number(payload.invitedCount) || 0} invitations sent; members join after accepting.`, type: "success" } }))
     } catch (error) {
@@ -871,6 +1000,111 @@ export function MessageScreen() {
     })
   }, [stopTyping])
 
+  const scheduleMessage = useCallback(async () => {
+    const text = draft.trim()
+    if (!text || !selectedId || !scheduleAt || scheduleBusy) return
+    const parsedAt = new Date(scheduleAt)
+    if (!Number.isFinite(parsedAt.getTime()) || parsedAt.getTime() < Date.now() + 60_000 || parsedAt.getTime() > Date.now() + 30 * 24 * 60 * 60_000) {
+      toastError("Choose a time at least one minute from now and within 30 days.")
+      return
+    }
+    setScheduleBusy(true)
+    try {
+      const response = await fetch(`/api/messaging/conversations/${encodeURIComponent(selectedId)}/scheduled`, {
+        method: "POST", credentials: "same-origin", cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: text, scheduledAt: parsedAt.toISOString(), clientRequestId: secureUUID() }),
+      })
+      const result = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; durable?: boolean }
+      if (!response.ok || result.ok !== true || result.durable !== true) {
+        toastError(result.error === "SCHEDULED_MESSAGES_DISABLED" ? "Scheduled messages are not enabled on this deployment yet." : "The scheduled message was not saved. Your draft is safe; please retry.")
+        return
+      }
+      setDraft("")
+      setScheduleAt("")
+      setSchedulePanelOpen(false)
+      setStatusMsg("Message scheduled")
+      window.setTimeout(() => setStatusMsg(null), 2500)
+    } catch {
+      toastError("Could not confirm the scheduled message. Your draft is safe; please retry.")
+    } finally {
+      setScheduleBusy(false)
+    }
+  }, [draft, selectedId, scheduleAt, scheduleBusy])
+
+  const saveExpiryPolicy = useCallback(async (retentionSeconds: number | null) => {
+    if (!selectedId || expiryBusy) return
+    setExpiryBusy(true)
+    setExpiryError("")
+    try {
+      const response = await fetch(`/api/messaging/conversations/${encodeURIComponent(selectedId)}/expiry`, {
+        method: "PATCH", credentials: "same-origin", cache: "no-store",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retentionSeconds }),
+      })
+      const result = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; enabled?: boolean; retentionSeconds?: number | null }
+      if (!response.ok || result.ok !== true || result.durable !== true) {
+        setExpiryError(result.error === "ADMIN_REQUIRED" ? "Only a group owner or admin can change this policy." : result.error === "EXPIRY_FEATURE_DISABLED" ? "Disappearing messages are not enabled on this deployment yet." : "The expiry setting could not be saved.")
+        return
+      }
+      setExpiryRetention(result.enabled ? Number(result.retentionSeconds) : null)
+    } catch { setExpiryError("The expiry setting could not be confirmed. Please retry.") }
+    finally { setExpiryBusy(false) }
+  }, [selectedId, expiryBusy])
+
+  useEffect(() => {
+    if (!selectedId) { setScheduleFeatureAvailable(false); return }
+    let active = true
+    setScheduleFeatureAvailable(false)
+    void fetch(`/api/messaging/conversations/${encodeURIComponent(selectedId)}/scheduled`, { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => ({ response, data: await response.json().catch(() => ({})) as { ok?: boolean; durable?: boolean } }))
+      .then(({ response, data }) => { if (active) setScheduleFeatureAvailable(response.ok && data.ok === true && data.durable === true) })
+      .catch(() => { if (active) setScheduleFeatureAvailable(false) })
+    return () => { active = false }
+  }, [selectedId])
+
+  useEffect(() => {
+    if (!selectedId || !conversationDetailsOpen || !scheduleFeatureAvailable) { setScheduledItems([]); return }
+    let active = true
+    setScheduledItemsLoading(true)
+    void fetch(`/api/messaging/conversations/${encodeURIComponent(selectedId)}/scheduled`, { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => ({ response, data: await response.json().catch(() => ({})) as { ok?: boolean; items?: Array<{ id?: string; body?: string; scheduledAt?: string; status?: string }> } }))
+      .then(({ response, data }) => {
+        if (!active) return
+        setScheduledItems(response.ok && data.ok ? (data.items || []).flatMap((item) => item.id && item.scheduledAt ? [{ id: item.id, body: String(item.body || ""), scheduledAt: item.scheduledAt, status: String(item.status || "pending") }] : []) : [])
+      }).catch(() => { if (active) setScheduledItems([]) })
+      .finally(() => { if (active) setScheduledItemsLoading(false) })
+    return () => { active = false }
+  }, [selectedId, conversationDetailsOpen, scheduleFeatureAvailable])
+
+  const cancelScheduledMessage = useCallback(async (scheduleId: string) => {
+    if (!selectedId || cancellingScheduleId) return
+    setCancellingScheduleId(scheduleId)
+    try {
+      const response = await fetch(`/api/messaging/conversations/${encodeURIComponent(selectedId)}/scheduled?scheduleId=${encodeURIComponent(scheduleId)}`, { method: "DELETE", credentials: "same-origin", cache: "no-store" })
+      const data = await response.json().catch(() => ({})) as { ok?: boolean }
+      if (!response.ok || data.ok !== true) { toastError("The scheduled message could not be cancelled. Refresh and try again."); return }
+      setScheduledItems((items) => items.filter((item) => item.id !== scheduleId))
+    } catch { toastError("The scheduled message could not be cancelled. Please retry.") }
+    finally { setCancellingScheduleId(null) }
+  }, [selectedId, cancellingScheduleId])
+
+  useEffect(() => {
+    if (!selectedId || !conversationDetailsOpen) return
+    let active = true
+    setExpiryLoaded(false)
+    setExpiryFeatureAvailable(false)
+    setExpiryError("")
+    void fetch(`/api/messaging/conversations/${encodeURIComponent(selectedId)}/expiry`, { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => ({ response, data: await response.json().catch(() => ({})) as { ok?: boolean; enabled?: boolean; retentionSeconds?: number | null; error?: string } }))
+      .then(({ response, data }) => {
+        if (!active) return
+        if (response.ok && data.ok) { setExpiryFeatureAvailable(true); setExpiryRetention(data.enabled ? Number(data.retentionSeconds) : null) }
+        else if (data.error !== "EXPIRY_FEATURE_DISABLED") setExpiryError("Expiry settings are currently unavailable.")
+      }).catch(() => { if (active) setExpiryError("Expiry settings are currently unavailable.") })
+      .finally(() => { if (active) setExpiryLoaded(true) })
+    return () => { active = false }
+  }, [selectedId, conversationDetailsOpen])
+
   const handleSend = useCallback(async () => {
     const text = draft.trim()
     if (!text || !selectedId || sending) return
@@ -948,6 +1182,16 @@ export function MessageScreen() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return
       e.preventDefault()
+      if (forwardingMessageId) {
+        setForwardingMessageId(null)
+        setForwardTargetId("")
+        return
+      }
+      if (editingMessageId) {
+        setEditingMessageId(null)
+        setEditingMessageText("")
+        return
+      }
       if (sharedMediaOpen) {
         setSharedMediaOpen(false)
         return
@@ -965,7 +1209,7 @@ export function MessageScreen() {
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [selectedId, closeThread, messageSearchOpen, sharedMediaOpen, conversationDetailsOpen])
+  }, [selectedId, closeThread, messageSearchOpen, sharedMediaOpen, conversationDetailsOpen, forwardingMessageId, editingMessageId])
 
   const goMatches = useCallback(() => {
     if (!navigateTo("matches")) {
@@ -1077,6 +1321,28 @@ export function MessageScreen() {
                 } : undefined
           }
         />
+        {forwardingMessageId ? (
+          <div className="absolute inset-0 z-[68] flex items-end justify-center bg-black/45 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="gh-forward-message-title">
+            <section className="w-full max-w-md rounded-2xl border border-border bg-card p-4 shadow-2xl">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 id="gh-forward-message-title" className="text-sm font-bold">Forward message</h2>
+                <button type="button" className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted" aria-label="Close forward dialog" onClick={() => { setForwardingMessageId(null); setForwardTargetId("") }}><X size={17}/></button>
+              </div>
+              <p className="mb-3 text-xs text-muted-foreground">Choose a conversation. The original message is sent as clearly labelled text; attachments are not copied or re-shared by this action.</p>
+              <div className="max-h-64 space-y-1 overflow-y-auto">
+                {conversations.filter((item) => item.id !== selectedId && !item.isArchived).slice(0, 60).map((item) => (
+                  <button key={item.id} type="button" onClick={() => setForwardTargetId(item.id)} aria-pressed={forwardTargetId === item.id} className={`flex min-h-11 w-full items-center justify-between rounded-xl border px-3 text-left text-sm ${forwardTargetId === item.id ? "border-emerald-500 bg-emerald-500/10" : "border-border hover:bg-muted/50"}`}>
+                    <span className="min-w-0 truncate">{item.groupName || item.participantName || "Conversation"}</span><span className="ml-2 text-xs text-muted-foreground">{forwardTargetId === item.id ? "Selected" : "Choose"}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="mt-4 flex gap-2">
+                <button type="button" disabled={!forwardTargetId || forwardingBusy} onClick={() => void forwardSelectedMessage()} className="min-h-11 flex-1 rounded-xl bg-[var(--gh-green)] px-3 text-sm font-bold text-white disabled:opacity-50">{forwardingBusy ? "Forwarding…" : "Forward"}</button>
+                <button type="button" disabled={forwardingBusy} onClick={() => { setForwardingMessageId(null); setForwardTargetId("") }} className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">Cancel</button>
+              </div>
+            </section>
+          </div>
+        ) : null}
         {conversationDetailsOpen ? (
           <div className="absolute inset-0 z-[64] flex flex-col bg-background/95 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="gh-conversation-details-title">
             <div className="flex shrink-0 items-center justify-between border-b border-border bg-card px-4 py-3">
@@ -1099,10 +1365,15 @@ export function MessageScreen() {
                   </div>
                 </div>
               </section>
+              <section className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
+                <div className="mb-1 flex items-center gap-2 text-sm font-bold text-foreground"><ShieldCheck size={16} /> Encryption and privacy</div>
+                <p className="text-xs leading-relaxed text-muted-foreground">End-to-end encryption is not enabled yet. Message content and media metadata are server-readable. Avoid sending passwords, recovery phrases or other highly sensitive secrets in chat.</p>
+              </section>
               <section className="rounded-2xl border border-border bg-card p-4">
                 <div className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground"><Users size={16} /> Participants</div>
                 <p className="text-sm text-foreground">{selected.conversationType === "group" || isCommunity ? `${Array.isArray(selected.memberIds || selected.members) ? (selected.memberIds || selected.members || []).length : 0} participant IDs available in this conversation` : "You and one other participant"}</p>
                 <p className="mt-1 text-xs text-muted-foreground">Private participant details are only shown where the current conversation data provides them.</p>
+                {selected.conversationType === "group" || isCommunity ? <p className="mt-2 rounded-lg bg-muted/50 px-2.5 py-2 text-[11px] text-muted-foreground">Group voice and video calls are not available yet. Voice and video calling currently supports direct one-to-one conversations only.</p> : null}
               </section>
               {!isCommunity && selected.conversationType !== "group" ? (
                 <section className="rounded-2xl border border-border bg-card p-4">
@@ -1127,8 +1398,33 @@ export function MessageScreen() {
                 <div className="flex items-center justify-between py-1.5 text-xs"><span className="text-muted-foreground">Last activity</span><strong className="text-right text-foreground">{selected.lastMessageTime ? new Date(selected.lastMessageTime).toLocaleString() : "Unavailable"}</strong></div>
               </section>
               <section className="rounded-2xl border border-border bg-card p-4">
-                <div className="mb-2 flex items-center gap-2 text-sm font-bold text-foreground"><ShieldCheck size={16} /> Privacy and safety</div>
-                <p className="text-xs leading-relaxed text-muted-foreground">Conversation access continues to follow authenticated membership checks. Blocking, reporting and read-receipt preference controls are not presented as configured here unless their durable settings are confirmed.</p>
+                <div className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground"><ShieldCheck size={16} /> Conversation preferences</div>
+                {!conversationPrefs.loaded ? <p className="text-xs text-muted-foreground">Loading your saved settings…</p> : <>
+                  <div className="flex items-center justify-between gap-3 py-2">
+                    <div className="min-w-0"><p className="text-sm font-semibold text-foreground">Read receipts</p><p className="text-[11px] text-muted-foreground">Let participants know when you have read messages</p></div>
+                    <button type="button" role="switch" aria-checked={conversationPrefs.readReceiptsEnabled} disabled={Boolean(savingConversationPref)} onClick={() => void saveConversationPreference("readReceiptsEnabled", !conversationPrefs.readReceiptsEnabled)} className={`relative h-7 w-12 shrink-0 rounded-full transition ${conversationPrefs.readReceiptsEnabled ? "bg-emerald-600" : "bg-muted-foreground/40"} disabled:opacity-50`} aria-label="Toggle read receipts"><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${conversationPrefs.readReceiptsEnabled ? "left-6" : "left-1"}`} /></button>
+                  </div>
+                  <div className="border-t border-border/70 pt-3">
+                    <p className="text-sm font-semibold text-foreground">Quick reaction</p><p className="mb-2 text-[11px] text-muted-foreground">Choose the default reaction for quick message reactions</p>
+                    <div className="flex flex-wrap gap-2">{["❤️", "👍", "😂", "😮", "😢", "🙏", "🔥", "🎉"].map((emoji) => <button key={emoji} type="button" disabled={Boolean(savingConversationPref)} aria-pressed={conversationPrefs.quickReaction === emoji} onClick={() => void saveConversationPreference("quickReaction", emoji)} className={`flex h-10 w-10 items-center justify-center rounded-xl border text-xl ${conversationPrefs.quickReaction === emoji ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50" : "border-border bg-background"}`} aria-label={`Set quick reaction ${emoji}`}>{emoji}</button>)}</div>
+                  </div>
+                </>}
+                {conversationPrefsError ? <p role="status" className="mt-2 text-xs text-rose-600">{conversationPrefsError}</p> : null}
+                <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">These controls are saved per conversation and account. A failed save is rolled back rather than shown as successful.</p>
+              </section>
+              <section className="rounded-2xl border border-border bg-card p-4">
+                <div className="mb-2 flex items-center gap-2 text-sm font-bold text-foreground"><Clock3 size={16} /> Scheduled messages</div>
+                {!scheduleFeatureAvailable ? <p className="text-xs text-muted-foreground">Scheduled delivery is not enabled on this deployment.</p> : scheduledItemsLoading ? <p className="text-xs text-muted-foreground">Loading your scheduled messages…</p> : scheduledItems.length ? <div className="space-y-2">{scheduledItems.map((item) => <div key={item.id} className="rounded-xl border border-border/70 p-2.5"><p className="line-clamp-2 break-words text-xs text-foreground">{item.body}</p><div className="mt-2 flex items-center justify-between gap-2"><span className="text-[10px] text-muted-foreground">{new Date(item.scheduledAt).toLocaleString()} · {item.status}</span><button type="button" disabled={Boolean(cancellingScheduleId) || item.status !== "pending"} onClick={() => void cancelScheduledMessage(item.id)} className="min-h-9 rounded-lg border border-border px-3 text-[11px] font-semibold disabled:opacity-40">{cancellingScheduleId === item.id ? "Cancelling…" : "Cancel"}</button></div></div>)}</div> : <p className="text-xs text-muted-foreground">No pending scheduled messages.</p>}
+              </section>
+              <section className="rounded-2xl border border-border bg-card p-4">
+                <div className="mb-2 flex items-center gap-2 text-sm font-bold text-foreground"><Clock3 size={16} /> Disappearing messages</div>
+                {!expiryLoaded ? <p className="text-xs text-muted-foreground">Loading expiry policy…</p> : !expiryFeatureAvailable ? <p className="text-xs text-muted-foreground">Disappearing messages are not enabled on this deployment. These controls will appear after the reviewed database migration and expiry worker are activated.</p> : <>
+                  <p className="mb-3 text-[11px] leading-relaxed text-muted-foreground">Applies to new messages after the policy is saved. Expired message text and attachment references are redacted; uploaded storage objects require separate retention cleanup.</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[{ label: "Off", value: null }, { label: "1 hour", value: 3600 }, { label: "24 hours", value: 86400 }, { label: "7 days", value: 604800 }].map((option) => <button key={option.label} type="button" disabled={expiryBusy} aria-pressed={expiryRetention === option.value} onClick={() => void saveExpiryPolicy(option.value)} className={`min-h-10 rounded-xl border px-2 text-xs font-semibold ${expiryRetention === option.value ? "border-emerald-600 bg-emerald-500/10 text-foreground" : "border-border text-muted-foreground"} disabled:opacity-50`}>{option.label}</button>)}
+                  </div>
+                </>}
+                {expiryError ? <p role="status" className="mt-2 text-xs text-rose-600">{expiryError}</p> : null}
               </section>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => { setConversationDetailsOpen(false); setSharedMediaOpen(true) }} className="rounded-xl border border-border bg-card px-3 py-3 text-sm font-semibold text-foreground hover:bg-muted"><Images size={16} className="mr-2 inline" />Shared media</button>
@@ -1308,12 +1604,34 @@ export function MessageScreen() {
               <MessageBubble
                 key={msg.id}
                 message={msg}
+                quickReaction={conversationPrefs.quickReaction}
                 isSentByCurrentUser={
                   msg.senderId === IdentityService.getCurrentUserId() || msg.senderId === "current-user" || Boolean((msg as { isOwn?: boolean }).isOwn)
                 }
                 onReply={(id) => {
                   setReplyToId(id)
                   setReplyPreview((msg.text || "").slice(0, 80))
+                }}
+                onEdit={(id) => {
+                  const target = allMessages.find((item) => item.id === id)
+                  const viewerId = IdentityService.getCurrentUserId()
+                  if (!target || (target.senderId !== viewerId && target.senderId !== "current-user" && !(target as Message & { isOwn?: boolean }).isOwn) || target.isDeleted || target.isDeletedForEveryone) return
+                  setEditingMessageId(id)
+                  setEditingMessageText(target.text || "")
+                }}
+                onForward={(id) => { setForwardingMessageId(id); setForwardTargetId("") }}
+                onReact={(id, emoji) => {
+                  if (!selectedId || !addMessageReaction) return
+                  void addMessageReaction(selectedId, id, emoji).catch(() => toastError("Reaction could not be saved. Please retry."))
+                }}
+                onPin={(id, pinned) => {
+                  if (!selectedId) return
+                  const action = pinned ? pinMessage : unpinMessage
+                  void action?.(selectedId, id).catch(() => toastError("Message pin could not be updated."))
+                }}
+                onReport={(id) => {
+                  if (!reportContent) { toastError("Reporting is temporarily unavailable."); return }
+                  void reportContent("message", id, "inappropriate").catch(() => toastError("Report could not be submitted. Please retry."))
                 }}
                 onCopy={(text) => {
                   try {
@@ -1417,6 +1735,22 @@ export function MessageScreen() {
               </div>
             </div>
           ) : null}
+          {editingMessageId ? (
+            <div className="mb-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3" role="group" aria-label="Edit message">
+              <div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">Edit message</p><button type="button" className="text-xs font-semibold text-muted-foreground" onClick={() => { setEditingMessageId(null); setEditingMessageText("") }}>Cancel</button></div>
+              <textarea value={editingMessageText} onChange={(event) => setEditingMessageText(event.target.value.slice(0, 8000))} maxLength={8000} rows={3} aria-label="Edited message text" className="w-full resize-y rounded-lg border border-border bg-background p-2 text-sm"/>
+              <div className="mt-2 flex items-center justify-between gap-2"><span className="text-[10px] text-muted-foreground">{editingMessageText.length}/8000 · Edit history is recorded by the server</span><button type="button" disabled={savingMessageEdit || !editingMessageText.trim()} onClick={() => void saveMessageEdit()} className="min-h-9 rounded-lg bg-[var(--gh-green)] px-3 text-xs font-bold text-white disabled:opacity-50">{savingMessageEdit ? "Saving…" : "Save edit"}</button></div>
+            </div>
+          ) : null}
+          {schedulePanelOpen ? (
+            <div className="mb-2 rounded-xl border border-border bg-card p-3" role="group" aria-label="Schedule message">
+              <div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">Schedule message</p><button type="button" className="min-h-9 px-2 text-xs font-semibold text-muted-foreground" onClick={() => setSchedulePanelOpen(false)}>Close</button></div>
+              <label htmlFor="gh-scheduled-message-at" className="mb-1 block text-[11px] font-medium text-muted-foreground">Delivery date and time</label>
+              <input id="gh-scheduled-message-at" type="datetime-local" value={scheduleAt} onChange={(event) => setScheduleAt(event.target.value)} min={new Date(Date.now() + 60_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)} max={new Date(Date.now() + 30 * 24 * 60 * 60_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)} className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" />
+              <div className="mt-2 flex items-center justify-between gap-2"><p className="text-[10px] text-muted-foreground">Text only · up to 30 days ahead · delivery rechecks permissions</p><button type="button" disabled={scheduleBusy || !draft.trim() || !scheduleAt} onClick={() => void scheduleMessage()} className="min-h-10 rounded-xl bg-[var(--gh-green)] px-4 text-xs font-bold text-white disabled:opacity-50">{scheduleBusy ? "Scheduling…" : "Schedule"}</button></div>
+            </div>
+          ) : null}
+          {scheduleFeatureAvailable ? <div className="mb-1 flex justify-end"><button type="button" disabled={!draft.trim() || isOffline} onClick={() => { setScheduleAt(""); setSchedulePanelOpen((value) => !value) }} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-3 text-xs font-semibold text-muted-foreground hover:bg-muted disabled:opacity-40" aria-expanded={schedulePanelOpen}><Clock3 size={14} /> Schedule message</button></div> : null}
           <MessageInput
             messageText={draft}
             onMessageChange={handleDraftChange}
@@ -1446,7 +1780,9 @@ export function MessageScreen() {
                           ? "image"
                           : file.type.startsWith("video/")
                             ? "video"
-                            : "file"
+                            : file.type.startsWith("audio/")
+                              ? "voice"
+                              : "file"
                         const up = await uploadDurableMedia(file, {
                           category: file.type.startsWith("image/")
                             ? "images"
@@ -1483,13 +1819,13 @@ export function MessageScreen() {
                           continue
                         }
                         const retryMessageId = secureUUID()
-                        const sent = await sendMediaMessage(selectedId, up.url, kind as "image" | "video" | "file", file.name, retryMessageId)
+                        const sent = await sendMediaMessage(selectedId, up.url, kind as "image" | "video" | "file" | "voice", file.name, retryMessageId)
                         if (!sent) {
                           setPendingMediaRetries((current) => [...current.filter((item) => !(item.conversationId === selectedId && item.url === up.url)), {
                             id: retryMessageId,
                             conversationId: selectedId,
                             url: up.url,
-                            kind: kind as "image" | "video" | "file",
+                            kind: kind as "image" | "video" | "file" | "voice",
                             fileName: file.name,
                             createdAt: Date.now(),
                           }])
@@ -1552,13 +1888,13 @@ export function MessageScreen() {
                           return
                         }
                         const retryMessageId = secureUUID()
-                        const sent = await sendMediaMessage(selectedId, up.url, "file", file.name, retryMessageId)
+                        const sent = await sendMediaMessage(selectedId, up.url, "voice", file.name, retryMessageId)
                         if (!sent) {
                           setPendingMediaRetries((current) => [...current.filter((item) => !(item.conversationId === selectedId && item.url === up.url)), {
                             id: retryMessageId,
                             conversationId: selectedId,
                             url: up.url,
-                            kind: "file",
+                            kind: "voice",
                             fileName: file.name,
                             createdAt: Date.now(),
                           }])
@@ -1719,9 +2055,10 @@ export function MessageScreen() {
           setInboxRefreshing(true)
           void (async () => {
             try {
-              await ghc.refreshConversations()
+              await ghc.refreshConversations?.()
             } catch { /* */ }
             try {
+              await (ghc as { loadConversations?: () => Promise<unknown> }).loadConversations?.()
             } catch { /* */ }
             try {
               window.dispatchEvent(new CustomEvent("ghc:messages-refresh", { detail: { reason: "pull" } }))

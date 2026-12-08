@@ -60,6 +60,7 @@ export type DurableMessage = {
   mediaAttachments?: DurableMediaAttachment[]
   deliveredAt?: number | null
   readAt?: number | null
+  expiresAt?: number | null
   reactionCounts?: Record<string, number>
   viewerReactions?: string[]
 }
@@ -772,6 +773,7 @@ function rowToMessage(row: Record<string, unknown>): DurableMessage {
     })(),
     sharedType: typeof row.shared_type === "string" ? row.shared_type : undefined,
     sharedId: typeof row.shared_id === "string" ? row.shared_id : undefined,
+    expiresAt: row.expires_at ? Date.parse(String(row.expires_at)) : null,
   }
 }
 
@@ -942,6 +944,17 @@ export async function appendMessage(input: {
   }
 
   if (dbConfigured()) {
+    let expiresAt: string | null = null
+    // Expiry is opt-in and only active after the matching reviewed migration is applied.
+    // If enabled, a policy-read failure blocks the send rather than silently bypassing retention.
+    if (process.env.GH_MESSAGING_EXPIRY_ENABLED === "true") {
+      const policy = await rest<Array<{ retention_seconds: number }>>(
+        `gh_messaging_expiry_policies?conversation_id=eq.${encodeURIComponent(cid)}&select=retention_seconds&limit=1`
+      )
+      if (!policy.ok || !Array.isArray(policy.data)) return { ok: false, error: "EXPIRY_POLICY_UNAVAILABLE" }
+      const retention = Number(policy.data[0]?.retention_seconds || 0)
+      if (retention > 0) expiresAt = new Date(t + retention * 1000).toISOString()
+    }
     const ins = await rest<Array<Record<string, unknown>>>("gh_messages", {
       method: "POST",
       prefer: "return=representation",
@@ -952,6 +965,7 @@ export async function appendMessage(input: {
         client_message_id: clientMessageId,
         body,
         status: "sent",
+        ...(expiresAt ? { expires_at: expiresAt } : {}),
         created_at: new Date(t).toISOString(),
         meta: {
           ...(replyToMessageId ? { replyToMessageId, replyToPreview } : {}),

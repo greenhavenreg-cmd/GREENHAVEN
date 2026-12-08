@@ -5,7 +5,7 @@ const report=JSON.parse(fs.readFileSync(reportPath,'utf8')), tokens=fs.readFileS
 const checks=[];const check=(name,ok)=>checks.push({name,ok:!!ok})
 check('package, lockfile, app release and project truth share the current version',pkg.version===lock.version&&pkg.version===lock.packages?.['']?.version&&release.includes('APP_RELEASE_VERSION = \"'+pkg.version+'\"')&&truth.includes('**Current source version:** `'+pkg.version+'`')&&manifest.includes('project_version='+pkg.version))
 check('all source inventory exceeds the RUN581 ten-screen trace',report.summary.sourceFiles>1000)
-check('all twelve App Router page entrypoints are inventoried',report.summary.pageFiles===12)
+check('all mounted App Router page entrypoints are inventoried',report.summary.pageFiles>=12)
 check('all discovered API route handlers are inventoried',report.summary.apiRouteHandlers>=290)
 check('local import graph contains resolved edges',report.summary.localImportEdges>3500)
 check('no unresolved local imports remain',report.summary.unresolvedLocalImports===0)

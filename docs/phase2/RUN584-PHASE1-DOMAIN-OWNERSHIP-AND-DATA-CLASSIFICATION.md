@@ -76,3 +76,8 @@ Classification follows the highest sensitivity of combined payloads. A derived p
 - Data retention, export and deletion mapping for each sensitive domain.
 
 This policy is the target architecture. It does not certify current runtime behavior or remote database configuration.
+
+
+## RUN638 — Productivity domain ownership addition
+
+Productivity is a distinct server-owned domain. `lib/architecture/domain-ownership.ts` assigns `lib/server/productivity` and `app/api/productivity` to the Productivity authority, with `components/ghc/productivity-workspace.tsx` as a client read/interaction surface only. Project membership, task ownership, assignments, recurrence, reminders, milestones and approvals remain server-authoritative. The route mutation registry assigns `/api/productivity` to this domain; creator publishing and premium curation remain Feed-owned.

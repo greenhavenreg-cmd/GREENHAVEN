@@ -238,7 +238,8 @@ export function getTrendingCandidates(candidates: Candidate[]): Candidate[] {
 export function getNearbyCandidates(
   candidates: Candidate[],
   userLocation: string,
-  maxDistance: number = 50
+  maxDistance: number = 50,
+  limit: number = 12
 ): Candidate[] {
   const normalizedLocation = userLocation.trim().normalize("NFKC").toLocaleLowerCase()
   return candidates
@@ -250,7 +251,7 @@ export function getNearbyCandidates(
       const bLocal = normalizedLocation && b.location.normalize("NFKC").toLocaleLowerCase().includes(normalizedLocation) ? 0 : 1
       return aLocal - bLocal || a.id.localeCompare(b.id)
     })
-    .slice(0, 6)
+    .slice(0, Math.max(1, Math.min(100, Math.floor(limit))))
 }
 
 /**

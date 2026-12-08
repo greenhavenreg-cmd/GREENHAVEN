@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { IdentityService } from "@/lib/identity/identity-service"
 import { BarChart3, RefreshCw, Sparkles, Wallet } from "lucide-react"
 import { UnifiedActivityCenter } from "./unified-activity-center"
+import { CreatorPublishingWorkspace } from "./creator-publishing-workspace"
+import { CreatorCloudDrafts } from "./creator-cloud-drafts"
 import { hasUnscopedLegacyPostDrafts, listPostDrafts, removePostDraft } from "@/lib/creator/post-drafts"
 import type { PostDraft } from "@/lib/ghc-types"
 
@@ -191,7 +193,7 @@ export function CreatorStudioPanel({ onClose }: { onClose?: () => void }) {
 
       <section className="rounded-2xl border border-border bg-card p-4" aria-label="Creator drafts">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <div><h3 className="text-sm font-bold text-foreground">Your drafts</h3><p className="text-[10px] text-muted-foreground">Saved on this device · not published</p></div>
+          <div><h3 className="text-sm font-bold text-foreground">Your drafts</h3><p className="text-[10px] text-muted-foreground">Device drafts · not published</p></div>
           <span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-bold tabular-nums">{drafts.length}</span>
         </div>
         {drafts.length ? <ul className="space-y-2">{drafts.map((draft) => <li key={draft.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-border/60 bg-muted/30 p-2.5">
@@ -200,13 +202,16 @@ export function CreatorStudioPanel({ onClose }: { onClose?: () => void }) {
           <button type="button" onClick={() => { removePostDraft(draft.id); refreshDrafts() }} aria-label="Delete draft" className="min-h-9 shrink-0 rounded-full border border-border px-3 text-[10px] font-semibold text-muted-foreground">Delete</button>
         </li>)}</ul> : <p className="text-xs text-muted-foreground">No saved drafts for this account on this device yet. Drafts are not synced across devices.</p>}
         {hasLegacyDrafts ? <p className="mt-2 rounded-lg border border-amber-500/25 bg-amber-500/5 p-2 text-[10px] leading-4 text-muted-foreground">Older drafts on this device have no recorded account owner, so they are not imported or shown here. This protects drafts from being exposed to a different account.</p> : null}
-        <p className="mt-3 text-[10px] leading-4 text-muted-foreground">Scheduled publishing is not enabled here. Review and publish drafts yourself; no post is published or scheduled automatically.</p>
+        <CreatorCloudDrafts localDrafts={drafts}/>
+        <p className="mt-3 text-[10px] leading-4 text-muted-foreground">Drafts are never published or scheduled automatically. Cloud sync requires the reviewed database proposal to be applied.</p>
       </section>
 
       <div className="rounded-2xl border border-border bg-card p-4">
         <div className="mb-3 flex items-center justify-between"><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Content performance</p><p className="text-[10px] text-muted-foreground">{dataQuality?.sources?.publishedPosts === true ? `${totals.comments} comments · ${totals.shares} shares` : "Records unavailable"}</p></div>
         {dataQuality?.sources?.publishedPosts !== true ? <p className="text-sm text-muted-foreground">Content performance is temporarily unavailable. Refresh to try again.</p> : filteredPosts.length === 0 ? <p className="text-sm text-muted-foreground">No published posts yet.</p> : <ul className="max-h-80 space-y-2 overflow-y-auto">{filteredPosts.map((p) => <li key={p.id}><button type="button" onClick={() => openPost(p.id)} className="w-full rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-left text-xs hover:bg-muted/60"><div className="flex items-start justify-between gap-2"><p className="line-clamp-2 font-medium text-foreground">{p.content || "(media post)"}</p>{p.community_name ? <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-700">{p.community_name}</span> : null}</div><p className="mt-1 tabular-nums text-muted-foreground">views {p.view_count ?? 0} · qualified {p.qualified_view_count ?? 0} · likes {p.like_count ?? 0} · comments {p.comment_count ?? 0} · shares {p.share_count ?? 0} · ↑{p.upvote_count ?? 0}/↓{p.downvote_count ?? 0}</p></button></li>)}</ul>}
       </div>
+
+      <CreatorPublishingWorkspace />
 
       <UnifiedActivityCenter limit={12} />
 

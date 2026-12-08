@@ -461,8 +461,11 @@ function MessageBubbleBase({
   onReact,
   onDelete,
   onReport,
+  onEdit,
+  onPin,
   onCopy,
   onRetry,
+  quickReaction = "❤️",
 }: {
   message: {
     id: string
@@ -484,6 +487,8 @@ function MessageBubbleBase({
     deliveredAt?: number | null
     readAt?: number
     failureReason?: string
+    reactionCounts?: Record<string, number>
+    viewerReactions?: string[]
   }
   isSentByCurrentUser: boolean
   onReply?: (messageId: string) => void
@@ -492,8 +497,11 @@ function MessageBubbleBase({
   /** deleteForEveryone=true when sender chooses "Delete for everyone" within the allowed window */
   onDelete?: (messageId: string, deleteForEveryone?: boolean) => void
   onReport?: (messageId: string) => void
+  onEdit?: (messageId: string) => void
+  onPin?: (messageId: string, pinned: boolean) => void
   onCopy?: (text: string) => void
   onRetry?: (messageId: string) => void
+  quickReaction?: string
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -503,7 +511,7 @@ function MessageBubbleBase({
     [message.createdAt]
   )
 
-  const reactionEmojis = useMemo(() => ["😀", "😂", "❤️", "👍", "😢", "😡"], [])
+  const reactionEmojis = useMemo(() => Array.from(new Set([quickReaction, "😀", "😂", "❤️", "👍", "😢", "😡"])).filter(Boolean).slice(0, 7), [quickReaction])
 
   const clearLongPress = () => {
     if (longPressTimer.current) {
@@ -697,24 +705,26 @@ function MessageBubbleBase({
         </div>
         )}
 
-        {/* Reactions display */}
-        {message.reactions && Object.keys(message.reactions).length > 0 && (
-          <div className="flex flex-wrap gap-1 mt-1 px-2">
-            {Object.entries(message.reactions).map(([emoji, users]) => (
-              <div
-                key={emoji}
-                className={`text-xs px-2 py-1 rounded-full flex items-center gap-1 ${
-                  isSentByCurrentUser
-                    ? "bg-emerald-100 text-emerald-700"
-                    : "bg-muted text-foreground/90"
-                }`}
-              >
-                <span>{emoji}</span>
-                <span className="text-xs font-semibold">{users.length}</span>
-              </div>
-            ))}
-          </div>
-        )}
+        {/* Reactions are rendered from the durable per-message aggregate. */}
+        {(() => {
+          const counts = message.reactionCounts && Object.keys(message.reactionCounts).length
+            ? message.reactionCounts
+            : Object.fromEntries(Object.entries(message.reactions || {}).map(([emoji, users]) => [emoji, users.length]))
+          return Object.keys(counts).length ? (
+            <div className="mt-1 flex flex-wrap gap-1 px-2" aria-label="Message reactions">
+              {Object.entries(counts).filter(([, count]) => Number(count) > 0).map(([emoji, count]) => {
+                const selected = (message.viewerReactions || []).includes(emoji)
+                return (
+                  <button key={emoji} type="button" onClick={() => onReact?.(message.id, emoji)}
+                    aria-pressed={selected} aria-label={`${emoji} reaction, ${count} total${selected ? ', yours' : ''}`}
+                    className={`flex min-h-8 items-center gap-1 rounded-full border px-2 py-1 text-xs ${selected ? "border-emerald-500/60 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200" : "border-border/60 bg-muted text-foreground/90"}`}>
+                    <span>{emoji}</span><span className="font-semibold tabular-nums">{count}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : null
+        })()}
 
         {/* Desktop hover actions */}
         <div
@@ -786,6 +796,14 @@ function MessageBubbleBase({
                 >
                   Reply
                 </button>
+              )}
+              {isSentByCurrentUser && onEdit && !message.isDeleted && (
+                <button type="button" className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-foreground hover:bg-muted/40"
+                  onClick={() => { onEdit(message.id); setMenuOpen(false) }}>Edit message</button>
+              )}
+              {onPin && !message.isDeleted && (
+                <button type="button" className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-foreground hover:bg-muted/40"
+                  onClick={() => { onPin(message.id, !Boolean(message.isPinned)); setMenuOpen(false) }}>{message.isPinned ? "Unpin message" : "Pin message"}</button>
               )}
               <button
                 type="button"

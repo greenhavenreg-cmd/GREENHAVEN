@@ -34,9 +34,7 @@ const strictTrue = [
   "GHC_WITHDRAWALS_ENABLED",
   "PI_A2U_ENABLED",
   "PI_A2U_TESTNET_ONLY",
-  "PI_EARNINGS_PAYOUT_REQUESTS_ENABLED",
-  "PI_EARNINGS_PAYOUT_EXECUTION_ENABLED",
-  "PI_EARNINGS_ADAPTERS_ENABLED",
+    "PI_EARNINGS_ADAPTERS_ENABLED",
   "NEXT_PUBLIC_PI_SANDBOX",
 ]
 // Accept 1/true/yes/on in code.
@@ -62,6 +60,8 @@ const checks = [
   ...truthy.map((k) => [`${k} is enabled in the Testnet profile`, ["1", "true", "yes", "on"].includes((env.get(k) || "").toLowerCase())]),
   ...truthy.map((k) => [`code still gates on ${k}`, codeMentions(k)]),
   ["NEXT_PUBLIC curation and referral flags mirror the server flags", env.get("NEXT_PUBLIC_GHC_CURATION_REDISTRIBUTE_ENABLED") === "true" && env.get("NEXT_PUBLIC_GHC_REFERRAL_SETTLEMENT_ENABLED") === "true"],
+  ["Pi payout request intake and execution remain disabled pending explicit approval", env.get("PI_EARNINGS_PAYOUT_REQUESTS_ENABLED") === "false" && env.get("PI_EARNINGS_PAYOUT_EXECUTION_ENABLED") === "false"],
+  ["PI_EARNINGS_AUTO_EXECUTE remains disabled pending explicit approval", env.get("PI_EARNINGS_AUTO_EXECUTE") === "false"],
   ["PI_NETWORK is testnet", env.get("PI_NETWORK") === "testnet"],
   ["PI_ENV is production (A2U routes require it)", env.get("PI_ENV") === "production" && sources.some(([, t]) => /(PI_ENV|piEnv)\s*!==\s*"production"/.test(t))],
   ["profile never sets VERCEL_ENV", !env.has("VERCEL_ENV")],

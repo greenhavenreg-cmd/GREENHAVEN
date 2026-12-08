@@ -42,6 +42,7 @@ export async function GET(request: Request) {
     invitedCount: status.invitedCount ?? 0,
     pendingRewardCount: status.pendingRewardCount ?? 0,
     postedRewardCount: status.postedRewardCount ?? 0,
+    blockedRewardCount: status.blockedRewardCount ?? 0,
     pendingRewardGhc: status.pendingRewardGhc ?? 0,
     postedRewardGhc: status.postedRewardGhc ?? 0,
     settlementEnabled: Boolean(status.settlementEnabled),

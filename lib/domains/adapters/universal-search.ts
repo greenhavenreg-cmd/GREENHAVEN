@@ -119,7 +119,8 @@ function matchesQuery(c: DiscoveryCandidate, q: string): boolean {
 export function runUniversalSearch(
   query: UniversalSearchQuery,
   viewer: ViewerDiscoveryContext,
-  peopleRaw: RawDiscoveryCandidate[] = []
+  peopleRaw: RawDiscoveryCandidate[] = [],
+  serviceListings?: Array<Record<string, unknown>>
 ): DomainResult<UniversalSearchResult[]> {
   const q = (query.q || "").trim().toLowerCase()
   const limit = query.limit ?? 40
@@ -135,13 +136,19 @@ export function runUniversalSearch(
       : [query.category]
 
   const hits: UniversalSearchResult[] = []
+  const effectiveViewer: ViewerDiscoveryContext = {
+    ...viewer,
+    blockedUserIds: [...new Set([...(viewer.blockedUserIds || []), ...(query.blockedUserIds || [])])],
+    mutedUserIds: [...new Set([...(viewer.mutedUserIds || []), ...(query.mutedUserIds || [])])],
+  }
 
   for (const cat of categories) {
     const discCat = CATEGORY_MAP[cat]
     const result = searchDiscoveryObjects(
       { category: discCat, intents: viewer.intents, interests: viewer.interests, limit: limit },
-      viewer,
-      peopleRaw
+      effectiveViewer,
+      peopleRaw,
+      serviceListings,
     )
     if (!result.ok) continue
     for (const c of result.data) {

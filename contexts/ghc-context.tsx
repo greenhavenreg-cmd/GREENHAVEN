@@ -97,15 +97,12 @@ import {
   prepareMessageForSending,
   handleMessageEdit,
   handleMessageDeletion,
-  handleMessageReaction,
-  handleMessageForwarding,
   handleMessageRead,
   TypingIndicatorManager,
   searchMessages as searchMessagesInThread,
   toggleConversationPin,
   toggleConversationArchive,
   toggleConversationMute,
-  createVoiceNoteMessage,
   ScheduledMessageQueue,
   updateGroupRole,
   removeGroupMember as applyRemoveGroupMember,
@@ -202,6 +199,8 @@ export interface GHCContextType {
   /** Transient mutual-match confirmation (UI only) */
   matchCelebration: null | { userId: string; userName: string; userPhoto: string }
   likes: Like[]
+  /** Durable outgoing pass signals; not the same as a match or connection. */
+  passedUserIds: string[]
   conversations: Conversation[]
   friendRequests: FriendRequest[]
   following: string[]
@@ -295,16 +294,16 @@ export interface GHCContextType {
   // Messages - unified for both private chats and group chats
   sendMessage: (conversationId: string, text: string, replyToMessageId?: string, sharedPostId?: string) => Promise<boolean>
   loadConversationMessages: (conversationId: string) => Promise<{ ok: boolean; count: number; durable?: boolean }>
-  editMessage: (conversationId: string, messageId: string, newText: string) => Promise<void>
+  editMessage: (conversationId: string, messageId: string, newText: string) => Promise<boolean>
   deleteMessage: (conversationId: string, messageId: string, deleteForEveryone?: boolean) => Promise<void>
   replyToMessage: (conversationId: string, replyToMessageId: string, text: string) => Promise<boolean>
-  forwardMessage: (conversationId: string, messageId: string) => Promise<void>
+  forwardMessage: (conversationId: string, messageId: string, targetConversationId?: string) => Promise<boolean>
   addMessageReaction: (conversationId: string, messageId: string, emoji: string) => Promise<void>
   removeMessageReaction: (conversationId: string, messageId: string, emoji: string) => Promise<void>
   pinMessage: (conversationId: string, messageId: string) => Promise<void>
   unpinMessage: (conversationId: string, messageId: string) => Promise<void>
-  sendVoiceNote: (conversationId: string, audioBlob: Blob, waveform: number[]) => Promise<void>
-  sendMediaMessage: (conversationId: string, mediaUrl: string, type: "image" | "file" | "video", fileName?: string, clientMessageId?: string) => Promise<boolean>
+  sendVoiceNote: (conversationId: string, audioBlob: Blob, waveform: number[]) => Promise<boolean>
+  sendMediaMessage: (conversationId: string, mediaUrl: string, type: "image" | "file" | "video" | "voice", fileName?: string, clientMessageId?: string) => Promise<boolean>
   scheduleMessage: (conversationId: string, text: string, scheduledFor: number) => Promise<void>
   sendDisappearingMessage: (conversationId: string, text: string, expiresInSeconds?: number) => Promise<void>
   saveDraft: (conversationId: string, text: string) => void
@@ -371,7 +370,7 @@ export interface GHCContextType {
       category?: "meeting" | "social" | "workshop" | "discussion" | "celebration"
     }
   ) => Promise<boolean>
-  rsvpCommunityEvent: (communityId: string, eventId: string, status?: "going" | "declined") => Promise<boolean>
+  rsvpCommunityEvent: (communityId: string, eventId: string, status?: "going" | "maybe" | "declined") => Promise<boolean>
   createBoardPost: (
     communityId: string,
     body: string,
@@ -421,6 +420,13 @@ export const GHCDiscoveryContext = createContext<{
   candidates: Candidate[]
   matches: MatchEntry[]
   following: string[]
+  friends: string[]
+  blockedUsers: string[]
+  mutedUsers: string[]
+  outgoingFriendRequestIds: string[]
+  incomingFriendRequestIds: string[]
+  matchIds: string[]
+  passedUserIds: string[]
   swipe: GHCContextType["swipe"]
   followUser: GHCContextType["followUser"]
   addFriend: GHCContextType["addFriend"]
@@ -433,6 +439,7 @@ export const GHCDiscoveryContext = createContext<{
   updateProfile: GHCContextType["updateProfile"]
   addToast: (message: string, type: "success" | "error" | "info") => void
   profile: Profile
+  settings: Settings
 } | null>(null)
 
 export const GHCMessagingContext = createContext<{
@@ -440,7 +447,6 @@ export const GHCMessagingContext = createContext<{
   sendMessage: GHCContextType["sendMessage"]
   sendMediaMessage: GHCContextType["sendMediaMessage"]
   loadConversationMessages: GHCContextType["loadConversationMessages"]
-  refreshConversations: () => Promise<{ ok: boolean; count: number; durable?: boolean }>
   markConversationRead: GHCContextType["markConversationRead"]
   pinConversation: GHCContextType["pinConversation"]
   unpinConversation: GHCContextType["unpinConversation"]
@@ -523,6 +529,7 @@ interface ConsolidatedState {
   /** Transient mutual-match confirmation (UI only) */
   matchCelebration: null | { userId: string; userName: string; userPhoto: string }
   likes: Like[]
+  passedUserIds: string[]
   conversations: Conversation[]
   friendRequests: FriendRequest[]
   // User relationships (session cache; Social Graph domain owns mutations)
@@ -551,6 +558,7 @@ const initialState: ConsolidatedState = {
   matches: [],
   matchCelebration: null,
   likes: [],
+  passedUserIds: [],
   conversations: [],
   friendRequests: [],
   following: [],
@@ -636,7 +644,7 @@ export function GHCProvider({ children }: { children: ReactNode }) {
     feedRequestRef.current = { generation: feedRequestRef.current.generation + 1, controller: null }
     feedCursorRef.current = null
     postsSnapshotRef.current = []
-    setState((current) => ({ ...current, posts: [], likes: [], likedPostIds: [] }))
+    setState((current) => ({ ...current, posts: [], likes: [], passedUserIds: [], likedPostIds: [] }))
   }, [identityUserId])
   // The server-issued cursor is the only pagination authority. Never derive it
   // from locally merged posts, which may include optimistic/offline records.
@@ -940,13 +948,18 @@ export function GHCProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     ;(async () => {
       try {
-        const [followingR, friendsR, blockedR, mutedR] = await Promise.allSettled([
+        const socialApi = await import("@/lib/social/client")
+        const identityAtStart = IdentityService.getCurrentUserId()
+        const [followingR, friendsR, blockedR, mutedR, blocksRemoteR, mutesRemoteR, restrictsRemoteR] = await Promise.allSettled([
           withRetry(() => sdk.state.get(STORAGE_KEYS.following)),
           withRetry(() => sdk.state.get(STORAGE_KEYS.friends)),
           withRetry(() => sdk.state.get(STORAGE_KEYS.blockedUsers)),
           withRetry(() => sdk.state.get(STORAGE_KEYS.mutedUsers)),
+          socialApi.socialFetchBlocks(),
+          socialApi.socialFetchMutes(),
+          socialApi.socialFetchRestricts(),
         ])
-        if (cancelled) return
+        if (cancelled || IdentityService.getCurrentUserId() !== identityAtStart) return
         setState((s) => {
           const next = { ...s }
           if (followingR.status === "fulfilled" && Array.isArray(followingR.value?.blob)) {
@@ -963,6 +976,18 @@ export function GHCProvider({ children }: { children: ReactNode }) {
           if (mutedR.status === "fulfilled" && Array.isArray(mutedR.value?.blob)) {
             next.mutedUsers = mutedR.value.blob.filter((id: unknown) => typeof id === "string")
           }
+          // Durable relationship reads supersede local cache only after a confirmed response.
+          // An outage preserves last-known local state rather than clearing privacy controls.
+          if (blocksRemoteR.status === "fulfilled" && blocksRemoteR.value.ok && blocksRemoteR.value.durable) {
+            next.blockedUsers = blocksRemoteR.value.blockedIds
+            next.settings = { ...next.settings, blockedUsers: blocksRemoteR.value.blockedIds }
+          }
+          if (mutesRemoteR.status === "fulfilled" && mutesRemoteR.value.ok && mutesRemoteR.value.durable) {
+            next.mutedUsers = mutesRemoteR.value.mutedIds
+          }
+          if (restrictsRemoteR.status === "fulfilled" && restrictsRemoteR.value.ok && restrictsRemoteR.value.durable) {
+            next.restrictedUsers = restrictsRemoteR.value.restrictedIds
+          }
           return next
         })
       } catch {
@@ -972,7 +997,7 @@ export function GHCProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [sdk, state.ready])
+  }, [sdk, state.ready, identityUserId])
 
   // Durable social hydrate (posts / stories / follows) — server authoritative when configured
   useEffect(() => {
@@ -1548,6 +1573,7 @@ export function GHCProvider({ children }: { children: ReactNode }) {
             ...s,
             likes: Array.from(likeMap.values()),
             matches: Array.from(matchMap.values()),
+            passedUserIds: Array.from(new Set(inbox.passes.filter((id) => id && id !== myId))),
           }
         })
       } catch {
@@ -4359,6 +4385,7 @@ export function GHCProvider({ children }: { children: ReactNode }) {
         let alreadyMatched = interest.data.alreadyMatched
 
         setState((s) => {
+          const nextPassedUserIds = (s.passedUserIds || []).filter((id) => id !== candidateId)
           const alreadyLiked = s.likes.some(
             (like) =>
               (like.fromUserId === myId || like.fromUserId === "current-user") &&
@@ -4375,9 +4402,10 @@ export function GHCProvider({ children }: { children: ReactNode }) {
           if (existingMatch) {
             alreadyMatched = true
             return alreadyLiked
-              ? s
+              ? (nextPassedUserIds.length === (s.passedUserIds || []).length ? s : { ...s, passedUserIds: nextPassedUserIds })
               : {
                   ...s,
+                  passedUserIds: nextPassedUserIds,
                   likes: [
                     ...s.likes,
                     {
@@ -4400,8 +4428,9 @@ export function GHCProvider({ children }: { children: ReactNode }) {
                   createdAt: now,
                 },
               ]
-          // Mutual consent only — does not add to friends[]
-          if (!hasMutualLike) return { ...s, likes: nextLikes }
+          // Mutual consent only — does not add to friends[]. A new like replaces
+          // a previous pass for the same pair in both durable and session state.
+          if (!hasMutualLike) return { ...s, passedUserIds: nextPassedUserIds, likes: nextLikes }
 
           createdMatch = {
             id: generateId(),
@@ -4437,6 +4466,7 @@ export function GHCProvider({ children }: { children: ReactNode }) {
           const priorMatches = (s.matches || []).filter((m) => m.userId !== candidateId)
           return {
             ...s,
+            passedUserIds: nextPassedUserIds,
             likes: nextLikes,
             matches: [...priorMatches, createdMatch],
             matchCelebration: {
@@ -4491,13 +4521,14 @@ export function GHCProvider({ children }: { children: ReactNode }) {
               addToast(remote.error || "Could not save pass on the server", "error")
               return
             }
+            setState((current) => ({ ...current, passedUserIds: Array.from(new Set([...(current.passedUserIds || []), candidateId])) }))
             addToast("Passed", "info")
           } catch {
             addToast("Could not reach the server to save this pass", "error")
             return
           }
         } else {
-          addToast("You're offline — pass will sync when you're back online", "info")
+          addToast("Passing requires a connection. Try again when you're online.", "info")
         }
       }
     } catch (err) {
@@ -4853,31 +4884,6 @@ const dismissMatchCelebration = useCallback(() => {
     }
   }, [domains, addToast])
 
-
-  /** Refresh the authenticated inbox from the durable messaging API.
-   * Never replace the last known inbox when the request fails or returns an
-   * invalid payload; callers can safely retry during reconnect/recovery.
-   */
-  const refreshConversations = useCallback(async (): Promise<{ ok: boolean; count: number; durable?: boolean }> => {
-    try {
-      const { apiListConversations } = await import("@/lib/messaging/server-messaging-sync")
-      const remote = await apiListConversations(100)
-      if (!remote?.httpOk || remote?.ok !== true || !Array.isArray(remote.conversations)) {
-        return { ok: false, count: 0, durable: Boolean(remote?.durable) }
-      }
-      const rows = remote.conversations.filter(
-        (conversation: unknown): conversation is Conversation =>
-          Boolean(conversation && typeof conversation === "object" &&
-            typeof (conversation as { id?: unknown }).id === "string" &&
-            (conversation as { id: string }).id.trim()),
-      )
-      setState((current) => ({ ...current, conversations: rows }))
-      return { ok: true, count: rows.length, durable: Boolean(remote.durable) }
-    } catch (error) {
-      errorLogger.logWarning("Messaging inbox refresh failed; retaining last known conversations", { error })
-      return { ok: false, count: 0 }
-    }
-  }, [])
 
   /** Phase 6: hydrate messages for one thread from durable API. */
   const loadConversationMessages = useCallback(
@@ -5651,7 +5657,7 @@ const dismissMatchCelebration = useCallback(() => {
   )
 
   // Unified message operations - reused by both Messages (private) and Chat (group)
-  const editMessage = useCallback(async (conversationId: string, messageId: string, newText: string) => {
+  const editMessage = useCallback(async (conversationId: string, messageId: string, newText: string): Promise<boolean> => {
     try {
       const result = await domains.messaging.editMessage({
         conversationId,
@@ -5660,7 +5666,7 @@ const dismissMatchCelebration = useCallback(() => {
       })
       if (!result.ok) {
         addToast(result.error, "error")
-        return
+        return false
       }
       setState((s) => ({
         ...s,
@@ -5677,6 +5683,7 @@ const dismissMatchCelebration = useCallback(() => {
       }))
       analytics.trackEvent("message_edited", { conversationId, messageId }, state.profile.displayName)
       addToast("Message updated", "success")
+      return true
     } catch (err) {
       errorLogger.logError(err instanceof Error ? err : new Error(String(err)))
       addToast(
@@ -5685,6 +5692,7 @@ const dismissMatchCelebration = useCallback(() => {
           : "Could not edit message. Try again.",
         "error"
       )
+      return false
     }
   }, [domains, state.profile.displayName, addToast])
 
@@ -5755,79 +5763,66 @@ const dismissMatchCelebration = useCallback(() => {
   )
 
   const forwardMessage = useCallback(
-    async (conversationId: string, messageId: string) => {
-      const conv = state.conversations.find((c) => c.id === conversationId)
-      if (!conv) return
-
-      const message = conv.messages.find((m) => m.id === messageId)
-      if (!message) return
-
-      const forwarded = handleMessageForwarding(message, "current-user")
-      if (!forwarded) {
-        addToast("Cannot forward this message", "error")
-        return
+    async (conversationId: string, messageId: string, targetConversationId?: string): Promise<boolean> => {
+      const sourceConversation = state.conversations.find((conversation) => conversation.id === conversationId)
+      const message = sourceConversation?.messages?.find((item) => item.id === messageId)
+      if (!message || message.isDeleted || message.isDeletedForEveryone) {
+        addToast("This message is no longer available to forward", "error")
+        return false
       }
-
-      setState((s) => ({
-        ...s,
-        conversations: s.conversations.map((c) =>
-          c.id === conversationId
-            ? {
-                ...c,
-                messages: [...c.messages, forwarded],
-                lastMessage: message.text,
-                lastMessageTime: Date.now(),
-              }
-            : c
-        ),
-      }))
-
-      analytics.trackEvent("message_forwarded", { conversationId, messageId }, state.profile.displayName)
+      const destinationId = String(targetConversationId || "").trim()
+      if (!destinationId || destinationId === conversationId || !state.conversations.some((conversation) => conversation.id === destinationId && !conversation.isArchived)) {
+        addToast("Choose an active destination conversation to forward this message", "error")
+        return false
+      }
+      const text = String(message.text || "").trim()
+      if (!text) {
+        addToast("Only message text can be forwarded here. Attachments are not copied by this action.", "error")
+        return false
+      }
+      const senderLabel = message.senderId === IdentityService.getCurrentUserId() ? "you" : (sourceConversation?.participantName || "a conversation member")
+      const accepted = await sendMessage(destinationId, `↪ Forwarded from ${senderLabel}:\n\n${text.slice(0, 7920)}`)
+      if (!accepted) {
+        addToast("Message forwarding was not confirmed. Please retry.", "error")
+        return false
+      }
+      analytics.trackEvent("message_forwarded", { conversationId, targetConversationId: destinationId, messageId }, state.profile.displayName)
       addToast("Message forwarded", "success")
+      return true
     },
-    [state.conversations, state.profile.displayName, addToast]
+    [state.conversations, state.profile.displayName, addToast, sendMessage]
   )
 
   const addMessageReaction = useCallback(
     async (conversationId: string, messageId: string, emoji: string) => {
-      setState((s) => ({
-        ...s,
-        conversations: s.conversations.map((c) =>
-          c.id === conversationId
-            ? {
-                ...c,
-                messages: c.messages.map((m) =>
-                  m.id === messageId ? handleMessageReaction(m, emoji, "current-user", true) : m
-                ),
-              }
-            : c
-        ),
-      }))
-
-      analytics.trackEvent("reaction_added", { conversationId, messageId, emoji }, state.profile.displayName)
+      try {
+        const result = await domains.messaging.react(conversationId, messageId, emoji)
+        if (!result.ok) {
+          addToast(result.error || "Could not save reaction", "error")
+          return
+        }
+        setState((current) => ({
+          ...current,
+          conversations: current.conversations.map((conversation) => conversation.id === conversationId
+            ? { ...conversation, messages: conversation.messages.map((message) => message.id === messageId ? result.data.message : message) }
+            : conversation),
+        }))
+        analytics.trackEvent("reaction_added", { conversationId, messageId, emoji }, state.profile.displayName)
+      } catch {
+        addToast("Reaction could not be saved. Please retry.", "error")
+      }
     },
-    [state.profile.displayName]
+    [domains, state.profile.displayName, addToast]
   )
 
   const removeMessageReaction = useCallback(
     async (conversationId: string, messageId: string, emoji: string) => {
-      setState((s) => ({
-        ...s,
-        conversations: s.conversations.map((c) =>
-          c.id === conversationId
-            ? {
-                ...c,
-                messages: c.messages.map((m) =>
-                  m.id === messageId ? handleMessageReaction(m, emoji, "current-user", false) : m
-                ),
-              }
-            : c
-        ),
-      }))
-
-      analytics.trackEvent("reaction_removed", { conversationId, messageId, emoji }, state.profile.displayName)
+      const message = state.conversations.find((conversation) => conversation.id === conversationId)?.messages?.find((item) => item.id === messageId)
+      if (!message?.viewerReactions?.includes(emoji)) return
+      // The durable toggle RPC removes the actor's reaction when it is already active.
+      await addMessageReaction(conversationId, messageId, emoji)
     },
-    [state.profile.displayName]
+    [state.conversations, addMessageReaction]
   )
 
   const pinMessage = useCallback(async (conversationId: string, messageId: string) => {
@@ -5935,34 +5930,62 @@ const dismissMatchCelebration = useCallback(() => {
   }, [addToast])
 
   const sendVoiceNote = useCallback(
-    async (conversationId: string, audioBlob: Blob, waveform: number[]) => {
-      // Durable messaging API is text-only; do not claim durable delivery for voice.
-      if (isDurableMessagingEnabled()) {
-        addToast("Voice notes are not available with durable messaging yet", "error")
-        return
+    async (conversationId: string, audioBlob: Blob, waveform: number[]): Promise<boolean> => {
+      const ownerId = IdentityService.getCurrentUserId()
+      if (!ownerId || !conversationId || !audioBlob.size) {
+        addToast("Voice note could not be prepared. Please try recording again.", "error")
+        return false
       }
       try {
-        const message = await createVoiceNoteMessage(audioBlob, waveform, "current-user")
-        setState((s) => ({
-          ...s,
-          conversations: s.conversations.map((c) =>
-            c.id === conversationId
-              ? { ...c, messages: [...c.messages, message], lastMessage: "🎤 Voice message", lastMessageTime: Date.now() }
-              : c
-          ),
+        const { uploadDurableMedia } = await import("@/lib/media/upload-client")
+        const { apiSendMessage } = await import("@/lib/messaging/server-messaging-sync")
+        const mimeType = audioBlob.type || "audio/webm"
+        const fileName = `voice-${Date.now()}.webm`
+        const file = new File([audioBlob], fileName, { type: mimeType })
+        const uploaded = await uploadDurableMedia(file, { category: "audio", expectedUserId: ownerId })
+        if (!uploaded.ok) {
+          addToast(uploaded.userMessage || "Voice note upload failed. Please retry.", "error")
+          return false
+        }
+        if (IdentityService.getCurrentUserId() !== ownerId) {
+          addToast("Your account changed during upload. Reopen the conversation before sending.", "error")
+          return false
+        }
+        const clientMessageId = generateId()
+        const attachment = {
+          id: uploaded.mediaId, type: "file" as const, url: uploaded.url, fileName,
+          mimeType, sizeBytes: audioBlob.size,
+        }
+        const result = await apiSendMessage(conversationId, "🎤 Voice message", clientMessageId, undefined, undefined, [attachment])
+        if (!result.httpOk || result.ok !== true || !result.message) {
+          addToast(typeof result.error === "string" ? `Voice note could not be sent (${result.error})` : "Voice note could not be sent. Please retry.", "error")
+          return false
+        }
+        const serverMessage = result.message as { id?: string; created_at?: string; createdAt?: number }
+        const message: Message = {
+          id: String(serverMessage.id || clientMessageId), senderId: ownerId,
+          text: "🎤 Voice message", createdAt: typeof serverMessage.createdAt === "number" ? serverMessage.createdAt : Date.parse(String(serverMessage.created_at || "")) || Date.now(),
+          status: "sent", mediaAttachments: [{ id: uploaded.mediaId, type: "voice", url: uploaded.url, fileName, mimeType, size: audioBlob.size, waveform: Array.isArray(waveform) ? waveform.slice(0, 64) : [] }],
+        }
+        setState((current) => ({
+          ...current,
+          conversations: current.conversations.map((conversation) => conversation.id === conversationId
+            ? { ...conversation, messages: [...(conversation.messages || []).filter((item) => item.id !== message.id), message], lastMessage: "🎤 Voice message", lastMessageTime: message.createdAt }
+            : conversation),
         }))
-        analytics.trackEvent("voice_note_sent", { conversationId }, state.profile.displayName)
-        addToast("Voice note is device-local only — durable messaging is text-first", "info")
+        analytics.trackEvent("voice_note_sent", { conversationId, durable: true }, state.profile.displayName)
+        return true
       } catch (error) {
         errorLogger.logError(error instanceof Error ? error : new Error(String(error)))
-        addToast("Failed to send voice note", "error")
+        addToast("Voice note could not be sent. Your recording has not been confirmed as delivered.", "error")
+        return false
       }
     },
     [state.profile.displayName, addToast]
   )
 
   const sendMediaMessage = useCallback(
-    async (conversationId: string, mediaUrl: string, type: "image" | "file" | "video", fileName?: string, suppliedClientMessageId?: string) => {
+    async (conversationId: string, mediaUrl: string, type: "image" | "file" | "video" | "voice", fileName?: string, suppliedClientMessageId?: string) => {
       const url = String(mediaUrl || "").trim()
       // Fail closed: never claim cross-device delivery for blob/data URLs.
       if (!url || url.startsWith("blob:") || url.startsWith("data:")) {
@@ -5978,7 +6001,7 @@ const dismissMatchCelebration = useCallback(() => {
       } catch { /* */ }
 
       const text =
-        type === "image" ? "📷 Photo" : type === "video" ? "🎥 Video" : `📎 ${fileName || "File"}`
+        type === "image" ? "📷 Photo" : type === "video" ? "🎥 Video" : type === "voice" ? "🎤 Voice message" : `📎 ${fileName || "File"}`
       const clientMessageId = String(suppliedClientMessageId || generateId()).trim()
       if (!clientMessageId || clientMessageId.length > 80) {
         addToast("This attachment could not be sent safely. Please try again.", "error")
@@ -5989,6 +6012,7 @@ const dismissMatchCelebration = useCallback(() => {
         type,
         url,
         fileName,
+        ...(type === "voice" ? { mimeType: fileName?.toLowerCase().endsWith(".mp3") ? "audio/mpeg" : fileName?.toLowerCase().endsWith(".m4a") ? "audio/mp4" : "audio/webm" } : {}),
       }
       const optimistic: Message = {
         id: clientMessageId,
@@ -6022,7 +6046,7 @@ const dismissMatchCelebration = useCallback(() => {
           clientMessageId,
           undefined,
           undefined,
-          [attachment]
+          [{ ...attachment, type: type === "voice" ? "file" : type }]
         )
         if (!res.httpOk || res.ok === false) {
           setState((s) => ({
@@ -7290,7 +7314,7 @@ const dismissMatchCelebration = useCallback(() => {
   )
 
   const rsvpCommunityEvent = useCallback(
-    async (communityId: string, eventId: string, status: "going" | "declined" = "going"): Promise<boolean> => {
+    async (communityId: string, eventId: string, status: "going" | "maybe" | "declined" = "going"): Promise<boolean> => {
       try {
         const durableResponse = await fetch(`/api/communities/${encodeURIComponent(communityId)}/platform`, {
           method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -7311,12 +7335,12 @@ const dismissMatchCelebration = useCallback(() => {
               const attendees = status === "going"
                 ? Array.from(new Set([...(e.attendees || []), userId]))
                 : (e.attendees || []).filter((attendee: string) => attendee !== userId)
-              return { ...e, attendees, rsvpStatus: status === "going" ? "going" : null, rsvpCount: attendees.length }
+              return { ...e, attendees, rsvpStatus: status, rsvpCount: attendees.length }
             })
             return { ...c, events }
           }),
         }))
-        addToast(status === "going" ? "You're attending" : "Attendance cancelled", "success")
+        addToast(status === "going" ? "You're attending" : status === "maybe" ? "Your RSVP is marked maybe" : "Attendance cancelled", "success")
         return true
       } catch {
         return false
@@ -7887,6 +7911,7 @@ const dismissMatchCelebration = useCallback(() => {
       candidates: visibleSession.candidates,
       matches: visibleSession.matches,
       likes: state.likes,
+      passedUserIds: state.passedUserIds || [],
       conversations: visibleSession.conversations,
       friendRequests: state.friendRequests,
       following: state.following,
@@ -8016,6 +8041,7 @@ const dismissMatchCelebration = useCallback(() => {
       state.tab,
       state.toasts,
       state.likes,
+      state.passedUserIds,
       state.friendRequests,
       state.following,
       state.friends,
@@ -8196,6 +8222,13 @@ const dismissMatchCelebration = useCallback(() => {
       candidates: visibleSession.candidates,
       matches: visibleSession.matches,
       following: state.following || [],
+      friends: state.friends || [],
+      blockedUsers: state.blockedUsers || [],
+      mutedUsers: state.mutedUsers || [],
+      outgoingFriendRequestIds: state.outgoingFriendRequestIds || [],
+      incomingFriendRequestIds: state.incomingFriendRequestIds || [],
+      matchIds: (visibleSession.matches || []).map((match) => match.userId),
+      passedUserIds: state.passedUserIds || [],
       swipe,
       followUser,
       addFriend,
@@ -8208,12 +8241,20 @@ const dismissMatchCelebration = useCallback(() => {
       updateProfile,
       addToast,
       profile: state.profile,
+      settings: state.settings,
     }),
     [
       visibleSession.candidates,
       visibleSession.matches,
       state.following,
+      state.friends,
+      state.blockedUsers,
+      state.mutedUsers,
+      state.outgoingFriendRequestIds,
+      state.incomingFriendRequestIds,
+      state.passedUserIds,
       state.profile,
+      state.settings,
       swipe,
       followUser,
       addFriend,
@@ -8234,7 +8275,6 @@ const dismissMatchCelebration = useCallback(() => {
       sendMessage,
       sendMediaMessage,
       loadConversationMessages,
-      refreshConversations,
       markConversationRead,
       pinConversation,
       unpinConversation,
@@ -8270,7 +8310,6 @@ const dismissMatchCelebration = useCallback(() => {
       sendMessage,
       sendMediaMessage,
       loadConversationMessages,
-      refreshConversations,
       markConversationRead,
       pinConversation,
       unpinConversation,

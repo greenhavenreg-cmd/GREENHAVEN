@@ -25,7 +25,7 @@ for (const [name, content] of [['README', readme], ['project truth', truth], ['r
   if (!content.includes(version)) failures.push(`${name} does not identify current baseline ${version}`)
 }
 if (!/production status:\s*\*\*NOT APPROVED\*\*/i.test(readme)) failures.push('README must preserve the production NOT APPROVED boundary')
-if (!/Current status:\*\*\s*\*\*NOT APPROVED\*\*/i.test(truth)) failures.push('project truth must preserve the production NOT APPROVED boundary')
+if (!/\*\*Current status:\*\*\s*\*\*NOT APPROVED\*\*/i.test(truth)) failures.push('project truth must preserve the production NOT APPROVED boundary')
 
 const requiredGates = [
   'check-phase18-account-privacy-media.mjs',

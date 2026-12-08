@@ -958,6 +958,22 @@ export function SettingsScreen({
                 )
               })}
             </div>
+            <label className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-[13px]">
+              <span className="min-w-0">
+                <span className="block font-semibold">Use location for Nearby discovery</span>
+                <span className="block text-xs text-muted-foreground">Optional. Allows approximate location to rank nearby people, events and communities. This is separate from showing your location on your profile.</span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-label="Use location for Nearby discovery"
+                aria-checked={settings.locationDiscoveryEnabled === true}
+                onClick={() => handleToggle("locationDiscoveryEnabled", settings.locationDiscoveryEnabled !== true)}
+                className={`relative min-h-11 min-w-12 shrink-0 rounded-full transition ${settings.locationDiscoveryEnabled === true ? "bg-emerald-600" : "bg-muted-foreground/30"}`}
+              >
+                <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition ${settings.locationDiscoveryEnabled === true ? "left-5" : "left-0.5"}`} />
+              </button>
+            </label>
           </div>
 
           <Suspense fallback={<SectionFallback label="Account data controls" />}><AccountDataControls /></Suspense>

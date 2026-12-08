@@ -65,6 +65,9 @@ export async function GET(request: Request) {
         p_user_id: auth.userId,
         p_limit: 100,
       })
+      if (!mine.ok || !mine.data || (mine.data as Record<string, unknown>).ok === false) {
+        return NextResponse.json({ ok: false, durable: false, error: "COMMUNITY_MEMBERSHIP_ENRICHMENT_UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization" } })
+      }
       const mdata = mine.data as { memberships?: Array<Record<string, unknown>> }
       const memberships = Array.isArray(mdata?.memberships) ? mdata.memberships : []
       const byId = new Map<string, Record<string, unknown>>()
@@ -110,7 +113,7 @@ export async function GET(request: Request) {
         })
       }
     } catch {
-      /* membership enrichment is best-effort; public list still returns */
+      return NextResponse.json({ ok: false, durable: false, error: "COMMUNITY_MEMBERSHIP_ENRICHMENT_UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization" } })
     }
   }
 

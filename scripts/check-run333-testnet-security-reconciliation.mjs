@@ -10,7 +10,7 @@ const migrationPath = 'supabase/migrations/20261118033839_revoke_client_select_o
 const migration = read(migrationPath)
 const order = read('supabase/TESTNET_APPLY_ORDER.md')
 const report = read('docs/RUN333-TESTNET-SECURITY-RECONCILIATION-2026-11-18.md')
-const truth = read('docs/SOURCE_OF_TRUTH.md')
+const historicalTruth = read('docs/archive/historical-implementation-records/docs__SOURCE_OF_TRUTH.md')
 const finalAudit = read('lib/server/release/final-audit.ts')
 const runtimeTest = read('scripts/test-run333-final-audit-env.mjs')
 const expected = [
@@ -31,7 +31,7 @@ check('migration does not mutate application rows or drop schema objects', !/^\s
 check('migration covers exactly the eight reviewed server-only tables', expected.every((name) => migration.includes(`public.${name}`)) && (migration.match(/public\.gh[a-z0-9_]+/g) || []).length === expected.length)
 check('Testnet apply-order classifies this migration as already applied to Testnet only', order.includes('20261118033839_revoke_client_select_on_server_only_tables.sql') && order.includes('APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS'))
 check('postflight report records 46 Testnet migration entries and privilege preservation', /46 entries/.test(report) && /service_role` retains SELECT, INSERT, UPDATE, and DELETE/.test(report))
-check('source-of-truth records RUN333 as the current Testnet state', /RUN333 — Existing Testnet security reconciliation/.test(truth) && /46 entries/.test(truth))
+check('historical source archive preserves the RUN333 Testnet reconciliation record', /RUN333 — Existing Testnet security reconciliation/.test(historicalTruth) && /46 entries/.test(historicalTruth))
 check('final release audit uses blockchain network, not PI API mode, for Mainnet separation', /process\.env\.PI_NETWORK === \"testnet\"/.test(finalAudit) && /PI_ENV=.*Pi Platform API mode/.test(finalAudit) && !/process\.env\.PI_ENV === \"mainnet\"/.test(finalAudit))
 check('final release audit reports the canonical application release version and avoids stale migration counts', /releaseVersion: APP_RELEASE_VERSION/.test(finalAudit) && !/131-migration/.test(finalAudit) && /APP_RELEASE_VERSION/.test(finalAudit))
 check('runtime regression tests cover Testnet API-production semantics and Mainnet network gating', existsSync('scripts/test-run333-final-audit-env.mjs') && /PI_NETWORK.*testnet/.test(runtimeTest) && /PI_NETWORK.*mainnet/.test(runtimeTest))

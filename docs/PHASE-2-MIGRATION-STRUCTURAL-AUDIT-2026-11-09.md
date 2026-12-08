@@ -10,37 +10,37 @@ This inventory scans every canonical 'supabase/migrations/*.sql' file. It does n
 
 ## Inventory totals
 
-- Canonical migration files scanned: **263**
-- 'create_table': **184**
-- 'alter_table': **283**
-- 'create_function': **532**
+- Canonical migration files scanned: **274**
+- 'create_table': **196**
+- 'alter_table': **303**
+- 'create_function': **596**
 - 'create_procedure': **0**
 - 'create_view': **0**
 - 'create_type': **0**
-- 'create_index': **326**
-- 'create_policy': **162**
-- 'create_trigger': **27**
-- 'security_definer': **549**
-- 'enable_rls': **191**
+- 'create_index': **345**
+- 'create_policy': **171**
+- 'create_trigger': **37**
+- 'security_definer': **613**
+- 'enable_rls': **203**
 - 'force_rls': **0**
-- 'drop_statement': **189**
+- 'drop_statement': **208**
 - 'truncate_statement': **3**
-- 'delete_statement': **46**
-- 'update_statement': **448**
+- 'delete_statement': **54**
+- 'update_statement': **510**
 - 'dynamic_execute': **8**
-- 'grant_statement': **669**
-- 'revoke_statement': **665**
-- 'transaction_begin': **708**
-- 'transaction_commit': **28**
+- 'grant_statement': **710**
+- 'revoke_statement': **724**
+- 'transaction_begin': **777**
+- 'transaction_commit': **31**
 - 'transaction_rollback': **0**
 
 ## Per-file review signals
 
-- 'REVIEW_DATA_MUTATION': present in **151** migration file(s).
-- 'REVIEW_DESTRUCTIVE_DDL': present in **96** migration file(s).
-- 'REVIEW_TRIGGER_ORDER_AND_SIDE_EFFECTS': present in **18** migration file(s).
+- 'REVIEW_DATA_MUTATION': present in **160** migration file(s).
+- 'REVIEW_DESTRUCTIVE_DDL': present in **102** migration file(s).
+- 'REVIEW_TRIGGER_ORDER_AND_SIDE_EFFECTS': present in **20** migration file(s).
 - 'REVIEW_FUNCTION_ACL_EVIDENCE': present in **16** migration file(s).
-- 'REVIEW_SECURITY_DEFINER_SEARCH_PATH': present in **8** migration file(s).
+- 'REVIEW_SECURITY_DEFINER_SEARCH_PATH': present in **9** migration file(s).
 - 'REVIEW_DYNAMIC_SQL': present in **5** migration file(s).
 - 'REVIEW_STORAGE_DEPENDENCY': present in **2** migration file(s).
 - 'REVIEW_TABLE_RLS_CONTEXT': present in **1** migration file(s).

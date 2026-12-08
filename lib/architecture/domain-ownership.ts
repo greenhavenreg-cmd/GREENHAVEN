@@ -68,6 +68,11 @@ export const DOMAIN_OWNERS = {
     clientRead: ["lib/client/pi-wallet-consent.ts"],
     authority: "server",
   },
+  productivity: {
+    server: ["lib/server/productivity", "app/api/productivity"],
+    clientRead: ["components/ghc/productivity-workspace.tsx"],
+    authority: "server",
+  },
 } as const
 
 export type DomainKey = keyof typeof DOMAIN_OWNERS

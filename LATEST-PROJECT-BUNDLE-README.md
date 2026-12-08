@@ -1,11 +1,14 @@
-# GreenHaven current source bundle — RUN624
+# GreenHaven current source bundle — RUN635
 
-Parent: `GREENHAVEN-0_338_236-RUN623-MEDIA-SEND-RECONCILIATION-AND-RETRY-2026-12-04.zip`.
+Release: `0.338.247`  
+Parent: `GREENHAVEN-0_338_246-RUN634-PHASE-C-PROJECT-RELATIONSHIPS-WORKFLOW-HISTORY-2026-12-07.zip`.
 
-RUN624 closes an interaction gap between Feed cards and the full Post Detail sheet: Like and Save now reuse the canonical Feed handlers/state, while Comment and Share retain their shared handlers. Post Detail also exposes the shared report chooser and forwards optional report details to the detail-aware report domain. Compact report controls now meet the 44px touch-target baseline with visible keyboard focus. See `docs/RUN624-FEED-POST-DETAIL-ACTION-PARITY-2026-12-04.md`.
+RUN635 extends Phase C Productivity Pro with private task discussion and progress updates. The new task-notes API requires authenticated identity and the Productivity Pro entitlement, applies durable fail-closed rate limits, bounds and sanitizes note content, verifies task ownership before every read/write, and keeps notes append-only. The task board now includes an Updates panel for each task. The notes table proposal enables RLS and revokes direct browser-role access; server API access remains owner-checked.
 
-RUN623's media-send confirmation and in-session attachment retry remain included. Its retry metadata is in-memory only and is not a cross-restart durable queue. See `docs/RUN623-MEDIA-SEND-RECONCILIATION-AND-RETRY-2026-12-04.md`.
+RUN634 first-class project/task relationships and idempotent manual workflow run history; RUN633 project portfolio, analytics and CSV export; RUN632 deadline calendar and saved manual workflow definitions; and RUN631 task CRUD remain included. Membership tiers remain separate from the Premium service entitlement. Pi authentication, wallet consent, Mainnet and payout execution authority were not modified.
 
-Focused verification in this run: RUN624 11/11, RUN623 11/11, RUN622 12/12, RUN621 9/9, and RUN620 13/13 (56/56 selected assertions). Changed TSX files passed TypeScript 5.8.3 syntax transpilation with zero syntax diagnostics. These are focused source checks, not full prebuild certification.
+RUN635 focused checks: 13/13; RUN634: 17/17; RUN633: 13/13; RUN632: 16/16; RUN631: 13/13; RUN630: 18/18; RUN629 Creator brand: 9/9; RUN629 Research collaboration: 18/18; RUN629 scheduled publishing: 24/24; release hygiene: 17/17. Changed TypeScript/TSX syntax checks: 2/2. Repository secret-pattern scan: 3,382 text files, zero potential secret values. Total focused checks reported: 175/175. Full `verify:static` has not been run end-to-end in this tranche; RUN634's prior full-suite attempt encountered a database RLS coverage failure for `gh_openmind_ai_usage_ledger`. Full typecheck, ESLint and Next.js production build remain outstanding because the available runtime is Node 22.16.0 while the project requires Node 24.15+ and dependencies are not installed.
 
-This is a source review candidate, not production approval. Full dependency-backed TypeScript, ESLint, full prebuild, Android/Pi Browser device acceptance, and Node 24.15.0 Next.js build remain outstanding. Testnet must verify mutation and retry replay behavior. No migration was applied, no database mutation, GitHub push, Vercel deployment or Mainnet operation occurred. Production remains NOT APPROVED.
+The RUN631–RUN635 SQL files remain review proposals; RUN635 expects the earlier task table to exist. No Supabase migrations, GitHub push, Vercel deployment, payment or payout action was performed. Production remains NOT APPROVED.
+
+See `docs/RUN635-PHASE-C-TASK-DISCUSSION-AND-PRIVATE-UPDATES-2026-12-07.md` for implementation and activation notes.

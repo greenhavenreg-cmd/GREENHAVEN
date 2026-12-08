@@ -313,6 +313,24 @@ export async function socialFetchFollowStatus(targetUserId: string): Promise<{
   }
 }
 
+export async function socialFetchBlocks(): Promise<{ ok: boolean; durable: boolean; blockedIds: string[]; error?: string }> {
+  const data = await json<{ blockedIds?: unknown; error?: string }>("/api/social/blocks")
+  const blockedIds = Array.isArray(data.blockedIds) ? [...new Set(data.blockedIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0 && id.trim().length <= 160).map((id) => id.trim()))].slice(0, 1000) : []
+  return { ok: data.ok !== false, durable: Boolean(data.durable), blockedIds, error: data.error }
+}
+
+export async function socialFetchMutes(): Promise<{ ok: boolean; durable: boolean; mutedIds: string[]; error?: string }> {
+  const data = await json<{ mutedIds?: unknown; error?: string }>("/api/social/mutes/list")
+  const mutedIds = Array.isArray(data.mutedIds) ? [...new Set(data.mutedIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0 && id.trim().length <= 160).map((id) => id.trim()))].slice(0, 1000) : []
+  return { ok: data.ok !== false, durable: Boolean(data.durable), mutedIds, error: data.error }
+}
+
+export async function socialFetchRestricts(): Promise<{ ok: boolean; durable: boolean; restrictedIds: string[]; error?: string }> {
+  const data = await json<{ restrictedIds?: unknown; error?: string }>("/api/social/restricts")
+  const restrictedIds = Array.isArray(data.restrictedIds) ? [...new Set(data.restrictedIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0 && id.trim().length <= 160).map((id) => id.trim()))].slice(0, 1000) : []
+  return { ok: data.ok !== false, durable: Boolean(data.durable), restrictedIds, error: data.error }
+}
+
 export async function socialBlock(
   targetUserId: string,
   block: boolean

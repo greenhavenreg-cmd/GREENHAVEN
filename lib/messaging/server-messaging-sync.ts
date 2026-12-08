@@ -40,6 +40,20 @@ export type ConversationPreferencePatch = {
   isPinned?: boolean
   isArchived?: boolean
   mutedUntil?: number | null
+  readReceiptsEnabled?: boolean
+  quickReaction?: string
+}
+
+/** Read the authenticated viewer's durable per-conversation controls. */
+export async function apiGetConversationPrefs(conversationId: string) {
+  const res = await fetch(`/api/messaging/conversations/${encodeURIComponent(conversationId)}/prefs`, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+    headers: authHeaders(),
+  })
+  const body = await res.json().catch(() => ({}))
+  return { httpOk: res.ok, ...body }
 }
 
 /** Persist viewer-only inbox preferences through the authenticated server authority. */

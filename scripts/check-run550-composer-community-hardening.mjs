@@ -16,10 +16,10 @@ const checks = [
   ['composer rejects non-durable media before publish', composer.includes('selectedImages.filter((u) => !isDurableMediaUrl(u))') && composer.includes('!isDurableMediaUrl(selectedVideo)') && composer.includes('!isDurableMediaUrl(selectedDoc)')],
   ['poll choices are trimmed, deduplicated and bounded', /seenOptionIds = new Set<string>\(\)/.test(features) && /seenOptionIds\.has\(id\)/.test(features) && /\.slice\(0, 20\)/.test(features)],
   ['unknown poll states fail closed', /\["active", "closed", "draft", "archived"\]\.includes\(rawStatus\)/.test(features) && /: "unavailable"/.test(features)],
-  ['event RSVP state follows refreshed server props', /setIsAttending\(event\.rsvpStatus === "going"\)[\s\S]*?\[event\.id, event\.rsvpStatus\]/.test(features)],
+  ['event RSVP state follows refreshed server props', /setRsvpStatus\(event\.rsvpStatus === "going" \|\| event\.rsvpStatus === "maybe" \|\| event\.rsvpStatus === "declined" \? event\.rsvpStatus : null\)[\s\S]*?\[event\.id, event\.rsvpStatus\]/.test(features)],
   ['event RSVP failures are caught and presented to the member', /catch \{\s*setRsvpError\(true\)\s*\}/.test(features) && /Your RSVP was not saved/.test(features)],
-  ['event RSVP exposes pressed state accessibly', /aria-pressed=\{isAttending\}/.test(features)],
-  ['resource removal has a full touch target and contextual label', /gh-hit-44 flex h-11 w-11[\s\S]*?aria-label=\{`Remove resource/.test(features)],
+  ['event RSVP exposes pressed state accessibly', /aria-pressed=\{rsvpStatus === option\.value\}/.test(features)],
+  ['resource removal has a full touch target and contextual label', /gh-hit-44 flex h-11 min-w-11[\s\S]*?aria-label=\{removeArmed \? `Confirm remove resource/.test(features)],
   ['community guideline categories and priorities have safe fallbacks', /safeCategory = Object\.prototype\.hasOwnProperty\.call\(categoryIcons, guideline\.category\)/.test(features) && /safePriority = guideline\.priority === 1/.test(features)],
   ['canonical six-item navigation contract is documented', truth.includes('Feed · Ecosystem · Marketplace · Community · Messages · Profile')],
 ]

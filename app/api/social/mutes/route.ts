@@ -5,6 +5,7 @@ import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
 import { nonDurableWriteResponse, nonDurableReadResponse } from "@/lib/server/production-guard"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { checkDurableRateLimit, appendSecurityEvent, requestCorrelationId, durableRateLimitStatus, durableRateLimitCode } from "@/lib/server/security/control-plane"
+import { humanizeRelationshipError, sanitizeTargetUserId } from "@/lib/server/social/relationship-integrity"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -23,10 +24,9 @@ export async function POST(request: Request) {
   const parsedBody = await readBoundedJson(request, 4096)
   if (!parsedBody.ok) return NextResponse.json({ ok: false, error: parsedBody.error }, { status: parsedBody.error === "REQUEST_TOO_LARGE" ? 413 : 400, headers: { "Cache-Control": "no-store" } })
   const body = parsedBody.value
-  const targetUserId = (typeof body.targetUserId === "string" ? body.targetUserId : "").trim()
-  if (!targetUserId || targetUserId === auth.userId) {
-    return NextResponse.json({ ok: false, error: "INVALID_TARGET" }, { status: 400 })
-  }
+  const targetCheck = sanitizeTargetUserId(body.targetUserId, auth.userId)
+  if (!targetCheck.ok) return NextResponse.json({ ok: false, error: targetCheck.error, message: humanizeRelationshipError(targetCheck.error) }, { status: 400, headers: { "Cache-Control": "no-store, private" } })
+  const targetUserId = targetCheck.targetUserId
   const mute = body.mute !== false && body.mute !== "false"
   if (!socialDbConfigured()) {
     const nd = nonDurableWriteResponse("Mute", { extra: { muted: mute } })
@@ -45,5 +45,5 @@ export async function POST(request: Request) {
     )
   }
   void appendSecurityEvent({ eventType: "social.mute", outcome: "allowed", actorUserId: auth.userId, targetUserId, correlationId, metadata: { muted: mute } })
-  return NextResponse.json({ ok: true, durable: true, muted: mute })
+  return NextResponse.json({ ok: true, durable: true, muted: Boolean((data as { muted?: boolean }).muted ?? mute) }, { headers: { "Cache-Control": "no-store, private" } })
 }

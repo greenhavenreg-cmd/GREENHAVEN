@@ -233,11 +233,15 @@ export function PremiumCommunityHub({
   onReportCommunity,
   onCreateEvent,
   onCreateResource,
+  onManageAnnouncement,
+  onManageEvent,
+  onManageResource,
   onCreatePoll,
   onVotePoll,
   pollsLoading = false,
   pollsUnavailable = false,
   onRsvp,
+  onSetRsvp,
   onApproveRequest,
   onRejectRequest,
   onDeclineRequest,
@@ -249,6 +253,7 @@ export function PremiumCommunityHub({
   announcements = [],
   polls = [],
   events = [],
+  cancelledEvents = [],
   boardPosts = [],
   memberPreview = [],
   canChat = false,
@@ -278,11 +283,15 @@ export function PremiumCommunityHub({
   }) => void
   onCreateEvent?: (input: { title: string; description: string; startsAt: number; endsAt: number; location?: string; virtualLink?: string; category?: "meeting" | "social" | "workshop" | "discussion" | "celebration" }) => Promise<boolean> | boolean
   onCreateResource?: (input: { title: string; description: string; type: "document" | "link" | "guide" | "template" | "media"; url?: string; content?: string }) => Promise<boolean>
+  onManageAnnouncement?: (announcementId: string, action: "update" | "delete" | "pin" | "unpin", input?: { title: string; content: string; type: "info" | "important" | "celebration" | "maintenance" }) => Promise<boolean>
+  onManageEvent?: (eventId: string, action: "cancel" | "restore") => Promise<boolean>
+  onManageResource?: (resourceId: string, action: "delete" | "pin" | "unpin") => Promise<boolean>
   onCreatePoll?: (input: { question: string; options: string[]; closesAt: number }) => Promise<boolean>
   onVotePoll?: (pollId: string, optionId: string) => Promise<boolean>
   pollsLoading?: boolean
   pollsUnavailable?: boolean
   onRsvp?: (eventId: string, attending: boolean) => Promise<boolean> | boolean
+  onSetRsvp?: (eventId: string, status: "going" | "maybe" | "declined") => Promise<boolean> | boolean
   onApproveRequest?: (userId: string) => void
   onRejectRequest?: (userId: string) => void
   onDeclineRequest?: (userId: string) => void
@@ -294,6 +303,7 @@ export function PremiumCommunityHub({
   announcements?: Announcement[]
   polls?: Poll[]
   events?: ScheduledEvent[] | any[]
+  cancelledEvents?: ScheduledEvent[] | any[]
   boardPosts?: any[]
   memberPreview?: { id: string; name: string; photo?: string; role?: string }[]
   canChat?: boolean
@@ -564,6 +574,7 @@ export function PremiumCommunityHub({
   const [reportActionBusy, setReportActionBusy] = useState<string | null>(null)
   const [serverGovernanceLog, setServerGovernanceLog] = useState<any[] | null>(null)
   const [serverGovernanceReports, setServerGovernanceReports] = useState<any[] | null>(null)
+  const [serverBannedMembers, setServerBannedMembers] = useState<any[] | null>(null)
   const [serverMemberDirectory, setServerMemberDirectory] = useState<Array<{ id: string; name: string; photo?: string; role?: string }>>([])
   const [memberDirectoryLoading, setMemberDirectoryLoading] = useState(false)
   const [memberDirectoryUnavailable, setMemberDirectoryUnavailable] = useState(false)
@@ -653,18 +664,20 @@ export function PremiumCommunityHub({
     if (!isMod) {
       setServerGovernanceLog(null)
       setServerGovernanceReports(null)
+      setServerBannedMembers(null)
       return
     }
     let active = true
     const controller = new AbortController()
     const loadGovernance = async () => {
       try {
-        const [logResponse, reportResponse] = await Promise.all([
+        const [logResponse, reportResponse, platformResponse] = await Promise.all([
           fetch(`/api/governance/moderation-log?communityId=${encodeURIComponent(community.id)}`, { cache: "no-store", credentials: "include", signal: controller.signal }),
           fetch(`/api/governance/reports?communityId=${encodeURIComponent(community.id)}`, { cache: "no-store", credentials: "include", signal: controller.signal }),
+          fetch(`/api/communities/${encodeURIComponent(community.id)}/platform?view=moderation`, { cache: "no-store", credentials: "include", signal: controller.signal }),
         ])
-        const [logPayload, reportPayload] = await Promise.all([
-          logResponse.json().catch(() => null), reportResponse.json().catch(() => null),
+        const [logPayload, reportPayload, platformPayload] = await Promise.all([
+          logResponse.json().catch(() => null), reportResponse.json().catch(() => null), platformResponse.json().catch(() => null),
         ])
         if (!active) return
         if (logResponse.ok && logPayload?.ok && logPayload?.durable && Array.isArray(logPayload.entries)) {
@@ -682,6 +695,25 @@ export function PremiumCommunityHub({
             resolvedBy: row.resolved_by || null, resolvedAt: row.resolved_at ? Date.parse(String(row.resolved_at)) : null,
             createdAt: Date.parse(String(row.created_at)) || Date.now(),
           })))
+        }
+        const platformModeration = platformPayload?.moderation
+        if (platformResponse.ok && platformPayload?.ok === true && platformPayload?.durable === true && platformModeration?.ok === true) {
+          if (!reportResponse.ok && Array.isArray(platformModeration.reports)) {
+            setServerGovernanceReports(platformModeration.reports.map((row: any) => ({
+              id: String(row.id), communityId: community.id, reporterId: String(row.reporterId || ""),
+              targetType: row.targetType, targetId: String(row.targetId), reason: row.reason,
+              note: row.note || "", status: row.status, resolutionNote: row.resolutionNote || "",
+              resolvedBy: null, resolvedAt: null, createdAt: Number(row.createdAt) || Date.now(),
+            })))
+          }
+          if (!logResponse.ok && Array.isArray(platformModeration.actions)) {
+            setServerGovernanceLog(platformModeration.actions.map((row: any) => ({
+              id: String(row.id), communityId: community.id, actorId: String(row.actorId || ""),
+              action: row.action, targetType: row.targetType, targetId: String(row.targetId),
+              metadata: row.metadata || {}, createdAt: Number(row.createdAt) || Date.now(),
+            })))
+          }
+          if (Array.isArray(platformModeration.bannedMembers)) setServerBannedMembers(platformModeration.bannedMembers)
         }
       } catch { /* session snapshot remains visible; server failures are not reported as durable */ }
     }
@@ -1457,7 +1489,7 @@ export function PremiumCommunityHub({
                 </h2>
                 <div className="space-y-2">
                   {pinnedAnnouncements.map((a) => (
-                    <AnnouncementCard key={a.id} announcement={a} />
+                    <AnnouncementCard key={a.id} announcement={a} onEdit={isMod && onManageAnnouncement ? (input) => onManageAnnouncement(a.id, "update", input) : undefined} onDelete={isMod && onManageAnnouncement ? () => { void onManageAnnouncement(a.id, "delete") } : undefined} onPin={isMod && onManageAnnouncement ? (pinned) => { void onManageAnnouncement(a.id, pinned ? "pin" : "unpin") } : undefined} />
                   ))}
                 </div>
               </section>
@@ -1645,7 +1677,7 @@ export function PremiumCommunityHub({
               </div>
             ) : (
               sortedAnnouncements.map((a) => (
-                <AnnouncementCard key={a.id} announcement={a} />
+                <AnnouncementCard key={a.id} announcement={a} onEdit={isMod && onManageAnnouncement ? (input) => onManageAnnouncement(a.id, "update", input) : undefined} onDelete={isMod && onManageAnnouncement ? () => { void onManageAnnouncement(a.id, "delete") } : undefined} onPin={isMod && onManageAnnouncement ? (pinned) => { void onManageAnnouncement(a.id, pinned ? "pin" : "unpin") } : undefined} />
               ))
             )}
           </div>
@@ -1954,7 +1986,7 @@ export function PremiumCommunityHub({
               ) : (
                 <div className="mt-2 space-y-2">
                   {upcoming.map((e) => (
-                    <EventCard key={e.id} event={e} onAttend={onRsvp ? (attending) => onRsvp(e.id, attending) : undefined} />
+                    <EventCard key={e.id} event={e} onAttend={onRsvp ? (attending) => onRsvp(e.id, attending) : undefined} onSetRsvp={onSetRsvp ? (status) => onSetRsvp(e.id, status) : undefined} onCancel={isMod && onManageEvent ? () => onManageEvent(e.id, "cancel") : undefined} onRestore={isMod && onManageEvent ? () => onManageEvent(e.id, "restore") : undefined} />
                   ))}
                 </div>
               )}
@@ -1983,6 +2015,13 @@ export function PremiumCommunityHub({
                 )
               })()}
             </section>
+            {isMod && cancelledEvents.length > 0 ? (
+              <section aria-labelledby="community-cancelled-events" className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3">
+                <h3 id="community-cancelled-events" className="text-[12px] font-bold text-foreground">Cancelled events</h3>
+                <p className="mt-1 text-[11px] text-muted-foreground">Only moderators can restore a cancelled event. Restoration is refused after the event end time.</p>
+                <div className="mt-2 space-y-2">{cancelledEvents.slice(0, 20).map((event: any) => <EventCard key={event.id} event={event} onRestore={onManageEvent ? () => onManageEvent(event.id, "restore") : undefined} />)}</div>
+              </section>
+            ) : null}
           </div>
         )}
 
@@ -2195,6 +2234,7 @@ export function PremiumCommunityHub({
                 <span className="rounded-full bg-white/80 px-2.5 py-1 ring-1 ring-border dark:bg-card">
                   Open reports: {allReports.filter((r) => r.status === "open").length}
                 </span>
+                {serverBannedMembers !== null ? <span className="rounded-full bg-white/80 px-2.5 py-1 ring-1 ring-border dark:bg-card">Banned members: {serverBannedMembers.length}</span> : null}
               </div>
             </section>
 
@@ -2322,7 +2362,7 @@ export function PremiumCommunityHub({
               {Array.isArray((community as any).resources) && (community as any).resources.length > 0 ? (
                 <div className="mt-3 space-y-2">
                   {((community as any).resources as any[]).slice(0, 50).map((resource) => (
-                    <PinnedResourceCard key={resource.id || resource.title} resource={resource} />
+                    <PinnedResourceCard key={resource.id || resource.title} resource={resource} onRemove={isMod && onManageResource ? () => { void onManageResource(resource.id, "delete") } : undefined} onPin={isMod && onManageResource ? (pinned) => { void onManageResource(resource.id, pinned ? "pin" : "unpin") } : undefined} />
                   ))}
                 </div>
               ) : (

@@ -5,6 +5,7 @@ import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-li
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
 import { sanitizeCommunityId } from "@/lib/server/community/community-integrity"
+import { emitSocialNotification } from "@/lib/server/social/notifications"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -31,5 +32,19 @@ export async function POST(request: Request, ctx: Ctx) {
     const status = ["NOT_FOUND", "USER_NOT_FOUND"].includes(code) ? 404 : ["FORBIDDEN", "BLOCKED", "BANNED"].includes(code) ? 403 : ["ALREADY_MEMBER", "REQUEST_PENDING"].includes(code) ? 409 : 503
     return NextResponse.json({ ok: false, error: code }, { status, headers: NO_STORE })
   }
-  return NextResponse.json({ ok: true, durable: true, invitationId: data.id, idempotent: Boolean(data.idempotent) }, { headers: NO_STORE })
+  // The invitation RPC is the authority: only notify after it confirms the
+  // durable invitation. Replays reuse the invitation ID as the dedupe key.
+  const notification = data.id && /^[A-Za-z0-9][A-Za-z0-9:_-]{2,159}$/.test(String(data.id))
+    ? await emitSocialNotification({
+    recipientUserId: inviteeId,
+    actorUserId: auth.userId,
+    type: "community_invite",
+    entityType: "none",
+    title: "Community invitation",
+    body: "You have been invited to join a GreenHaven community. Open your invitations to respond.",
+    dedupeKey: `community-invite:${String(data.id)}:${inviteeId}`,
+    metadata: { communityId, invitationId: String(data.id), kind: "community_invitation" },
+  }).catch(() => false)
+    : false
+  return NextResponse.json({ ok: true, durable: true, invitationId: data.id, idempotent: Boolean(data.idempotent), notification: notification ? "delivered" : "unavailable" }, { headers: NO_STORE })
 }

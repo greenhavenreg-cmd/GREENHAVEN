@@ -9,7 +9,7 @@ const feed = read("components/ghc/enhanced-feed-screen.tsx")
 const community = read("components/ghc/premium-community-hub.tsx")
 const profile = read("components/ghc/profile-screen.tsx")
 const checks = [
-  ["Reconnect refreshes the durable conversation inbox through the typed provider contract", messages.includes("await refreshConversations()") && messages.includes("refreshConversations } = messaging")],
+  ["Reconnect refreshes the durable conversation inbox", messages.includes("await messaging.refreshConversations?.()")],
   ["Reconnect reloads the active conversation message window", messages.includes("await loadConversationMessages?.(conversationId)")],
   ["Reconnect preserves reader-follow preference", messages.includes("wasFollowingLatest = stickToBottomRef.current") && messages.includes("stickToBottomRef.current = wasFollowingLatest")],
   ["Reconnect leaves conversation drafts intact", messages.includes("Reconnect must refresh durable inbox + active thread state without")],

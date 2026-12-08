@@ -54,6 +54,10 @@ const serviceManagedWithoutClientPolicy = new Set([
   // RUN598 transactional outbox tables are private: no direct client/table grants;
   // access is mediated by narrowly scoped SECURITY DEFINER RPCs with explicit ACLs.
   'gh_domain_outbox', 'gh_domain_outbox_replay_audit',
+  // RUN625 Premium subscription and private Curation Studio data are service-role-only.
+  'premium_service_subscriptions', 'premium_curation_collections', 'premium_curation_collection_items',
+  // RUN628 OpenMind usage reservations are server-only and provider execution remains disabled.
+  'gh_openmind_ai_usage_ledger',
 ])
 
 for (const path of sourcePaths) {

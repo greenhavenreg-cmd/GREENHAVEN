@@ -4,14 +4,15 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const panel = fs.readFileSync(new URL('../components/ghc/creator-studio-panel.tsx', import.meta.url), 'utf8')
 const drafts = fs.readFileSync(new URL('../lib/creator/post-drafts.ts', import.meta.url), 'utf8')
+const publishing = fs.readFileSync(new URL('../components/ghc/creator-publishing-workspace.tsx', import.meta.url), 'utf8')
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const checks = [
   ['Creator Studio reads the existing local draft store', panel.includes('listPostDrafts') && panel.includes('setDrafts(listPostDrafts())')],
   ['draft list refreshes when drafts change', panel.includes('ghc:post-drafts-changed')],
   ['drafts are opened through the existing composer draft contract', panel.includes('ghc:open-compose') && panel.includes('draftId: draft.id')],
   ['draft deletion uses the canonical local draft helper', panel.includes('removePostDraft(draft.id)')],
-  ['drafts are visibly disclosed as device-local and unpublished', panel.includes('Saved on this device · not published') && panel.includes('not synced across devices')],
-  ['scheduled publishing is not misrepresented as implemented', panel.includes('Scheduled publishing is not enabled here')],
+  ['drafts are visibly disclosed as device-local and unpublished', panel.includes('Device drafts · not published') && panel.includes('not synced across devices')],
+  ['scheduled publishing is not misrepresented as implemented', publishing.includes('Durable scheduling is awaiting its reviewed database migration and configured server dispatcher') && publishing.includes('No local timer will pretend to publish a post')],
   ['no automatic publishing or schedule mutation is introduced', !/schedulePost|publishAt|scheduledFor\s*=/.test(panel)],
   ['draft storage remains bounded', drafts.includes('const MAX = 20') && drafts.includes('.slice(0, MAX)')],
   ['draft storage is account-scoped to prevent shared-device leakage', drafts.includes('ghc.post-drafts.v2:') && drafts.includes('IdentityService.getCurrentUserId()')],

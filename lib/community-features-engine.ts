@@ -69,6 +69,7 @@ export interface PinnedResource {
   uploadedBy: string
   uploadedAt: number
   order: number // manual ordering
+  pinned?: boolean
 }
 
 export interface CommunityGuideline {

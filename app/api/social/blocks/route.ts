@@ -5,13 +5,26 @@
 import { NextResponse } from "next/server"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
-import { nonDurableWriteResponse, nonDurableReadResponse } from "@/lib/server/production-guard"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { humanizeRelationshipError, sanitizeTargetUserId } from "@/lib/server/social/relationship-integrity"
 import { checkDurableRateLimit, appendSecurityEvent, requestCorrelationId, durableRateLimitStatus, durableRateLimitCode } from "@/lib/server/security/control-plane"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
+
+
+export async function GET(request: Request) {
+  const auth = await resolveAuthenticatedUser(request.headers)
+  if (!auth) return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401, headers: { "Cache-Control": "no-store, private" } })
+  const rate = await checkDurableRateLimit(`social-read:${auth.userId}:blocks`, 120, 60_000, { onUnavailable: "deny" })
+  if (!rate.ok) return NextResponse.json({ ok: false, error: durableRateLimitCode(rate), retryAfterSec: rate.retryAfterSec }, { status: durableRateLimitStatus(rate), headers: { "Cache-Control": "no-store, private", "Retry-After": String(rate.retryAfterSec) } })
+  if (!socialDbConfigured()) return NextResponse.json({ ok: false, durable: false, error: "SOCIAL_STORE_UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store, private" } })
+  const result = await socialRpc("gh_social_block_list", { p_user_id: auth.userId })
+  const payload = result.data as { ok?: boolean; blockedIds?: unknown; error?: string } | null
+  if (!result.ok || !payload || payload.ok === false || !Array.isArray(payload.blockedIds)) return NextResponse.json({ ok: false, durable: false, error: "BLOCK_LIST_FAILED", requiresMigration: "20261207120000_run642_social_privacy_list_rpcs.sql" }, { status: 503, headers: { "Cache-Control": "no-store, private" } })
+  const blockedIds = [...new Set(payload.blockedIds.filter((value): value is string => typeof value === "string").map((id) => id.trim()).filter((id) => id.length > 0 && id.length <= 160 && !/[\u0000-\u001f\u007f]/.test(id)))].slice(0, 1000)
+  return NextResponse.json({ ok: true, durable: true, blockedIds }, { headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization" } })
+}
 
 export async function POST(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)

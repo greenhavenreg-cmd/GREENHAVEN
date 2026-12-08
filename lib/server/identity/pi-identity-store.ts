@@ -288,9 +288,12 @@ export async function getByPiUsername(username: string): Promise<PiIdentityRecor
       const env = readGhcServerEnv()
       if (env.supabaseUrl && env.supabaseServiceRoleKey) {
         const base = env.supabaseUrl.replace(/\/$/, "")
+        // Escape SQL LIKE wildcards so a username such as `alex_` cannot
+        // accidentally resolve to a different account such as `alex7`.
+        const exactLikePattern = key.replace(/[\\%_]/g, "\\$&")
         const params = new URLSearchParams({
           select: "*",
-          pi_username: `ilike.${key}`,
+          pi_username: `ilike.${exactLikePattern}`,
           limit: "5",
         })
         const res = await (async () => { const r = await supabaseRest(`gh_pi_identities?${params}`, { method: "GET", timeoutMs: 10000 }); return { ok: r.ok, status: r.status, json: async () => r.ok ? r.data : r.body, text: async () => JSON.stringify(r.ok ? r.data : r.body) }; })()

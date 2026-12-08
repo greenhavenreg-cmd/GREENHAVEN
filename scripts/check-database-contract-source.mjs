@@ -67,8 +67,8 @@ const missing = expectedRequired.filter(n => !tables.has(n))
 const proposalAccidentallyExecutable = proposalOnly.filter(n => tables.has(n))
 
 if (files.length < 150) throw new Error(`Expected at least 150 clean migrations, found ${files.length}`)
-// RUN598 adds the transactional domain outbox and its append-only replay audit table.
-if (tables.size !== 175) throw new Error(`Expected 175 executable GreenHaven tables in source, found ${tables.size}`)
+// RUN598 adds the transactional domain outbox; RUN641 adds scheduled-message lifecycle tables; RUN650 adds seven Marketplace workflow tables.
+if (tables.size !== 184) throw new Error(`Expected 184 executable GreenHaven tables in source, found ${tables.size}`)
 if (missing.length) throw new Error(`Missing required executable GreenHaven tables: ${missing.join(', ')}`)
 if (proposalAccidentallyExecutable.length) throw new Error(`Proposal-only tables became executable: ${proposalAccidentallyExecutable.join(', ')}`)
 

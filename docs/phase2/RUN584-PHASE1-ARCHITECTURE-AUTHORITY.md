@@ -11,12 +11,12 @@ RUN584 consolidates source-derived platform inventory, navigation authority, ser
 
 ## 1. Repository topology (source inventory)
 
-- App Router source files: **318**
-- Page files: **12**
+- App Router source files: **363**
+- Page files: **14**
 - Layout files: **1**
-- API route handlers: **293**
+- API route handlers: **336**
 - CSS files: **6**
-- Supabase SQL migrations: **263**
+- Supabase SQL migrations: **274**
 - Top-level lib domains/modules: **57**
 - Service registry entries detected: **43**
 
@@ -35,32 +35,35 @@ These counts describe the checked-out source tree. They do not establish runtime
 | business | 1 |
 | communities | 14 |
 | connections | 3 |
-| economy | 50 |
+| economy | 52 |
 | ecosystem | 2 |
 | engagement | 1 |
 | field | 10 |
 | governance | 2 |
 | health | 4 |
 | identity | 4 |
-| internal | 5 |
-| marketplace | 24 |
+| internal | 8 |
+| marketplace | 35 |
 | matching | 2 |
 | media | 6 |
 | membership | 5 |
-| messaging | 19 |
+| messaging | 21 |
 | notifications | 4 |
+| openmind | 1 |
 | operator | 7 |
 | payments | 17 |
 | pi | 2 |
+| premium | 3 |
+| productivity | 14 |
 | profile | 2 |
 | public | 2 |
 | realtime | 1 |
 | referral | 3 |
 | release | 3 |
 | reports | 1 |
-| research | 20 |
+| research | 23 |
 | security | 1 |
-| social | 44 |
+| social | 48 |
 | system | 2 |
 | validation-key | 1 |
 | verification | 2 |
@@ -72,12 +75,14 @@ These counts describe the checked-out source tree. They do not establish runtime
 |---|---|
 | Page | `app/admin/a2u-qualification/page.tsx` |
 | Page | `app/admin/treasury/page.tsx` |
+| Page | `app/curation-studio/page.tsx` |
 | Page | `app/field/admin/evidence/page.tsx` |
 | Page | `app/field/page.tsx` |
 | Page | `app/field/studio/page.tsx` |
 | Page | `app/page.tsx` |
 | Page | `app/portal-setup/page.tsx` |
 | Page | `app/privacy/page.tsx` |
+| Page | `app/productivity/page.tsx` |
 | Page | `app/r/[slug]/page.tsx` |
 | Page | `app/signin/callback/page.tsx` |
 | Page | `app/support/page.tsx` |
@@ -138,7 +143,7 @@ Service status must remain truthful. ACTIVE is not a substitute for backend, pay
 
 | Domain/module | Source files | Initial ownership boundary |
 |---|---:|---|
-| `lib/active-upgrades/` | 11 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
+| `lib/active-upgrades/` | 12 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/ads/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/architecture/` | 4 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/auth/` | 5 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
@@ -187,7 +192,7 @@ Service status must remain truthful. ACTIVE is not a substitute for backend, pay
 | `lib/routing/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/search/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/security/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
-| `lib/server/` | 169 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
+| `lib/server/` | 177 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/social/` | 17 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/social-economy/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/theme/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |

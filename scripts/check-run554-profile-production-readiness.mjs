@@ -108,14 +108,14 @@ check('identity progress is clamped to valid accessible meter bounds', /Math\.ma
 // Release/source hygiene — ten controls.
 check('package and lockfile release versions match', pkg.version === JSON.parse(read('package-lock.json')).version)
 check('app release version matches package version', read('lib/app-release.ts').includes(`APP_RELEASE_VERSION = "${pkg.version}"`))
-check('RUN554 is documented as a review candidate, not accepted baseline', sourceTruth.includes('RUN554') && sourceTruth.includes('RUN624 user-supplied baseline'))
+check('RUN554 is documented as a review candidate, not accepted baseline', sourceTruth.includes('RUN554') && sourceTruth.includes('RUN547 (`0.338.200`), explicitly accepted'))
 check('worklog documents 80 production-readiness controls', (profileDoc.match(/^\d+\. /gm) || []).length >= 80)
 check('worklog states the supported runtime limitation', worklog.includes('Node 22.16.0') && worklog.includes('Node `^24.15.0`'))
 check('worklog does not claim a live deployment or database mutation', worklog.includes('No SQL migration, Supabase mutation, Git push, Vercel deployment'))
 check('profile contract is registered in package scripts', pkg.scripts['check:run554-profile-production-readiness'] === 'node scripts/check-run554-profile-production-readiness.mjs')
 check('profile contract is part of static verification', pkg.scripts['verify:static'].includes('check-run554-profile-production-readiness'))
 check('profile contract is part of prebuild checks', pkg.scripts['prebuild:checks'].includes('check-run554-profile-production-readiness'))
-check('current source designation remains explicit', sourceTruth.includes('Authoritative user-supplied baseline') && sourceTruth.includes('RUN624'))
+check('current source designation remains explicit', sourceTruth.includes('RUN547 remains the accepted user-designated source of truth'))
 
 let failures = 0
 for (const [name, ok] of checks) {

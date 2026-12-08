@@ -276,7 +276,7 @@ export function GlobalSearchModal({
         .slice(0, 16)
     }
     return [] // No cached/local people fallback when the authoritative search source is unavailable.
-  }, [q, blocked, muted, stale, serverOk, serverPeople])
+  }, [candidates, q, blocked, muted, stale, serverOk, serverPeople])
 
   const idHits = useMemo(() => {
     if (!q || stale) return []
@@ -311,12 +311,44 @@ export function GlobalSearchModal({
         .slice(0, 16)
     }
     return [] // Never substitute a device cache for server-enforced post visibility.
-  }, [q, stale, serverOk, serverPosts])
+  }, [posts, q, blocked, muted, stale, serverOk, serverPosts])
 
   const videoHits = useMemo(() => {
     if (!q || stale || !serverOk) return []
     return serverVideos.filter((p) => p?.id).slice(0, 12)
   }, [q, stale, serverOk, serverVideos])
+
+  const [serviceSearchListings, setServiceSearchListings] = useState<Array<Record<string, unknown>>>([])
+  const [serviceSearchStatus, setServiceSearchStatus] = useState<"idle" | "loading" | "ready" | "unavailable">("idle")
+  useEffect(() => {
+    if (!open || q.length < 2 || (tab !== "all" && tab !== "services")) {
+      setServiceSearchListings([])
+      setServiceSearchStatus("idle")
+      return
+    }
+    const controller = new AbortController()
+    let active = true
+    setServiceSearchStatus("loading")
+    const params = new URLSearchParams({ scope: "public", kind: "service", limit: "100", q })
+    void (async () => {
+      try {
+        const response = await fetch(`/api/marketplace/listings?${params.toString()}`, {
+          credentials: "include", cache: "no-store", signal: controller.signal,
+          headers: { Accept: "application/json" },
+        })
+        const payload = await response.json().catch(() => null)
+        if (!response.ok || payload?.ok !== true || payload?.durable !== true || !Array.isArray(payload.listings)) throw new Error("SERVICE_SEARCH_UNAVAILABLE")
+        if (!active) return
+        setServiceSearchListings(payload.listings.slice(0, 100).filter((row: unknown): row is Record<string, unknown> => Boolean(row && typeof row === "object" && !Array.isArray(row))))
+        setServiceSearchStatus("ready")
+      } catch {
+        if (!active || controller.signal.aborted) return
+        setServiceSearchListings([])
+        setServiceSearchStatus("unavailable")
+      }
+    })()
+    return () => { active = false; controller.abort() }
+  }, [open, q, tab])
 
   const creatorHits = useMemo(() => {
     if (!q || stale || !serverOk) return []
@@ -359,10 +391,11 @@ export function GlobalSearchModal({
         intents: resolveUserIntents(me, null),
       },
       (candidates || []) as any,
+      serviceSearchListings,
     )
     const hits = result.ok ? result.data : []
     return { hits, groups: groupSearchResults(hits) }
-  }, [q, stale, tab, blocked, muted, candidates])
+  }, [q, stale, tab, blocked, muted, candidates, serviceSearchListings])
 
     const commitRecent = useCallback((term: string) => {
     const t = term.trim()
@@ -575,6 +608,13 @@ export function GlobalSearchModal({
               </div>
             </section>
           )}
+
+          {serviceSearchStatus === "unavailable" && (tab === "all" || tab === "services") ? (
+            <p className="mb-3 rounded-xl border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" role="status">Marketplace services are temporarily unavailable. Search is not substituting local or sample listings.</p>
+          ) : null}
+          {serviceSearchStatus === "loading" && (tab === "all" || tab === "services") ? (
+            <p className="mb-3 text-xs text-muted-foreground" role="status">Checking active Marketplace services…</p>
+          ) : null}
 
           {q && !hasAny && !stale && serverStatus === "loading" && (
             <div className="py-8 text-center" role="status" aria-live="polite">

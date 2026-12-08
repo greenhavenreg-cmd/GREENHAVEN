@@ -7,13 +7,13 @@
 
 ## Executive summary
 
-- sourceFiles: **2091**
-- appRouteEntrypoints: **309**
-- pageFiles: **12**
-- apiRouteHandlers: **291**
-- componentFiles: **222**
+- sourceFiles: **2195**
+- appRouteEntrypoints: **354**
+- pageFiles: **14**
+- apiRouteHandlers: **334**
+- componentFiles: **234**
 - cssFiles: **6**
-- localImportEdges: **3999**
+- localImportEdges: **4252**
 - unresolvedLocalImports: **0**
 - cyclicComponents: **0**
 - typeCoupledComponents: **1**
@@ -21,7 +21,7 @@
 - dynamicImportExpressions: **1**
 - designTokenSourcePresent: **true**
 - foundationPrimitiveExports: **10**
-- componentExportSymbols: **361**
+- componentExportSymbols: **373**
 - duplicateSelectorGroups: **19**
 - designTokenCssVariables: **80**
 
@@ -32,7 +32,8 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | Area | Files |
 |---|---:|
 | `app/admin` | 2 |
-| `app/api` | 291 |
+| `app/api` | 334 |
+| `app/curation-studio` | 1 |
 | `app/error.tsx` | 1 |
 | `app/field` | 3 |
 | `app/gh-design-system.css` | 1 |
@@ -49,6 +50,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `app/page.tsx` | 1 |
 | `app/portal-setup` | 1 |
 | `app/privacy` | 1 |
+| `app/productivity` | 1 |
 | `app/r` | 1 |
 | `app/robots.ts` | 1 |
 | `app/share` | 1 |
@@ -59,8 +61,8 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `components/app-wrapper.tsx` | 1 |
 | `components/auth` | 1 |
 | `components/auth-loading-screen.tsx` | 1 |
-| `components/field` | 5 |
-| `components/ghc` | 212 |
+| `components/field` | 6 |
+| `components/ghc` | 223 |
 | `components/legal-page.tsx` | 1 |
 | `components/theme-provider.tsx` | 1 |
 | `contexts/domains` | 7 |
@@ -98,7 +100,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `hooks/usePermissions.ts` | 1 |
 | `lib/accessibility.ts` | 1 |
 | `lib/action-language.ts` | 1 |
-| `lib/active-upgrades` | 11 |
+| `lib/active-upgrades` | 12 |
 | `lib/ads` | 1 |
 | `lib/age-utils.ts` | 1 |
 | `lib/analytics-service.ts` | 1 |
@@ -233,6 +235,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `lib/post-comment-unified-complete.ts` | 1 |
 | `lib/post-comment-unified.ts` | 1 |
 | `lib/post-validation.tsx` | 1 |
+| `lib/premium-service-catalog.ts` | 1 |
 | `lib/privacy-controls.ts` | 1 |
 | `lib/privacy-health.ts` | 1 |
 | `lib/product` | 1 |
@@ -258,7 +261,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `lib/search-utils.ts` | 1 |
 | `lib/secure-id.ts` | 1 |
 | `lib/security` | 1 |
-| `lib/server` | 168 |
+| `lib/server` | 176 |
 | `lib/session-security.ts` | 1 |
 | `lib/settings-persistence.ts` | 1 |
 | `lib/settings-search.ts` | 1 |
@@ -639,6 +642,10 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/check-phase92-marketplace-seller-experience.mjs` | 1 |
 | `scripts/check-phase93-marketplace-variants.mjs` | 1 |
 | `scripts/check-phase94-marketplace-fulfilment.mjs` | 1 |
+| `scripts/check-phaseA-premium-entitlements.mjs` | 1 |
+| `scripts/check-phaseB-creator-export.mjs` | 1 |
+| `scripts/check-phaseB-creator-research-premium.mjs` | 1 |
+| `scripts/check-phaseB-openmind-usage-ledger.mjs` | 1 |
 | `scripts/check-phaseD-communities-completion.mjs` | 1 |
 | `scripts/check-phaseD-storage-completion.mjs` | 1 |
 | `scripts/check-pi-cashback-a2u.mjs` | 1 |
@@ -949,7 +956,37 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/check-run622-social-reliability-accessibility.mjs` | 1 |
 | `scripts/check-run623-media-send-retry-contract.mjs` | 1 |
 | `scripts/check-run624-post-detail-action-parity.mjs` | 1 |
-| `scripts/check-run625-messaging-inbox-refresh-contract.mjs` | 1 |
+| `scripts/check-run629-creator-brand-workspace.mjs` | 1 |
+| `scripts/check-run629-creator-scheduled-publishing.mjs` | 1 |
+| `scripts/check-run629-research-collaboration-and-advanced-report.mjs` | 1 |
+| `scripts/check-run630-cloud-drafts-and-report-history.mjs` | 1 |
+| `scripts/check-run631-phaseC-productivity-foundation.mjs` | 1 |
+| `scripts/check-run632-phaseC-productivity-expansion.mjs` | 1 |
+| `scripts/check-run633-productivity-portfolio.mjs` | 1 |
+| `scripts/check-run634-productivity-relationships-and-runs.mjs` | 1 |
+| `scripts/check-run635-productivity-task-notes.mjs` | 1 |
+| `scripts/check-run636-productivity-dependencies.mjs` | 1 |
+| `scripts/check-run637-productivity-milestones.mjs` | 1 |
+| `scripts/check-run638-productivity-team-platform.mjs` | 1 |
+| `scripts/check-run639-messaging-interactions.mjs` | 1 |
+| `scripts/check-run640-messaging-preferences.mjs` | 1 |
+| `scripts/check-run641-messaging-lifecycle.mjs` | 1 |
+| `scripts/check-run642-community-social-integrity.mjs` | 1 |
+| `scripts/check-run643-community-rsvp-lifecycle.mjs` | 1 |
+| `scripts/check-run644-community-governance-lifecycle.mjs` | 1 |
+| `scripts/check-run645-economic-integrity.mjs` | 1 |
+| `scripts/check-run646-economic-overview.mjs` | 1 |
+| `scripts/check-run647-economic-operations.mjs` | 1 |
+| `scripts/check-run648-marketplace-relationships.mjs` | 1 |
+| `scripts/check-run649-marketplace-reviews.mjs` | 1 |
+| `scripts/check-run650-marketplace-negotiation-protection.mjs` | 1 |
+| `scripts/check-run651-cross-service-workflow.mjs` | 1 |
+| `scripts/check-run652-marketplace-notification-bridges.mjs` | 1 |
+| `scripts/check-run653-service-event-recovery.mjs` | 1 |
+| `scripts/check-run654-domain-outbox-dispatch.mjs` | 1 |
+| `scripts/check-run655-atomic-domain-outbox-producers.mjs` | 1 |
+| `scripts/check-run656-discovery-relationship-integrity.mjs` | 1 |
+| `scripts/check-run657-payout-execution-defaults.mjs` | 1 |
 | `scripts/check-scoped-evidence-engine.mjs` | 1 |
 | `scripts/check-secret-patterns.mjs` | 1 |
 | `scripts/check-section-refresh.mjs` | 1 |
@@ -1117,6 +1154,9 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/test-run590-wallet-reconciliation.mjs` | 1 |
 | `scripts/test-run592-call-signal-policy.mjs` | 1 |
 | `scripts/test-run604-phase7-phase8-readiness.mjs` | 1 |
+| `scripts/test-run651-cross-service-workflow.mjs` | 1 |
+| `scripts/test-run656-discovery-relationship-integrity.mjs` | 1 |
+| `scripts/test-run657-payout-execution-defaults.mjs` | 1 |
 | `scripts/test-services-directory.mjs` | 1 |
 | `scripts/test-social-events-contract.mjs` | 1 |
 | `scripts/test-social-target-id-sanitizer.mjs` | 1 |
@@ -1138,9 +1178,9 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 
 ## App Router coverage
 
-- Page entrypoints: 12
-- App Router route/layout/loading/error/template entrypoints: 309
-- API route handlers: 291
+- Page entrypoints: 14
+- App Router route/layout/loading/error/template entrypoints: 354
+- API route handlers: 334
 
 ### All route entrypoints
 
@@ -1213,6 +1253,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 - `app/api/economy/notifications/read-all/route.ts`
 - `app/api/economy/notifications/route.ts`
 - `app/api/economy/notifications/unread-count/route.ts`
+- `app/api/economy/overview/route.ts`
 - `app/api/economy/packs/intent/route.ts`
 - `app/api/economy/pi-acquisition-policy/route.ts`
 - `app/api/economy/policy/route.ts`
@@ -1227,6 +1268,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 - `app/api/economy/rewards/pi-cashback/reconcile/route.ts`
 - `app/api/economy/rewards/pi-cashback/route.ts`
 - `app/api/economy/scale/route.ts`
+- `app/api/economy/statement/route.ts`
 - `app/api/economy/supply/route.ts`
 - `app/api/economy/transfer-requests/[requestId]/accept/route.ts`
 - `app/api/economy/transfer-requests/[requestId]/cancel/route.ts`
@@ -1263,15 +1305,23 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 - `app/api/identity/pin-recovery/route.ts`
 - `app/api/identity/wallet-authorization/route.ts`
 - `app/api/identity/withdrawal-pin/route.ts`
+- `app/api/internal/creator-publishing/dispatch/route.ts`
 - `app/api/internal/evidence/scan-queue/route.ts`
 - `app/api/internal/evidence/scan-result/route.ts`
 - `app/api/internal/matching/outbox-worker/route.ts`
+- `app/api/internal/messaging/worker/route.ts`
 - `app/api/internal/notifications/push-worker/route.ts`
 - `app/api/internal/notifications/push-worker/status/route.ts`
+- `app/api/internal/social/outbox-worker/route.ts`
 - `app/api/marketplace/addresses/route.ts`
+- `app/api/marketplace/checkout-groups/route.ts`
 - `app/api/marketplace/listing-fee/route.ts`
+- `app/api/marketplace/listings/[listingId]/questions/[questionId]/answer/route.ts`
+- `app/api/marketplace/listings/[listingId]/questions/route.ts`
 - `app/api/marketplace/listings/[listingId]/report/route.ts`
 - `app/api/marketplace/listings/route.ts`
+- `app/api/marketplace/offers/[offerId]/route.ts`
+- `app/api/marketplace/offers/route.ts`
 - `app/api/marketplace/orders/[orderId]/commerce/route.ts`
 - `app/api/marketplace/orders/[orderId]/conversation/route.ts`
 - `app/api/marketplace/orders/[orderId]/pay/route.ts`
@@ -1291,7 +1341,13 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 - `app/api/marketplace/payouts/bank-requests/route.ts`
 - `app/api/marketplace/payouts/banks/route.ts`
 - `app/api/marketplace/payouts/route.ts`
+- `app/api/marketplace/reconciliation/route.ts`
+- `app/api/marketplace/returns/[caseId]/route.ts`
+- `app/api/marketplace/returns/route.ts`
+- `app/api/marketplace/reviews/route.ts`
 - `app/api/marketplace/saves/route.ts`
+- `app/api/marketplace/sellers/follow/route.ts`
+- `app/api/marketplace/storefront/route.ts`
 - `app/api/matching/inbox/route.ts`
 - `app/api/matching/signal/route.ts`
 - `app/api/media/[id]/content/route.ts`
@@ -1312,10 +1368,12 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 - `app/api/messaging/calls/intent/route.ts`
 - `app/api/messaging/calls/route.ts`
 - `app/api/messaging/conversations/[conversationId]/contacts/route.ts`
+- `app/api/messaging/conversations/[conversationId]/expiry/route.ts`
 - `app/api/messaging/conversations/[conversationId]/messages/route.ts`
 - `app/api/messaging/conversations/[conversationId]/prefs/route.ts`
 - `app/api/messaging/conversations/[conversationId]/presence/route.ts`
 - `app/api/messaging/conversations/[conversationId]/read/route.ts`
+- `app/api/messaging/conversations/[conversationId]/scheduled/route.ts`
 - `app/api/messaging/conversations/[conversationId]/search/route.ts`
 - `app/api/messaging/conversations/group/route.ts`
 - `app/api/messaging/conversations/route.ts`
@@ -1328,6 +1386,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 - `app/api/notifications/push/config/route.ts`
 - `app/api/notifications/push/subscriptions/route.ts`
 - `app/api/notifications/route.ts`
+- `app/api/openmind/usage/route.ts`
 - `app/api/operator/claim-readiness-report/route.ts`
 - `app/api/operator/operational/disputes/route.ts`
 - `app/api/operator/operational/membership-expire/route.ts`
@@ -1354,6 +1413,23 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 - `app/api/payments/utility-status/route.ts`
 - `app/api/pi/platform-capabilities/route.ts`
 - `app/api/pi/staking/route.ts`
+- `app/api/premium/access/route.ts`
+- `app/api/premium/curation/collections/[collectionId]/items/route.ts`
+- `app/api/premium/curation/collections/route.ts`
+- `app/api/productivity/analytics/route.ts`
+- `app/api/productivity/approvals/route.ts`
+- `app/api/productivity/collaboration/route.ts`
+- `app/api/productivity/dependencies/route.ts`
+- `app/api/productivity/export/route.ts`
+- `app/api/productivity/milestones/route.ts`
+- `app/api/productivity/projects/route.ts`
+- `app/api/productivity/recurrence/route.ts`
+- `app/api/productivity/reminders/route.ts`
+- `app/api/productivity/task-notes/route.ts`
+- `app/api/productivity/tasks/route.ts`
+- `app/api/productivity/team-analytics/route.ts`
+- `app/api/productivity/workflow-runs/route.ts`
+- `app/api/productivity/workflows/route.ts`
 - `app/api/profile/achievements/route.ts`
 - `app/api/profile/me/route.ts`
 - `app/api/public/compliance-posture/route.ts`
@@ -1369,6 +1445,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 - `app/api/research/elections/assigned/route.ts`
 - `app/api/research/elections/assignments/[assignmentId]/route.ts`
 - `app/api/research/evidence/[evidenceId]/content/route.ts`
+- `app/api/research/projects/[id]/advanced-report/route.ts`
 - `app/api/research/projects/[id]/analytics/route.ts`
 - `app/api/research/projects/[id]/elections/[contestId]/candidates/route.ts`
 - `app/api/research/projects/[id]/elections/[contestId]/reconciliation/route.ts`
@@ -1379,8 +1456,10 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 - `app/api/research/projects/[id]/exams/route.ts`
 - `app/api/research/projects/[id]/members/[memberId]/route.ts`
 - `app/api/research/projects/[id]/members/route.ts`
+- `app/api/research/projects/[id]/premium-analytics/route.ts`
 - `app/api/research/projects/[id]/responses/route.ts`
 - `app/api/research/projects/[id]/route.ts`
+- `app/api/research/projects/[id]/workspace/route.ts`
 - `app/api/research/projects/route.ts`
 - `app/api/research/public/[slug]/evidence/complete/route.ts`
 - `app/api/research/public/[slug]/evidence/intent/route.ts`
@@ -1389,7 +1468,11 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 - `app/api/security/account-signals/route.ts`
 - `app/api/social/blocks/route.ts`
 - `app/api/social/challenges/route.ts`
+- `app/api/social/creator/drafts/route.ts`
+- `app/api/social/creator/pro-analytics/route.ts`
+- `app/api/social/creator/pro-export/route.ts`
 - `app/api/social/creator/route.ts`
+- `app/api/social/creator/scheduled-posts/route.ts`
 - `app/api/social/economy/status/route.ts`
 - `app/api/social/feed/preferences/route.ts`
 - `app/api/social/feed/route.ts`
@@ -1437,6 +1520,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 - `app/api/verification/request/route.ts`
 - `app/api/verification/review/route.ts`
 - `app/api/webhooks/paystack/route.ts`
+- `app/curation-studio/page.tsx`
 - `app/error.tsx`
 - `app/field/admin/evidence/page.tsx`
 - `app/field/page.tsx`
@@ -1448,6 +1532,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 - `app/page.tsx`
 - `app/portal-setup/page.tsx`
 - `app/privacy/page.tsx`
+- `app/productivity/page.tsx`
 - `app/r/[slug]/page.tsx`
 - `app/share/route.ts`
 - `app/signin/callback/page.tsx`
@@ -1456,16 +1541,16 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 
 ## Component inventory
 
-- Component source files: 222
-- Named exported component/module symbols: 361
+- Component source files: 234
+- Named exported component/module symbols: 373
 
 | Component area | Source files |
 |---|---:|
 | `app-wrapper.tsx` | 1 |
 | `auth` | 1 |
 | `auth-loading-screen.tsx` | 1 |
-| `field` | 5 |
-| `ghc` | 212 |
+| `field` | 6 |
+| `ghc` | 223 |
 | `legal-page.tsx` | 1 |
 | `theme-provider.tsx` | 1 |
 

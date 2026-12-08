@@ -77,6 +77,8 @@ export interface DomainStateSlice {
   /** Pending friend requests when available on session state */
   friendRequests?: FriendRequest[]
   likes?: Like[]
+  /** Durable outgoing match passes hydrated from the matching inbox. */
+  passedUserIds?: string[]
   friends: string[]
   outgoingFriendRequestIds?: string[]
   incomingFriendRequestIds?: string[]
@@ -86,6 +88,9 @@ export interface DomainStateSlice {
   /** Session settings when available (privacy unions stay canonical). */
   settings?: {
     whoCanMessage?: WhoCanMessageSetting
+    /** Explicit opt-in for approximate nearby discovery. */
+    locationDiscoveryEnabled?: boolean
+    locationRadius?: number
   }
 }
 
@@ -409,7 +414,11 @@ export function createDomainServices(
     getMutedUsers: () => getState().mutedUsers || [],
     getFollowingIds: () => getState().following || [],
     getFriendIds: () => getState().friends || [],
-    locationDiscoveryEnabled: () => true,
+    getMatchIds: () => (getState().matches || []).map((match) => match.userId),
+    getPendingRequestIds: () => [...(getState().outgoingFriendRequestIds || []), ...(getState().incomingFriendRequestIds || [])],
+    getPassedUserIds: () => getState().passedUserIds || [],
+    locationDiscoveryEnabled: () => getState().settings?.locationDiscoveryEnabled === true,
+    getLocationRadius: () => getState().settings?.locationRadius ?? 50,
   })
   /** Product name alias */
   const find = discovery
