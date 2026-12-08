@@ -42,17 +42,18 @@ The remote `run572_feed_view_count_hydration` record (`20261203024545`) already 
 - Public SECURITY DEFINER functions: **352**; all **352** have a configured `search_path`; none are missing it.
 - Existing Pi earnings payout request counts remained **9 paid** and **20 released** in the post-application check. No financial ledger rows or payout records were intentionally modified.
 
-## Still held — do not mark RUN657 complete
+## Follow-up application after the initial report snapshot
 
-Seven migrations remain unapplied because their effects need feature-specific live-schema validation and, for the trigger/relationship chain, the database acceptance and concurrency rehearsal explicitly required by the source. They are not safe to bulk-apply merely because the source files exist:
+After the initial eleven-migration overlay and its verification snapshot above, RUN641 was applied separately to this Testnet project and recorded by Supabase under remote version `20261208051559` with migration name `run641_messaging_scheduler_expiry`. The exact local source is `supabase/migrations/20261207110000_run641_messaging_scheduler_expiry.sql`. The migration was smoke-checked after application. Do not replay the local timestamped source file, hand-edit remote history, or use `supabase db push` until the source-to-remote mapping is reconciled.
 
-1. `20261207110000_run641_messaging_scheduler_expiry.sql` — expiry worker can redact message bodies and attachment references when invoked; verify scheduler/retention policy and recovery first.
-2. `20261207130000_run644_community_governance_lifecycle.sql` — replaces Community governance and moderation RPC behavior; verify authorization and two-account workflows.
-3. `20261207170000_run648_marketplace_seller_relationships.sql` — Marketplace relationship/Q&A additions; verify current listing and seller schema.
-4. `20261207180000_run649_verified_marketplace_reviews.sql` — verified-order review gates; verify canonical order/payment proof paths.
-5. `20261207190000_run650_marketplace_offers_returns_storefront.sql` — offers, buyer protection, returns and storefront recovery; verify order and financial invariants.
-6. `20261207210000_run655_atomic_social_domain_outbox_producers.sql` — installs event triggers on Community, Chat, GHC ledger, rewards, membership and Pi intents. Requires the RUN655 SQL acceptance and multi-connection outbox concurrency suite.
-7. `20261208200000_run656_social_graph_atomicity_and_relationship_integrity.sql` — replaces Connect/Match/Block mutation paths and adds relationship notifications. Requires RUN656 two-session block/accept/request concurrency acceptance after RUN655.
+This follow-up brings the post-RUN572 application total to twelve. Six migrations remain held; this does not mark RUN657 complete:
+
+1. `20261207130000_run644_community_governance_lifecycle.sql` — replaces Community governance and moderation RPC behavior; verify authorization and two-account workflows.
+2. `20261207170000_run648_marketplace_seller_relationships.sql` — Marketplace relationship/Q&A additions; verify current listing and seller schema.
+3. `20261207180000_run649_verified_marketplace_reviews.sql` — verified-order review gates; verify canonical order/payment proof paths.
+4. `20261207190000_run650_marketplace_offers_returns_storefront.sql` — offers, buyer protection, returns and storefront recovery; verify order and financial invariants.
+5. `20261207210000_run655_atomic_social_domain_outbox_producers.sql` — installs event triggers on Community, Chat, GHC ledger, rewards, membership and Pi intents. Requires the RUN655 SQL acceptance and multi-connection outbox concurrency suite.
+6. `20261208200000_run656_social_graph_atomicity_and_relationship_integrity.sql` — replaces Connect/Match/Block mutation paths and adds relationship notifications. Requires RUN656 two-session block/accept/request concurrency acceptance after RUN655.
 
 Static source checks passed: RUN598 12/12, RUN655 48/48, RUN656 35/35, held-migration safety 6/6. These are not substitutes for the outstanding PostgreSQL integration/concurrency checks. The temporary PostgreSQL branch was not created; no branch cost was approved.
 

@@ -9,9 +9,9 @@
 
 Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. Seven operations were applied across RUN442/RUN443. RUN442: RUN384 FK indexes `20261126153605` (17/17), RUN384 server REST grants `20261126153609` (13/13), RUN390 read grants `20261126153614`. RUN443: RUN388 quota RPC `20261126161545`, RUN396 payout history `20261126161553`, RUN405 account-discovery replacement `20261126161603`, RUN429 Community invitations with RUN441 lock-order correction `20261126161651`. Testnet history: 247 rows, 246 distinct names; duplicate RUN406 remains. Generated versions differ from source timestamps; do not replay, run db push, repair or hand-edit history until row-by-row reconciliation. RUN405 backfill was not invoked. RUN429 two-connection concurrency rehearsal remains outstanding. See `docs/RUN443-TESTNET-MIGRATION-APPLICATION-REPORT-2026-11-26.md`. Mainnet was not accessed.
 
-## RUN657 Testnet application overlay — 8 December 2026
+## Current Testnet application overlay — RUN657 (8 December 2026)
 
-Eleven post-RUN572 migrations were applied directly to Testnet in the order and with the remote migration versions recorded in `docs/testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md`. The Supabase migration API generated remote version IDs that differ from local source timestamps. Do not replay those files or run `supabase db push` until the mapping is reconciled. Seven migrations remain held: RUN641, RUN644, RUN648, RUN649, RUN650, RUN655 and RUN656. In particular, RUN655/RUN656 still require disposable PostgreSQL 17 integration and concurrency acceptance.
+Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. The initial RUN657 overlay applied eleven post-RUN572 migrations (see `docs/testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md`). A subsequent Testnet-only follow-up applied RUN641 under remote migration version `20261208051559`; do not replay the local source timestamp or edit migration history. Twelve post-RUN572 migrations are therefore recorded as applied across the initial overlay and follow-up. Six migrations remain held: RUN644, RUN648, RUN649, RUN650, RUN655 and RUN656. RUN655/RUN656 still require PostgreSQL 17 integration and concurrency acceptance. Reconcile source-to-remote version/name/effect mappings before any further application. Mainnet was not accessed; payout execution remains disabled.
 
 ## Required operator procedure
 

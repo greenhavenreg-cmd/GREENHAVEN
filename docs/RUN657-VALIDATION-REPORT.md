@@ -44,7 +44,7 @@
 - Full TypeScript typecheck, ESLint, Next.js production build and npm audit were not run successfully.
 - PostgreSQL SQL acceptance and pgbench concurrency harnesses were not executed.
 - Android, desktop, Pi Browser and multi-account E2E were not run.
-- No Supabase migration, financial operation, GitHub push or Vercel deployment occurred.
+- No Supabase migration or financial operation occurred during this validation pass. A subsequent Testnet-only RUN641 application is recorded in `docs/testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md`; no GitHub push or Vercel deployment accompanied that follow-up.
 
 ## Release boundary
 
