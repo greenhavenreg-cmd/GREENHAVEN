@@ -68,14 +68,17 @@ export async function GET(request: Request) {
   const providerIncompleteCount = providerIncomplete.ok && Array.isArray(providerIncomplete.items)
     ? providerIncomplete.items.length
     : 0
-  const integrityChecks = economicIntegrity?.checks || {}
+  // The snapshot contract defines these counters explicitly. Keep the value
+  // optional when the read failed; Number(undefined) safely contributes zero,
+  // while the report status below remains degraded for incomplete diagnostics.
+  const integrityChecks = economicIntegrity?.checks
   const integrityMismatchCount = [
-    integrityChecks.completedVerifiedOrdersMissingProceeds,
-    integrityChecks.completedVerifiedOrderProceedsMismatch,
-    integrityChecks.duplicatePayoutAllocations,
-    integrityChecks.postedReferralRewardsMissingLedgerReference,
-    integrityChecks.creditedCurationRewardsMissingLedgerLink,
-  ].reduce((total, value) => total + (Number(value) || 0), 0)
+    integrityChecks?.completedVerifiedOrdersMissingProceeds,
+    integrityChecks?.completedVerifiedOrderProceedsMismatch,
+    integrityChecks?.duplicatePayoutAllocations,
+    integrityChecks?.postedReferralRewardsMissingLedgerReference,
+    integrityChecks?.creditedCurationRewardsMissingLedgerLink,
+  ].reduce<number>((total, value) => total + (Number(value) || 0), 0)
   const exceptionCount = (reviewItems?.length || 0)
     + (stuckItems?.cashback?.length || 0)
     + (stuckItems?.seller?.length || 0)

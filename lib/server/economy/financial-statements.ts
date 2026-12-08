@@ -80,7 +80,25 @@ export async function getFinancialStatement(userId: string, limit = 50) {
  * Read-only reconciliation indicators. These are exception signals, not ledger repairs.
  * A mismatch is surfaced for an operator; no balance, reward, order or payout is mutated.
  */
-export async function getEconomicReconciliationSnapshot() {
+export type EconomicReconciliationSnapshot = {
+  ok: true
+  generatedAt: string
+  mode: "read_only_diagnostics"
+  sourceHealth: Record<string, string>
+  checks: {
+    completedVerifiedOrdersMissingProceeds: number
+    completedVerifiedOrderProceedsMismatch: number
+    duplicatePayoutAllocations: number
+    postedReferralRewardsMissingLedgerReference: number
+    creditedCurationRewardsMissingLedgerLink: number
+    listingFeeTransactionsPendingOrFailed: number
+  }
+  sampleLimits: { perSource: number; mayBeTruncated: boolean }
+  completeness: "complete" | "unavailable" | "partial"
+  actionPolicy: string
+}
+
+export async function getEconomicReconciliationSnapshot(): Promise<EconomicReconciliationSnapshot> {
   const reads = await Promise.allSettled([
     readRows("gh_marketplace_orders?select=id,seller_id,currency,total_amount,status,payment_status&status=eq.completed&payment_status=eq.verified&limit=1000"),
     readRows("gh_marketplace_order_proceeds?select=order_id,seller_id,currency,gross_amount,platform_commission,seller_net&limit=1000"),
