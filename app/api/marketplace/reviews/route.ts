@@ -19,8 +19,10 @@ export async function GET(request: Request) {
   const rawLimit = Number(new URL(request.url).searchParams.get("limit") || 30)
   const limit = Number.isFinite(rawLimit) ? Math.min(50, Math.max(1, Math.floor(rawLimit))) : 30
   const result = await supabaseRpc<Record<string, unknown>>("gh_marketplace_reviews_for_seller", { p_seller_id: sellerId, p_limit: limit }, { timeoutMs: 8_000 })
-  if (!isRestSuccess(result) || result.data?.ok !== true) return NextResponse.json({ ok: false, error: String(result.data?.error || "REVIEWS_UNAVAILABLE") }, { status: 503, headers })
-  return NextResponse.json({ ok: true, durable: true, reviews: Array.isArray(result.data.reviews) ? result.data.reviews : [], count: Number(result.data.count || 0), averageRating: Number(result.data.averageRating || 0) }, { headers })
+  if (!isRestSuccess(result)) return NextResponse.json({ ok: false, error: "REVIEWS_UNAVAILABLE" }, { status: 503, headers })
+  const payload = result.data
+  if (payload?.ok !== true) return NextResponse.json({ ok: false, error: String(payload?.error || "REVIEWS_UNAVAILABLE") }, { status: 503, headers })
+  return NextResponse.json({ ok: true, durable: true, reviews: Array.isArray(payload.reviews) ? payload.reviews : [], count: Number(payload.count || 0), averageRating: Number(payload.averageRating || 0) }, { headers })
 }
 
 export async function POST(request: Request) {
@@ -41,12 +43,14 @@ export async function POST(request: Request) {
     p_id: securePrefixedId("mrv"), p_order_id: orderId, p_reviewer_id: auth.userId,
     p_idempotency_key: idempotencyKey, p_rating: rating, p_review_text: reviewText,
   }, { timeoutMs: 10_000 })
-  if (!isRestSuccess(result) || result.data?.ok !== true) {
-    const error = String(result.data?.error || "REVIEW_CREATE_UNAVAILABLE")
+  if (!isRestSuccess(result)) return NextResponse.json({ ok: false, error: "REVIEW_CREATE_UNAVAILABLE" }, { status: 503, headers })
+  const payload = result.data
+  if (payload?.ok !== true) {
+    const error = String(payload?.error || "REVIEW_CREATE_UNAVAILABLE")
     const status = error === "ORDER_NOT_FOUND" ? 404 : error === "FORBIDDEN" || error === "SELF_REVIEW_NOT_ALLOWED" ? 403 : error === "ORDER_NOT_REVIEWABLE" || error === "ORDER_ALREADY_REVIEWED" || error === "IDEMPOTENCY_CONFLICT" ? 409 : error === "INVALID_INPUT" ? 400 : 503
     return NextResponse.json({ ok: false, error }, { status, headers })
   }
-  return NextResponse.json({ ok: true, durable: true, duplicate: Boolean(result.data.duplicate), reviewId: String(result.data.reviewId || "") }, { status: result.data.duplicate ? 200 : 201, headers })
+  return NextResponse.json({ ok: true, durable: true, duplicate: Boolean(payload.duplicate), reviewId: String(payload.reviewId || "") }, { status: payload.duplicate ? 200 : 201, headers })
 }
 
 export async function PATCH(request: Request) {
@@ -60,10 +64,12 @@ export async function PATCH(request: Request) {
   const response = typeof parsed.value.response === "string" ? parsed.value.response.trim() : ""
   if (!reviewId || reviewId.length > 160 || response.length < 3 || response.length > 1000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(`${reviewId}${response}`)) return NextResponse.json({ ok: false, error: "INVALID_SELLER_RESPONSE" }, { status: 400, headers })
   const result = await supabaseRpc<Record<string, unknown>>("gh_marketplace_review_seller_response", { p_review_id: reviewId, p_seller_id: auth.userId, p_response: response }, { timeoutMs: 8_000 })
-  if (!isRestSuccess(result) || result.data?.ok !== true) {
-    const error = String(result.data?.error || "SELLER_RESPONSE_UNAVAILABLE")
+  if (!isRestSuccess(result)) return NextResponse.json({ ok: false, error: "SELLER_RESPONSE_UNAVAILABLE" }, { status: 503, headers })
+  const payload = result.data
+  if (payload?.ok !== true) {
+    const error = String(payload?.error || "SELLER_RESPONSE_UNAVAILABLE")
     const status = error === "REVIEW_NOT_FOUND" ? 404 : error === "FORBIDDEN" ? 403 : error === "RESPONSE_ALREADY_SET" ? 409 : error === "INVALID_INPUT" ? 400 : 503
     return NextResponse.json({ ok: false, error }, { status, headers })
   }
-  return NextResponse.json({ ok: true, durable: true, duplicate: Boolean(result.data.duplicate) }, { headers })
+  return NextResponse.json({ ok: true, durable: true, duplicate: Boolean(payload.duplicate) }, { headers })
 }

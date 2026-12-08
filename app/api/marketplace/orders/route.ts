@@ -72,16 +72,20 @@ export async function POST(request: Request) {
     const converted = await supabaseRpc<Record<string, unknown>>("gh_marketplace_order_create_from_offer", {
       p_order_id: genOrderId(), p_offer_id: offerId, p_buyer_id: auth.userId, p_key: idempotencyKey, p_quantity: quantity,
     }, { timeoutMs: 12_000 })
-    if (!isRestSuccess(converted) || converted.data?.ok !== true) {
-      const error = String(converted.data?.error || "OFFER_CHECKOUT_UNAVAILABLE")
-      const status = error === "OFFER_NOT_FOUND" ? 404 : error === "FORBIDDEN" ? 403 : ["OFFER_NOT_CHECKOUT_READY", "OFFER_EXPIRED", "LISTING_UNAVAILABLE", "LISTING_CHANGED", "INSUFFICIENT_STOCK", "VARIANT_UNAVAILABLE", "VARIANT_SELECTION_REQUIRED", "IDEMPOTENCY_CONFLICT"].includes(error) ? 409 : error === "INVALID_INPUT" ? 400 : 503
-      return NextResponse.json({ ok: false, error, available: converted.data?.available }, { status, headers: { "Cache-Control": "no-store, private" } })
+    if (!isRestSuccess(converted)) {
+      return NextResponse.json({ ok: false, error: "OFFER_CHECKOUT_UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store, private" } })
     }
-    const order = converted.data.order && typeof converted.data.order === "object" ? converted.data.order as Record<string, unknown> : {}
+    const payload = converted.data
+    if (payload?.ok !== true) {
+      const error = String(payload?.error || "OFFER_CHECKOUT_UNAVAILABLE")
+      const status = error === "OFFER_NOT_FOUND" ? 404 : error === "FORBIDDEN" ? 403 : ["OFFER_NOT_CHECKOUT_READY", "OFFER_EXPIRED", "LISTING_UNAVAILABLE", "LISTING_CHANGED", "INSUFFICIENT_STOCK", "VARIANT_UNAVAILABLE", "VARIANT_SELECTION_REQUIRED", "IDEMPOTENCY_CONFLICT"].includes(error) ? 409 : error === "INVALID_INPUT" ? 400 : 503
+      return NextResponse.json({ ok: false, error, available: payload?.available }, { status, headers: { "Cache-Control": "no-store, private" } })
+    }
+    const order = payload.order && typeof payload.order === "object" ? payload.order as Record<string, unknown> : {}
     const notification = await notifyMarketplaceWorkflow({
       kind: "order_created", recipientUserId: order.sellerId, actorUserId: auth.userId, resourceId: order.id,
     })
-    return NextResponse.json({ ok: true, order: converted.data.order, idempotent: Boolean(converted.data.idempotent), negotiated: true, notification }, { headers: { "Cache-Control": "no-store" } })
+    return NextResponse.json({ ok: true, order: payload.order, idempotent: Boolean(payload.idempotent), negotiated: true, notification }, { headers: { "Cache-Control": "no-store" } })
   }
 
   // Listing price, seller, currency, status and availability are resolved under a

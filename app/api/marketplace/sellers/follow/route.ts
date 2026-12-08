@@ -22,13 +22,17 @@ export async function GET(request: Request) {
     const raw = Number(url.searchParams.get("limit") || 50)
     const limit = Number.isFinite(raw) ? Math.min(100, Math.max(1, Math.floor(raw))) : 50
     const result = await supabaseRpc<Record<string, unknown>>("gh_marketplace_seller_following_list", { p_follower_id: auth.userId, p_limit: limit }, { timeoutMs: 8_000 })
-    if (!isRestSuccess(result) || result.data?.ok !== true) return NextResponse.json({ ok: false, error: "SELLER_FOLLOWS_UNAVAILABLE" }, { status: 503, headers: privateHeaders() })
-    return NextResponse.json({ ok: true, durable: true, following: Array.isArray(result.data.following) ? result.data.following : [] }, { headers: privateHeaders() })
+    if (!isRestSuccess(result)) return NextResponse.json({ ok: false, error: "SELLER_FOLLOWS_UNAVAILABLE" }, { status: 503, headers: privateHeaders() })
+    const payload = result.data
+    if (payload?.ok !== true) return NextResponse.json({ ok: false, error: "SELLER_FOLLOWS_UNAVAILABLE" }, { status: 503, headers: privateHeaders() })
+    return NextResponse.json({ ok: true, durable: true, following: Array.isArray(payload.following) ? payload.following : [] }, { headers: privateHeaders() })
   }
   if (sellerId.length > 160 || /[\u0000-\u001f\u007f]/.test(sellerId)) return NextResponse.json({ ok: false, error: "INVALID_SELLER_ID" }, { status: 400, headers: privateHeaders() })
   const result = await supabaseRpc<Record<string, unknown>>("gh_marketplace_seller_follow_status", { p_follower_id: auth.userId, p_seller_id: sellerId }, { timeoutMs: 8_000 })
-  if (!isRestSuccess(result) || result.data?.ok !== true) return NextResponse.json({ ok: false, error: String(result.data?.error || "SELLER_FOLLOW_STATUS_UNAVAILABLE") }, { status: result.data?.error === "SELLER_NOT_FOUND" ? 404 : 503, headers: privateHeaders() })
-  return NextResponse.json({ ok: true, durable: true, following: Boolean(result.data.following), followerCount: Number(result.data.followerCount) || 0, sellerId }, { headers: privateHeaders() })
+  if (!isRestSuccess(result)) return NextResponse.json({ ok: false, error: "SELLER_FOLLOW_STATUS_UNAVAILABLE" }, { status: 503, headers: privateHeaders() })
+  const payload = result.data
+  if (payload?.ok !== true) return NextResponse.json({ ok: false, error: String(payload?.error || "SELLER_FOLLOW_STATUS_UNAVAILABLE") }, { status: payload?.error === "SELLER_NOT_FOUND" ? 404 : 503, headers: privateHeaders() })
+  return NextResponse.json({ ok: true, durable: true, following: Boolean(payload.following), followerCount: Number(payload.followerCount) || 0, sellerId }, { headers: privateHeaders() })
 }
 
 async function setFollow(request: Request, follow: boolean) {
@@ -41,11 +45,13 @@ async function setFollow(request: Request, follow: boolean) {
   const sellerId = String(parsed.value.sellerId || "").trim()
   if (!sellerId || sellerId.length > 160 || /[\u0000-\u001f\u007f]/.test(sellerId)) return NextResponse.json({ ok: false, error: "INVALID_SELLER_ID" }, { status: 400, headers: privateHeaders() })
   const result = await supabaseRpc<Record<string, unknown>>("gh_marketplace_seller_follow_set", { p_follower_id: auth.userId, p_seller_id: sellerId, p_follow: follow }, { timeoutMs: 8_000 })
-  if (!isRestSuccess(result) || result.data?.ok !== true) {
-    const error = String(result.data?.error || "SELLER_FOLLOW_UPDATE_UNAVAILABLE")
+  if (!isRestSuccess(result)) return NextResponse.json({ ok: false, error: "SELLER_FOLLOW_UPDATE_UNAVAILABLE" }, { status: 503, headers: privateHeaders() })
+  const payload = result.data
+  if (payload?.ok !== true) {
+    const error = String(payload?.error || "SELLER_FOLLOW_UPDATE_UNAVAILABLE")
     return NextResponse.json({ ok: false, error }, { status: error === "SELLER_NOT_FOUND" ? 404 : error === "INVALID_INPUT" ? 400 : 503, headers: privateHeaders() })
   }
-  return NextResponse.json({ ok: true, durable: true, following: Boolean(result.data.following), followerCount: Number(result.data.followerCount) || 0, sellerId }, { headers: privateHeaders() })
+  return NextResponse.json({ ok: true, durable: true, following: Boolean(payload.following), followerCount: Number(payload.followerCount) || 0, sellerId }, { headers: privateHeaders() })
 }
 
 export async function POST(request: Request) { return setFollow(request, true) }
