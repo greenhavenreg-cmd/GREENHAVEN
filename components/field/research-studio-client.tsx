@@ -105,7 +105,7 @@ export function ResearchStudioClient() {
 
   const publicUrl = useMemo(() => activeProject && typeof window !== "undefined" ? `${window.location.origin}/r/${activeProject.slug}` : "", [activeProject])
   useEffect(() => {
-    if (!activeProject) { setPremiumResearchExport(false); return }
+    if (!activeProject?.id) { setPremiumResearchExport(false); return }
     const controller = new AbortController()
     void fetch("/api/premium/access", { credentials: "include", cache: "no-store", signal: controller.signal })
       .then((r) => r.ok ? r.json() : null)

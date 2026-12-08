@@ -124,6 +124,7 @@ export async function PATCH(request: Request) {
       let projectId = String(patch.project_id ?? body.projectId ?? "")
       if (!projectId) {
         const existing = await supabaseRest<Array<Record<string, unknown>>>(`gh_productivity_tasks?id=eq.${encodeURIComponent(id)}&owner_id=eq.${encodeURIComponent(result.auth.userId)}&select=project_id&limit=1`)
+        if (!existing.ok) return NextResponse.json({ ok: false, error: "TASK_LOOKUP_FAILED" }, { status: 503, headers: HEADERS })
         projectId = String(existing.data?.[0]?.project_id ?? "")
       }
       if (!UUID.test(projectId)) return NextResponse.json({ ok: false, error: "ASSIGNEE_REQUIRES_PROJECT" }, { status: 400, headers: HEADERS })

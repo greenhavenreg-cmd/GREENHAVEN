@@ -12,8 +12,9 @@ export async function readConnectionOutboxDeliveryState(
   }
   const key = `connection-domain:${eventType}:${requestId}`
   const result = await supabaseRpc("gh_outbox_status", { p_idempotency_key: key }, { timeoutMs: 5_000 })
+  if (!result.ok) return "unavailable"
   const data = result.data && typeof result.data === "object" ? result.data as Record<string, unknown> : null
-  if (!result.ok || !data || data.ok !== true || data.found !== true) return "unavailable"
+  if (!data || data.ok !== true || data.found !== true) return "unavailable"
   const status = String(data.status || "")
   if (status === "published") return "processed"
   if (status === "pending" || status === "processing") return "queued"

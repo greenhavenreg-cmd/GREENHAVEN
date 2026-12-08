@@ -103,7 +103,7 @@ export function MessageScreen() {
   const messaging = useGHCMessaging()
   const currentIdentityId = IdentityService.getCurrentUserId()
   const { conversations: rawConversations, sendMessage, sendMediaMessage,
-    loadConversationMessages, markConversationRead } = messaging
+    loadConversationMessages, markConversationRead, refreshConversations } = messaging
   const {
     deleteMessage,
     editMessage,
@@ -406,7 +406,7 @@ export function MessageScreen() {
       markedRef.current = null
       void (async () => {
         try {
-          await messaging.refreshConversations?.()
+          await refreshConversations?.()
           if (conversationId) {
             await loadConversationMessages?.(conversationId)
           }
@@ -429,7 +429,7 @@ export function MessageScreen() {
       window.removeEventListener("ghc:open-conversation", onOpenConversation as EventListener)
       window.removeEventListener("ghc:messaging-reconcile", onReconcile as EventListener)
     }
-  }, [conversations, selectedId, messaging.refreshConversations, loadConversationMessages])
+  }, [conversations, selectedId, refreshConversations, loadConversationMessages])
 
   // Flush deep-link open once conversations hydrate
   useEffect(() => {
@@ -1041,7 +1041,7 @@ export function MessageScreen() {
         method: "PATCH", credentials: "same-origin", cache: "no-store",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retentionSeconds }),
       })
-      const result = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; enabled?: boolean; retentionSeconds?: number | null }
+      const result = await response.json().catch(() => ({})) as { ok?: boolean; durable?: boolean; error?: string; enabled?: boolean; retentionSeconds?: number | null }
       if (!response.ok || result.ok !== true || result.durable !== true) {
         setExpiryError(result.error === "ADMIN_REQUIRED" ? "Only a group owner or admin can change this policy." : result.error === "EXPIRY_FEATURE_DISABLED" ? "Disappearing messages are not enabled on this deployment yet." : "The expiry setting could not be saved.")
         return

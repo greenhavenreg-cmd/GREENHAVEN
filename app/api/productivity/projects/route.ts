@@ -27,9 +27,12 @@ export async function GET(request: Request) {
     supabaseRest<Array<Record<string, unknown>>>(`gh_productivity_project_members?member_user_id=eq.${encodeURIComponent(result.auth.userId)}&status=eq.active&select=project_id,role&limit=100`),
   ])
   if (!rows.ok || !Array.isArray(rows.data)) return NextResponse.json({ ok: false, error: "PROJECTS_UNAVAILABLE" }, { status: 503, headers: HEADERS })
-  const sharedIds = (memberships.ok ? memberships.data ?? [] : []).map(m => String(m.project_id)).filter(id => UUID.test(id))
+  // Membership lookup is best-effort: on an outage, return owned projects only.
+  // Keep the success-only data field behind one explicit narrowing point.
+  const membershipRows = memberships.ok ? memberships.data ?? [] : []
+  const sharedIds = membershipRows.map(m => String(m.project_id)).filter(id => UUID.test(id))
   let shared: Record<string, unknown>[] = []
-  if (sharedIds.length) { const r = await supabaseRest<Array<Record<string, unknown>>>(`gh_productivity_projects?id=in.(${sharedIds.join(",")})&select=id,name,description,color,status,start_at,target_at,created_at,updated_at&limit=100`, { maxResponseBytes: 512 * 1024 }); if (!r.ok || !Array.isArray(r.data)) return NextResponse.json({ ok: false, error: "PROJECTS_UNAVAILABLE" }, { status: 503, headers: HEADERS }); shared = r.data.map(p => ({ ...p, shared: true, sharedRole: (memberships.data ?? []).find(m => String(m.project_id) === String(p.id))?.role ?? "viewer" })) }
+  if (sharedIds.length) { const r = await supabaseRest<Array<Record<string, unknown>>>(`gh_productivity_projects?id=in.(${sharedIds.join(",")})&select=id,name,description,color,status,start_at,target_at,created_at,updated_at&limit=100`, { maxResponseBytes: 512 * 1024 }); if (!r.ok || !Array.isArray(r.data)) return NextResponse.json({ ok: false, error: "PROJECTS_UNAVAILABLE" }, { status: 503, headers: HEADERS }); shared = r.data.map(p => ({ ...p, shared: true, sharedRole: membershipRows.find(m => String(m.project_id) === String(p.id))?.role ?? "viewer" })) }
   const byId = new Map<string, Record<string, unknown>>(); for (const p of [...(rows.data ?? []), ...shared]) byId.set(String(p.id), p)
   return NextResponse.json({ ok: true, projects: Array.from(byId.values()) }, { headers: HEADERS })
 }

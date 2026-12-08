@@ -212,6 +212,7 @@ export function EventCard({ event, onAttend, onSetRsvp, onCancel, onRestore }: {
   const [cancelError, setCancelError] = useState(false)
   const [cancelArmed, setCancelArmed] = useState(false)
   const safeVirtualLink = safeCommunityResourceUrl(event.virtualLink)
+  const eventStatus = String(event.status || "")
 
   useEffect(() => {
     setRsvpStatus(event.rsvpStatus === "going" || event.rsvpStatus === "maybe" || event.rsvpStatus === "declined" ? event.rsvpStatus : null)
@@ -279,15 +280,15 @@ export function EventCard({ event, onAttend, onSetRsvp, onCancel, onRestore }: {
       ) : null}
       {busy ? <p className="mt-2 text-xs text-muted-foreground" role="status">Saving your RSVP…</p> : null}
       {rsvpError ? <p className="mt-2 text-xs text-rose-700 dark:text-rose-300" role="alert">Your RSVP was not saved. Please retry.</p> : null}
-      {((onCancel && event.status !== "cancelled" && event.status !== "ended") || (onRestore && event.status === "cancelled")) ? (
+      {((onCancel && eventStatus !== "cancelled" && eventStatus !== "ended") || (onRestore && eventStatus === "cancelled")) ? (
         <div className="mt-3 border-t border-border/70 pt-2">
-          {onCancel && event.status !== "cancelled" && event.status !== "ended" ? (
+          {onCancel && eventStatus !== "cancelled" && eventStatus !== "ended" ? (
             <>
               <button type="button" disabled={cancelBusy} onClick={async () => { if (cancelBusy) return; if (!cancelArmed) { setCancelArmed(true); return } setCancelBusy(true); setCancelError(false); try { const ok = await onCancel?.(); if (ok === false) setCancelError(true); else setCancelArmed(false) } catch { setCancelError(true) } finally { setCancelBusy(false) } }} className="min-h-9 rounded-lg px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60 dark:text-rose-300 dark:hover:bg-rose-950/30">{cancelBusy ? "Saving…" : cancelArmed ? "Confirm cancellation" : "Cancel event"}</button>
               {cancelArmed ? <button type="button" onClick={() => setCancelArmed(false)} className="ml-1 min-h-9 rounded-lg border border-border px-3 text-xs">Keep event</button> : null}
             </>
           ) : null}
-          {onRestore && event.status === "cancelled" ? <button type="button" disabled={cancelBusy} onClick={async () => { if (cancelBusy) return; setCancelBusy(true); setCancelError(false); try { const ok = await onRestore?.(); if (ok === false) setCancelError(true) } catch { setCancelError(true) } finally { setCancelBusy(false) } }} className="min-h-9 rounded-lg px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 dark:text-emerald-300 dark:hover:bg-emerald-950/30">{cancelBusy ? "Saving…" : "Restore event"}</button> : null}
+          {onRestore && eventStatus === "cancelled" ? <button type="button" disabled={cancelBusy} onClick={async () => { if (cancelBusy) return; setCancelBusy(true); setCancelError(false); try { const ok = await onRestore?.(); if (ok === false) setCancelError(true) } catch { setCancelError(true) } finally { setCancelBusy(false) } }} className="min-h-9 rounded-lg px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 dark:text-emerald-300 dark:hover:bg-emerald-950/30">{cancelBusy ? "Saving…" : "Restore event"}</button> : null}
           {cancelError ? <p className="mt-1 text-xs text-rose-700 dark:text-rose-300" role="alert">Event change was not saved. Retry.</p> : null}
         </div>
       ) : null}

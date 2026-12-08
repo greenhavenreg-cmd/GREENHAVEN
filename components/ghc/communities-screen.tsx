@@ -942,7 +942,7 @@ export function CommunitiesScreen() {
           if (communityAttentionFilter === "chat" && Number(c.chatUnread || c.unreadCount || 0) <= 0) return false
           if (communityAttentionFilter === "requests") {
             const matchedRole = Object.entries(c.groupRoles || {}).find(([memberId]) => isSameIdentity(memberId))?.[1]
-            const role = matchedRole || (c.createdBy && isSameIdentity(c.createdBy) ? "owner" : "member")
+            const role = String(matchedRole || (c.createdBy && isSameIdentity(c.createdBy) ? "owner" : "member"))
             if (!(["owner", "admin", "moderator"].includes(role)) || !(c.pendingJoinRequests?.length)) return false
           }
         }
@@ -2139,7 +2139,7 @@ export function CommunitiesScreen() {
               const roleEntry = Object.entries(community.groupRoles || {}).find(([memberId]) => isSameIdentity(memberId))
               const role = community.createdBy && isSameIdentity(community.createdBy)
                 ? "owner"
-                : normalizeCommunityRole(roleEntry?.[1], joined ? "member" : "guest")
+                : normalizeCommunityRole(String(roleEntry?.[1] || ""), joined ? "member" : "guest")
               return (
                 <GroupCard
                   key={community.id}
