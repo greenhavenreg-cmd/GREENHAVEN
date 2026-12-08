@@ -294,6 +294,7 @@ export interface GHCContextType {
   // Messages - unified for both private chats and group chats
   sendMessage: (conversationId: string, text: string, replyToMessageId?: string, sharedPostId?: string) => Promise<boolean>
   loadConversationMessages: (conversationId: string) => Promise<{ ok: boolean; count: number; durable?: boolean }>
+  refreshConversations: () => Promise<{ ok: boolean; count: number; durable?: boolean }>
   editMessage: (conversationId: string, messageId: string, newText: string) => Promise<boolean>
   deleteMessage: (conversationId: string, messageId: string, deleteForEveryone?: boolean) => Promise<void>
   replyToMessage: (conversationId: string, replyToMessageId: string, text: string) => Promise<boolean>
@@ -447,6 +448,7 @@ export const GHCMessagingContext = createContext<{
   sendMessage: GHCContextType["sendMessage"]
   sendMediaMessage: GHCContextType["sendMediaMessage"]
   loadConversationMessages: GHCContextType["loadConversationMessages"]
+  refreshConversations: GHCContextType["refreshConversations"]
   markConversationRead: GHCContextType["markConversationRead"]
   pinConversation: GHCContextType["pinConversation"]
   unpinConversation: GHCContextType["unpinConversation"]
@@ -7895,6 +7897,89 @@ const dismissMatchCelebration = useCallback(() => {
     }
   }, [feedDomain, connectionsDomain, discoveryDomain])
 
+  /** Refresh the authenticated durable inbox and merge it without discarding local-only rows. */
+  const refreshConversations = useCallback(async (): Promise<{ ok: boolean; count: number; durable?: boolean }> => {
+    try {
+      const { apiListConversations } = await import("@/lib/messaging/server-messaging-sync")
+      const result = await apiListConversations(50)
+      if (!result?.httpOk || result?.ok !== true || result?.durable !== true || !Array.isArray(result.conversations)) {
+        return { ok: false, count: 0, durable: Boolean(result?.durable) }
+      }
+      const remoteRows = result.conversations as Array<Record<string, unknown>>
+      setState((current) => {
+        const byId = new Map<string, Conversation>(current.conversations.map((conversation): [string, Conversation] => [conversation.id, conversation]))
+        for (const remote of remoteRows) {
+          const id = String(remote.id || "").trim()
+          if (!id) continue
+          const existing = byId.get(id)
+          const members = Array.isArray(remote.memberIds)
+            ? remote.memberIds.map((member) => String(member)).filter(Boolean)
+            : existing?.memberIds || existing?.members || []
+          const rawLastAt = remote.lastMessageAt
+          const lastMessageAt = typeof rawLastAt === "number" && Number.isFinite(rawLastAt)
+            ? rawLastAt
+            : typeof rawLastAt === "string" && Number.isFinite(Date.parse(rawLastAt))
+              ? Date.parse(rawLastAt)
+              : existing?.lastMessageTime || Date.now()
+          const rawUpdatedAt = remote.updatedAt
+          const updatedAt = typeof rawUpdatedAt === "number" && Number.isFinite(rawUpdatedAt)
+            ? rawUpdatedAt
+            : typeof rawUpdatedAt === "string" && Number.isFinite(Date.parse(rawUpdatedAt))
+              ? Date.parse(rawUpdatedAt)
+              : lastMessageAt
+          const preview = typeof remote.lastMessagePreview === "string"
+            ? remote.lastMessagePreview
+            : existing?.lastMessage || ""
+          const title = typeof remote.title === "string" && remote.title.trim()
+            ? remote.title.trim()
+            : existing?.name || existing?.groupName || existing?.participantName || "Chat"
+          byId.set(id, {
+            ...(existing || {
+              id,
+              participantId: members.find((memberId) => memberId !== identityUserId) || "",
+              participantName: title,
+              participantPhoto: "/placeholder.svg?width=40&height=40",
+              messages: [],
+              lastMessage: "",
+              lastMessageTime: lastMessageAt,
+              unread: false,
+              online: false,
+              conversationType: "private" as const,
+              members,
+              memberIds: members,
+              name: title,
+              unreadCount: 0,
+              updatedAt: lastMessageAt,
+            }),
+            id,
+            participantId: existing?.participantId || members.find((memberId) => memberId !== identityUserId) || "",
+            members,
+            memberIds: members,
+            name: title,
+            groupName: typeof remote.title === "string" ? remote.title : existing?.groupName,
+            lastMessage: preview,
+            lastMessageTime: lastMessageAt,
+            updatedAt,
+            ...(typeof remote.unreadCount === "number" && Number.isFinite(remote.unreadCount)
+              ? { unreadCount: Math.max(0, remote.unreadCount), unread: remote.unreadCount > 0 }
+              : {}),
+            ...(typeof remote.isPinned === "boolean" ? { isPinned: remote.isPinned } : {}),
+            ...(typeof remote.isArchived === "boolean" ? { isArchived: remote.isArchived } : {}),
+            ...(typeof remote.isMuted === "boolean" ? { isMuted: remote.isMuted } : {}),
+            ...(typeof remote.muteUntil === "number" && Number.isFinite(remote.muteUntil) ? { muteUntil: remote.muteUntil } : {}),
+          })
+        }
+        return {
+          ...current,
+          conversations: Array.from(byId.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)),
+        }
+      })
+      return { ok: true, count: remoteRows.length, durable: true }
+    } catch {
+      return { ok: false, count: 0, durable: false }
+    }
+  }, [identityUserId])
+
   // Stable context value — prevents every consumer re-rendering when only parent re-renders
   const contextValue = useMemo(
     () => ({
@@ -7979,6 +8064,7 @@ const dismissMatchCelebration = useCallback(() => {
       rejectMatch,
       sendMessage,
       loadConversationMessages,
+      refreshConversations,
       editMessage,
       deleteMessage,
       replyToMessage,
@@ -8099,6 +8185,7 @@ const dismissMatchCelebration = useCallback(() => {
       leaveCommunity,
       likePost,
       loadConversationMessages,
+      refreshConversations,
       loadDraft,
       loadPostComments,
       logout,
@@ -8275,6 +8362,7 @@ const dismissMatchCelebration = useCallback(() => {
       sendMessage,
       sendMediaMessage,
       loadConversationMessages,
+      refreshConversations,
       markConversationRead,
       pinConversation,
       unpinConversation,
@@ -8310,6 +8398,7 @@ const dismissMatchCelebration = useCallback(() => {
       sendMessage,
       sendMediaMessage,
       loadConversationMessages,
+      refreshConversations,
       markConversationRead,
       pinConversation,
       unpinConversation,

@@ -4,12 +4,13 @@ import { join } from "node:path"
 const root = process.cwd()
 const read = (file) => readFileSync(join(root, file), "utf8")
 const messages = read("components/ghc/message-screen.tsx")
+const messagingProvider = read("contexts/ghc-context.tsx")
 const globalCss = read("app/globals.css")
 const feed = read("components/ghc/enhanced-feed-screen.tsx")
 const community = read("components/ghc/premium-community-hub.tsx")
 const profile = read("components/ghc/profile-screen.tsx")
 const checks = [
-  ["Reconnect refreshes the durable conversation inbox", messages.includes("await messaging.refreshConversations?.()")],
+  ["Reconnect refreshes the durable conversation inbox", /refreshConversations:\s*GHCContextType\["refreshConversations"\]/.test(messagingProvider) && /const refreshConversations = useCallback\(async/.test(messagingProvider) && /apiListConversations\(50\)/.test(messagingProvider) && /await refreshConversations\(\)/.test(messages) && /refreshConversations,/.test(messagingProvider)],
   ["Reconnect reloads the active conversation message window", messages.includes("await loadConversationMessages?.(conversationId)")],
   ["Reconnect preserves reader-follow preference", messages.includes("wasFollowingLatest = stickToBottomRef.current") && messages.includes("stickToBottomRef.current = wasFollowingLatest")],
   ["Reconnect leaves conversation drafts intact", messages.includes("Reconnect must refresh durable inbox + active thread state without")],
