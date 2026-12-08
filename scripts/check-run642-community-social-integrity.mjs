@@ -29,6 +29,7 @@ const checks = [
   ['follow notification uses a stable actor-target dedupe key', /dedupeKey: `follow:\$\{auth\.userId\}:\$\{targetUserId\}`/.test(follows)],
   ['mute-list reads fail closed on rate-limit or database outages', /onUnavailable: \"deny\"/.test(muteList) && /if \(!result\.ok \|\| !Array\.isArray\(result\.data\)\)/.test(muteList)],
   ['block list is available as an authenticated durable read', /export async function GET/.test(blocks) && /gh_social_block_list/.test(blocks) && /onUnavailable: \"deny\"/.test(blocks)],
+  ['block writes import and use the canonical non-durable write guard', /import \{ nonDurableWriteResponse \} from "@\/lib\/server\/production-guard"/.test(blocks) && /nonDurableWriteResponse\("Block"/.test(blocks)],
   ['restrict list is available as an authenticated durable read', /export async function GET/.test(restricts) && /gh_social_restrict_list/.test(restricts) && /onUnavailable: \"deny\"/.test(restricts)],
   ['block/restrict list RPC migration is SECURITY DEFINER with pinned search_path', (privacyMigration.match(/SECURITY DEFINER/g) || []).length === 2 && (privacyMigration.match(/SET search_path = public/g) || []).length === 2],
   ['privacy list RPC grants are service-role-only and client roles are revoked', (privacyMigration.match(/REVOKE ALL ON FUNCTION/g) || []).length === 2 && (privacyMigration.match(/TO service_role/g) || []).length === 2 && !/GRANT EXECUTE[^;]+TO authenticated/i.test(privacyMigration)],
