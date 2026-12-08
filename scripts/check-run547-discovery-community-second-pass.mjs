@@ -36,6 +36,8 @@ const checks = [
   ['service listing materialization is bounded', /\.slice\(0, 1000\)/.test(multi)],
   ['Discovery result limits are finite, integer and capped', /Math\.min\(100, Math\.max\(1, Math\.floor\(requestedLimit\)\)\)/.test(multi)],
   ['Discovery search includes object tags, reasons, location and object category metadata', /\.\.\.tags/.test(discovery) && /object\.serviceCategory/.test(discovery) && /object\.communityName/.test(discovery)],
+  ['Services tab delegates listing lifecycle to the durable paginated directory without duplicate parent fetches', /if \(category === \"services\"\) \{[\s\S]*?ServicesDirectoryScreen/.test(discovery) && !/api\/marketplace\/listings\?scope=public&kind=service/.test(discovery) && !/serviceListingStatus|serviceListingRevision|setServiceListings/.test(discovery)],
+  ['Generic discovery empty state contains no services-only branch after the services early return', discovery.indexOf('className=\"gh-discovery-shell') > 0 && !discovery.slice(discovery.indexOf('className=\"gh-discovery-shell')).includes('category === \"services\"')],
   ['invalid event date display falls back to Date TBA', /Number\.isFinite\(startsAtMs\) \? new Date\(startsAtMs\)\.toLocaleString\(\) : "Date TBA"/.test(card)],
   ['follow and connection-request actions are protected by in-flight locks', /actionInFlightRef\.current\.has\(lockKey\)/.test(discovery) && /actionInFlightRef\.current\.delete\(lockKey\)/.test(discovery)],
   ['Discovery intent save exceptions are caught and surfaced', /Connection preferences could not be saved/.test(discovery)],

@@ -189,42 +189,6 @@ export function DiscoveryGridScreen() {
     } catch { /* */ }
   }, [onlineOnly])
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
-  const [serviceListings, setServiceListings] = useState<Array<Record<string, unknown>>>([])
-  const [serviceListingStatus, setServiceListingStatus] = useState<"idle" | "loading" | "ready" | "unavailable">("idle")
-  const [serviceListingRevision, setServiceListingRevision] = useState(0)
-
-  // Services in Discovery come from the canonical public Marketplace API, not
-  // only a localStorage cache. Keep requests abortable and reject non-durable data.
-  useEffect(() => {
-    if (category !== "services") {
-      setServiceListingStatus("idle")
-      return
-    }
-    const controller = new AbortController()
-    let active = true
-    setServiceListingStatus("loading")
-    void (async () => {
-      try {
-        const response = await fetch("/api/marketplace/listings?scope=public&kind=service&limit=100", {
-          credentials: "include", cache: "no-store", signal: controller.signal,
-          headers: { Accept: "application/json" },
-        })
-        const payload = await response.json().catch(() => null)
-        if (!response.ok || payload?.ok !== true || payload?.durable !== true || !Array.isArray(payload.listings)) {
-          throw new Error("SERVICE_DISCOVERY_UNAVAILABLE")
-        }
-        if (!active) return
-        setServiceListings(payload.listings.slice(0, 100).filter((row: unknown): row is Record<string, unknown> => Boolean(row && typeof row === "object" && !Array.isArray(row))))
-        setServiceListingStatus("ready")
-      } catch {
-        if (!active || controller.signal.aborted) return
-        setServiceListings([])
-        setServiceListingStatus("unavailable")
-      }
-    })()
-    return () => { active = false; controller.abort() }
-  }, [category, meId, serviceListingRevision])
-
   const userInterests = useMemo(
     () => (Array.isArray(ghc.profile?.interests) ? ghc.profile.interests : []),
     [ghc.profile],
@@ -248,29 +212,30 @@ export function DiscoveryGridScreen() {
   const adapted = useMemo(() => {
     const rawAll = Array.isArray(ghc.candidates) ? (ghc.candidates as RawDiscoveryCandidate[]) : []
     const filterIntents = selectedIntents
-    const result = searchDiscoveryObjects(
-      {
-        category,
-        intents: filterIntents,
-        interests: userInterests,
-        limit: 36,
-      },
-      {
-        userId: meId,
-        interests: userInterests,
-        intents: filterIntents,
-        city: ghc.profile?.city,
-        country: ghc.profile?.country,
-        locationDiscoveryEnabled: ghc.settings?.locationDiscoveryEnabled === true,
-        blockedUserIds: graphSnap.blockedUsers || [],
-        mutedUserIds: ghc.mutedUsers || [],
-        matchIds: graphSnap.matchIds || [],
-        pendingRequestIds: [...(graphSnap.outgoingFriendRequestIds || []), ...(graphSnap.incomingFriendRequestIds || [])],
-        passedIds: graphSnap.passedUserIds || [],
-      },
-      rawAll,
-      category === "services" ? serviceListings : undefined,
-    )
+    const result = category === "services"
+      ? { ok: true as const, data: [] as DiscoveryCandidate[], source: "empty" as const }
+      : searchDiscoveryObjects(
+          {
+            category,
+            intents: filterIntents,
+            interests: userInterests,
+            limit: 36,
+          },
+          {
+            userId: meId,
+            interests: userInterests,
+            intents: filterIntents,
+            city: ghc.profile?.city,
+            country: ghc.profile?.country,
+            locationDiscoveryEnabled: ghc.settings?.locationDiscoveryEnabled === true,
+            blockedUserIds: graphSnap.blockedUsers || [],
+            mutedUserIds: ghc.mutedUsers || [],
+            matchIds: graphSnap.matchIds || [],
+            pendingRequestIds: [...(graphSnap.outgoingFriendRequestIds || []), ...(graphSnap.incomingFriendRequestIds || [])],
+            passedIds: graphSnap.passedUserIds || [],
+          },
+          rawAll,
+        )
     let list = result.ok ? result.data : []
     // Phase 1: stable dedupe by person id (photo + initial-only duplicates collapse)
     {
@@ -334,7 +299,6 @@ export function DiscoveryGridScreen() {
     return { list, source: result.ok ? result.source : "empty", presenceKnown }
   }, [
     ghc.candidates,
-    serviceListings,
     ghc.settings?.locationDiscoveryEnabled,
     ghc.mutedUsers,
     selectedIntents,
@@ -840,22 +804,17 @@ export function DiscoveryGridScreen() {
         ) : (adapted.list.length === 0) ? (
           <EmptyState
             variant="discover"
-            title={category === "services" && serviceListingStatus === "loading" ? "Loading verified services" : category === "services" && serviceListingStatus === "unavailable" ? "Services are temporarily unavailable" : query.trim() ? `No ${category} match “${query.trim()}”` : emptyCopy.title || MATCH_CLARITY.emptyPeopleTitle}
+            title={query.trim() ? `No ${category} match “${query.trim()}”` : emptyCopy.title || MATCH_CLARITY.emptyPeopleTitle}
             description={
-              category === "services" && serviceListingStatus === "loading"
-                ? "Checking active service listings from the Marketplace directory."
-                : category === "services" && serviceListingStatus === "unavailable"
-                  ? "The Marketplace service directory could not be reached. Your search has not been replaced with sample listings."
-                  : query.trim()
+              query.trim()
                 ? `Try a shorter search or clear it to see available ${category}.`
                 : selectedIntents.length || onlineOnly
                   ? discoverEmptyAfterFilters()
                   : emptyCopy.description || MATCH_CLARITY.emptyPeopleBody
             }
             action={{
-              label: category === "services" && serviceListingStatus === "unavailable" ? "Retry services" : emptyCopy.primaryAction?.label || "Update connection goals",
+              label: emptyCopy.primaryAction?.label || "Update connection goals",
               onClick: () => {
-                if (category === "services" && serviceListingStatus === "unavailable") { setServiceListingRevision((value) => value + 1); return }
                 try {
                   window.dispatchEvent(
                     new CustomEvent("ghc:navigate", {
