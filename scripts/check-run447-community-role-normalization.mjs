@@ -7,7 +7,7 @@ const discovery = fs.readFileSync('components/ghc/discovery-grid-screen.tsx', 'u
 
 const validRoleType = /export type CommunityRoleLabel\s*=\s*"owner"\s*\|\s*"admin"\s*\|\s*"moderator"\s*\|\s*"member"\s*\|\s*"guest"/.test(labels)
 const normalizer = /export function normalizeCommunityRole\([\s\S]*?\): CommunityRoleLabel\s*\{[\s\S]*?case "mod":\s*return "moderator"[\s\S]*?default:\s*return fallback/.test(labels)
-const directoryUsesNormalizer = /normalizeCommunityRole\(roleEntry\?\.\[1\],\s*joined\s*\?\s*"member"\s*:\s*"guest"\)/.test(screen)
+const directoryUsesNormalizer = /normalizeCommunityRole\(String\(roleEntry\?\.\[1\]\s*\|\|\s*""\),\s*joined\s*\?\s*"member"\s*:\s*"guest"\)/.test(screen)
 const ownerPrecedence = /community\.createdBy\s*&&\s*isSameIdentity\(community\.createdBy\)\s*\?\s*"owner"\s*:\s*normalizeCommunityRole/.test(screen)
 const cardRoleContract = /role\?:\s*"owner"\s*\|\s*"admin"\s*\|\s*"moderator"\s*\|\s*"member"\s*\|\s*"guest"/.test(card)
 const discoveryUsesStableCallbackDependencies = /const updateProfile = ghc\.updateProfile\s+const addToast = ghc\.addToast[\s\S]*?\[updateProfile, addToast, meId, selectedIntents\]/.test(discovery) && !/ghc\.updateProfile|ghc\.addToast/.test(discovery.match(/const onIntentsChange = useCallback\([\s\S]*?\n  \)/)?.[0] || '')
