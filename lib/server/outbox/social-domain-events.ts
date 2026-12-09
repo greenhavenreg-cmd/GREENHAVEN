@@ -4,6 +4,7 @@
  * This consumer is informational only: it never moves funds or grants entitlements.
  */
 import { emitSocialNotification, type SocialNotificationType } from "@/lib/server/social/notifications"
+import { supabaseRpc } from "@/lib/server/supabase/rest-client"
 import type { OutboxEvent, OutboxHandler } from "@/lib/server/outbox/transactional-outbox"
 
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9:_-]{2,159}$/

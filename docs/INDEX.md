@@ -31,3 +31,7 @@ RUN646 adds authenticated economic overview and referral attribution integrity o
 
 ## Testnet application record — RUN657 (2026-12-08)
 - `testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md` — Records the Testnet-only migration overlay, remote migration versions, post-application checks, held migrations and required follow-up gates. It does not certify production deployment or Mainnet readiness.
+
+## Latest backend fixes
+
+- RUN668 social outbox RPC build fix: `backend/RUN668-SOCIAL-OUTBOX-RPC-BUILD-FIX-2026-12-09.md`
