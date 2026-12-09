@@ -115,8 +115,12 @@ export const socialDomainOutboxHandler: OutboxHandler = async (event) => {
       p_request_id: resourceId,
       p_event_type: event.event_type,
     }, { timeoutMs: 15_000 })
+    // Narrow the discriminated union before reading its success-only `data` field.
+    if (!result.ok) {
+      throw Object.assign(new Error("CONNECTION_NOTIFICATION_UNAVAILABLE"), { code: "CONNECTION_NOTIFICATION_UNAVAILABLE" })
+    }
     const data = result.data && typeof result.data === "object" ? result.data as Record<string, unknown> : null
-    if (!result.ok || !data || data.ok === false) {
+    if (!data || data.ok === false) {
       throw Object.assign(new Error("CONNECTION_NOTIFICATION_UNAVAILABLE"), { code: "CONNECTION_NOTIFICATION_UNAVAILABLE" })
     }
     return

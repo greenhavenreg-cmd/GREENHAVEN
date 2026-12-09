@@ -35,3 +35,5 @@ RUN646 adds authenticated economic overview and referral attribution integrity o
 ## Latest backend fixes
 
 - RUN668 social outbox RPC build fix: `backend/RUN668-SOCIAL-OUTBOX-RPC-BUILD-FIX-2026-12-09.md`
+
+- [RUN669 — Social Outbox RPC Result Narrowing Fix](backend/RUN669-SOCIAL-OUTBOX-RESULT-NARROWING-2026-12-09.md)
