@@ -1,12 +1,12 @@
-# SOURCE OF TRUTH — RUN657 review candidate (2026-12-08)
+# SOURCE OF TRUTH — RUN661 review candidate (2026-12-09)
 
 **Current source version:** `0.338.269`
 
-RUN547 (`0.338.200`) remains the user's accepted baseline. RUN657 (`gh-connect@0.338.269`) is the latest source-only working candidate, derived from RUN656 (`0.338.268`). It hardens Testnet Pi earnings payout request, execution and automatic execution flags to fail closed unless explicitly configured. The processing endpoint independently requires both payout execution and automatic execution approvals. The Testnet profile leaves all three flags off because the current request endpoint reserves funds immediately; a separately reviewed non-reserving request/approval workflow is required before request intake can be enabled without an active settlement worker. No payout, Pi transfer, GHC transfer or balance mutation was performed.
+RUN547 (`0.338.200`) remains the user's accepted baseline. RUN661 (`gh-connect@0.338.269`) is the latest source-only audit follow-up, derived from RUN660/RUN659/RUN657 (`0.338.269`). It hardens Testnet Pi earnings payout request, execution and automatic execution flags to fail closed unless explicitly configured. The processing endpoint independently requires both payout execution and automatic execution approvals. The Testnet profile leaves all three flags off because the current request endpoint reserves funds immediately; a separately reviewed non-reserving request/approval workflow is required before request intake can be enabled without an active settlement worker. No payout, Pi transfer, GHC transfer or balance mutation was performed.
 
 RUN656 Discovery, Connect and Match integrity remains inherited. Its connection lifecycle migration and RUN655/RUN598 transactional outbox prerequisites are not applied. The connected Testnet history and schema must be reconciled before any migration application.
 
-RUN547 remains the accepted baseline. RUN657 is not accepted or production-certified. No Mainnet changes, GitHub push or Vercel deployment occurred.
+RUN547 remains the accepted baseline. RUN661 is not accepted or production-certified. See `docs/RUN661-COMPREHENSIVE-AUDIT-FOLLOW-UP-2026-12-09.md` and `docs/RUN660-COMPREHENSIVE-PROJECT-AUDIT-2026-12-09.md` for audit findings and outstanding release gates. No Mainnet changes, GitHub push or Vercel deployment occurred.
 
 # SOURCE OF TRUTH — RUN656 review candidate (2026-12-08)
 
@@ -81,3 +81,8 @@ RUN655 adds same-transaction database trigger producers for the 13 social/domain
 ## Latest working candidate — RUN656 (`0.338.268`)
 
 RUN656 extends Discovery, Connect and Match integrity: pair-locked connection request/accept/block transitions, transactional connection notification events, idempotent request actions, fail-closed location discovery with a persisted opt-in setting, opt-in age ranking, pending/match/pass recommendation suppression, canonical Marketplace API service listings in Discovery and Universal Search, blocked/muted suppression across multi-object results and removal of the legacy person-as-community placeholder. The migration is REVIEW_REQUIRED and unapplied. PostgreSQL acceptance/concurrency, full typecheck, lint and production build remain outstanding. RUN547 remains the accepted baseline. See `docs/UPGRADE-WORKLOG-0.338.268.md` and `docs/RUN656-VALIDATION-REPORT.md`.
+
+
+## RUN661 source follow-up
+
+RUN661 hardens the privileged stale-hold maintenance route against malformed RPC payloads and unsafe atomic amount coercion, and restores generated migration inventory synchronization from the canonical source files. No database mutation or migration application was performed. Testnet payout requests, execution and automatic execution remain disabled.

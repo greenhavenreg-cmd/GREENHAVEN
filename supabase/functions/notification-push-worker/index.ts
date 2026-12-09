@@ -19,13 +19,53 @@ function json(body: Record<string, unknown>, status = 200) {
   })
 }
 
-function safeEqual(a: string, b: string): boolean {
-  const left = encoder.encode(a)
-  const right = encoder.encode(b)
-  let diff = left.length ^ right.length
-  const size = Math.max(left.length, right.length)
-  for (let i = 0; i < size; i++) diff |= (left[i] ?? 0) ^ (right[i] ?? 0)
-  return diff === 0
+async function safeEqual(a: string, b: string): Promise<boolean> {
+  // Compare fixed-size digests so secret length and content do not control the
+  // comparison loop. Hashing is asynchronous and supported by the Deno runtime.
+  const [left, right] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(a)),
+    crypto.subtle.digest("SHA-256", encoder.encode(b)),
+  ])
+  const leftBytes = new Uint8Array(left)
+  const rightBytes = new Uint8Array(right)
+  let difference = 0
+  for (let index = 0; index < leftBytes.length; index++) difference |= leftBytes[index] ^ rightBytes[index]
+  return difference === 0
+}
+
+async function readBoundedRequestText(request: Request, maxBytes: number): Promise<
+  | { ok: true; text: string }
+  | { ok: false; error: "REQUEST_TOO_LARGE" | "INVALID_BODY" }
+> {
+  const declaredLength = request.headers.get("content-length")
+  if (declaredLength !== null && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > maxBytes)) {
+    return { ok: false, error: "REQUEST_TOO_LARGE" }
+  }
+  if (!request.body) return { ok: true, text: "" }
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (true) {
+      const part = await reader.read()
+      if (part.done) break
+      total += part.value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel("request body exceeds configured limit").catch(() => undefined)
+        return { ok: false, error: "REQUEST_TOO_LARGE" }
+      }
+      chunks.push(part.value)
+    }
+  } catch {
+    return { ok: false, error: "INVALID_BODY" }
+  } finally {
+    reader.releaseLock()
+  }
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
+  try { return { ok: true, text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) } }
+  catch { return { ok: false, error: "INVALID_BODY" } }
 }
 
 function validateEndpoint(value: string): boolean {
@@ -79,7 +119,8 @@ Deno.serve(async (request) => {
   const authorization = request.headers.get("authorization") || ""
   const bearerMatch = authorization.match(/^Bearer\s+([^\s]{32,256})$/i)
   const suppliedSecret = bearerMatch?.[1] || ""
-  if (expectedSecret.length < 32 || expectedSecret.length > 256 || !safeEqual(suppliedSecret, expectedSecret)) {
+  const expectedSecretBytes = encoder.encode(expectedSecret).byteLength
+  if (expectedSecretBytes < 32 || expectedSecretBytes > 256 || !await safeEqual(suppliedSecret, expectedSecret)) {
     return json({ ok: false, error: "UNAUTHORIZED" }, 401)
   }
 
@@ -113,11 +154,13 @@ Deno.serve(async (request) => {
   }
 
   let limit = 25
+  const boundedBody = await readBoundedRequestText(request, 2048)
+  if (!boundedBody.ok) {
+    return json({ ok: false, error: boundedBody.error }, boundedBody.error === "REQUEST_TOO_LARGE" ? 413 : 400)
+  }
   try {
-    const raw = await request.text()
-    if (raw.length > 2048) return json({ ok: false, error: "REQUEST_TOO_LARGE" }, 413)
-    if (raw) {
-      const parsed = JSON.parse(raw)
+    if (boundedBody.text) {
+      const parsed = JSON.parse(boundedBody.text)
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ ok: false, error: "INVALID_BODY" }, 400)
       if (parsed.limit !== undefined) limit = Number(parsed.limit)
     }

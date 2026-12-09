@@ -62,7 +62,7 @@ export async function POST(request: Request, ctx: Ctx) {
           p_archived: archived,
         }),
         cache: "no-store",
-      }
+      signal: AbortSignal.timeout(15_000), }
     )
     const rpcData = (await rpcRes.json().catch(() => null)) as {
       ok?: boolean
@@ -103,7 +103,7 @@ export async function POST(request: Request, ctx: Ctx) {
           Authorization: `Bearer ${env.supabaseServiceRoleKey}`,
         },
         cache: "no-store",
-      }
+      signal: AbortSignal.timeout(15_000), }
     )
     const rows = (await getRes.json().catch(() => [])) as Array<{
       author_id?: string
@@ -131,7 +131,7 @@ export async function POST(request: Request, ctx: Ctx) {
           updated_at: new Date().toISOString(),
         }),
         cache: "no-store",
-      }
+      signal: AbortSignal.timeout(15_000), }
     )
     if (!patchRes.ok) {
       // Column may not exist until migration 56

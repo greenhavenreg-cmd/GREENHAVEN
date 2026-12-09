@@ -7,8 +7,8 @@
 ## Coverage summary
 
 - Screen roots: 10 (10 entry files found).
-- Unique reachable source files: 466.
-- Distinct literal API references: 115.
+- Unique reachable source files: 467.
+- Distinct literal API references: 114.
 - Distinct table references: 0.
 - Distinct RPC references: 0.
 - Unresolved local imports: 0.
@@ -17,14 +17,14 @@
 
 | Screen | Files | API paths | Tables | RPCs |
 |---|---:|---:|---:|---:|
-| Home / Feed | 273 | 57 | 0 | 0 |
-| Discovery | 230 | 51 | 0 | 0 |
-| Matches | 209 | 33 | 0 | 0 |
-| Messages | 213 | 37 | 0 | 0 |
-| Profile | 277 | 62 | 0 | 0 |
-| Communities | 269 | 55 | 0 | 0 |
-| Settings | 199 | 33 | 0 | 0 |
-| Wallet | 264 | 82 | 0 | 0 |
+| Home / Feed | 274 | 57 | 0 | 0 |
+| Discovery | 231 | 50 | 0 | 0 |
+| Matches | 210 | 33 | 0 | 0 |
+| Messages | 214 | 37 | 0 | 0 |
+| Profile | 278 | 62 | 0 | 0 |
+| Communities | 270 | 55 | 0 | 0 |
+| Settings | 200 | 33 | 0 | 0 |
+| Wallet | 265 | 82 | 0 | 0 |
 | Marketplace | 154 | 51 | 0 | 0 |
 | Ecosystem | 14 | 1 | 0 | 0 |
 
@@ -32,7 +32,7 @@
 
 Entry: `components/ghc/enhanced-feed-screen.tsx`
 
-- Reachable source files: 273
+- Reachable source files: 274
 - API paths: `/api/auth/logout`, `/api/auth/onboarding-complete`, `/api/auth/pi`, `/api/auth/session`, `/api/communities`, `/api/communities/create-fee?currency=PI`, `/api/communities/invitations`, `/api/connections/accept`, `/api/connections/decline`, `/api/connections/request`, `/api/economy/...`, `/api/economy/account`, `/api/economy/public-id/me`, `/api/engagement/pioneer-activity`, `/api/governance/moderation-log`, `/api/governance/reports`, `/api/marketplace/listing-fee`, `/api/marketplace/listings`, `/api/marketplace/orders`, `/api/matching/inbox`, `/api/matching/signal`, `/api/media`, `/api/media/`, `/api/media/:dynamic/content`, `/api/media/direct-upload-complete`, `/api/media/direct-upload-intent`, `/api/membership/activate`, `/api/messaging/conversations`, `/api/messaging/conversations?limit=:dynamic`, `/api/messaging/preferences`, `/api/messaging/presence`, `/api/notifications/preferences`, `/api/notifications/push/config`, `/api/notifications/push/subscriptions`, `/api/payments/approve`, `/api/payments/complete`, `/api/payments/incomplete`, `/api/payments/intents`, `/api/profile/achievements`, `/api/profile/me`, `/api/realtime/events?afterSequence=:dynamic&limit=80`, `/api/reports`, `/api/social/blocks`, `/api/social/challenges`, `/api/social/economy/status`, `/api/social/feed/preferences`, `/api/social/follows`, `/api/social/mutes`, `/api/social/mutes/list`, `/api/social/people/discover?limit=:dynamic`, `/api/social/polls`, `/api/social/posts`, `/api/social/reputation`, `/api/social/restricts`, `/api/social/saves`, `/api/social/saves?limit=`, `/api/social/stories`
 - Tables: No direct .from() reference found.
 - RPCs: No direct .rpc() reference found.
@@ -41,8 +41,8 @@ Entry: `components/ghc/enhanced-feed-screen.tsx`
 
 Entry: `components/ghc/discovery-grid-screen.tsx`
 
-- Reachable source files: 230
-- API paths: `/api/auth/logout`, `/api/auth/onboarding-complete`, `/api/auth/pi`, `/api/auth/session`, `/api/communities`, `/api/communities/create-fee?currency=PI`, `/api/communities/invitations`, `/api/connections/accept`, `/api/connections/decline`, `/api/connections/request`, `/api/economy/...`, `/api/economy/account`, `/api/economy/public-id/me`, `/api/governance/moderation-log`, `/api/governance/reports`, `/api/marketplace/listing-fee`, `/api/marketplace/listings`, `/api/marketplace/listings?scope=public&kind=service&limit=100`, `/api/marketplace/orders`, `/api/matching/inbox`, `/api/matching/signal`, `/api/media`, `/api/media/:dynamic/content`, `/api/membership/activate`, `/api/messaging/conversations`, `/api/messaging/conversations?limit=:dynamic`, `/api/messaging/preferences`, `/api/messaging/presence`, `/api/notifications/preferences`, `/api/notifications/push/config`, `/api/notifications/push/subscriptions`, `/api/payments/approve`, `/api/payments/complete`, `/api/payments/incomplete`, `/api/payments/intents`, `/api/profile/achievements`, `/api/profile/me`, `/api/realtime/events?afterSequence=:dynamic&limit=80`, `/api/reports`, `/api/social/blocks`, `/api/social/economy/status`, `/api/social/follows`, `/api/social/mutes`, `/api/social/mutes/list`, `/api/social/people/discover?limit=:dynamic`, `/api/social/posts`, `/api/social/reputation`, `/api/social/restricts`, `/api/social/saves`, `/api/social/saves?limit=`, `/api/social/stories`
+- Reachable source files: 231
+- API paths: `/api/auth/logout`, `/api/auth/onboarding-complete`, `/api/auth/pi`, `/api/auth/session`, `/api/communities`, `/api/communities/create-fee?currency=PI`, `/api/communities/invitations`, `/api/connections/accept`, `/api/connections/decline`, `/api/connections/request`, `/api/economy/...`, `/api/economy/account`, `/api/economy/public-id/me`, `/api/governance/moderation-log`, `/api/governance/reports`, `/api/marketplace/listing-fee`, `/api/marketplace/listings`, `/api/marketplace/orders`, `/api/matching/inbox`, `/api/matching/signal`, `/api/media`, `/api/media/:dynamic/content`, `/api/membership/activate`, `/api/messaging/conversations`, `/api/messaging/conversations?limit=:dynamic`, `/api/messaging/preferences`, `/api/messaging/presence`, `/api/notifications/preferences`, `/api/notifications/push/config`, `/api/notifications/push/subscriptions`, `/api/payments/approve`, `/api/payments/complete`, `/api/payments/incomplete`, `/api/payments/intents`, `/api/profile/achievements`, `/api/profile/me`, `/api/realtime/events?afterSequence=:dynamic&limit=80`, `/api/reports`, `/api/social/blocks`, `/api/social/economy/status`, `/api/social/follows`, `/api/social/mutes`, `/api/social/mutes/list`, `/api/social/people/discover?limit=:dynamic`, `/api/social/posts`, `/api/social/reputation`, `/api/social/restricts`, `/api/social/saves`, `/api/social/saves?limit=`, `/api/social/stories`
 - Tables: No direct .from() reference found.
 - RPCs: No direct .rpc() reference found.
 
@@ -50,7 +50,7 @@ Entry: `components/ghc/discovery-grid-screen.tsx`
 
 Entry: `components/ghc/match-screen.tsx`
 
-- Reachable source files: 209
+- Reachable source files: 210
 - API paths: `/api/auth/logout`, `/api/auth/onboarding-complete`, `/api/auth/pi`, `/api/auth/session`, `/api/communities/create-fee?currency=PI`, `/api/communities/invitations`, `/api/connections/accept`, `/api/connections/decline`, `/api/connections/request`, `/api/economy/...`, `/api/economy/account`, `/api/economy/public-id/me`, `/api/governance/moderation-log`, `/api/governance/reports`, `/api/marketplace/orders`, `/api/media`, `/api/media/:dynamic/content`, `/api/membership/activate`, `/api/messaging/conversations`, `/api/messaging/conversations?limit=:dynamic`, `/api/messaging/preferences`, `/api/messaging/presence`, `/api/notifications/preferences`, `/api/notifications/push/config`, `/api/notifications/push/subscriptions`, `/api/payments/approve`, `/api/payments/complete`, `/api/payments/incomplete`, `/api/payments/intents`, `/api/profile/achievements`, `/api/profile/me`, `/api/realtime/events?afterSequence=:dynamic&limit=80`, `/api/social/restricts`
 - Tables: No direct .from() reference found.
 - RPCs: No direct .rpc() reference found.
@@ -59,7 +59,7 @@ Entry: `components/ghc/match-screen.tsx`
 
 Entry: `components/ghc/message-screen.tsx`
 
-- Reachable source files: 213
+- Reachable source files: 214
 - API paths: `/api/auth/logout`, `/api/auth/onboarding-complete`, `/api/auth/pi`, `/api/auth/session`, `/api/communities/create-fee?currency=PI`, `/api/communities/invitations`, `/api/connections/accept`, `/api/connections/decline`, `/api/connections/request`, `/api/economy/...`, `/api/economy/account`, `/api/economy/public-id/me`, `/api/governance/moderation-log`, `/api/governance/reports`, `/api/marketplace/orders`, `/api/media`, `/api/media/:dynamic/content`, `/api/membership/activate`, `/api/messaging/calls`, `/api/messaging/calls/config`, `/api/messaging/conversations`, `/api/messaging/conversations/group`, `/api/messaging/conversations?limit=:dynamic`, `/api/messaging/group-invites`, `/api/messaging/preferences`, `/api/messaging/presence`, `/api/notifications/preferences`, `/api/notifications/push/config`, `/api/notifications/push/subscriptions`, `/api/payments/approve`, `/api/payments/complete`, `/api/payments/incomplete`, `/api/payments/intents`, `/api/profile/achievements`, `/api/profile/me`, `/api/realtime/events?afterSequence=:dynamic&limit=80`, `/api/social/restricts`
 - Tables: No direct .from() reference found.
 - RPCs: No direct .rpc() reference found.
@@ -68,7 +68,7 @@ Entry: `components/ghc/message-screen.tsx`
 
 Entry: `components/ghc/profile-screen.tsx`
 
-- Reachable source files: 277
+- Reachable source files: 278
 - API paths: `/api/auth/logout`, `/api/auth/onboarding-complete`, `/api/auth/pi`, `/api/auth/session`, `/api/communities`, `/api/communities/create-fee?currency=PI`, `/api/communities/invitations`, `/api/connections/accept`, `/api/connections/decline`, `/api/connections/request`, `/api/economy/...`, `/api/economy/account`, `/api/economy/public-id/me`, `/api/governance/moderation-log`, `/api/governance/reports`, `/api/identity/me`, `/api/marketplace/listing-fee`, `/api/marketplace/listings`, `/api/marketplace/orders`, `/api/matching/inbox`, `/api/matching/signal`, `/api/media`, `/api/media/`, `/api/media/:dynamic/content`, `/api/media/direct-upload-complete`, `/api/media/direct-upload-intent`, `/api/media/health`, `/api/membership/activate`, `/api/membership/status`, `/api/messaging/conversations`, `/api/messaging/conversations?limit=:dynamic`, `/api/messaging/preferences`, `/api/messaging/presence`, `/api/notifications/preferences`, `/api/notifications/push/config`, `/api/notifications/push/subscriptions`, `/api/payments/approve`, `/api/payments/complete`, `/api/payments/incomplete`, `/api/payments/intents`, `/api/pi/staking`, `/api/profile/achievements`, `/api/profile/me`, `/api/realtime/events?afterSequence=:dynamic&limit=80`, `/api/referral/attribute`, `/api/referral/code`, `/api/referral/status`, `/api/reports`, `/api/social/blocks`, `/api/social/challenges`, `/api/social/economy/status`, `/api/social/follows`, `/api/social/mutes`, `/api/social/mutes/list`, `/api/social/people/discover?limit=:dynamic`, `/api/social/polls`, `/api/social/posts`, `/api/social/reputation`, `/api/social/restricts`, `/api/social/saves`, `/api/social/saves?limit=`, `/api/social/stories`
 - Tables: No direct .from() reference found.
 - RPCs: No direct .rpc() reference found.
@@ -77,7 +77,7 @@ Entry: `components/ghc/profile-screen.tsx`
 
 Entry: `components/ghc/communities-screen.tsx`
 
-- Reachable source files: 269
+- Reachable source files: 270
 - API paths: `/api/auth/logout`, `/api/auth/onboarding-complete`, `/api/auth/pi`, `/api/auth/session`, `/api/communities`, `/api/communities/create-fee?currency=PI`, `/api/communities/invitations`, `/api/communities/requests`, `/api/connections/accept`, `/api/connections/decline`, `/api/connections/request`, `/api/economy/...`, `/api/economy/account`, `/api/economy/public-id/me`, `/api/governance/moderation-log`, `/api/governance/reports`, `/api/marketplace/listing-fee`, `/api/marketplace/listings`, `/api/marketplace/orders`, `/api/matching/inbox`, `/api/matching/signal`, `/api/media`, `/api/media/:dynamic/content`, `/api/media/direct-upload-complete`, `/api/media/direct-upload-intent`, `/api/membership/activate`, `/api/messaging/conversations`, `/api/messaging/conversations?limit=:dynamic`, `/api/messaging/preferences`, `/api/messaging/presence`, `/api/notifications/preferences`, `/api/notifications/push/config`, `/api/notifications/push/subscriptions`, `/api/payments/approve`, `/api/payments/complete`, `/api/payments/incomplete`, `/api/payments/intents`, `/api/profile/achievements`, `/api/profile/me`, `/api/realtime/events?afterSequence=:dynamic&limit=80`, `/api/reports`, `/api/social/blocks`, `/api/social/challenges`, `/api/social/economy/status`, `/api/social/follows`, `/api/social/mutes`, `/api/social/mutes/list`, `/api/social/people/discover?limit=:dynamic`, `/api/social/polls`, `/api/social/posts`, `/api/social/reputation`, `/api/social/restricts`, `/api/social/saves`, `/api/social/saves?limit=`, `/api/social/stories`
 - Tables: No direct .from() reference found.
 - RPCs: No direct .rpc() reference found.
@@ -86,7 +86,7 @@ Entry: `components/ghc/communities-screen.tsx`
 
 Entry: `components/ghc/settings.tsx`
 
-- Reachable source files: 199
+- Reachable source files: 200
 - API paths: `/api/auth/logout`, `/api/auth/onboarding-complete`, `/api/auth/pi`, `/api/auth/session`, `/api/communities/create-fee?currency=PI`, `/api/communities/invitations`, `/api/connections/accept`, `/api/connections/decline`, `/api/connections/request`, `/api/economy/...`, `/api/economy/account`, `/api/economy/public-id/me`, `/api/governance/moderation-log`, `/api/governance/reports`, `/api/marketplace/orders`, `/api/media`, `/api/membership/activate`, `/api/membership/status`, `/api/messaging/conversations`, `/api/messaging/conversations?limit=:dynamic`, `/api/messaging/preferences`, `/api/messaging/presence`, `/api/notifications/preferences`, `/api/notifications/push/config`, `/api/notifications/push/subscriptions`, `/api/payments/approve`, `/api/payments/complete`, `/api/payments/incomplete`, `/api/payments/intents`, `/api/profile/achievements`, `/api/profile/me`, `/api/realtime/events?afterSequence=:dynamic&limit=80`, `/api/social/restricts`
 - Tables: No direct .from() reference found.
 - RPCs: No direct .rpc() reference found.
@@ -95,7 +95,7 @@ Entry: `components/ghc/settings.tsx`
 
 Entry: `features/wallet/index.ts`
 
-- Reachable source files: 264
+- Reachable source files: 265
 - API paths: `/api/auth/logout`, `/api/auth/onboarding-complete`, `/api/auth/pi`, `/api/auth/session`, `/api/communities`, `/api/communities/create-fee?currency=PI`, `/api/communities/invitations`, `/api/connections/accept`, `/api/connections/decline`, `/api/connections/request`, `/api/economy/...`, `/api/economy/account`, `/api/economy/catalog?utility=1`, `/api/economy/earnings/charity`, `/api/economy/earnings/quote`, `/api/economy/earnings/registration-bonus`, `/api/economy/earnings/withdrawable`, `/api/economy/earnings/withdrawals`, `/api/economy/earnings/withdrawals/cancel`, `/api/economy/earnings/withdrawals/process`, `/api/economy/earnings/withdrawals/readiness`, `/api/economy/earnings?limit=20`, `/api/economy/overview?limit=20`, `/api/economy/packs/intent`, `/api/economy/policy`, `/api/economy/public-id/me`, `/api/economy/purchase-ghc`, `/api/economy/rewards/claim`, `/api/economy/rewards/claim-matured`, `/api/economy/rewards/pi-cashback`, `/api/economy/rewards/pi-cashback/claim`, `/api/economy/statement?limit=50`, `/api/economy/supply`, `/api/economy/utility`, `/api/economy/wallet/cross-reconcile`, `/api/economy/wallet/summary`, `/api/economy/withdrawals`, `/api/governance/moderation-log`, `/api/governance/reports`, `/api/identity/pin-recovery`, `/api/identity/wallet-authorization`, `/api/identity/withdrawal-pin`, `/api/marketplace/listing-fee`, `/api/marketplace/listings`, `/api/marketplace/orders`, `/api/matching/inbox`, `/api/matching/signal`, `/api/media`, `/api/media/:dynamic/content`, `/api/membership/activate`, `/api/membership/reconcile`, `/api/messaging/conversations`, `/api/messaging/conversations?limit=:dynamic`, `/api/messaging/preferences`, `/api/messaging/presence`, `/api/notifications/preferences`, `/api/notifications/push/config`, `/api/notifications/push/subscriptions`, `/api/payments/approve`, `/api/payments/complete`, `/api/payments/fulfill`, `/api/payments/incomplete`, `/api/payments/intents`, `/api/payments/reconciliation`, `/api/payments/recovery/status`, `/api/payments/utility-status`, `/api/profile/achievements`, `/api/profile/me`, `/api/realtime/events?afterSequence=:dynamic&limit=80`, `/api/reports`, `/api/social/blocks`, `/api/social/economy/status`, `/api/social/follows`, `/api/social/mutes`, `/api/social/mutes/list`, `/api/social/people/discover?limit=:dynamic`, `/api/social/posts`, `/api/social/reputation`, `/api/social/restricts`, `/api/social/saves`, `/api/social/saves?limit=`, `/api/social/stories`
 - Tables: No direct .from() reference found.
 - RPCs: No direct .rpc() reference found.
@@ -173,7 +173,6 @@ Entry: `components/ghc/greenhaven-ecosystem-screen.tsx`
 | `/api/marketplace/checkout-groups?limit=20` | Route source found |
 | `/api/marketplace/listing-fee` | Route source found |
 | `/api/marketplace/listings` | Route source found |
-| `/api/marketplace/listings?scope=public&kind=service&limit=100` | Route source found |
 | `/api/marketplace/offers` | Route source found |
 | `/api/marketplace/offers?role=:dynamic&limit=30` | Route source found |
 | `/api/marketplace/orders` | Route source found |

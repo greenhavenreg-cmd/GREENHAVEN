@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto"
 import { NextResponse } from "next/server"
 import { supabaseRest } from "@/lib/server/supabase/rest-client"
+import { enforceOperatorMutationRateLimit } from "@/lib/server/security/operator-rate-limit"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 const noStore = { "Cache-Control": "no-store" }
@@ -29,6 +30,8 @@ export async function POST(request: Request) {
   let supplied: Buffer
   try { supplied = Buffer.from(rawSignature, "hex") } catch { supplied = Buffer.alloc(0) }
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return NextResponse.json({ ok: false, error: "INVALID_SCANNER_SIGNATURE" }, { status: 401, headers: noStore })
+  const limited = await enforceOperatorMutationRateLimit("evidence-scan-result", 120, 60_000)
+  if (limited) return limited
   const evidenceType = String(body.evidenceType || "")
   const evidenceId = String(body.evidenceId || "")
   const sha256 = String(body.sha256 || "").toLowerCase()

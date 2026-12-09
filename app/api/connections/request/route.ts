@@ -84,7 +84,7 @@ export async function POST(req: Request) {
         p_note: typeof body.note === "string" ? body.note.replace(/[\u0000-\u001f\u007f]/g, " ").trim() || null : null,
         p_source: source,
       }),
-    })
+    signal: AbortSignal.timeout(15_000), })
 
     if (!res.ok) {
       const text = await res.text().catch(() => "")
@@ -147,9 +147,9 @@ export async function GET(req: Request) {
       `?from_user_id=eq.${encodeURIComponent(uid)}&${statusFilter}&select=*&order=created_at.desc&limit=50`
     const blockUrl = `${base}/rest/v1/ghc_user_blocks?or=(blocker_id.eq.${encodeURIComponent(uid)},blocked_id.eq.${encodeURIComponent(uid)})&select=blocker_id,blocked_id&limit=1001`
     const [inRes, outRes, blockRes] = await Promise.all([
-      fetch(inUrl, { headers, cache: "no-store" }),
-      fetch(outUrl, { headers, cache: "no-store" }),
-      fetch(blockUrl, { headers, cache: "no-store" }),
+      fetch(inUrl, { headers, cache: "no-store", signal: AbortSignal.timeout(15_000), }),
+      fetch(outUrl, { headers, cache: "no-store", signal: AbortSignal.timeout(15_000), }),
+      fetch(blockUrl, { headers, cache: "no-store", signal: AbortSignal.timeout(15_000), }),
     ])
     if (!inRes.ok || !outRes.ok || !blockRes.ok) {
       return NextResponse.json({ ok: false, durable: false, incoming: [], outgoing: [], error: "QUERY_FAILED" }, { status: 503, headers: { "Cache-Control": "private, no-store" } })

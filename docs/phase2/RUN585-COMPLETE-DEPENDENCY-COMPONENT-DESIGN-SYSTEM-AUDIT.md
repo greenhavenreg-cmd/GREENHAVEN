@@ -7,13 +7,13 @@
 
 ## Executive summary
 
-- sourceFiles: **2195**
+- sourceFiles: **2208**
 - appRouteEntrypoints: **354**
 - pageFiles: **14**
 - apiRouteHandlers: **334**
 - componentFiles: **234**
 - cssFiles: **6**
-- localImportEdges: **4252**
+- localImportEdges: **4271**
 - unresolvedLocalImports: **0**
 - cyclicComponents: **0**
 - typeCoupledComponents: **1**
@@ -261,7 +261,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `lib/search-utils.ts` | 1 |
 | `lib/secure-id.ts` | 1 |
 | `lib/security` | 1 |
-| `lib/server` | 176 |
+| `lib/server` | 177 |
 | `lib/session-security.ts` | 1 |
 | `lib/settings-persistence.ts` | 1 |
 | `lib/settings-search.ts` | 1 |
@@ -269,7 +269,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `lib/share-types.ts` | 1 |
 | `lib/site-url.ts` | 1 |
 | `lib/smart-notifications.ts` | 1 |
-| `lib/social` | 17 |
+| `lib/social` | 18 |
 | `lib/social-economy` | 1 |
 | `lib/social-graph-relations.ts` | 1 |
 | `lib/social-graph-store.ts` | 1 |
@@ -303,6 +303,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/check-a2u-earnings-roadmap.mjs` | 1 |
 | `scripts/check-active-module-filter-panels.mjs` | 1 |
 | `scripts/check-api-csrf-contract.mjs` | 1 |
+| `scripts/check-api-upstream-timeouts.mjs` | 1 |
 | `scripts/check-bounded-json-imports.mjs` | 1 |
 | `scripts/check-build-blocker-repairs.mjs` | 1 |
 | `scripts/check-build-type-regressions.mjs` | 1 |
@@ -331,6 +332,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/check-field-research-foundation.mjs` | 1 |
 | `scripts/check-followup-build-errors.mjs` | 1 |
 | `scripts/check-followup-vercel-errors.mjs` | 1 |
+| `scripts/check-frontend-button-semantics.mjs` | 1 |
 | `scripts/check-generic-rate-limiter-bound.mjs` | 1 |
 | `scripts/check-github-195-lint-remediation.mjs` | 1 |
 | `scripts/check-global-accessibility-phase10.mjs` | 1 |
@@ -987,6 +989,13 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/check-run655-atomic-domain-outbox-producers.mjs` | 1 |
 | `scripts/check-run656-discovery-relationship-integrity.mjs` | 1 |
 | `scripts/check-run657-payout-execution-defaults.mjs` | 1 |
+| `scripts/check-run660-project-hardening.mjs` | 1 |
+| `scripts/check-run661-stale-hold-boundary.mjs` | 1 |
+| `scripts/check-run663-experience-quality.mjs` | 1 |
+| `scripts/check-run664-notification-push-request-hardening.mjs` | 1 |
+| `scripts/check-run665-report-intake-fail-closed.mjs` | 1 |
+| `scripts/check-run666-backend-audit.mjs` | 1 |
+| `scripts/check-run667-backend-review.mjs` | 1 |
 | `scripts/check-scoped-evidence-engine.mjs` | 1 |
 | `scripts/check-secret-patterns.mjs` | 1 |
 | `scripts/check-section-refresh.mjs` | 1 |
@@ -1157,6 +1166,8 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/test-run651-cross-service-workflow.mjs` | 1 |
 | `scripts/test-run656-discovery-relationship-integrity.mjs` | 1 |
 | `scripts/test-run657-payout-execution-defaults.mjs` | 1 |
+| `scripts/test-run660-transfer-error-normalization.mjs` | 1 |
+| `scripts/test-run661-stale-hold-contract.mjs` | 1 |
 | `scripts/test-services-directory.mjs` | 1 |
 | `scripts/test-social-events-contract.mjs` | 1 |
 | `scripts/test-social-target-id-sanitizer.mjs` | 1 |

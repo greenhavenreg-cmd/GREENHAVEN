@@ -8,6 +8,7 @@ import { mapRemoteFeedPosts } from "@/lib/social/map-remote-feed-posts"
 import { reconcileFeedPosts } from "@/lib/social/reconcile-feed-posts"
 import { emitSocialMutation, SOCIAL_MUTATION_EVENT } from "@/lib/social/social-events"
 import { isLikelyServerUserId } from "@/lib/social/is-server-user-id"
+import { deriveFriendRequestRelationshipIds } from "@/lib/social/friend-request-selectors"
 import {
   fetchServerProfile,
   persistServerProfile,
@@ -2262,32 +2263,13 @@ export function GHCProvider({ children }: { children: ReactNode }) {
     matches: state.matches || [],
     likes: state.likes || [],
     friends: state.friends || [],
-    outgoingFriendRequestIds: (state.friendRequests || [])
-      .filter((r: any) => {
-        const me = String(state.profile?.id || IdentityService.getCurrentUserId() || "").trim()
-        const from = String(r.fromUserId || "")
-        return from === me || from === "current-user"
-      })
-      .map((r: any) => r.toUserId)
-      .filter(Boolean),
-    incomingFriendRequestIds: (state.friendRequests || [])
-      .filter((r: any) => {
-        const me = String(state.profile?.id || IdentityService.getCurrentUserId() || "").trim()
-        const to = String(r.toUserId || "")
-        const from = String(r.fromUserId || "")
-        // Incoming: addressed to me (or legacy rows without toUserId from others)
-        if (to && me && to === me) return true
-        if (!to && from && from !== me && from !== "current-user") return true
-        return false
-      })
-      .map((r: any) => r.fromUserId)
-      .filter((id: string) => {
-        const me = String(state.profile?.id || IdentityService.getCurrentUserId() || "").trim()
-        return id && id !== me && id !== "current-user"
-      }),
+    ...deriveFriendRequestRelationshipIds(
+      state.friendRequests,
+      state.profile?.id || identityUserId || IdentityService.getCurrentUserId(),
+    ),
     candidates: state.candidates || [],
     conversations: state.conversations || [],
-  }), [state])
+  }), [state, identityUserId])
 
   const domains: DomainServices = useMemo(
     () =>
@@ -8304,6 +8286,16 @@ const dismissMatchCelebration = useCallback(() => {
     ],
   )
 
+  // Friend-request IDs are derived from the canonical request collection;
+  // they are intentionally not duplicated as fields on ExtendedGHCState.
+  const discoveryRequestIds = useMemo(
+    () => deriveFriendRequestRelationshipIds(
+      state.friendRequests,
+      state.profile?.id || identityUserId || IdentityService.getCurrentUserId(),
+    ),
+    [state.friendRequests, state.profile?.id, identityUserId],
+  )
+
   const discoveryValue = useMemo(
     () => ({
       candidates: visibleSession.candidates,
@@ -8312,8 +8304,8 @@ const dismissMatchCelebration = useCallback(() => {
       friends: state.friends || [],
       blockedUsers: state.blockedUsers || [],
       mutedUsers: state.mutedUsers || [],
-      outgoingFriendRequestIds: state.outgoingFriendRequestIds || [],
-      incomingFriendRequestIds: state.incomingFriendRequestIds || [],
+      outgoingFriendRequestIds: discoveryRequestIds.outgoingFriendRequestIds,
+      incomingFriendRequestIds: discoveryRequestIds.incomingFriendRequestIds,
       matchIds: (visibleSession.matches || []).map((match) => match.userId),
       passedUserIds: state.passedUserIds || [],
       swipe,
@@ -8337,8 +8329,7 @@ const dismissMatchCelebration = useCallback(() => {
       state.friends,
       state.blockedUsers,
       state.mutedUsers,
-      state.outgoingFriendRequestIds,
-      state.incomingFriendRequestIds,
+      discoveryRequestIds,
       state.passedUserIds,
       state.profile,
       state.settings,

@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server"
 import { timingSafeEqual } from "crypto"
 import { settleContentEpoch, settlementEpochFor } from "@/lib/server/ghpv/settle-service"
+import { enforceOperatorMutationRateLimit } from "@/lib/server/security/operator-rate-limit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -38,6 +39,8 @@ export async function POST(
   if (!authorized(request)) {
     return NextResponse.json({ ok: false, error: "FORBIDDEN" }, { status: 403 })
   }
+  const limited = await enforceOperatorMutationRateLimit("ghpv-settlement", 10, 60_000)
+  if (limited) return limited
   const { id } = await ctx.params
   const postId = String(id || "").trim()
   if (!postId || postId.length > 128) {

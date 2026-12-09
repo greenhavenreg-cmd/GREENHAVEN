@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto"
 import { NextResponse } from "next/server"
 import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
+import { enforceOperatorMutationRateLimit } from "@/lib/server/security/operator-rate-limit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -14,6 +15,8 @@ function authorized(request: Request): boolean {
 
 export async function POST(request: Request) {
   if (!authorized(request)) return NextResponse.json({ ok: false, error: "CRON_AUTH_REQUIRED" }, { status: 401, headers: { "Cache-Control": "no-store" } })
+  const limited = await enforceOperatorMutationRateLimit("creator-publishing-dispatch", 12, 60_000)
+  if (limited) return limited
   if (!socialDbConfigured()) return NextResponse.json({ ok: false, error: "DATABASE_UNAVAILABLE" }, { status: 503 })
   const claim = await socialRpc("gh_creator_claim_due_posts", { p_limit: 10, p_lease_seconds: 120 })
   if (!claim.ok || !Array.isArray(claim.data)) return NextResponse.json({ ok: false, error: "SCHEDULE_CLAIM_UNAVAILABLE" }, { status: 503 })

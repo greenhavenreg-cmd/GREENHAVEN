@@ -1,6 +1,6 @@
 /** Privileged, explicitly allowlisted funding of the creator reward pool. Never issues GHC. */
-import { timingSafeEqual } from "node:crypto"
 import { NextResponse } from "next/server"
+import { operatorKeyAuthorized } from "@/lib/server/security/operator-key"
 import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 import { readGhcServerEnv } from "@/lib/server/economy/env"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
@@ -12,9 +12,10 @@ function reply(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store, max-age=0", Pragma: "no-cache" } })
 }
 function authorized(request: Request): boolean {
-  const expected = Buffer.from(String(process.env.GHC_CREATOR_REWARD_OPERATOR_KEY || ""), "utf8")
-  const supplied = Buffer.from(String(request.headers.get("x-ghc-creator-reward-operator-key") || ""), "utf8")
-  return expected.length >= 32 && supplied.length === expected.length && timingSafeEqual(supplied, expected)
+  return operatorKeyAuthorized(request, {
+    headers: ["x-ghc-creator-reward-operator-key"],
+    envNames: ["GHC_CREATOR_REWARD_OPERATOR_KEY"],
+  })
 }
 export async function POST(request: Request) {
   const auth = await resolveAuthenticatedUser(request)

@@ -239,6 +239,16 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DEC
  RETURN jsonb_build_object('ok',true,'groups',rows);
 END; $$;
 
+-- Keep privileged RPC revocations explicit and auditable in migration source.
+REVOKE ALL ON FUNCTION public.gh_marketplace_offer_create(text,text,text,text,numeric,text,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.gh_marketplace_offer_respond(text,text,text,numeric,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.gh_marketplace_order_create_from_offer(text,text,text,text,integer) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.gh_marketplace_storefront_get(text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.gh_marketplace_storefront_upsert(text,text,text,text,text,jsonb,jsonb) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.gh_marketplace_return_create(text,text,text,text,text,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.gh_marketplace_return_respond(text,text,text,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.gh_marketplace_checkout_group_upsert(text,text,text,text,jsonb) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.gh_marketplace_checkout_groups_for_user(text,integer) FROM PUBLIC,anon,authenticated;
 DO $$ DECLARE f text; BEGIN
  FOREACH f IN ARRAY ARRAY['gh_marketplace_offer_create(text,text,text,text,numeric,text,text)','gh_marketplace_offer_respond(text,text,text,numeric,text)','gh_marketplace_order_create_from_offer(text,text,text,text,integer)','gh_marketplace_storefront_get(text)','gh_marketplace_storefront_upsert(text,text,text,text,text,jsonb,jsonb)','gh_marketplace_return_create(text,text,text,text,text,text)','gh_marketplace_return_respond(text,text,text,text)','gh_marketplace_checkout_group_upsert(text,text,text,text,jsonb)','gh_marketplace_checkout_groups_for_user(text,integer)'] LOOP EXECUTE 'REVOKE ALL ON FUNCTION public.'||f||' FROM PUBLIC,anon,authenticated'; EXECUTE 'GRANT EXECUTE ON FUNCTION public.'||f||' TO service_role'; END LOOP; END $$;
 COMMENT ON TABLE public.gh_marketplace_offers IS 'Negotiated buyer offers with locked accepted price snapshots and atomic inventory-reserved checkout conversion.';
@@ -287,4 +297,8 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DEC
  FROM public.gh_marketplace_orders o WHERE o.buyer_id=p_user_id OR o.seller_id=p_user_id ORDER BY o.created_at DESC LIMIT LEAST(100,GREATEST(1,COALESCE(p_limit,50)))) q;
  RETURN jsonb_build_object('ok',true,'orders',rows,'source','marketplace_orders_plus_ghc_transactions_plus_pi_payment_intents_plus_immutable_proceeds','readOnly',true);
 END; $$;
+-- Explicit revocations for read-only account-scoped RPCs.
+REVOKE ALL ON FUNCTION public.gh_marketplace_offers_for_user(text,text,integer) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.gh_marketplace_returns_for_user(text,text,integer) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.gh_marketplace_financial_reconciliation_for_user(text,integer) FROM PUBLIC,anon,authenticated;
 DO $$ DECLARE f text; BEGIN FOREACH f IN ARRAY ARRAY['gh_marketplace_offers_for_user(text,text,integer)','gh_marketplace_returns_for_user(text,text,integer)','gh_marketplace_financial_reconciliation_for_user(text,integer)'] LOOP EXECUTE 'REVOKE ALL ON FUNCTION public.'||f||' FROM PUBLIC,anon,authenticated'; EXECUTE 'GRANT EXECUTE ON FUNCTION public.'||f||' TO service_role'; END LOOP; END $$;

@@ -44,7 +44,7 @@ async function dbRequest(path: string, init: RequestInit = {}) {
       ...(init.headers || {}),
     },
     cache: "no-store",
-  })
+  signal: init.signal ?? AbortSignal.timeout(15_000), })
   const raw = await response.text()
   const data = raw ? JSON.parse(raw) : null
   if (!response.ok) throw new Error(`DB_HTTP_${response.status}`)

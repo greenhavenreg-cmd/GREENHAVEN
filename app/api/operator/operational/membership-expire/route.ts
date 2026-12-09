@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { assertOperatorKey, callOperationalRpc } from "@/lib/server/marketplace/operational-rpc"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
+import { enforceOperatorMutationRateLimit } from "@/lib/server/security/operator-rate-limit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -11,6 +12,8 @@ export async function POST(request: Request) {
   if (!assertOperatorKey(request.headers.get("x-ghc-operator-key"))) {
     return NextResponse.json({ ok: false, error: "OPERATOR_UNAUTHORIZED" }, { status: 401, headers: noStore })
   }
+  const limited = await enforceOperatorMutationRateLimit("membership-expiry-sweep", 12, 60_000)
+  if (limited) return limited
   const parsed = await readBoundedJson(request, 4 * 1024)
   if (!parsed.ok) {
     return NextResponse.json({ ok: false, error: parsed.error }, {

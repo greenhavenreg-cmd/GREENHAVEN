@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { requireAccountSecurityContext } from "@/lib/server/identity/auth-integrity"
 import { supabaseRest, getServiceSupabaseConfig } from "@/lib/server/supabase/rest-client"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
+import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 const noStore = { "Cache-Control": "private, no-store", Vary: "Cookie, Authorization" }
@@ -25,6 +26,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const auth = access.auth
   const admin = String(process.env.GHC_FIELD_ADMIN_USER_ID || "").trim()
   if (!admin || auth.userId !== admin) return NextResponse.json({ ok: false, error: "FORBIDDEN" }, { status: 403, headers: noStore })
+  const limited = await enforceUserMutationRateLimit(auth.userId, "field-admin-evidence:POST", 20, 60_000, { failClosed: true })
+  if (limited) return limited
   const parsed = await readBoundedJson(request, 4 * 1024)
   if (!parsed.ok) return NextResponse.json({ ok: false, error: "INVALID_BODY" }, { status: 400, headers: noStore })
   const { id } = await context.params
@@ -47,6 +50,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const auth = access.auth
   const admin = String(process.env.GHC_FIELD_ADMIN_USER_ID || "").trim()
   if (!admin || auth.userId !== admin) return NextResponse.json({ ok: false, error: "FORBIDDEN" }, { status: 403, headers: noStore })
+  const limited = await enforceUserMutationRateLimit(auth.userId, "field-admin-evidence:PATCH", 30, 60_000, { failClosed: true })
+  if (limited) return limited
   const parsed = await readBoundedJson(request, 4 * 1024)
   if (!parsed.ok) return NextResponse.json({ ok: false, error: "INVALID_BODY" }, { status: 400, headers: noStore })
   const { id } = await context.params

@@ -6,7 +6,7 @@
 import { readGhcServerEnv, hasPrivilegedDatabase, type GhcServerEnv } from "./env"
 import { supabaseRpc, supabaseRest, getServiceSupabaseConfig } from "@/lib/server/supabase/rest-client"
 import type { GhcTransferResult } from "@/lib/domains/economy-transfer-contract"
-import { mapTransferFailure } from "@/lib/domains/economy-transfer-contract"
+import { mapTransferFailure, normalizeTransferErrorCode } from "@/lib/domains/economy-transfer-contract"
 import type { GhcTransaction } from "@/lib/domains/economy-types"
 
 export type RpcTransferInput = {
@@ -26,7 +26,7 @@ function mapRpcJson(data: unknown): GhcTransferResult {
   if (row.ok === false) {
     return {
       ok: false,
-      error: mapTransferFailure(String(row.message || row.code || "TRANSFER_FAILED"), String(row.code || "TRANSFER_FAILED") as any),
+      error: mapTransferFailure(String(row.message || row.code || "TRANSFER_FAILED"), normalizeTransferErrorCode(row.code)),
     }
   }
   const debitTx = (row.debitTx || row.debit) as GhcTransaction | undefined
@@ -76,36 +76,35 @@ export async function rpcExecuteTransfer(
   }
 
   try {
-    const rpcResult = await supabaseRpc('ghc_execute_transfer', {
-        p_sender_id: input.senderId,
-        p_to_user_id: input.toUserId,
-        p_amount: input.amount,
-        p_reference_id: input.referenceId,
-        p_note: input.note ?? null,
-        p_request_id: input.requestId ?? null,
-      }, { timeoutMs: 12000 })
-    const res = {
-      ok: rpcResult.ok,
-      status: rpcResult.status,
-      json: async () => rpcResult.ok ? rpcResult.data : rpcResult.body,
-      text: async () => JSON.stringify(rpcResult.ok ? rpcResult.data : rpcResult.body),
-    }
-if (!res.ok) {
-      // HTTP error bodies may contain SQL, schema, or provider internals; never
-      // surface them through the domain error mapper. Domain errors are JSONB.
+    const rpcResult = await supabaseRpc<unknown>('ghc_execute_transfer', {
+      p_sender_id: input.senderId,
+      p_to_user_id: input.toUserId,
+      p_amount: input.amount,
+      p_reference_id: input.referenceId,
+      p_note: input.note ?? null,
+      p_request_id: input.requestId ?? null,
+    }, { timeoutMs: 12_000 })
+
+    if (!rpcResult.ok) {
+      // A timeout can occur after the database commits. Preserve the same
+      // referenceId on retries and reconcile before issuing a fresh transfer.
+      if (rpcResult.error === "SUPABASE_RPC_TIMEOUT") {
+        return { ok: false, error: mapTransferFailure("NETWORK_TIMEOUT", "NETWORK_TIMEOUT") }
+      }
+      // Never surface privileged transport or database error bodies.
       return {
         ok: false,
-        error: mapTransferFailure(res.status >= 500 ? "SERVER_UNAVAILABLE" : "TRANSFER_FAILED", res.status >= 500 ? "SERVER_UNAVAILABLE" : "TRANSFER_FAILED"),
+        error: mapTransferFailure(
+          rpcResult.status >= 500 ? "SERVER_UNAVAILABLE" : "TRANSFER_FAILED",
+          rpcResult.status >= 500 ? "SERVER_UNAVAILABLE" : "TRANSFER_FAILED",
+        ),
       }
     }
 
-    const data = await res.json()
-    // Supabase may return the jsonb value directly or nested
-    const payload = Array.isArray(data) ? data[0] : data
+    // Supabase may return the jsonb value directly or nested.
+    const payload = Array.isArray(rpcResult.data) ? rpcResult.data[0] : rpcResult.data
     return mapRpcJson(payload)
   } catch (e) {
-    // A timeout can happen after the database committed. Preserve the same
-    // referenceId on retries and reconcile before issuing a fresh transfer.
     const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")
     return {
       ok: false,

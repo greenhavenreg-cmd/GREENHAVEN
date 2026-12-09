@@ -5,6 +5,19 @@ import { createDiscoveryDomain } from '../lib/domains/discovery-domain.ts'
 import { normalizeDiscoveryCandidate } from '../lib/domains/adapters/discovery-adapter.ts'
 import { searchDiscoveryObjects } from '../lib/domains/adapters/multi-object-discovery.ts'
 import { runUniversalSearch } from '../lib/domains/adapters/universal-search.ts'
+import { deriveFriendRequestRelationshipIds } from '../lib/social/friend-request-selectors.ts'
+
+const requestIds = deriveFriendRequestRelationshipIds([
+  { id: 'out-1', fromUserId: 'viewer', toUserId: 'peer-out', fromUserName: 'Viewer', fromUserPhoto: '', createdAt: 1 },
+  { id: 'out-duplicate', fromUserId: 'current-user', toUserId: 'peer-out', fromUserName: 'Viewer', fromUserPhoto: '', createdAt: 2 },
+  { id: 'in-1', fromUserId: 'peer-in', toUserId: 'viewer', fromUserName: 'Peer', fromUserPhoto: '', createdAt: 3 },
+  { id: 'legacy-in', fromUserId: 'legacy-peer', fromUserName: 'Legacy', fromUserPhoto: '', createdAt: 4 },
+  { id: 'self', fromUserId: 'viewer', toUserId: 'viewer', fromUserName: 'Viewer', fromUserPhoto: '', createdAt: 5 },
+  { id: 'placeholder', fromUserId: 'current-user', toUserId: 'current-user', fromUserName: 'Viewer', fromUserPhoto: '', createdAt: 6 },
+], 'viewer')
+assert.deepEqual(requestIds.outgoingFriendRequestIds, ['peer-out'], 'outgoing request IDs derive from canonical requests and deduplicate')
+assert.deepEqual(requestIds.incomingFriendRequestIds, ['peer-in', 'legacy-peer'], 'incoming and legacy request IDs exclude self and placeholder identities')
+assert.deepEqual(deriveFriendRequestRelationshipIds([], 'viewer'), { outgoingFriendRequestIds: [], incomingFriendRequestIds: [] }, 'empty relationship state remains safe')
 
 const candidates = [
   { id: 'available-user', name: 'Available', age: 25, location: 'Lagos', city: 'Lagos', country: 'Nigeria', interests: ['design'], verified: true, online: false, lastSeen: 0, photo: '/available.jpg' },

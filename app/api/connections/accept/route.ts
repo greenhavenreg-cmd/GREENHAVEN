@@ -44,7 +44,7 @@ export async function POST(req: Request) {
         p_actor_user_id: auth.userId,
         p_from_user_id: fromUserId,
       }),
-    })
+    signal: AbortSignal.timeout(15_000), })
     if (!res.ok) {
       const detail = await res.text().catch(() => "")
       if (/RELATIONSHIP_BLOCKED/.test(detail)) return NextResponse.json({ ok: false, durable: false, error: "BLOCKED", message: humanizeRelationshipError("BLOCKED") }, { status: 403, headers: { "Cache-Control": "private, no-store" } })

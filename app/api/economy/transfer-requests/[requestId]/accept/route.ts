@@ -2,7 +2,7 @@ import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { acceptTransferRequest, getProcessGhcStore } from "@/lib/server/economy/store"
 import { rpcAcceptTransferRequest } from "@/lib/server/economy/db"
 import { allowMemoryServer, isDatabaseConfigured, jsonErr, jsonOk } from "@/lib/server/economy/http"
-import { mapTransferFailure } from "@/lib/domains/economy-transfer-contract"
+import { mapTransferFailure, normalizeTransferErrorCode } from "@/lib/domains/economy-transfer-contract"
 import { requireRecentStepUp } from "@/lib/server/identity/step-up-store"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
 
@@ -32,10 +32,10 @@ export async function POST(
       return jsonErr("SERVER_UNAVAILABLE", "Accept service unavailable", 503)
     }
     if (result.ok !== true) {
-      const code = String(result.code || "TRANSFER_FAILED")
-      const mapped = mapTransferFailure(String(result.message || code), code as any)
+      const code = normalizeTransferErrorCode(result.code)
+      const mapped = mapTransferFailure(String(result.message || code), code)
       const status =
-        code === "AUTH_REQUIRED" || code === "REQUEST_NOT_AUTHORIZED"
+        code === "AUTH_REQUIRED"
           ? 403
           : code === "INSUFFICIENT_BALANCE"
             ? 402
@@ -56,7 +56,7 @@ export async function POST(
     referenceId: ref,
   })
   if (!result.ok) {
-    return jsonErr(result.error.code as any, result.error.message, 400)
+    return jsonErr(normalizeTransferErrorCode(result.error.code), result.error.message, 400)
   }
   return jsonOk(result)
 }

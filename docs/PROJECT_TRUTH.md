@@ -1,8 +1,8 @@
-# Current project truth — 0.338.269 RUN657 (2026-12-08)
+# Current project truth — 0.338.269 RUN661 (2026-12-09)
 
 **Current package candidate:** `gh-connect@0.338.269`  
 **Current source version:** `0.338.269`  
-**Current working candidate:** RUN657 (`0.338.269`), derived from RUN656 (`0.338.268`)  
+**Current working candidate:** RUN661 (`0.338.269`), derived from RUN660 / RUN659 / RUN657 (`0.338.269`)  
 **Accepted user baseline:** RUN547 (`0.338.200`)
 
 RUN646 adds serialized immutable referral attribution, exact retry semantics and blocked/reversed reward visibility; it preserves existing server-authoritative bonus, curation, listing-fee and marketplace commission boundaries. RUN644 Community governance is inherited. RUN643 adds server-confirmed three-state Community event RSVP; RUN642 hardens Community membership truth and cross-surface social relationship integrity. Its block/restrict list migration `20261207120000_run642_social_privacy_list_rpcs.sql` is REVIEW_REQUIRED and unapplied; no direct table privileges are widened. Follow reads now fail closed during store outages, use durable rate limits and bounded identifier projections; follow notification persistence is awaited and separately observable. Mute and restrict share strict target validation, restrict writes use durable fail-closed rate limits, and authenticated Community directory membership enrichment fails closed instead of presenting an unknown membership state as false.
@@ -15,7 +15,7 @@ No Supabase migration was applied, no GitHub push or Vercel deployment occurred.
 
 Historical RUN565 notification hardening remains part of the inherited regression baseline.
 
-**Production release status:** NOT APPROVED. RUN657 is a source-only review candidate, not production-certified. RUN547 remains the accepted user-designated baseline.
+**Production release status:** NOT APPROVED. RUN661 is a source-only audit follow-up candidate, not production-certified. RUN547 remains the accepted user-designated baseline.
 A static source check does not establish deployed RLS state, live database behavior, runtime correctness or production readiness.
 
 The supported runtime is Node `^24.15.0`; TypeScript, lint, and Next.js production build remain required release gates. The source migration inventory is not evidence of applied migrations.
@@ -65,3 +65,15 @@ RUN656 (`0.338.268`) adds pair-locked connection lifecycle/block RPCs, transacti
 ## RUN657 — Testnet payout execution safety
 
 RUN657 changes the shared Testnet operator flag defaults so Pi earnings payout request intake, payout execution and automatic execution are OFF unless each is explicitly configured. The withdrawal processing endpoint independently requires both execution and auto-execution approval. The Testnet payment profile keeps all three flags disabled because the current request endpoint reserves funds immediately; accepting requests without an active settlement/release path could strand user balances. A separate non-reserving request/approval workflow is required before request intake can be enabled independently of execution. No financial transaction, payout, Pi transfer or migration was executed. RUN547 remains the accepted baseline.
+
+
+## RUN660 — comprehensive project audit and transfer error contract hardening
+
+RUN660 records the project-wide source audit and replaces untrusted `as any` transfer error-code casts in the accept, cancel and decline request routes and the server RPC adapter with a canonical closed allowlist normalizer. Unknown codes map to `TRANSFER_FAILED`; legacy authorization aliases map to `AUTH_REQUIRED`. It adds 17 static project-boundary checks and runtime tests, including Testnet payout defaults and server-only Pi SDK import boundaries. The audit records the captured 2026-12-08 npm audit result (23 findings: 2 critical, 14 high, 6 moderate, 1 low) as an unresolved release blocker. Full Node 24.15.0 typecheck/lint/build, fresh dependency audit, live database acceptance and device validation remain outstanding. No migration, financial record, payout flag, GitHub branch or Vercel deployment was changed. See `docs/RUN660-COMPREHENSIVE-PROJECT-AUDIT-2026-12-09.md`.
+
+RUN660 also makes the RUN650 Marketplace SECURITY DEFINER deny ACLs explicit per function signature. The independent source ACL checker passes for 609 declarations across migrations and held proposals; this is not a substitute for live database catalog verification.
+
+
+## RUN661 — stale-hold financial boundary and inventory reconciliation
+
+RUN661 hardens `app/api/economy/maintenance/release-stale-holds/route.ts`: privileged RPC JSON is narrowed from `unknown`, malformed rows are discarded, review identifiers are bounded, atomic values are accepted only as safe non-negative integers, and the matured-reward read has a 512 KiB response limit. It regenerates `VERIFIED_MANIFEST.txt` and `MIGRATION-SOURCE-MANIFEST.csv` from the canonical 274 SQL migration files after the project-truth check detected drift. No SQL migration, live database, wallet, payment, payout, entitlement or balance was changed. RUN661 stale-hold static checks pass 10/10 and runtime contract tests pass. The full Node 24.15.x typecheck/build, fresh dependency audit, database acceptance and device E2E remain outstanding.

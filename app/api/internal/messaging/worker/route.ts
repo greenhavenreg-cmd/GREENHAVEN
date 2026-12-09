@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto"
 import { NextResponse } from "next/server"
 import { appendMessage } from "@/lib/server/messaging/message-store"
 import { socialRpc } from "@/lib/server/social/rpc"
+import { enforceOperatorMutationRateLimit } from "@/lib/server/security/operator-rate-limit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -15,6 +16,8 @@ function authorized(request: Request): boolean {
 
 export async function POST(request: Request) {
   if (!authorized(request)) return NextResponse.json({ ok: false, error: "WORKER_UNAUTHORIZED" }, { status: 401, headers: { "Cache-Control": "no-store" } })
+  const limited = await enforceOperatorMutationRateLimit("messaging-scheduled-worker", 20, 60_000)
+  if (limited) return limited
   const claimed = process.env.GH_MESSAGING_SCHEDULED_ENABLED === "true"
     ? await socialRpc("gh_messaging_schedule_claim", { p_batch_size: 20 })
     : { ok: true, data: { ok: true, items: [] } }

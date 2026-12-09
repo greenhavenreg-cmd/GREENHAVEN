@@ -4,6 +4,7 @@ import { renewMembershipFromVerifiedIntent } from "@/lib/server/membership/renew
 import { recordGhcNotification } from "@/lib/server/economy/notifications"
 
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
+import { enforceOperatorMutationRateLimit } from "@/lib/server/security/operator-rate-limit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -21,6 +22,8 @@ export async function POST(request: Request) {
   if (!assertOperatorKey(request.headers.get("x-ghc-operator-key"))) {
     return reply({ ok: false, error: "OPERATOR_UNAUTHORIZED" }, 401)
   }
+  const limited = await enforceOperatorMutationRateLimit("membership-renewal", 20, 60_000)
+  if (limited) return limited
   const parsedBody = await readBoundedJson(request, 32 * 1024)
   if (!parsedBody.ok) return reply({ ok: false, error: parsedBody.error }, parsedBody.error === "REQUEST_TOO_LARGE" ? 413 : 400)
   const body = parsedBody.value

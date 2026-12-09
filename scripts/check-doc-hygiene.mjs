@@ -9,6 +9,10 @@ const required = new Set([
   // Only current operating documents are mandatory. Historical reports may be
   // archived or omitted from a clean release bundle without breaking the build.
   'docs/INDEX.md',
+  'docs/RUN660-COMPREHENSIVE-PROJECT-AUDIT-2026-12-09.md',
+  'docs/RUN661-COMPREHENSIVE-AUDIT-FOLLOW-UP-2026-12-09.md',
+  'docs/backend/RUN666-BACKEND-AUDIT-AND-HARDENING-2026-12-09.md',
+  'docs/backend/RUN667-COMPREHENSIVE-BACKEND-REVIEW-2026-12-09.md',
   'docs/testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md',
   'docs/CURRENT-SOURCE-OF-TRUTH-2026-11-26.md',
   'docs/CURRENT-SOURCE-OF-TRUTH-2026-11-27.md',
@@ -382,6 +386,8 @@ const walk=(dir)=>{
       if (rel.endsWith('.historical-notice.md') || existsSync(`${p}.historical-notice.md`)) continue
       if(rel === 'docs/PHASE-03-RESTORE-EVIDENCE-TEMPLATE.json' || rel === 'docs/architecture/PRODUCTION_VERIFICATION_REPORT.json') continue
       const s=readFileSync(p,'utf8')
+      const generatedMigrationAudit = /^docs\/backend\/(?:MIGRATION-STRUCTURAL-INVENTORY|PHASE-2-MIGRATION-STRUCTURAL-AUDIT)-\d{4}-\d{2}-\d{2}\.(?:csv|md)$/.test(rel)
+      if (generatedMigrationAudit) continue
       const archivedWorklog = rel.startsWith('docs/archive/upgrade-worklogs/')
       if(!archivedWorklog && !required.has(rel) && !['docs/ENVIRONMENT-VARIABLES.md','docs/PROJECT-SOURCE-OF-TRUTH.md'].includes(rel) && !s.startsWith('> **LEGACY VERIFICATION FIXTURE')) {
         // Non-required docs must be explicitly current; this prevents silent historical-document growth.

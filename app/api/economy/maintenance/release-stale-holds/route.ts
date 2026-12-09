@@ -15,6 +15,7 @@ import { rpcClaimPending } from "@/lib/server/economy/db"
 import { supabaseRest } from "@/lib/server/supabase/rest-client"
 import { enqueueA2uReview } from "@/lib/server/payments/a2u-orchestration"
 import { getPiA2uPayment } from "@/lib/server/payments/pi-platform-a2u"
+import { boundedString, isJsonRecord, jsonRecordArray, safeAtomicInteger, type JsonRecord } from "@/lib/server/economy/stale-hold-contract"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -40,8 +41,8 @@ async function rpcService(env: { supabaseUrl: string; supabaseServiceRoleKey: st
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(20_000),
   })
-  const data = (await r.json().catch(() => null)) as Record<string, any> | null
-  return r.ok && data ? data : null
+  const data: unknown = await r.json().catch(() => null)
+  return r.ok && isJsonRecord(data) ? data : null
 }
 
 /** RUN570: only never-started payouts may be auto-released; any attempted payout without a bound provider ID requires review. */
@@ -49,30 +50,43 @@ async function resolveStalePayouts(env: { supabaseUrl: string; supabaseServiceRo
   const out = { released: 0, providerReleased: 0, queuedForReview: 0, failed: 0, unavailable: false }
   const res = await rpcService(env, "gh_pi_earnings_payout_auto_resolve_stale", { p_user_id: null, p_max_age_hours: 6, p_dry_run: dryRun, p_limit: 100 })
   if (!res || res.ok !== true) return { ...out, unavailable: true }
-  out.released = Array.isArray(res.released) ? res.released.length : 0
-  out.failed = Array.isArray(res.failed) ? res.failed.length : 0
+  const released = jsonRecordArray(res.released)
+  const failed = jsonRecordArray(res.failed)
+  const needsOperatorReview = jsonRecordArray(res.needsOperatorReview)
+  const needsProviderCheck = jsonRecordArray(res.needsProviderCheck)
+  out.released = released.length
+  out.failed = failed.length
   if (dryRun) {
-    out.queuedForReview = (Array.isArray(res.needsOperatorReview) ? res.needsOperatorReview.length : 0) + (Array.isArray(res.needsProviderCheck) ? res.needsProviderCheck.length : 0)
+    out.queuedForReview = needsOperatorReview.length + needsProviderCheck.length
     return out
   }
-  for (const item of (Array.isArray(res.needsOperatorReview) ? res.needsOperatorReview : []).slice(0, 25)) {
+  for (const item of needsOperatorReview.slice(0, 25)) {
+    const requestId = boundedString(item.requestId, 128)
+    const userId = boundedString(item.userId, 128)
+    if (!requestId || !userId) { out.failed += 1; continue }
+    const amountAtomic = safeAtomicInteger(item.grossAtomic)
+    const attempts = safeAtomicInteger(item.executionAttempts) ?? 0
     const q = await enqueueA2uReview({
-      sourceKind: "other", sourceRequestId: String(item.requestId), userId: String(item.userId),
+      sourceKind: "other", sourceRequestId: requestId, userId,
       reasonCode: "STALE_PAYOUT_WITHOUT_PROVIDER_ID_REQUIRES_REVIEW",
-      amountAtomic: Number(item.grossAtomic),
-      detail: `stale_status=${String(item.status).slice(0, 20)};execution_attempts=${Number(item.executionAttempts || 0)};provider_id_missing=true`,
+      ...(amountAtomic === undefined ? {} : { amountAtomic }),
+      detail: `stale_status=${(boundedString(item.status, 20) || "unknown")};execution_attempts=${attempts};provider_id_missing=true`,
     }).catch(() => ({ ok: false as const }))
     if (q.ok) out.queuedForReview += 1; else out.failed += 1
   }
-  for (const item of (Array.isArray(res.needsProviderCheck) ? res.needsProviderCheck : []).slice(0, 25)) {
+  for (const item of needsProviderCheck.slice(0, 25)) {
+    const requestId = boundedString(item.requestId, 128)
+    const userId = boundedString(item.userId, 128)
+    const providerPaymentId = boundedString(item.providerPaymentId, 256)
+    if (!requestId || !userId || !providerPaymentId) { out.failed += 1; continue }
     try {
-      const payment = await getPiA2uPayment(String(item.providerPaymentId || ""))
+      const payment = await getPiA2uPayment(providerPaymentId)
       const txid = String(payment.transaction?.txid || "")
       const cancelled = payment.status?.cancelled === true
       const userCancelled = payment.status?.user_cancelled === true
-      if ((cancelled || userCancelled) && !txid && payment.identifier === item.providerPaymentId) {
+      if ((cancelled || userCancelled) && !txid && payment.identifier === providerPaymentId) {
         const rel = await rpcService(env, "gh_pi_earnings_payout_release_verified_failure", {
-          p_request_id: item.requestId, p_provider_payment_id: item.providerPaymentId, p_network: "Pi Testnet",
+          p_request_id: requestId, p_provider_payment_id: providerPaymentId, p_network: "Pi Testnet",
           p_cancelled: cancelled, p_user_cancelled: userCancelled, p_has_transaction: false,
           p_failure_code: "AUTO_RECONCILED_PROVIDER_CANCELLED",
           p_receipt: { identifier: payment.identifier, direction: payment.direction, network: payment.network, user_uid: payment.user_uid, amount: payment.amount, status: payment.status, transaction: payment.transaction, metadata: payment.metadata },
@@ -82,7 +96,7 @@ async function resolveStalePayouts(env: { supabaseUrl: string; supabaseServiceRo
         continue
       }
       // Anything else (still incomplete, has a transaction, mismatch) is never released automatically.
-      const q = await enqueueA2uReview({ sourceKind: "other", sourceRequestId: String(item.requestId), userId: String(item.userId), reasonCode: "STALE_PAYOUT_REQUIRES_REVIEW", providerPaymentId: String(item.providerPaymentId), txid: txid || undefined, detail: `stale_status=${String(item.status).slice(0, 20)};tx_present=${Boolean(txid)}` }).catch(() => ({ ok: false as const }))
+      const q = await enqueueA2uReview({ sourceKind: "other", sourceRequestId: requestId, userId, reasonCode: "STALE_PAYOUT_REQUIRES_REVIEW", providerPaymentId, txid: txid || undefined, detail: `stale_status=${(boundedString(item.status, 20) || "unknown")};tx_present=${Boolean(txid)}` }).catch(() => ({ ok: false as const }))
       if (q.ok) out.queuedForReview += 1; else out.failed += 1
     } catch { out.failed += 1 }
   }
@@ -94,12 +108,12 @@ async function settleMaturedRewards(dryRun: boolean) {
   const out = { examined: 0, settled: 0, skipped: 0, unavailable: false }
   const cutoff = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString()
   const params = new URLSearchParams({ select: "id,user_id,metadata", status: "eq.pending", source_event: "eq.DAILY_CLAIM_V12", amount: "gt.0", created_at: `lt.${cutoff}`, order: "created_at.asc", limit: "50" })
-  const result = await supabaseRest<Array<Record<string, any>>>(`ghc_transactions?${params.toString()}`, { method: "GET", timeoutMs: 12_000 })
+  const result = await supabaseRest<unknown>(`ghc_transactions?${params.toString()}`, { method: "GET", timeoutMs: 12_000, maxResponseBytes: 512 * 1024 })
   if (!result.ok || !Array.isArray(result.data)) return { ...out, unavailable: true }
-  for (const row of result.data) {
-    const md = row?.metadata && typeof row.metadata === "object" ? row.metadata : {}
+  for (const row of jsonRecordArray(result.data)) {
+    const md = isJsonRecord(row.metadata) ? row.metadata : {}
     if (md.reviewRequired === true || md.reviewRequired === "true") continue
-    const userId = String(row?.user_id || ""); const holdId = String(row?.id || "")
+    const userId = boundedString(row.user_id, 128) || ""; const holdId = boundedString(row.id, 128) || ""
     if (!userId || !holdId) continue
     out.examined += 1
     if (dryRun) continue
@@ -132,7 +146,8 @@ async function handle(request: Request) {
       body: JSON.stringify({ p_max_age_hours: 24, p_dry_run: dryRun, p_limit: 200 }),
       signal: AbortSignal.timeout(30_000),
     })
-    const data = (await response.json().catch(() => null)) as Record<string, any> | null
+    const rawData: unknown = await response.json().catch(() => null)
+    const data: JsonRecord | null = isJsonRecord(rawData) ? rawData : null
     if (!response.ok || !data || data.ok !== true) {
       console.error("[stale-hold-reaper] rpc failed", { status: response.status })
       return reply({ ok: false, error: "STALE_HOLD_RELEASE_FAILED" }, 502)
@@ -148,7 +163,7 @@ async function handle(request: Request) {
     const stalePayouts = await resolveStalePayouts({ supabaseUrl: env.supabaseUrl, supabaseServiceRoleKey: env.supabaseServiceRoleKey }, dryRun).catch(() => ({ released: 0, providerReleased: 0, queuedForReview: 0, failed: 0, unavailable: true }))
     const maturedRewards = await settleMaturedRewards(dryRun).catch(() => ({ examined: 0, settled: 0, skipped: 0, unavailable: true }))
     console.info("[stale-hold-reaper] run520", { dryRun, stalePayouts, maturedRewards })
-    return reply({ ok: true, dryRun, piReleased, ghcReleased, piHeld, ghcHeld, failed, held: { pi: data.piHeldForReconciliation, ghc: data.ghcHeldProcessing }, stalePayouts, maturedRewards })
+    return reply({ ok: true, dryRun, piReleased, ghcReleased, piHeld, ghcHeld, failed, held: { pi: Array.isArray(data.piHeldForReconciliation) ? data.piHeldForReconciliation : [], ghc: Array.isArray(data.ghcHeldProcessing) ? data.ghcHeldProcessing : [] }, stalePayouts, maturedRewards })
   } catch {
     return reply({ ok: false, error: "STALE_HOLD_RELEASE_UNAVAILABLE" }, 503)
   }

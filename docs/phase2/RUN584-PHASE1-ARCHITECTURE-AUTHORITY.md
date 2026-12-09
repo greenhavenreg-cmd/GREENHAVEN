@@ -192,8 +192,8 @@ Service status must remain truthful. ACTIVE is not a substitute for backend, pay
 | `lib/routing/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/search/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/security/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
-| `lib/server/` | 177 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
-| `lib/social/` | 17 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
+| `lib/server/` | 178 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
+| `lib/social/` | 18 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/social-economy/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/theme/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/trust/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |

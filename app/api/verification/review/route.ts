@@ -13,6 +13,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { timingSafeEqual } from "node:crypto"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
+import { enforceOperatorMutationRateLimit } from "@/lib/server/security/operator-rate-limit"
 import {
   listPendingForReview,
   updateVerificationRequestStatus,
@@ -72,6 +73,8 @@ export async function POST(req: NextRequest) {
   if (!authorize(req)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 })
   }
+  const limited = await enforceOperatorMutationRateLimit("verification-review", 30, 60_000)
+  if (limited) return limited
 
   try {
     const parsed = await readBoundedJson(req, 8 * 1024)

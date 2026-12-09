@@ -2,6 +2,7 @@ import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { cancelTransferRequest, getProcessGhcStore } from "@/lib/server/economy/store"
 import { rpcCancelTransferRequest } from "@/lib/server/economy/db"
 import { allowMemoryServer, isDatabaseConfigured, jsonErr, jsonOk } from "@/lib/server/economy/http"
+import { normalizeTransferErrorCode } from "@/lib/domains/economy-transfer-contract"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
 
 export async function POST(
@@ -25,7 +26,7 @@ export async function POST(
       return jsonErr("SERVER_UNAVAILABLE", "Cancel service unavailable", 503)
     }
     if (result.ok !== true) {
-      return jsonErr(String(result.code || "TRANSFER_FAILED"), String(result.message || "Failed"), 400)
+      return jsonErr(normalizeTransferErrorCode(result.code), String(result.message || "Failed"), 400)
     }
     return jsonOk(result)
   }
@@ -39,7 +40,7 @@ export async function POST(
     referenceId: ref,
   })
   if (!result.ok) {
-    return jsonErr(result.code as any, result.error, 400)
+    return jsonErr(normalizeTransferErrorCode(result.code), result.error, 400)
   }
   return jsonOk(result)
 }
