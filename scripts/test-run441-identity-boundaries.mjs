@@ -12,6 +12,10 @@ import {
 } from '../lib/server/identity/step-up-store.ts'
 
 process.env.NODE_ENV = 'test'
+// Isolate this in-memory regression from deployment-provided production markers.
+// Production fail-closed behavior is covered by separate environment/authority checks.
+delete process.env.VERCEL_ENV
+delete process.env.GHC_ENV
 delete process.env.SUPABASE_URL
 delete process.env.NEXT_PUBLIC_SUPABASE_URL
 delete process.env.SUPABASE_SERVICE_ROLE_KEY
