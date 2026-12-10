@@ -19,7 +19,10 @@ No Testnet project, branch, database, or environment was changed.
 - GitHub CI for commit `560f04329bf76261183ff90169059934621729ef` passed.
 - The official `greenhaven` Production deployment for that commit reached `READY`, with alias `greenhaven-mauve.vercel.app`.
 - Its prebuild completed all **628/628** checks; Next.js compilation succeeded; deployment completed.
-- The dependency-security workflow for that Mainnet commit reported **23 findings** (2 critical, 14 high, 6 moderate, 1 low). A dedicated Mainnet-only remediation PR is being tested separately; do not treat the earlier audit as resolved until the final audit reports zero findings and the full verification workflow passes.
+- The baseline dependency audit for commit `560f04329bf76261183ff90169059934621729ef` reported **23 findings** (2 critical, 14 high, 6 moderate, 1 low).
+- Mainnet dependency-remediation PR #2 was merged to `main` as commit `73c145525e5c004fce2853c11c1bc5b92e2c76ae`. The final audit on the merged change set reports **zero known vulnerabilities**.
+- The merged PR passed reproducible npm audit, static verification, database RLS coverage, security-definer ACL checks, typecheck, lint, production safety scan, and production build.
+- The Vercel Production deployment for merge commit `73c1455` is currently `QUEUED`; the dependency upgrades are not considered live until the official `greenhaven` deployment reaches `READY`.
 
 ## Dependency-maintenance warnings
 
@@ -99,9 +102,10 @@ Do not automatically drop the 148 unused indexes: low observed usage is not proo
 
 ## Outstanding Mainnet acceptance gates
 
-1. Finish dependency remediation with **zero** npm audit findings and passing typecheck, lint, prebuild, and production build.
+1. Verify the Vercel Production deployment for merge commit `73c1455` reaches `READY` and the production alias serves the upgraded dependency set.
 2. Review and rehearse the REQUIRED durable security-control-plane migration; keep the retention migration separate until its REVIEW_REQUIRED gate is satisfied.
 3. Remove the unsupported GoTrue environment settings at the Supabase Auth configuration layer, if confirmed present.
 4. Prepare a reviewed cleanup migration for the duplicate deny-all policy and assess the six foreign-key indexes.
-5. Re-run Supabase advisors and the full Mainnet runtime/log audit after approved changes.
-6. Keep Mainnet on HOLD until the remaining source-to-live migration, database, and production acceptance gates are complete.
+5. Plan the separate Next.js 16 / ESLint 10 major toolchain migration; do not force it into the completed security patch.
+6. Re-run Supabase advisors and the full Mainnet runtime/log audit after approved database changes.
+7. Keep Mainnet on HOLD until the remaining source-to-live migration, database, and production acceptance gates are complete.
