@@ -1,7 +1,7 @@
 # GreenHaven / GH-CONNECT
 
 **Current source version:** `0.338.269`  
-**Working candidate:** RUN661 — comprehensive audit follow-up, stale-hold RPC boundary validation and migration inventory reconciliation  
+**Working candidate:** RUN673 — Vercel deployment-marker test isolation and current deployment-target reconciliation  
 **Accepted user baseline:** RUN547 (`0.338.200`)
 production status: **NOT APPROVED**
 
@@ -34,5 +34,5 @@ RUN547 remains the accepted baseline. RUN660 is not production-certified. No Git
 
 ## Mainnet candidate note (2026-12-10)
 
-This tree is also packaged as a **Mainnet candidate**. Root `.env.example` remains Testnet-fenced (RUN449). Mainnet network identity lives in `config/mainnet.env.example` with all money-moving flags fail-closed. See `MAINNET-CANDIDATE-README.md`. Production domain: `https://greenhaven-chi.vercel.app`.
+This tree is also packaged as a **Mainnet candidate**. Root `.env.example` remains Testnet-fenced (RUN449). Mainnet network identity lives in `config/mainnet.env.example` with all money-moving flags fail-closed. See `MAINNET-CANDIDATE-README.md`. Production domain: `https://greenhaven-mauve.vercel.app`.
 

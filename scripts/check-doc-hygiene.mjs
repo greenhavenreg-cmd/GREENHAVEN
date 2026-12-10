@@ -9,6 +9,7 @@ const required = new Set([
   // Only current operating documents are mandatory. Historical reports may be
   // archived or omitted from a clean release bundle without breaking the build.
   'docs/INDEX.md',
+  'docs/DEPLOYMENT-TARGET-MATRIX-2026-12-10.md',
   'docs/RUN660-COMPREHENSIVE-PROJECT-AUDIT-2026-12-09.md',
   'docs/RUN661-COMPREHENSIVE-AUDIT-FOLLOW-UP-2026-12-09.md',
   'docs/backend/RUN666-BACKEND-AUDIT-AND-HARDENING-2026-12-09.md',

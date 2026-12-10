@@ -2,7 +2,7 @@
 
 **Package version:** `0.338.269` (RUN669 baseline)  
 **Candidate label:** MAINNET-CANDIDATE-2026-12-10  
-**Production domain:** `https://greenhaven-chi.vercel.app`  
+**Production domain:** `https://greenhaven-mauve.vercel.app`  
 **Status:** Mainnet *candidate* — **NOT production-certified / NOT APPROVED for live money movement**
 
 **Current Mainnet Supabase target:** `zvxymzwahfafeuyxvpzz` (`https://zvxymzwahfafeuyxvpzz.supabase.co`, `eu-west-1`, PostgreSQL 17.12).  
@@ -50,8 +50,8 @@ NEXT_PUBLIC_PI_SANDBOX=false
 PI_ENV=production
 GHC_ENV=production
 PI_A2U_TESTNET_ONLY=false
-NEXT_PUBLIC_APP_URL=https://greenhaven-chi.vercel.app
-NEXT_PUBLIC_SITE_URL=https://greenhaven-chi.vercel.app
+NEXT_PUBLIC_APP_URL=https://greenhaven-mauve.vercel.app
+NEXT_PUBLIC_SITE_URL=https://greenhaven-mauve.vercel.app
 ```
 
 ## Fail-closed flags (must stay OFF until approvals)
@@ -111,7 +111,7 @@ git commit -m "chore: Mainnet candidate 0.338.269
 - Root .env.example remains Testnet-fenced (RUN449 contract)
 - config/mainnet.env.example added for Mainnet network identity
 - All A2U/withdrawal/payout execution flags remain OFF
-- Production domain: greenhaven-chi.vercel.app
+- Production domain: greenhaven-mauve.vercel.app
 - NOT production-certified"
 git push -u origin mainnet-candidate
 ```

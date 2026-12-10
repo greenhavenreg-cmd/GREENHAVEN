@@ -1,6 +1,6 @@
-# Documentation index — RUN667 comprehensive backend review (2026-12-09)
+# Documentation index — RUN673 release candidate (2026-12-10)
 
-## Current audit and source status — RUN667 (2026-12-09)
+## Current audit and source status — RUN673 (2026-12-10)
 - `backend/RUN667-COMPREHENSIVE-BACKEND-REVIEW-2026-12-09.md` — Full source-level backend review, verification results, tooling regression fixes and outstanding live acceptance gates.
 - `backend/RUN666-BACKEND-AUDIT-AND-HARDENING-2026-12-09.md` — Backend hardening findings, corrected source issues and verification limitations.
 - `backend/PHASE-2-MIGRATION-STRUCTURAL-AUDIT-2026-12-09.md` and `backend/MIGRATION-STRUCTURAL-INVENTORY-2026-12-09.csv` — Current source-only structural inventory of all 274 migration files; not evidence of remote application.
@@ -18,14 +18,14 @@
 - `UPGRADE-WORKLOG-0.338.253.md` — RUN641 implementation and validation record.
 
 ## Source and release status
-- RUN667 (`0.338.269`) is the latest source-only backend review candidate, derived from RUN666. It is not production-certified; RUN547 (`0.338.200`) remains the accepted user-designated baseline.
-- `CURRENT_BUILD_CONTEXT.md`, `SOURCE_OF_TRUTH.md`, `PROJECT_TRUTH.md` and `README.md` identify RUN646 (`0.338.258`) as the current source-only review candidate. RUN547 (`0.338.200`) remains the accepted baseline.
-- RUN641's scheduler/expiry migration remains unapplied and its feature flags remain disabled pending review, rehearsal and worker configuration.
+- RUN673 (`0.338.269`) is the latest source-only release candidate, derived from RUN669/RUN671. It is not production-certified; RUN547 (`0.338.200`) remains the accepted user-designated baseline.
+- Older `CURRENT_BUILD_CONTEXT.md`, `SOURCE_OF_TRUTH.md` and `PROJECT_TRUTH.md` records retain their historical RUN646 references; this RUN673 index and the root README identify the current package candidate. RUN547 (`0.338.200`) remains the accepted user-designated baseline.
+- Testnet RUN641 scheduler/expiry migration was recorded remotely as `20261208051559`; scheduled messaging features remain gated pending worker configuration and acceptance.
 - Production certification remains blocked on Node 24.15.x build/typecheck, database acceptance, multi-account concurrency and browser/device acceptance.
 
-## Latest working candidate — RUN646 (`0.338.258`)
+## Latest working candidate — RUN673 (`0.338.269`)
 
-RUN646 adds authenticated economic overview and referral attribution integrity on top of RUN644. See `docs/UPGRADE-WORKLOG-0.338.258.md`. It is a source-level candidate; it has not been production-certified.
+RUN673 adds test-harness deployment-marker isolation without relaxing production fail-closed behavior. It is a source-level candidate; it has not been fully build-certified.
 
 - RUN651 cross-service workflow integrity: `UPGRADE-WORKLOG-0.338.263.md`
 
@@ -43,3 +43,7 @@ RUN646 adds authenticated economic overview and referral attribution integrity o
 
 ## Deployment test isolation — RUN673 (2026-12-10)
 - `backend/RUN673-VERCEL-SESSION-ROTATION-TEST-ISOLATION-2026-12-10.md` — Ensures runtime tests that intentionally use in-memory adapters clear inherited Vercel/GHC production markers; production session durability remains fail-closed.
+
+
+## Deployment target separation — 2026-12-10
+- `DEPLOYMENT-TARGET-MATRIX-2026-12-10.md` — read-only verified Vercel project/domain and Supabase project mapping for the separate Testnet and Mainnet deployment lanes. Contains no credentials.

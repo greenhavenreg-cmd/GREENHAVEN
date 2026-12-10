@@ -18,6 +18,7 @@ const value = (key) => {
   const match = mainnet.match(new RegExp(`^${key}=(.*)$`, 'm'))
   return match ? match[1].trim() : null
 }
+check('Mainnet profile uses the currently verified Production Vercel domain', value('NEXT_PUBLIC_APP_URL') === 'https://greenhaven-mauve.vercel.app' && value('NEXT_PUBLIC_SITE_URL') === 'https://greenhaven-mauve.vercel.app' && value('NEXT_PUBLIC_API_URL') === 'https://greenhaven-mauve.vercel.app' && value('NEXT_PUBLIC_PI_PRODUCTION_HOSTS') === 'greenhaven-mauve.vercel.app')
 check('Mainnet profile points to the exact dedicated Supabase project', value('SUPABASE_URL') === 'https://zvxymzwahfafeuyxvpzz.supabase.co' && value('NEXT_PUBLIC_SUPABASE_URL') === 'https://zvxymzwahfafeuyxvpzz.supabase.co')
 check('Mainnet Pi network identity is explicit', value('PI_NETWORK') === 'mainnet' && value('NEXT_PUBLIC_PI_SANDBOX') === 'false' && value('PI_ENV') === 'production' && value('GHC_ENV') === 'production')
 check('Production in-memory session mode is explicitly disabled', value('GHC_SERVER_MEMORY') === '0' && value('GHC_ALLOW_DEV_AUTH') === 'false')
