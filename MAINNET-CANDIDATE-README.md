@@ -6,7 +6,7 @@
 **Status:** Mainnet *candidate* — **NOT production-certified / NOT APPROVED for live money movement**
 
 **Current Mainnet Supabase target:** `zvxymzwahfafeuyxvpzz` (`https://zvxymzwahfafeuyxvpzz.supabase.co`, `eu-west-1`, PostgreSQL 17.12).  
-**Latest Mainnet reconciliation:** `docs/backend/RUN673-MAINNET-LIVE-RECONCILIATION-2026-12-10.md` (supersedes RUN671 §1: Mainnet now has 124 applied migrations, 102 tables)  
+**Latest Mainnet reconciliation:** `docs/backend/RUN673-MAINNET-LIVE-RECONCILIATION-2026-12-10.md` (124 live migration records; 102 public tables, all with RLS; 199 source migrations remain unapplied; 36 overwrite-risk functions require rewrite)  
 **Per-file Mainnet migration overlay:** `supabase/MAINNET-MIGRATION-REVIEW-RUN671-2026-12-10.csv`
 
 
@@ -78,6 +78,10 @@ NEXT_PUBLIC_GHC_TESTNET_UNLOCK=false
 
 ---
 
+## Current Mainnet database state — RUN673 (2026-12-10)
+
+The Mainnet database is **partially populated, not empty and not fully migrated**. The live reconciliation records 124 migration-history rows, 102 public tables (all with RLS), 287 public functions and no storage buckets. Of 274 source migration files, 75 are source-derived/covered, 199 remain unapplied, and 9 Testnet-only files are excluded. Thirty-six unapplied migrations could overwrite live Mainnet-hardened functions and must be rewritten after the live-only SQL is recovered. Do not run a bulk migration push.
+
 ## What is still required before enabling Mainnet money paths
 
 | Step | Status |
@@ -86,7 +90,7 @@ NEXT_PUBLIC_GHC_TESTNET_UNLOCK=false
 | Incoming Multisig Wallet (U2A) approved | Operator |
 | Outgoing Wallet (A2U) approved + funded | Operator |
 | ≥5 provider-verified Testnet A2U receipts archived | Operator |
-| Dedicated Mainnet Supabase project provisioned | Operator (current Mainnet project has 0 migrations / 0 tables) |
+| Dedicated Mainnet Supabase project provisioned | Partially complete: 124 live migration records, 102 public tables with RLS; 199 source migrations remain unapplied, 36 can overwrite live Mainnet safeguards if applied unchanged; 0 storage buckets |
 | All Production secrets generated (never reuse Testnet) | Operator |
 | Remaining held Testnet migrations accepted (RUN644, 648–650, 655, 656) | Recommended |
 | Node 24.15.x full typecheck + production build | Outstanding |

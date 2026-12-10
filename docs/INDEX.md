@@ -37,3 +37,9 @@ RUN646 adds authenticated economic overview and referral attribution integrity o
 - RUN668 social outbox RPC build fix: `backend/RUN668-SOCIAL-OUTBOX-RPC-BUILD-FIX-2026-12-09.md`
 
 - [RUN669 — Social Outbox RPC Result Narrowing Fix](backend/RUN669-SOCIAL-OUTBOX-RESULT-NARROWING-2026-12-09.md)
+
+## Mainnet live reconciliation — RUN673 (2026-12-10)
+- `backend/RUN673-MAINNET-LIVE-RECONCILIATION-2026-12-10.md` — Current Mainnet live migration/table state, 274-source reconciliation, overwrite risks and HOLD decision.
+
+## Deployment test isolation — RUN673 (2026-12-10)
+- `backend/RUN673-VERCEL-SESSION-ROTATION-TEST-ISOLATION-2026-12-10.md` — Ensures runtime tests that intentionally use in-memory adapters clear inherited Vercel/GHC production markers; production session durability remains fail-closed.
