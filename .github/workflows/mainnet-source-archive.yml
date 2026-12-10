@@ -1,0 +1,50 @@
+name: Mainnet source archive
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mainnet-source-archive-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    name: Build exact Mainnet source archive
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact Mainnet commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Create reproducible source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="GREENHAVEN-MAINNET-${GITHUB_SHA}.zip"
+          git archive --format=zip --prefix="GREENHAVEN-MAINNET-${GITHUB_SHA}/" "${GITHUB_SHA}" > "${archive}"
+          printf '%s\n' "${GITHUB_SHA}" > SOURCE-COMMIT.txt
+          sha256sum "${archive}" > "${archive}.sha256"
+          printf 'Archive: %s\nCommit: %s\n' "${archive}" "${GITHUB_SHA}"
+          unzip -t "${archive}" | tail -n 2
+
+      - name: Upload downloadable Mainnet source archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: GREENHAVEN-MAINNET-${{ github.sha }}
+          path: |
+            GREENHAVEN-MAINNET-${{ github.sha }}.zip
+            GREENHAVEN-MAINNET-${{ github.sha }}.zip.sha256
+            SOURCE-COMMIT.txt
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
