@@ -26,6 +26,41 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
+      - name: Verify tracked source-content manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --check --strict ARCHIVE-CONTENTS-SHA256.txt
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path(".")
+          manifest = root / "ARCHIVE-CONTENTS-SHA256.txt"
+          expected = {
+              line.split("  ", 1)[1]
+              for line in manifest.read_text().splitlines()
+              if line.strip()
+          }
+          actual = {
+              path.relative_to(root).as_posix()
+              for path in root.rglob("*")
+              if path.is_file()
+              and path != manifest
+              and not path.relative_to(root).as_posix().startswith(".github/")
+          }
+          missing = sorted(actual - expected)
+          stale = sorted(expected - actual)
+          if missing or stale:
+              if missing:
+                  print("Files missing from ARCHIVE-CONTENTS-SHA256.txt:")
+                  print("\\n".join(missing))
+              if stale:
+                  print("Manifest entries without a source file:")
+                  print("\\n".join(stale))
+              raise SystemExit(1)
+          print(f"PASS: archive manifest covers all {len(actual)} tracked source files")
+          PY
+
       - name: Create reproducible source archive
         shell: bash
         run: |
