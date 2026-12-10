@@ -6,11 +6,11 @@
 **Status:** Mainnet *candidate* — **NOT production-certified / NOT APPROVED for live money movement**
 
 **Current Mainnet Supabase target:** `zvxymzwahfafeuyxvpzz` (`https://zvxymzwahfafeuyxvpzz.supabase.co`, `eu-west-1`, PostgreSQL 17.12).  
-**Latest Mainnet reconciliation:** `docs/backend/RUN671-MAINNET-READINESS-AND-MIGRATION-RECONCILIATION-2026-12-10.md`  
+**Latest Mainnet reconciliation:** `docs/backend/RUN673-MAINNET-LIVE-RECONCILIATION-2026-12-10.md` (supersedes RUN671 §1: Mainnet now has 124 applied migrations, 102 tables)  
 **Per-file Mainnet migration overlay:** `supabase/MAINNET-MIGRATION-REVIEW-RUN671-2026-12-10.csv`
 
 
-**Latest review patch:** RUN670 isolates the RUN441 in-memory identity regression from inherited Vercel production markers. This is a test-harness fix only; it does not change production safeguards or clear any Mainnet release blocker. See `docs/backend/RUN670-VERCEL-PRODUCTION-MARKER-TEST-ISOLATION-2026-12-10.md`.
+**Latest review patch:** RUN673 isolates the RUN440 session-rotation regression from inherited Vercel production markers (the same fix RUN670 applied to RUN441) and adds a guard so every `NODE_ENV=test` runtime test clears `VERCEL_ENV`/`GHC_ENV`. Test-harness only; no production safeguard changed and no Mainnet blocker cleared. See `docs/backend/RUN673-VERCEL-SESSION-ROTATION-TEST-ISOLATION-2026-12-10.md`.
 
 ---
 
