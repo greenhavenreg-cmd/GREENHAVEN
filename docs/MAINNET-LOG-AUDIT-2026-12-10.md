@@ -21,6 +21,12 @@ No Testnet project, branch, database, or environment was changed.
 - Its prebuild completed all **628/628** checks; Next.js compilation succeeded; deployment completed.
 - The dependency-security workflow for that Mainnet commit reported **23 findings** (2 critical, 14 high, 6 moderate, 1 low). A dedicated Mainnet-only remediation PR is being tested separately; do not treat the earlier audit as resolved until the final audit reports zero findings and the full verification workflow passes.
 
+## Dependency-maintenance warnings
+
+The Mainnet CI install log also reported the deprecated legacy Pi backend dependency chain (`stellar-sdk`, `stellar-base`, and `js-xdr`) and `eslint@9.39.5`. The dependency remediation keeps the Pi integration API-compatible while replacing the vulnerable nested Axios/TOML packages; it does not silently replace the Pi SDK.
+
+ESLint 9.39.5 is outside the ESLint team's supported release lines (v9 reached EOL on 2026-08-06). The current `eslint-config-next@15.5.29` lockfile peer range is `^7.23.0 || ^8.0.0 || ^9.0.0`, so forcing ESLint 10 into this Next 15 patch would violate the declared peer contract. Track a separate, tested Next 16 / ESLint 10 migration rather than mixing that major toolchain change into the security patch. References: [ESLint version support](https://eslint.org/version-support/) and [eslint-config-next 15.5.29](https://www.npmjs.com/package/eslint-config-next/v/15.5.29).
+
 ## Supabase log summary
 
 The 24-hour unified log query returned these source/severity groups:
