@@ -34,3 +34,34 @@ Target: GitHub `testnet` branch → Vercel Preview → Testnet Supabase
 ## Release safety
 
 This archive is a corrected source candidate, **not yet certified push/deploy-ready**. Keep Mainnet isolated. Keep payout requests, payout execution and automatic execution disabled. Do not run migrations as part of this source push.
+
+
+## Deployment target correction — 2026-12-10
+
+The current Vercel project/domain mapping was re-read after the source archive was prepared.
+Use `docs/DEPLOYMENT-TARGET-MATRIX-2026-12-10.md` as the current target map. Older deployment
+identifiers and hostnames in historical audit records are retained as historical evidence and
+must not be treated as current targets. This documentation correction does not change runtime
+code, credentials, databases, GitHub, Vercel settings, or deployment state.
+
+
+## Repackaging verification — 2026-12-10
+
+The source package was independently unpacked and checked before this updated archive was produced:
+
+- Original ZIP integrity, unique paths and safe path structure: PASS.
+- Package/lockfile version parity (`0.338.269`): PASS.
+- Canonical migration source count: 274.
+- No credential-bearing `.env` files or local build artifacts: PASS.
+- Repository secret-pattern scan: zero potential secret values.
+- Documentation hygiene: PASS.
+- RUN673 test deployment-marker isolation: PASS.
+- RUN449 environment template: 6/6 PASS.
+- RUN657 payout execution defaults: 7/7 PASS.
+- RUN512 Testnet profile parity: 45/45 PASS.
+- Vercel build hygiene: 17/17 PASS.
+
+Full build certification remains blocked because the available runtime is Node 22.16.0 rather
+than the required Node 24.15.x. No dependency installation, full typecheck, lint, fresh npm audit
+or Next.js production build was completed. The updated archive therefore remains a source
+candidate, not a certified deployment artifact.

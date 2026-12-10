@@ -1,7 +1,7 @@
 # GreenHaven / GH-CONNECT
 
 **Current source version:** `0.338.269`  
-**Working candidate:** RUN661 — comprehensive audit follow-up, stale-hold RPC boundary validation and migration inventory reconciliation  
+**Working candidate:** RUN673 — Vercel deployment-marker test isolation and current deployment-target reconciliation  
 **Accepted user baseline:** RUN547 (`0.338.200`)
 production status: **NOT APPROVED**
 
