@@ -15,6 +15,7 @@ import { resolveBlockedIds } from "@/lib/block-enforcement"
 import {
   scoreDocument,
   isSearchVisible,
+  interleaveByRelevance,
   type RankableDocument,
 } from "@/lib/search/unified-search-engine"
 
@@ -118,7 +119,8 @@ function matchesQuery(c: DiscoveryCandidate, q: string): boolean {
 export function runUniversalSearch(
   query: UniversalSearchQuery,
   viewer: ViewerDiscoveryContext,
-  peopleRaw: RawDiscoveryCandidate[] = []
+  peopleRaw: RawDiscoveryCandidate[] = [],
+  serviceListings?: Array<Record<string, unknown>>
 ): DomainResult<UniversalSearchResult[]> {
   const q = (query.q || "").trim().toLowerCase()
   const limit = query.limit ?? 40
@@ -134,13 +136,19 @@ export function runUniversalSearch(
       : [query.category]
 
   const hits: UniversalSearchResult[] = []
+  const effectiveViewer: ViewerDiscoveryContext = {
+    ...viewer,
+    blockedUserIds: [...new Set([...(viewer.blockedUserIds || []), ...(query.blockedUserIds || [])])],
+    mutedUserIds: [...new Set([...(viewer.mutedUserIds || []), ...(query.mutedUserIds || [])])],
+  }
 
   for (const cat of categories) {
     const discCat = CATEGORY_MAP[cat]
     const result = searchDiscoveryObjects(
       { category: discCat, intents: viewer.intents, interests: viewer.interests, limit: limit },
-      viewer,
-      peopleRaw
+      effectiveViewer,
+      peopleRaw,
+      serviceListings,
     )
     if (!result.ok) continue
     for (const c of result.data) {
@@ -200,14 +208,33 @@ export function runUniversalSearch(
       hits.push(hit)
       if (hits.length >= limit * 2) break
     }
-    if (hits.length >= limit) break
+    // Continue through every requested vertical. A full People page must not
+    // prevent Communities, Events, Activities or Services from contributing.
   }
 
   if (!hits.length) {
     return { ok: true, data: [], source: "empty" }
   }
   hits.sort((a, b) => Number((b as any)._relevance || 0) - Number((a as any)._relevance || 0))
-  return { ok: true, data: hits.slice(0, limit).map((h) => {
+
+  // Bounded round-robin exposure across the selected verticals. Relevance
+  // remains descending within each category, and each round visits categories
+  // by the relevance of their next candidate, so no one vertical can occupy
+  // the entire first page and the most relevant hit is never pushed down by a
+  // weaker one from another vertical. Duplicates are skipped without ending
+  // the walk early.
+  const byCategory = new Map<string, UniversalSearchResult[]>()
+  for (const hit of hits) {
+    const bucket = byCategory.get(hit.category) || []
+    bucket.push(hit)
+    byCategory.set(hit.category, bucket)
+  }
+  const diversified = interleaveByRelevance(byCategory, (hit) => Number((hit as any)._relevance || 0), {
+    limit,
+    identity: (hit) => `${hit.category}:${hit.id}`,
+  })
+
+  return { ok: true, data: diversified.map((h) => {
     const { _relevance, ...rest } = h as UniversalSearchResult & { _relevance?: number }
     return rest as UniversalSearchResult
   }), source: "session" }

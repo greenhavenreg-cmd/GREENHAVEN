@@ -1,79 +1,36 @@
-# CURRENT BUILD CONTEXT — 0.338.108 (2026-11-19)
+# Current build context — RUN661 comprehensive audit follow-up (2026-12-09)
 
-- **Baseline:** reopened `GREENHAVEN-0_338_103-RUN376-RUN377-PHASE3-ECONOMY-CURATION-WITHDRAWAL-2026-11-19.zip`.
-- **Current derivative:** `gh-connect@0.338.108`, 0.338.105 RUN378–RUN380 Phase 3 API route/reliability hardening plus Phase 4 product acceptance, Phase 5 responsive/loading/memory/concurrency browser harness, Phase 6 readiness reports, and this release-gate manifest repair.
-- **Phase 3:** 280 route files; 186/186 mutation-owner assignments; 45/45 explicit non-session access classifications; 176/186 durable mutation rate-limit controls; 90/90 direct fetch call sites with abort deadlines. RUN378 10/10; RUN379 21/21; RUN380 12/12. All 379 registered static commands passed across three bounded batches; the monolithic verification exceeded the execution window.
-- **Phase 4:** guarded Testnet browser/API suite added for eleven product surfaces. It requires real Testnet cookies, refuses Production and has not been run against live sessions.
-- **Phase 5:** source-level CWV, feed/profile, caching, media, accessibility, RUM and security contracts pass in targeted groups. A guarded Phase 5 Playwright harness now records viewport overflow, timing, LCP/heap when supported and eight-way feed concurrency; it has not been run. No measured mobile/browser/load/heap/database result is claimed.
-- **Phase 6:** separate Testnet and Mainnet readiness reports both block release pending supported-runtime CI, dependency audit remediation, Testnet acceptance and operator/database evidence.
-- **Runtime limitation:** available Node is 22.16.0; project requires Node 24.15.0; `node_modules` is absent. Full `tsc`, lint and Next production build are not claimed.
-- **Financial boundaries:** RUN376 SQL proposals remain review-only/unapplied; emission, curation redistribution, automated GHPV settlement and GHC-to-Pi withdrawal gates remain disabled/manual as documented. No ledger mutation, payment, payout or Pi transfer occurred.
-- **Deployment:** no GitHub push, Vercel deployment, Supabase mutation, migration application or Mainnet action. Production remains NOT APPROVED.
+RUN661 (`0.338.269`) is the latest source-only audit follow-up, derived from RUN660/RUN659/RUN657 (`0.338.269`). RUN547 (`0.338.200`) remains the accepted user baseline.
 
----
+**Current source version:** `0.338.269`  
+**Current review candidate:** RUN661 (`0.338.269`)  
+**Accepted baseline:** RUN547 (`0.338.200`)  
+**Release gates remain open:** Node 24.15.x dependency-backed typecheck, lint/build, disposable PostgreSQL acceptance and browser/device E2E. RUN661 adds strict stale-hold maintenance RPC parsing and regenerates the migration inventory after detecting source-manifest drift. It inherits RUN660 typed financial transfer error-code normalization and explicit Marketplace RPC privilege revocations while retaining RUN657’s Testnet operator-flag defaults: Pi earnings payout request intake, payout execution and automatic execution are fail-closed unless explicitly enabled. The processing endpoint independently requires both payout execution and auto-execution approval. The dedicated Testnet profile keeps all three flags disabled because the current request endpoint reserves funds immediately; do not enable request intake until a reviewed non-reserving request/approval workflow and settlement/release worker are available.
 
-## Historical build context — 0.338.105
+RUN656 remains inherited: pair-locked connection request/accept/decline/block transitions; same-transaction connection outbox producers; guarded notification insertion under the canonical pair lock; durable pass suppression; privacy-gated Nearby/location ranking; Marketplace API-backed service discovery; and blocked/muted suppression across Discovery. RUN642 social integrity remains in the inherited foundation; see `docs/RUN642-COMMUNITY-AND-SOCIAL-INTEGRITY-2026-12-07.md`. RUN645 referral attribution concurrency remains part of the economic baseline; see `docs/UPGRADE-WORKLOG-0.338.258.md`. Its migration `20261208200000_run656_social_graph_atomicity_and_relationship_integrity.sql` is REVIEW_REQUIRED and unapplied. RUN655's 13 Community, Chat, Wallet/GHC, Rewards, Membership and Pi payment outbox producer contracts remain inherited and unapplied. RUN598 is also not present in the connected Testnet history; `gh_domain_outbox` and `gh_outbox_enqueue` are absent. Do not apply RUN656 before the full RUN598/RUN655 prerequisite chain is reconciled and rehearsed.
 
-The preceding source candidate is retained as the 0.338.106 parent. Its Phase 4–6 readiness and runtime acceptance limitations remain unchanged.
+## Prior connected Testnet inspection snapshot (2026-12-08; not revalidated in RUN660)
 
-## Historical build context — 0.338.100
+- Connected Supabase project: `jhlsjnmfpakvibuuoygx`, ACTIVE_HEALTHY, PostgreSQL 17.12.0, `eu-west-1`.
+- Remote migration history: 256 rows, latest `20261203024545`. Source inventory: 274 canonical migrations. Known generated-version aliases and a duplicate RUN406 history row mean the raw 18-row count difference is not a safe migration queue. Exact source/history/effect reconciliation is required.
+- Live public schema: 173 tables; all 173 have RLS enabled. Source migration contract counts 184 executable tables.
+- Supabase reports 37 informational RLS-enabled/no-policy findings. All 37 were checked and have no direct `anon` or `authenticated` SELECT/INSERT/UPDATE/DELETE grants; they remain server-only. No generic policies were added.
+- Zero public tables without RLS; zero SECURITY DEFINER functions without a fixed `search_path`; no warning- or critical-severity advisor findings. Informational unused-index findings remain for workload-based review only.
+- No deployed Edge Functions were returned. `pg_cron` and `pg_net` are available but not installed. No live extension/worker/scheduler changes were made.
+- Vercel `greenhaven` uses Node 24.x; latest `testnet` deployment is READY at commit `81a553dd81182530b7dc8a70c48fdcd2fd7c4ac1`, which predates RUN657. The latest build completed successfully and no error/fatal runtime logs were returned for the last 50 minutes. The three Pi earnings payout request/execution/auto-execution Preview variables were changed from `true` to `false` and read back successfully. This is configuration-only until a new deployment; the existing deployment was not redeployed. Production variables were not changed. Vercel marked `GHC_OPERATOR_RECONCILE_KEY` with a `readable-secret` annotation; review visibility without exposing its value.
+- Vercel/GitHub connector discovery did not return the project/repository in this session. No remote source or deployment was modified.
 
-RUN339 optional-provider isolation, failure containment, startup prefetch reduction and best-effort realtime recovery. This older derivative is superseded by the 0.338.108 source authority above.
+## Validation and open gates
 
-## Historical build context — 0.338.99
+RUN660 project hardening checks 18/18 and transfer error normalization runtime tests pass. RUN661 stale-hold boundary checks 10/10 and runtime contract tests pass; project-truth now passes 11/11 and all four generated migration inventory files are synchronized. The SECURITY DEFINER source ACL audit passes for 609 declarations; the RUN650 Marketplace migration now contains explicit revocations for the 12 RPCs that were previously represented only in a dynamic grant loop. RUN657 payout gate static checks 7/7 and runtime tests pass. RUN444 10/10, RUN450 17/17, RUN451 6/6, RUN512 48/48, RUN656 35/35 plus runtime PASS. The inherited RUN659 prebuild manifest had 613 commands: 611 passed individually; the TypeScript-dependent checker could not load `typescript` because dependencies are absent, and the Node runtime gate correctly rejected Node 22.16.0. RUN660 adds two hardening checks and the SECURITY DEFINER ACL audit, making 616 commands; the three new checks passed. The full `npm run verify:static` attempt exceeded the execution window. A captured 2026-12-08 npm audit artifact reports 23 findings (2 critical, 14 high, 6 moderate, 1 low); fresh dependency audit and remediation remain required.
 
+The environment is Node 22.16.0, while the project requires Node ^24.15.0. npm registry DNS resolution failed (`EAI_AGAIN`), leaving dependencies incomplete. Full `tsc --noEmit`, ESLint, Next.js production build and dependency audit are not certified. PostgreSQL/psql/pgbench are unavailable; SQL acceptance and concurrency harnesses were not run. Android, desktop, Pi Browser and multi-account E2E remain outstanding.
 
-- **User-designated source baseline:** `GREENHAVEN-0.338.93-RUN312-NOTIFICATION-RPC-FIX-2026-11-17.zip`; current local remediation derivative: `gh-connect@0.338.99`, a source-only derivative of the 0.338.93 candidate, itself derived from the supplied authoritative 0.338.92 baseline.
-- **Package:** `gh-connect@0.338.99`; package, lockfile and in-app release identity are synchronized.
-- **Baseline authority:** the supplied `GREENHAVEN-0.338.92-TESTNET-QUARANTINE-ENV-PREP-2026-11-17-1.zip` remains the authoritative parent archive. The candidate does not replace the user's baseline until accepted.
-- **Latest work:** Quiet Premium shared interface layer; CI workflow and release-gate corrections; bounded server-side Supabase RPC/REST transport contracts; Run #312 TypeScript and notification RPC repairs; explicit private no-store notification responses; static gate alignment with the centralized transport and operator-key helpers; research evidence workflows retained in quarantine-first mode.
-- **Coming Soon boundary:** the 30 unreleased ecosystem services remain `COMING_SOON` with no destination. Their 30-track upgrade plans are planning objectives, not completed feature implementations or permission to activate them.
-- **Scanner limitation:** no trusted AV worker/provider or scanner secret has been configured. Newly uploaded evidence remains quarantined and content routes deny access until a scanner callback reports clean for the exact stored SHA-256.
-- **Geography limitation:** active `gh_research_geo_units` references are validated; no national Nigeria hierarchy dataset or GPS/EXIF provenance is included.
-- **Migrations:** three evidence migrations remain REVIEW_REQUIRED and unapplied. Existing Testnet migration state is not inferred from source inventory; reconcile against the live target migration history before any database operation.
-- **Runtime:** Node 22.16.0 is available in this workspace; the project requires Node `^24.15.0`. Dependencies are not installed. Targeted Run #312 (28/28), Phase 6 (23/23), scoped-evidence (25/25), Vercel hygiene (17/17), and focused strict notification TypeScript checks pass. The full static suite exceeded the available execution window; full Node 24 dependency-backed typecheck/lint/build and browser acceptance are not yet completed.
-- **Deployment:** no GitHub push, Vercel deployment or Mainnet changes. Production remains NOT APPROVED.
+No Supabase migration, SQL mutation, payout, Pi/GHC transfer, GitHub push or Vercel deployment occurred. Mainnet is untouched. RUN547 remains the accepted baseline; RUN660 is not production-certified. See `docs/RUN660-COMPREHENSIVE-PROJECT-AUDIT-2026-12-09.md`.
 
-## Historical prompts and worklogs
-
-This file is the current build context for the 0.338.93 remediation candidate. Earlier prompts, task plans, release worklogs and archived notes are historical context only; they do not override the current executable source, `docs/SOURCE_OF_TRUTH.md`, or the explicit safety boundaries above. Do not treat historical plans as proof that a feature is implemented, a migration is applied, or a release is approved.
+CURRENT BUILD CONTEXT supersedes conflicting historical prompts and worklogs. Older RUN documents remain lineage evidence only.
 
 
-## 0.338.96 audit derivative
+## RUN661 follow-up
 
-Added a credential-free environment template to repair the confirmed latest Vercel prebuild blocker. Aligned the essential-controls navigation array and regression contracts with the actual six visible destinations. The user's 0.338.93 archive remains the authoritative starting point; 0.338.96 is the local candidate. No live database, financial, Pi, Mainnet or deployment changes were made.
-
-
-## 0.338.96 Run 313 transaction hardening
-
-Run 313 makes local transaction orchestration honest and testable: operations need explicit executors; completed operations are compensated in reverse order on failure; compensation failures remain visible; completed history is queryable. Backup restore validates data before applying profile, settings, posts and conversations in one state update. This is in-memory UI/state coordination only and must not be used as a financial/database transaction.
-
-
-## 0.338.96 Run 314 — screen-by-screen experience pass
-The current local candidate adds 30 responsive layout, focus, safe-area, touch and content-hierarchy refinements across the active screens. Component-level hooks were added for the community directory, marketplace listing grid, message inbox/thread composer, wallet scroll region, profile timeline and rewards balance summary. These changes do not modify financial, payment, order, reward or membership authority. The uploaded 0.338.93 archive remains the user-designated source of truth; 0.338.96 is a local working derivative.
-
-## Historical prompts and worklogs
-
-This file is the current build context for the 0.338.93 remediation candidate. Earlier prompts, task plans, release worklogs and archived notes are historical context only; they do not override the current executable source, `docs/SOURCE_OF_TRUTH.md`, or the explicit safety boundaries above. Do not treat historical plans as proof that a feature is implemented, a migration is applied, or a release is approved.
-
-
-## 0.338.96 audit derivative
-
-Added a credential-free environment template to repair the confirmed latest Vercel prebuild blocker. Aligned the essential-controls navigation array and regression contracts with the actual six visible destinations. The user's 0.338.93 archive remains the authoritative starting point; 0.338.96 is the local candidate. No live database, financial, Pi, Mainnet or deployment changes were made.
-
-
-## 0.338.96 Run 313 transaction hardening
-
-Run 313 makes local transaction orchestration honest and testable: operations need explicit executors; completed operations are compensated in reverse order on failure; compensation failures remain visible; completed history is queryable. Backup restore validates data before applying profile, settings, posts and conversations in one state update. This is in-memory UI/state coordination only and must not be used as a financial/database transaction.
-
-
-## 0.338.96 Run 314 — screen-by-screen experience pass
-The current local candidate adds 30 responsive layout, focus, safe-area, touch and content-hierarchy refinements across the active screens. Component-level hooks were added for the community directory, marketplace listing grid, message inbox/thread composer, wallet scroll region, profile timeline and rewards balance summary. These changes do not modify financial, payment, order, reward or membership authority. The uploaded 0.338.93 archive remains the user-designated source of truth; 0.338.96 is a local working derivative.
-
-## 0.338.98 Run 315 CI remediation
-The latest local derivative fixes the exact CI lint failures, the missing React hook dependency warning, the stale Pass 14 product-design build gate, and early-failure diagnostics artifact handling. A nine-check source gate is registered in prelint, prebuild checks and static verification. Node 24.15.0 dependency-backed lint/build still needs to run in CI.
-
-
-## 0.338.99 Run 317 — browser-safe crypto build repair
-
-GitHub Actions on 0.338.98 confirmed typecheck and lint passed and all 362 prebuild checks passed; the production build failed with Webpack `UnhandledSchemeError` for `node:crypto`. Run 317 replaces shared dynamic Node crypto imports with Web Crypto, isolates push endpoint hashing in the server-only layer, and adds a 9/9 regression gate. Push contract tests pass 19/19. A fresh Node 24.15.0 CI run must still confirm the production build. No GitHub push, Vercel deployment, Supabase mutation, migration apply, financial operation or Mainnet action occurred.
+The privileged stale-hold maintenance route now validates RPC records and identifiers before enqueueing reviews or querying Pi, accepts atomic amounts only as exact safe integers, and caps matured-reward query responses at 512 KiB. The generated source migration manifest drift was repaired from the 274 canonical SQL files; no migration was applied. The static verification command reached RUN652 before timing out; the RUN653–RUN661 tail gates passed separately. The environment has Node 22.16.0 and no project dependencies, so Node 24.15.x typecheck/lint/build remain unverified.

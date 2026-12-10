@@ -1,6 +1,6 @@
 /**
  * POST /api/reports — minimal durable report intake (session actor).
- * Report acceptance is only acknowledged after the durable moderation row is stored.
+ * Uses ghc_community_reports when present; otherwise acknowledges local-only.
  */
 import { NextResponse } from "next/server"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
@@ -18,7 +18,10 @@ export async function POST(request: Request) {
   }
   const rl = await checkDurableRateLimit(`report:${auth.userId}`, 20, 60_000, { onUnavailable: "deny" })
   if (!rl.ok) {
-    return NextResponse.json({ ok: false, error: durableRateLimitCode(rl), retryAfterSec: rl.retryAfterSec }, { status: durableRateLimitStatus(rl), headers: { "Cache-Control": "no-store", "Retry-After": String(rl.retryAfterSec) } })
+    return NextResponse.json(
+      { ok: false, error: durableRateLimitCode(rl), retryAfterSec: rl.retryAfterSec },
+      { status: durableRateLimitStatus(rl), headers: { "Cache-Control": "no-store", "Retry-After": String(rl.retryAfterSec) } },
+    )
   }
   const parsedBody = await readBoundedJson(request, 8 * 1024)
   if (!parsedBody.ok) {
@@ -42,7 +45,7 @@ export async function POST(request: Request) {
   const env = readGhcServerEnv()
   if (!env.supabaseUrl || !env.supabaseServiceRoleKey) {
     return NextResponse.json(
-      { ok: false, error: "REPORT_SUBMISSION_UNAVAILABLE", retryable: true },
+      { ok: false, error: "REPORT_SERVICE_UNAVAILABLE", retryable: true },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     )
   }
@@ -67,18 +70,18 @@ export async function POST(request: Request) {
           Prefer: "return=minimal",
         },
         body: JSON.stringify(row),
-      signal: AbortSignal.timeout(10_000)}
+      signal: AbortSignal.timeout(15_000), }
     )
     if (!res.ok) {
       return NextResponse.json(
-        { ok: false, error: "REPORT_SUBMISSION_UNAVAILABLE", retryable: true },
+        { ok: false, error: "REPORT_STORAGE_UNAVAILABLE", retryable: true },
         { status: 503, headers: { "Cache-Control": "no-store" } },
       )
     }
     return NextResponse.json({ ok: true, durable: true })
   } catch {
     return NextResponse.json(
-      { ok: false, error: "REPORT_SUBMISSION_UNAVAILABLE", retryable: true },
+      { ok: false, error: "REPORT_STORAGE_UNAVAILABLE", retryable: true },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     )
   }

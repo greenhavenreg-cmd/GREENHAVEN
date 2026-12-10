@@ -4,9 +4,10 @@
  * Profile — owner identity and owner posts, with non-essential account tools grouped
  * inside a collapsed Dashboard. Profile post actions reuse the canonical feed card.
  */
+import { urlToBlob } from "@/lib/media/data-url"
 import { useMemo, useState, useCallback, useEffect, useRef, type ReactNode } from "react"
 import { useSectionRefresh } from "@/hooks/use-section-refresh"
-import { useGHCProfile, useGHCMessaging, useGHCFeed } from "@/contexts/ghc-context"
+import { useGHCProfile, useGHCMessaging, useGHCFeed, useGHCShell } from "@/contexts/ghc-context"
 import { useRegionalContext } from "@/contexts/regional-context"
 import { getProductMessage } from "@/lib/i18n/product"
 import { ProfileMyCommunities } from "./profile-my-communities"
@@ -31,6 +32,10 @@ import {
   Gift,
   MessagesSquare,
   Sparkles,
+  MapPin,
+  GraduationCap,
+  Home as HomeIcon,
+  Copy,
 } from "lucide-react"
 import { LazyImage } from "./lazy-image"
 import type { Post, Profile } from "@/lib/ghc-types"
@@ -87,6 +92,14 @@ function mapProfilePostComments(raw: unknown): Post["comments"] {
   }).filter((comment) => comment.id) as Post["comments"]
 }
 
+const compactProfileStat = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 })
+
+/** Real counts only: numbers get locale grouping (compact from 10,000); placeholders such as "—" or "12+" pass through. */
+function formatProfileStat(value: string | number): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return String(value)
+  return value >= 10000 ? compactProfileStat.format(value) : value.toLocaleString()
+}
+
 export function ProfileScreen({
   onSettings,
   onOpenWallet,
@@ -95,6 +108,7 @@ export function ProfileScreen({
   onOpenWallet?: () => void
 }) {
   const regional = useRegionalContext()
+  const shell = useGHCShell()
   const msg = useCallback((key: Parameters<typeof getProductMessage>[0]) => getProductMessage(key, regional.locale), [regional.locale])
   const ghc = useGHCProfile()
   const messaging = useGHCMessaging() as { conversations?: unknown[] }
@@ -203,7 +217,17 @@ export function ProfileScreen({
           ok?: boolean; posts?: Array<Record<string, unknown>>; hasMore?: boolean;
           nextBefore?: number | null; nextBeforeId?: string | null; error?: string; message?: string
         }
-        if (!response.ok || !data.ok) throw new Error(`Timeline request failed (${response.status})`)
+        if (!response.ok || !data.ok) {
+          const code = String(data.error || "").toUpperCase()
+          const detail = code === "POST_VISIBILITY_UNAVAILABLE"
+            ? "The server could not verify post privacy rules. Refresh after the Testnet social-read permissions are repaired."
+            : code === "PROFILE_CONTENT_MIGRATION_REQUIRED"
+              ? "The profile timeline database migration is missing on this Testnet deployment."
+              : code === "AUTH_REQUIRED"
+                ? "Your sign-in session expired. Sign in again to load your posts."
+                : data.message || `Timeline request failed (${response.status})`
+          throw new Error(detail)
+        }
         const mapped = (Array.isArray(data.posts) ? data.posts : []).map((row): Post => {
           const likes = Math.max(0, Number(row.likes) || 0)
           const commentCount = Math.max(0, Number(row.commentCount) || 0)
@@ -227,13 +251,16 @@ export function ProfileScreen({
               ? Object.fromEntries(Object.entries(row.reactionCounts as Record<string, unknown>).map(([reaction, count]) => [reaction, Math.max(0, Number(count) || 0)]))
               : {},
             viewerReactions: Array.isArray(row.viewerReactions) ? row.viewerReactions.map(String) : [],
+            ...((typeof row.savedByMe === "boolean" || typeof row.saved_by_me === "boolean")
+              ? { savedByMe: Boolean(row.savedByMe ?? row.saved_by_me) } : {}),
             engagement: { likes, comments: commentCount, shares, views: 0, saves: 0, clicks: 0, avgEngagementTime: 0 },
           }
         }).filter((post) => post.id && post.authorId === meId)
         setTimelinePosts(mapped)
-        setTimelineHasMore(Boolean(data.hasMore))
-        setTimelineCursor(typeof data.nextBefore === "number" && typeof data.nextBeforeId === "string"
-          ? { before: data.nextBefore, beforeId: data.nextBeforeId } : null)
+        const hasValidCursor = typeof data.nextBefore === "number" && Number.isSafeInteger(data.nextBefore) && data.nextBefore > 0 && typeof data.nextBeforeId === "string" && data.nextBeforeId.trim().length > 0
+        setTimelineHasMore(Boolean(data.hasMore) && hasValidCursor)
+        setTimelineCursor(hasValidCursor ? { before: data.nextBefore as number, beforeId: data.nextBeforeId as string } : null)
+        if (data.hasMore && !hasValidCursor) setTimelineError("The timeline returned an incomplete pagination cursor. Refresh to continue safely.")
       } catch (error) {
         if (controller.signal.aborted) return
         console.error("[Profile Timeline] initial load failed", error)
@@ -295,6 +322,8 @@ export function ProfileScreen({
             ? Object.fromEntries(Object.entries(row.reactionCounts as Record<string, unknown>).map(([reaction, count]) => [reaction, Math.max(0, Number(count) || 0)]))
             : {},
           viewerReactions: Array.isArray(row.viewerReactions) ? row.viewerReactions.map(String) : [],
+          ...((typeof row.savedByMe === "boolean" || typeof row.saved_by_me === "boolean")
+            ? { savedByMe: Boolean(row.savedByMe ?? row.saved_by_me) } : {}),
           engagement: { likes, comments: commentCount, shares, views: 0, saves: 0, clicks: 0, avgEngagementTime: 0 },
         }
       }).filter((post) => post.id && post.authorId === meId)
@@ -303,9 +332,10 @@ export function ProfileScreen({
         const seen = new Set(existing.map((post) => post.id))
         return [...existing, ...mapped.filter((post) => !seen.has(post.id))]
       })
-      setTimelineHasMore(Boolean(data.hasMore))
-      setTimelineCursor(typeof data.nextBefore === "number" && typeof data.nextBeforeId === "string"
-        ? { before: data.nextBefore, beforeId: data.nextBeforeId } : null)
+      const hasValidCursor = typeof data.nextBefore === "number" && Number.isSafeInteger(data.nextBefore) && data.nextBefore > 0 && typeof data.nextBeforeId === "string" && data.nextBeforeId.trim().length > 0
+      setTimelineHasMore(Boolean(data.hasMore) && hasValidCursor)
+      setTimelineCursor(hasValidCursor ? { before: data.nextBefore as number, beforeId: data.nextBeforeId as string } : null)
+      if (data.hasMore && !hasValidCursor) setTimelineError("The timeline returned an incomplete pagination cursor. Refresh to continue safely.")
     } catch (error) {
       if (!controller.signal.aborted) {
         console.error("[Profile Timeline] pagination failed", error)
@@ -372,18 +402,24 @@ export function ProfileScreen({
     Array<{ id: string; title: string; price: number; currency: string; media?: string[]; status?: string; location?: string }>
   >([])
   const [profileListingsLoading, setProfileListingsLoading] = useState(false)
+  const [profileListingsFailed, setProfileListingsFailed] = useState(false)
+  const [profileListingsRetry, setProfileListingsRetry] = useState(0)
 
   useEffect(() => {
     if (profileSectionTab !== "listings") return
     let cancelled = false
+    const requestedIdentity = meId
     setProfileListingsLoading(true)
+    setProfileListingsFailed(false)
     ;(async () => {
       try {
         const { socialFetchMarketplaceListings } = await import("@/lib/social/client")
         const remote = await socialFetchMarketplaceListings({ scope: "mine", limit: 24 })
-        if (cancelled) return
+        const activeIdentity = String(IdentityService.getCurrentUserId() || "").trim()
+        if (cancelled || (activeIdentity && activeIdentity !== "current-user" && activeIdentity !== "preview-user" && activeIdentity !== requestedIdentity)) return
         if (!remote.ok) {
-          setProfileListings([])
+          // A failed load must never read as "no listings"; keep the last known list.
+          setProfileListingsFailed(true)
           return
         }
         setProfileListings(
@@ -391,37 +427,74 @@ export function ProfileScreen({
             .map((row) => ({
               id: String(row.id || ""),
               title: String(row.title || "Listing"),
-              price: Number(row.price) || 0,
-              currency: String(row.currency || "GHC"),
+              price: Number.isFinite(Number(row.price)) && Number(row.price) >= 0 ? Number(row.price) : Number.NaN,
+              currency: ["PI", "GHC"].includes(String(row.currency || "GHC").trim().toUpperCase()) ? String(row.currency || "GHC").trim().toUpperCase() : "UNKNOWN",
               media: Array.isArray(row.media) ? row.media.map(String) : [],
               status: String(row.status || "active"),
               location: row.location ? String(row.location) : undefined,
             }))
             .filter((l) => l.id)
+            .filter((listing, index, all) => all.findIndex((candidate) => candidate.id === listing.id) === index)
         )
       } catch {
-        if (!cancelled) setProfileListings([])
+        const activeIdentity = String(IdentityService.getCurrentUserId() || "").trim()
+        if (!cancelled && (!activeIdentity || activeIdentity === "current-user" || activeIdentity === "preview-user" || activeIdentity === requestedIdentity)) setProfileListingsFailed(true)
       } finally {
-        if (!cancelled) setProfileListingsLoading(false)
+        const activeIdentity = String(IdentityService.getCurrentUserId() || "").trim()
+        if (!cancelled && (!activeIdentity || activeIdentity === "current-user" || activeIdentity === "preview-user" || activeIdentity === requestedIdentity)) setProfileListingsLoading(false)
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [profileSectionTab])
+  }, [profileSectionTab, profileListingsRetry, meId])
+  // Never show one account's listings or loading/error state to another after an account switch.
+  useEffect(() => {
+    setProfileListings([])
+    setProfileListingsFailed(false)
+  }, [meId])
   const [dashboardPageOpen, setDashboardPageOpen] = useState(false)
+  const dashboardDialogRef = useRef<HTMLDivElement | null>(null)
+  const dashboardCloseRef = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     if (!dashboardPageOpen || typeof document === "undefined") return
     const previousOverflow = document.body.style.overflow
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDashboardPageOpen(false)
-    }
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
     document.body.style.overflow = "hidden"
+    dashboardCloseRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault()
+        setDashboardPageOpen(false)
+        return
+      }
+      if (event.key !== "Tab") return
+      const root = dashboardDialogRef.current
+      if (!root) return
+      const focusable = Array.from(root.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )).filter((element) => element.getAttribute("aria-hidden") !== "true" && element.offsetParent !== null)
+      if (!focusable.length) {
+        event.preventDefault()
+        root.focus()
+        return
+      }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && (document.activeElement === first || !root.contains(document.activeElement))) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (document.activeElement === last || !root.contains(document.activeElement))) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
     window.addEventListener("keydown", onKeyDown)
     return () => {
       document.body.style.overflow = previousOverflow
       window.removeEventListener("keydown", onKeyDown)
+      if (previouslyFocused?.isConnected) previouslyFocused.focus()
     }
   }, [dashboardPageOpen])
 
@@ -470,8 +543,10 @@ export function ProfileScreen({
     const onMembership = () => {
       // Soft re-check after activate
       void fetch("/api/membership/status", { credentials: "include", cache: "no-store" })
-        .then((r) => r.json())
+        // A 503/error body must not be read as "free" and wipe a VIP badge the member really holds.
+        .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
+          if (!data) return
           const tier = String(data?.entitlement?.tier || data?.tier || "free").toLowerCase()
           setMembershipTierLabel(tier === "vip" || tier === "vvip" ? tier.toUpperCase() : null)
         })
@@ -507,14 +582,11 @@ export function ProfileScreen({
   }, [name])
 
   const handle = useMemo(() => {
-    if (p.username?.trim()) return `@${p.username.trim().replace(/^@/, "").toLowerCase()}`
-    const base = (name || "member")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, ".")
-      .replace(/^\.+|\.+$/g, "")
-      .slice(0, 24)
-    return `@${base || "member"}`
-  }, [p.username, name])
+    // Only a verified Pi username is a public handle. GH IDs remain separate
+    // lookup identifiers and display names must never become alternate handles.
+    const canonical = String(p.username || "").trim().replace(/^@/, "")
+    return canonical ? `@${canonical}` : "Pi username not linked"
+  }, [p.username])
 
   const [serverGreenHavenId, setServerGreenHavenId] = useState<string | null>(null)
   useEffect(() => {
@@ -619,7 +691,7 @@ export function ProfileScreen({
               preferWebp: true,
               maxInputBytes: 25 * 1024 * 1024,
             })
-            const compressedBlob = await fetch(compressedDataUrl).then((r) => r.blob())
+            const compressedBlob = await urlToBlob(compressedDataUrl)
             const uploaded = offline ? null : await uploadDurableMedia(compressedBlob, { fileName: `${kind}-${Date.now()}.${compressedBlob.type === "image/webp" ? "webp" : "jpg"}`, category: "avatars" })
             if (uploaded?.ok && uploaded.kind === "image") {
               imageUrl = toRelativeMediaFacadeUrl(uploaded.url)
@@ -755,7 +827,7 @@ export function ProfileScreen({
           <button
             type="button"
             onClick={() => onOpenWallet?.()}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300"
+            className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300"
             aria-label={msg("wallet")}
           >
             <Wallet size={18} />
@@ -763,7 +835,7 @@ export function ProfileScreen({
           <button
             type="button"
             onClick={onSettings}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted"
+            className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted"
             aria-label="Settings"
           >
             <SettingsIcon size={18} />
@@ -818,7 +890,7 @@ export function ProfileScreen({
                 </div>
               )}
               </button>
-              <button type="button" onClick={() => setPhotoSheet("photo")} className="absolute bottom-0.5 right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-[var(--gh-green)] text-white shadow-md" aria-label="Change profile photo"><Camera size={14} /></button>
+              <button type="button" onClick={() => setPhotoSheet("photo")} className="gh-hit-44 absolute bottom-0.5 right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-[var(--gh-green)] text-white shadow-md" aria-label="Change profile photo"><Camera size={14} /></button>
             </div>
 
             <div className="mb-1 flex gap-2">
@@ -852,7 +924,29 @@ export function ProfileScreen({
               <PiSupporterBadge showCtaWhenNone />
               <TrustBadge userId={p.id || meId} showWhenNew />
             </h2>
-            <p className="mt-0.5 text-[13px] font-semibold text-muted-foreground">{handle}</p>
+            <p className="mt-0.5 flex items-center gap-1 text-[13px] font-semibold text-muted-foreground">
+              <span className="min-w-0 truncate">{handle}</span>
+              {handle.startsWith("@") ? (
+                <button
+                  type="button"
+                  className="gh-hit-44 -my-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+                  aria-label="Copy username"
+                  onClick={() => {
+                    void (async () => {
+                      try {
+                        if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable")
+                        await navigator.clipboard.writeText(handle)
+                        ghc.addToast?.("Username copied", "success")
+                      } catch {
+                        ghc.addToast?.("Could not copy username. You can select it and copy it manually.", "error")
+                      }
+                    })()
+                  }}
+                >
+                  <Copy size={13} aria-hidden />
+                </button>
+              ) : null}
+            </p>
             <div className="mt-0.5 flex flex-wrap items-center gap-2">
               <p className="font-mono text-[12px] font-bold tracking-wide text-emerald-800 dark:text-emerald-300">
                 {ghDisplay}
@@ -879,13 +973,13 @@ export function ProfileScreen({
               </button>
             </div>
             {locationLine ? (
-              <p className="mt-1 text-[12px] text-muted-foreground">📍 {locationLine}</p>
+              <p className="mt-1 flex items-center gap-1.5 text-[12px] text-muted-foreground"><MapPin size={13} className="shrink-0 text-emerald-600" aria-hidden /><span className="sr-only">Location: </span><span className="min-w-0 truncate">{locationLine}</span></p>
             ) : null}
             {p.hometown ? (
-              <p className="mt-0.5 text-[12px] text-muted-foreground">Home · {p.hometown}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted-foreground"><HomeIcon size={13} className="shrink-0 text-emerald-600" aria-hidden /><span className="sr-only">Hometown: </span><span className="min-w-0 truncate">{p.hometown}</span></p>
             ) : null}
             {p.education ? (
-              <p className="mt-0.5 text-[12px] text-muted-foreground">🎓 {p.education}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted-foreground"><GraduationCap size={13} className="shrink-0 text-emerald-600" aria-hidden /><span className="sr-only">Education: </span><span className="min-w-0 truncate">{p.education}</span></p>
             ) : null}
             {p.bio ? (
               <p className="mt-2 text-[13px] leading-snug text-foreground/90">{p.bio}</p>
@@ -914,8 +1008,8 @@ export function ProfileScreen({
                 { label: "Followers" as const, value: authoritativeFollowCounts?.followers ?? "—" },
               ].map((s) => (
                 <button key={s.label} type="button" onClick={() => setSocialList(s.label)} className="flex min-w-0 flex-col items-center rounded-xl py-2.5 text-center transition hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label={`Open ${s.label.toLowerCase()} list`}>
-                  <span className="text-[15px] font-bold tabular-nums text-foreground">{s.value}</span>
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{s.label}</span>
+                  <span className="text-[15px] font-bold tabular-nums text-foreground" title={typeof s.value === "number" ? s.value.toLocaleString() : undefined}>{formatProfileStat(s.value)}</span>
+                  <span className="text-[11px] font-semibold text-muted-foreground">{s.label}</span>
                 </button>
               ))}
             </div>
@@ -926,9 +1020,6 @@ export function ProfileScreen({
               </div>
             ) : null}
 
-            {/* The compact identity snapshot supplies authoritative follow counts and durable reputation. */}
-            <ProfileIdentityOverview onCounts={setAuthoritativeFollowCounts} />
-
           </div>
         </div>
 
@@ -936,20 +1027,22 @@ export function ProfileScreen({
           active={profileSectionTab}
           onChange={setProfileSectionTab}
           counts={{
-            posts: posts.length,
-            media: posts.filter((post) => (Array.isArray((post as any).images) && (post as any).images.length > 0) || Boolean((post as any).video) || Boolean((post as any).pdf)).length,
+            ...(timelineOwnerId === meId && timelinePosts !== null ? {
+              posts: timelinePosts.length,
+              media: timelinePosts.filter((post) => (Array.isArray((post as any).images) && (post as any).images.length > 0) || Boolean((post as any).video) || Boolean((post as any).pdf)).length,
+            } : {}),
           }}
         />
         <div
-          id={`gh-profile-panel-${profileSectionTab}`}
+          id="gh-profile-panel"
           role="tabpanel"
           aria-labelledby={`gh-profile-tab-${profileSectionTab}`}
           tabIndex={0}
           className="outline-none"
         >
 
-        {/* Compact tools — Dashboard only (wallet/rewards live here, not on public-looking chrome) */}
-        <section id="gh-profile-tools" className="mt-2 w-full px-4" aria-label="Profile dashboard">
+        {/* Compact tools — Dashboard stays secondary to the social timeline and is not repeated on every profile tab. */}
+        {profileSectionTab === "posts" ? <section id="gh-profile-tools" className="mt-2 w-full px-4" aria-label="Profile dashboard">
           <button
             type="button"
             aria-expanded={dashboardPageOpen}
@@ -962,7 +1055,7 @@ export function ProfileScreen({
             </span>
             <span className="ml-3 shrink-0 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">Open</span>
           </button>
-        </section>
+        </section> : null}
 
         {profileSectionTab === "about" ? (
           <section id="gh-profile-about" className="mt-3 w-full space-y-3 px-4 scroll-mt-14" aria-label="About">
@@ -979,23 +1072,15 @@ export function ProfileScreen({
               </dl>
               <button type="button" onClick={openEdit} className="mt-3 text-[12px] font-bold text-emerald-700 dark:text-emerald-300">Edit profile</button>
             </div>
-            <ProfileProfessionalShowcase
-              profile={p}
-              onEdit={openEdit}
-              onSave={async (patch) => {
-                if (!ghc.updateProfile) throw new Error("Profile updates are unavailable")
-                await ghc.updateProfile(patch)
-              }}
-            />
-            <ProfileAchievementShowcase />
           </section>
         ) : null}
 
         {profileSectionTab === "communities" ? (
           <div className="mt-2 scroll-mt-14" id="gh-profile-communities">
             <ProfileMyCommunities
-              conversations={(ghc as { conversations?: unknown[] }).conversations}
+              conversations={messaging?.conversations}
               viewerId={meId}
+              loading={!shell.ready}
               onOpenCommunity={(id) => {
                 try {
                   window.dispatchEvent(new CustomEvent("ghc:navigate-tab", { detail: "communities" }))
@@ -1026,6 +1111,21 @@ export function ProfileScreen({
                 Sell
               </button>
             </div>
+            {profileListingsFailed && !profileListingsLoading ? (
+              <div role="alert" className="mb-3 rounded-[1.25rem] border border-amber-300/70 bg-amber-50/70 px-3.5 py-3 dark:border-amber-900/60 dark:bg-amber-950/20">
+                <p className="text-[12px] font-semibold text-foreground">Your listings could not be loaded.</p>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                  {profileListings.length ? "Showing the last loaded list; it may be out of date." : "This does not mean you have none."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setProfileListingsRetry((tick) => tick + 1)}
+                  className="gh-hit-44 mt-2 min-h-9 rounded-full border border-border bg-background px-3.5 text-[11px] font-bold text-foreground hover:bg-muted"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : null}
             {profileListingsLoading ? (
               <div className="rounded-2xl border border-border/50 p-6 text-center text-sm text-muted-foreground">
                 Loading listings…
@@ -1056,13 +1156,14 @@ export function ProfileScreen({
                     <div className="p-2">
                       <p className="truncate text-[12px] font-bold text-foreground">{l.title}</p>
                       <p className="text-[11px] font-semibold text-muted-foreground">
-                        {(l.currency || "").toUpperCase() === "PI" ? `${l.price} π` : `₲ ${l.price}`}
+                        {Number.isFinite(l.price) && l.price > 0 && l.currency === "PI" ? `${l.price.toLocaleString()} π` : Number.isFinite(l.price) && l.price > 0 && l.currency === "GHC" ? `₲ ${l.price.toLocaleString()}` : "Price unavailable"}
                       </p>
+                      <p className="mt-1 text-[10px] font-semibold capitalize text-muted-foreground">{["active", "sold", "draft", "paused", "archived"].includes(String(l.status || "").toLowerCase()) ? String(l.status).toLowerCase() : "Status unavailable"}</p>
                     </div>
                   </button>
                 ))}
               </div>
-            ) : (
+            ) : profileListingsFailed ? null : (
               <div className="rounded-[1.25rem] border border-border/60 bg-card p-4 text-center shadow-sm">
                 <p className="text-[13px] font-bold text-foreground">No listings yet</p>
                 <p className="mt-1 text-[12px] text-muted-foreground">Sell goods or services with Pi or GHC.</p>
@@ -1094,25 +1195,42 @@ export function ProfileScreen({
                 imgs.forEach((src, i) => {
                   if (!src) return
                   cells.push(
-                    <button key={`${post.id}-img-${i}`} type="button" className="aspect-square overflow-hidden rounded-xl bg-muted" onClick={() => setLibraryOpen(true)}>
+                    <button key={`${post.id}-img-${i}`} type="button" aria-label="Open photo library" className="aspect-square overflow-hidden rounded-xl bg-muted" onClick={() => setLibraryOpen(true)}>
                       <LazyImage src={src} alt="" className="h-full w-full object-cover" />
                     </button>
                   )
                 })
                 if (vid) {
                   cells.push(
-                    <button key={`${post.id}-vid`} type="button" className="flex aspect-square items-center justify-center rounded-xl bg-muted text-[11px] font-bold text-muted-foreground" onClick={() => setLibraryOpen(true)}>
+                    <button key={`${post.id}-vid`} type="button" className="flex aspect-square items-center justify-center rounded-xl bg-muted text-[11px] font-bold text-muted-foreground" onClick={() => setLibraryOpen(true)} aria-label="Open video library">
                       Video
+                    </button>
+                  )
+                }
+                if ((post as any).pdf) {
+                  cells.push(
+                    <button key={`${post.id}-pdf`} type="button" className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border border-border bg-muted/50 px-2 text-[11px] font-bold text-muted-foreground" onClick={() => setLibraryOpen(true)} aria-label="Open document library">
+                      <span aria-hidden>PDF</span><span className="max-w-full truncate">Document</span>
                     </button>
                   )
                 }
                 return cells
               }).slice(0, 18)}
             </div>
-            {posts.every((post) => !(Array.isArray((post as any).images) && (post as any).images.length) && !(post as any).video) ? (
+            {timelineLoading && timelinePosts === null ? (
+              <div className="mt-3 rounded-xl border border-border/60 bg-card px-3 py-6 text-center text-[12px] text-muted-foreground" role="status" aria-live="polite">Loading your profile media…</div>
+            ) : timelineError ? (
+              <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-5 text-center" role="alert">
+                <p className="text-[12px] font-semibold text-foreground">Your profile media could not be fully verified.</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">Any items shown may be incomplete; this does not mean your profile has no media.</p>
+                <button type="button" onClick={() => setTimelineRetry((value) => value + 1)} className="mt-2 min-h-10 rounded-full border border-border bg-background px-3.5 text-[11px] font-bold">Retry media</button>
+              </div>
+            ) : !meId ? (
+              <div className="mt-3 rounded-xl border border-border/60 bg-card px-3 py-6 text-center text-[12px] text-muted-foreground">Sign in again to verify your profile media.</div>
+            ) : posts.every((post) => !(Array.isArray((post as any).images) && (post as any).images.length) && !(post as any).video && !(post as any).pdf) ? (
               <div className="mt-3 rounded-xl border border-dashed border-border/70 bg-muted/20 px-3 py-6 text-center">
                 <p className="text-[12px] font-semibold text-foreground">No media yet</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">Photos and videos from your posts appear here.</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">Photos, videos and published documents from your posts appear here.</p>
                 <button
                   type="button"
                   className="mt-3 inline-flex min-h-10 items-center justify-center rounded-full bg-emerald-600 px-4 text-[12px] font-bold text-white"
@@ -1191,26 +1309,21 @@ export function ProfileScreen({
                       isLiked={feed.likedPostIds.includes(post.id)}
                       onDelete={(postId) => { void handleTimelineDelete(postId) }}
                       onLike={(postId) => { void feed.likePost(postId) }}
+                      onReact={(postId, reaction) => feed.reactToPost(postId, reaction)}
                       onComment={(postId) => {
-                        try {
-                          window.dispatchEvent(new CustomEvent("ghc:navigate-tab", { detail: "home" }))
-                          window.dispatchEvent(new CustomEvent("ghc:open-post", { detail: { postId, action: "comment" } }))
-                        } catch { /* */ }
+                        try { window.dispatchEvent(new CustomEvent("ghc:open-post-request", { detail: { postId, action: "comment" } })) } catch { /* */ }
+                      }}
+                      onOpenPost={(postId) => {
+                        try { window.dispatchEvent(new CustomEvent("ghc:open-post-request", { detail: { postId } })) } catch { /* */ }
                       }}
                       onShare={(postId) => {
-                        try {
-                          window.dispatchEvent(new CustomEvent("ghc:navigate-tab", { detail: "home" }))
-                          window.dispatchEvent(new CustomEvent("ghc:open-post", { detail: { postId, action: "share" } }))
-                        } catch { /* */ }
+                        try { window.dispatchEvent(new CustomEvent("ghc:open-post-request", { detail: { postId, action: "share" } })) } catch { /* */ }
                       }}
                       onSave={(postId) => { void feed.savePost(postId).catch(() => ghc.addToast?.("Could not save post", "error")) }}
                       onEdit={(postId, content, media?) => { void handleTimelineEdit(postId, content, media) }}
                       onArchive={(postId) => { void handleTimelineArchive(postId) }}
                       onInsights={(postId) => {
-                        try {
-                          window.dispatchEvent(new CustomEvent("ghc:navigate-tab", { detail: "home" }))
-                          window.dispatchEvent(new CustomEvent("ghc:open-post", { detail: { postId, action: "insights" } }))
-                        } catch { /* */ }
+                        try { window.dispatchEvent(new CustomEvent("ghc:open-post-request", { detail: { postId, action: "insights" } })) } catch { /* */ }
                       }}
                     />
                   </li>
@@ -1238,10 +1351,10 @@ export function ProfileScreen({
       </div>
 
       {dashboardPageOpen ? (
-      <div className="fixed inset-0 z-[90] flex flex-col bg-background text-foreground" role="dialog" aria-modal="true" aria-label={msg("dashboard")}>
+      <div ref={dashboardDialogRef} tabIndex={-1} className="fixed inset-0 z-[90] flex flex-col bg-background text-foreground outline-none" role="dialog" aria-modal="true" aria-labelledby="gh-profile-dashboard-title">
           <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1.5 pt-[max(0.5rem,env(safe-area-inset-top))]">
-            <button type="button" onClick={() => setDashboardPageOpen(false)} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-muted" aria-label="Close dashboard"><X size={20} /></button>
-            <div className="min-w-0"><h2 className="text-base font-bold">{msg("dashboard")}</h2><p className="text-xs text-muted-foreground">Your private control centre for identity, progress and account tools</p></div>
+            <button ref={dashboardCloseRef} type="button" onClick={() => setDashboardPageOpen(false)} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label="Close dashboard"><X size={20} /></button>
+            <div className="min-w-0"><h2 id="gh-profile-dashboard-title" className="text-base font-bold">{msg("dashboard")}</h2><p className="text-xs text-muted-foreground">Your private control centre for identity, progress and account tools</p></div>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4" style={{ WebkitOverflowScrolling: "touch" }}>
             <ProfileEcosystemHub preferredGreenHavenId={serverGreenHavenId} userId={meId} displayName={name} onOpenWallet={() => { setDashboardPageOpen(false); onOpenWallet?.() }} onShareProfile={() => { setDashboardPageOpen(false); void shareProfile() }} onOpenMembership={() => { setDashboardPageOpen(false); window.dispatchEvent(new CustomEvent("ghc:open-settings", { detail: { section: "membership" } })) }} onOpenRewards={() => { setDashboardPageOpen(false); window.dispatchEvent(new CustomEvent("ghc:open-settings", { detail: { section: "rewards" } })) }} />
@@ -1251,13 +1364,23 @@ export function ProfileScreen({
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Professional identity, verified reputation and achievements are managed here, separately from your social timeline.</p>
               </div>
               <div className="space-y-3">
+                <ProfileIdentityOverview onCounts={setAuthoritativeFollowCounts} />
+                <ProfileProfessionalShowcase
+                  profile={p}
+                  onEdit={openEdit}
+                  onSave={async (patch) => {
+                    if (!ghc.updateProfile) throw new Error("Profile updates are unavailable")
+                    await ghc.updateProfile(patch)
+                  }}
+                />
+                <ProfileAchievementShowcase />
             <section className="mt-3 rounded-[1.25rem] border border-border/60 bg-card p-3 shadow-[var(--gh-card-shadow)]" aria-label="Your next moves">
               <div className="mb-2.5 flex items-start justify-between gap-3">
                 <div>
                   <p className="flex items-center gap-1.5 text-[12px] font-bold text-foreground"><Sparkles size={14} aria-hidden /> Turn your profile into results</p>
                   <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">Use your identity to build relationships, participate in communities and reach relevant opportunities across GreenHaven.</p>
                 </div>
-                <span className="shrink-0 rounded-full bg-emerald-600/10 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Action hub</span>
+                <span className="shrink-0 rounded-full bg-emerald-600/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Action hub</span>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {[
@@ -1317,7 +1440,7 @@ export function ProfileScreen({
             <div className="mt-4"><UnifiedActivityCenter limit={40} /></div>
             <section className="mt-4 rounded-2xl border border-border/70 bg-card p-3" aria-label="Your communities">
               <h3 className="mb-2 text-sm font-bold">{msg("yourCommunities")}</h3>
-              <ProfileMyCommunities conversations={messaging?.conversations} viewerId={meId} />
+              <ProfileMyCommunities conversations={messaging?.conversations} viewerId={meId} loading={!shell.ready} />
             </section>
             <section className="mt-4 rounded-2xl border border-border/70 bg-card p-3" aria-label="Account setup checklist">
               <h3 className="mb-2 text-sm font-bold">{msg("accountSetup")}</h3>
@@ -1339,7 +1462,7 @@ export function ProfileScreen({
         const list = socialList === "Posts" ? posts : socialList === "Friends" ? (Array.isArray(ghc.friends) ? ghc.friends : []) : socialList === "Following" ? (Array.isArray(ghc.following) ? ghc.following : []) : (Array.isArray((ghc as { followers?: unknown[] }).followers) ? (ghc as { followers?: unknown[] }).followers! : [])
         return <div className="fixed inset-0 z-[85] flex flex-col bg-background text-foreground" role="dialog" aria-modal="true" aria-label={socialList}>
           <header className="flex items-center gap-2 border-b border-border px-3 py-1.5 pt-[max(0.5rem,env(safe-area-inset-top))]"><button type="button" onClick={() => setSocialList(null)} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-muted" aria-label="Back to profile"><X size={20} /></button><h2 className="text-base font-bold">{socialList}</h2><span className="ml-auto text-xs text-muted-foreground">{list.length}</span></header>
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">{list.length ? list.map((entry, i) => { const item = entry && typeof entry === "object" ? entry as Record<string, unknown> : null; const idValue = item?.id ?? item?.userId ?? item?.ownerId ?? item?.targetUserId ?? (typeof entry === "string" ? entry : null); const memberId = idValue == null ? "" : String(idValue).trim(); const label = socialList === "Posts" ? String(item?.content || item?.text || "Post") : String(item?.displayName || item?.name || item?.username || (memberId && !/^[a-f0-9-]{16,}$/i.test(memberId) ? memberId : "GreenHaven member")); const key = memberId || `entry-${i}`; const openEntry = () => { if (socialList === "Posts" && memberId) { window.dispatchEvent(new CustomEvent("ghc:navigate-tab", { detail: "home" })); window.dispatchEvent(new CustomEvent("ghc:open-post", { detail: { postId: memberId } })); setSocialList(null); return; } if (memberId) { window.dispatchEvent(new CustomEvent("ghc:open-profile", { detail: { userId: memberId } })); setSocialList(null); } }; return <button type="button" key={key} onClick={openEntry} disabled={!memberId} className="flex w-full items-center gap-3 border-b border-border/60 px-2 py-3 text-left transition hover:bg-muted/50 disabled:cursor-default"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600/10 text-sm font-bold text-emerald-700">{label.slice(0,1).toUpperCase()}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{label}</p>{socialList === "Posts" && item?.createdAt ? <p className="text-xs text-muted-foreground">{new Date(Number(item.createdAt)).toLocaleDateString()}</p> : socialList !== "Posts" && item?.username ? <p className="truncate text-xs text-muted-foreground">@{String(item.username).replace(/^@/, "")}</p> : null}</div>{memberId ? <span className="text-xs font-semibold text-emerald-700">Open</span> : null}</button> }) : <div className="p-8 text-center text-sm text-muted-foreground">{socialList === "Posts" ? "Your posts will appear here." : `No ${socialList.toLowerCase()} to show yet.`}</div>}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">{list.length ? list.map((entry, i) => { const item = entry && typeof entry === "object" ? entry as Record<string, unknown> : null; const idValue = item?.id ?? item?.userId ?? item?.ownerId ?? item?.targetUserId ?? (typeof entry === "string" ? entry : null); const memberId = idValue == null ? "" : String(idValue).trim(); const label = socialList === "Posts" ? String(item?.content || item?.text || "Post") : String(item?.displayName || item?.name || item?.username || (memberId && !/^[a-f0-9-]{16,}$/i.test(memberId) ? memberId : "GreenHaven member")); const key = memberId || `entry-${i}`; const openEntry = () => { if (socialList === "Posts" && memberId) { window.dispatchEvent(new CustomEvent("ghc:open-post-request", { detail: { postId: memberId } })); setSocialList(null); return; } if (memberId) { window.dispatchEvent(new CustomEvent("ghc:open-profile", { detail: { userId: memberId } })); setSocialList(null); } }; return <button type="button" key={key} onClick={openEntry} disabled={!memberId} className="flex w-full items-center gap-3 border-b border-border/60 px-2 py-3 text-left transition hover:bg-muted/50 disabled:cursor-default"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600/10 text-sm font-bold text-emerald-700">{label.slice(0,1).toUpperCase()}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{label}</p>{socialList === "Posts" && item?.createdAt ? <p className="text-xs text-muted-foreground">{new Date(Number(item.createdAt)).toLocaleDateString()}</p> : socialList !== "Posts" && item?.username ? <p className="truncate text-xs text-muted-foreground">@{String(item.username).replace(/^@/, "")}</p> : null}</div>{memberId ? <span className="text-xs font-semibold text-emerald-700">Open</span> : null}</button> }) : <div className="p-8 text-center text-sm text-muted-foreground">{socialList === "Posts" ? "Your posts will appear here." : `No ${socialList.toLowerCase()} to show yet.`}</div>}</div>
         </div>
       })() : null}
 
@@ -1382,7 +1505,7 @@ export function ProfileScreen({
               <button
                 type="button"
                 onClick={() => setPhotoSheet(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+                className="gh-hit-44 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
                 aria-label="Close"
               >
                 <X size={16} />

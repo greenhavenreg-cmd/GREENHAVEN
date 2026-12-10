@@ -5,9 +5,10 @@
  * Feed announcement + local progress track. Completions stay server-validated in Rewards.
  */
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { X, Trophy, Target, Flame, Sparkles } from "lucide-react"
 import { useGHC } from "@/contexts/ghc-context"
+import { useDialogA11y } from "@/hooks/use-dialog-a11y"
 
 const TEMPLATES = [
   {
@@ -68,13 +69,26 @@ export function ChallengeComposer({
   const [customBlurb, setCustomBlurb] = useState("")
   const [inviteNetwork, setInviteNetwork] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [isOffline, setIsOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false)
+  const busyRef = useRef(false)
+
+  useEffect(() => {
+    const sync = () => setIsOffline(typeof navigator !== "undefined" && navigator.onLine === false)
+    window.addEventListener("online", sync)
+    window.addEventListener("offline", sync)
+    return () => {
+      window.removeEventListener("online", sync)
+      window.removeEventListener("offline", sync)
+    }
+  }, [])
 
   const tpl = useMemo(() => TEMPLATES.find((t) => t.id === templateId) || TEMPLATES[0], [templateId])
 
+  const dialogRef = useDialogA11y<HTMLDivElement>(open, () => onOpenChange(false))
   if (!open) return null
 
   const publish = async () => {
-    if (!createPost || busy) return
+    if (!createPost || busy || busyRef.current) return
     if (templateId === "custom" && customTitle.trim().length < 4) {
       addToast?.("Give your custom challenge a clear title", "info")
       return
@@ -83,6 +97,7 @@ export function ChallengeComposer({
       addToast?.("You are offline — launch the challenge when connected so others can see it", "info")
       return
     }
+    busyRef.current = true
     setBusy(true)
     try {
       const title = templateId === "custom" ? customTitle.trim() || "Custom challenge" : tpl.title
@@ -125,14 +140,15 @@ export function ChallengeComposer({
     } catch (error) {
       addToast?.(error instanceof Error ? error.message : "Could not create challenge", "error")
     } finally {
+      busyRef.current = false
       setBusy(false)
     }
   }
 
   return (
-    <div className="fixed inset-0 z-[90] flex flex-col bg-background" role="dialog" aria-modal="true" aria-label="Create challenge">
+    <div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[90] flex flex-col bg-background" role="dialog" aria-modal="true" aria-label="Create challenge">
       <header className="flex items-center justify-between border-b border-border px-3 py-2.5">
-        <button type="button" onClick={() => onOpenChange(false)} className="rounded-full p-2 hover:bg-muted" aria-label="Close">
+        <button type="button" onClick={() => onOpenChange(false)} disabled={busy} className="rounded-full p-2 hover:bg-muted disabled:opacity-40" aria-label="Close">
           <X size={20} />
         </button>
         <h2 className="flex items-center gap-1.5 text-[15px] font-bold">
@@ -140,7 +156,8 @@ export function ChallengeComposer({
         </h2>
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || isOffline}
+          aria-busy={busy}
           onClick={() => void publish()}
           className="rounded-full bg-rose-600 px-4 py-1.5 text-[13px] font-bold text-white disabled:opacity-40"
         >
@@ -157,6 +174,8 @@ export function ChallengeComposer({
               key={t.id}
               type="button"
               onClick={() => setTemplateId(t.id)}
+              aria-pressed={templateId === t.id}
+              disabled={busy}
               className={`rounded-2xl border px-3 py-3 text-left transition ${
                 templateId === t.id
                   ? "border-rose-400 bg-rose-50 dark:bg-rose-950/30"
@@ -173,14 +192,18 @@ export function ChallengeComposer({
         </div>
         {templateId === "custom" ? (
           <div className="space-y-2">
-            <input
+            <input aria-label="Challenge title"
               value={customTitle}
+              maxLength={80}
+              disabled={busy}
               onChange={(e) => setCustomTitle(e.target.value.slice(0, 80))}
               placeholder="Challenge title"
               className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm"
             />
-            <textarea
+            <textarea aria-label="What should people do?"
               value={customBlurb}
+              maxLength={240}
+              disabled={busy}
               onChange={(e) => setCustomBlurb(e.target.value.slice(0, 240))}
               placeholder="What should people do?"
               rows={3}
@@ -189,7 +212,7 @@ export function ChallengeComposer({
           </div>
         ) : null}
         <label className="flex items-center gap-2 text-[13px] font-semibold">
-          <input type="checkbox" checked={inviteNetwork} onChange={(e) => setInviteNetwork(e.target.checked)} />
+          <input type="checkbox" checked={inviteNetwork} disabled={busy} onChange={(e) => setInviteNetwork(e.target.checked)} />
           Invite network from the feed post
         </label>
         <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">

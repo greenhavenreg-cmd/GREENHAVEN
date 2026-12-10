@@ -7,7 +7,7 @@
 
 import { createHash, randomBytes } from "crypto"
 import { readGhcServerEnv, hasPrivilegedDatabase } from "@/lib/server/economy/env"
-import { supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
+import { isRestSuccess, supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
 
 export type ConversationKind = "direct" | "group" | "community"
 
@@ -60,6 +60,7 @@ export type DurableMessage = {
   mediaAttachments?: DurableMediaAttachment[]
   deliveredAt?: number | null
   readAt?: number | null
+  expiresAt?: number | null
   reactionCounts?: Record<string, number>
   viewerReactions?: string[]
 }
@@ -69,17 +70,6 @@ const memMembers = new Map<string, Set<string>>() // convId -> user ids
 const memMessages = new Map<string, DurableMessage[]>() // convId -> messages
 const memPresence = new Map<string, { lastSeenAt: number; onlineUntil: number; typingConversationId?: string; typingUntil?: number }>()
 
-
-function communityIdVariants(id: string): string[] {
-  const c = String(id || "").trim()
-  if (!c) return []
-  const out = new Set<string>([c])
-  if (c.startsWith("community:")) out.add(c.slice("community:".length))
-  else out.add(`community:${c}`)
-  if (c.startsWith("group:")) out.add(c.slice("group:".length))
-  else out.add(`group:${c}`)
-  return [...out]
-}
 
 function dbConfigured() {
   return hasPrivilegedDatabase()
@@ -158,20 +148,25 @@ async function rest<T>(
     return { ok: false, status: 0, data: null }
   }
   try {
+    // Forward the caller's method, body and Prefer header. This helper previously hard-coded GET, so every
+    // insert, patch and receipt write below silently became a list read.
     const headers: Record<string, string> = {
-      apikey: env.supabaseServiceRoleKey,
-      Authorization: `Bearer ${env.supabaseServiceRoleKey}`,
-      Accept: "application/json",
       ...(init?.headers as Record<string, string> | undefined),
     }
     if (init?.prefer) headers.Prefer = init.prefer
-    if (init?.body && !headers["Content-Type"]) {
-      headers["Content-Type"] = "application/json"
+    const r = await supabaseRest<T>(path, {
+      method: init?.method || "GET",
+      headers,
+      body: init?.body ?? undefined,
+      timeoutMs: 8000,
+    })
+    // supabaseRest exposes a discriminated union: only its success branch has `data`.
+    // Normalize it here for the messaging store's legacy { ok, status, data } callers,
+    // while retaining the shared guard as the single authority for branch narrowing.
+    if (isRestSuccess(r)) {
+      return { ok: true, status: r.status, data: r.status === 204 ? null : (r.data ?? null) }
     }
-    const res = await (async () => { const r = await supabaseRest(`${path}`, { method: "GET", timeoutMs: 8000 }); return { ok: r.ok, status: r.status, json: async () => r.ok ? r.data : r.body, text: async () => JSON.stringify(r.ok ? r.data : r.body) }; })()
-    if (res.status === 204) return { ok: res.ok, status: res.status, data: null }
-    const data = (await res.json().catch(() => null)) as T | null
-    return { ok: res.ok, status: res.status, data }
+    return { ok: false, status: r.status, data: (r.body as T | null) ?? null }
   } catch {
     return { ok: false, status: 0, data: null }
   }
@@ -213,51 +208,52 @@ export async function listConversationsForUser(
   if (dbConfigured()) {
     const memQ = `gh_conversation_members?gh_user_id=eq.${encodeURIComponent(uid)}&left_at=is.null&select=conversation_id&limit=${limit}`
     const memRes = await rest<Array<{ conversation_id: string }>>(memQ)
-    if (!memRes.ok || !Array.isArray(memRes.data)) return []
+    if (!memRes.ok || !Array.isArray(memRes.data)) throw new Error("CONVERSATION_MEMBERS_UNAVAILABLE")
     {
       const ids = memRes.data.map((r) => r.conversation_id).filter(Boolean)
       if (ids.length === 0) return []
       const inList = ids.map(encodeURIComponent).join(",")
       const convQ = `gh_conversations?id=in.(${inList})&select=*&order=updated_at.desc`
       const convRes = await rest<Array<Record<string, unknown>>>(convQ)
-      if (!convRes.ok || !Array.isArray(convRes.data)) return []
+      if (!convRes.ok || !Array.isArray(convRes.data)) throw new Error("CONVERSATIONS_UNAVAILABLE")
       {
         const out: DurableConversation[] = []
-        const memberRows = await rest<Array<{ conversation_id: string; gh_user_id: string; is_pinned?: boolean; is_archived?: boolean; muted_until?: string | null }>>(
-          `gh_conversation_members?conversation_id=in.(${inList})&gh_user_id=eq.${encodeURIComponent(uid)}&left_at=is.null&select=conversation_id,gh_user_id,is_pinned,is_archived,muted_until`
-        )
+        const conversationIds = convRes.data.map((row) => String(row.id || "")).filter(Boolean)
+        const [memberRows, allMemberRows, unreadResult] = await Promise.all([
+          rest<Array<{ conversation_id: string; gh_user_id: string; is_pinned?: boolean; is_archived?: boolean; muted_until?: string | null }>>(
+            `gh_conversation_members?conversation_id=in.(${inList})&gh_user_id=eq.${encodeURIComponent(uid)}&left_at=is.null&select=conversation_id,gh_user_id,is_pinned,is_archived,muted_until`
+          ),
+          rest<Array<{ conversation_id: string; gh_user_id: string }>>(
+            `gh_conversation_members?conversation_id=in.(${inList})&left_at=is.null&select=conversation_id,gh_user_id`
+          ),
+          conversationIds.length
+            ? rest<Array<{ conversation_id: string; unread_count: number | string }>>("rpc/gh_messaging_unread_counts", {
+                method: "POST",
+                body: JSON.stringify({ p_user_id: uid, p_conversation_ids: conversationIds }),
+              })
+            : Promise.resolve({ ok: true, status: 200, data: [] as Array<{ conversation_id: string; unread_count: number | string }> }),
+        ])
+        if (!memberRows.ok || !Array.isArray(memberRows.data)) {
+          throw new Error("CONVERSATION_PREFERENCES_UNAVAILABLE")
+        }
+        if (!allMemberRows.ok || !Array.isArray(allMemberRows.data)) {
+          throw new Error("CONVERSATION_MEMBERSHIP_UNAVAILABLE")
+        }
+        if (!unreadResult.ok || !Array.isArray(unreadResult.data)) {
+          throw new Error("CONVERSATION_UNREAD_COUNTS_UNAVAILABLE")
+        }
         const membersByConversation = new Map<string, string[]>()
-        if (memberRows.ok && Array.isArray(memberRows.data)) {
-          for (const member of memberRows.data) {
-            const list = membersByConversation.get(member.conversation_id) || []
-            list.push(member.gh_user_id)
-            membersByConversation.set(member.conversation_id, list)
-          }
+        for (const member of allMemberRows.data) {
+          const list = membersByConversation.get(member.conversation_id) || []
+          list.push(member.gh_user_id)
+          membersByConversation.set(member.conversation_id, list)
         }
         const selfPrefs = new Map<string, { is_pinned: boolean; is_archived: boolean; muted_until: string | null }>()
-        if (memberRows.ok && Array.isArray(memberRows.data)) {
-          for (const m of memberRows.data) selfPrefs.set(m.conversation_id, {
-            is_pinned: Boolean(m.is_pinned),
-            is_archived: Boolean(m.is_archived),
-            muted_until: m.muted_until ? String(m.muted_until) : null,
-          })
-        }
-        const allMemberRows = await rest<Array<{ conversation_id: string; gh_user_id: string }>>(`gh_conversation_members?conversation_id=in.(${inList})&left_at=is.null&select=conversation_id,gh_user_id`)
-        if (allMemberRows.ok && Array.isArray(allMemberRows.data)) {
-          membersByConversation.clear()
-          for (const member of allMemberRows.data) {
-            const list = membersByConversation.get(member.conversation_id) || []
-            list.push(member.gh_user_id)
-            membersByConversation.set(member.conversation_id, list)
-          }
-        }
-        const conversationIds = convRes.data.map((row) => String(row.id || "")).filter(Boolean)
-        const unreadResult = conversationIds.length
-          ? await rest<Array<{ conversation_id: string; unread_count: number | string }>>("rpc/gh_messaging_unread_counts", {
-              method: "POST",
-              body: JSON.stringify({ p_user_id: uid, p_conversation_ids: conversationIds }),
-            })
-          : { ok: true, status: 200, data: [] as Array<{ conversation_id: string; unread_count: number | string }> }
+        for (const m of memberRows.data) selfPrefs.set(m.conversation_id, {
+          is_pinned: Boolean(m.is_pinned),
+          is_archived: Boolean(m.is_archived),
+          muted_until: m.muted_until ? String(m.muted_until) : null,
+        })
         const unreadCounts = new Map<string, number>()
         if (unreadResult.ok && Array.isArray(unreadResult.data)) {
           for (const item of unreadResult.data) unreadCounts.set(item.conversation_id, Math.max(0, Number(item.unread_count) || 0))
@@ -300,7 +296,7 @@ export async function listConversationsForUser(
     }
   }
 
-  if (isProd()) return []
+  if (isProd()) throw new Error("MESSAGING_STORE_UNAVAILABLE")
   const result: DurableConversation[] = []
   for (const [cid, set] of memMembers) {
     if (set.has(uid)) {
@@ -616,118 +612,11 @@ export async function setConversationContext(input: {
   return { ok: true, durable: false }
 }
 
-/** Ensure a community/group conversation exists and owner is a member. */
-export async function ensureCommunityConversation(input: {
-  communityId: string
-  ownerId: string
-  title?: string | null
-}): Promise<{ ok: true; conversationId: string } | { ok: false; error: string }> {
-  const cid = String(input.communityId || "").trim()
-  const uid = String(input.ownerId || "").trim()
-  if (!cid || !uid) return { ok: false, error: "INVALID_INPUT" }
-
-  if (await isMember(cid, uid)) {
-    return { ok: true, conversationId: cid }
-  }
-
-  const now = Date.now()
-  if (dbConfigured()) {
-    await rest("gh_conversations", {
-      method: "POST",
-      prefer: "resolution=merge-duplicates,return=representation",
-      body: JSON.stringify({
-        id: cid,
-        kind: "community",
-        title: input.title ? String(input.title).slice(0, 120) : null,
-        created_by: uid,
-        updated_at: new Date(now).toISOString(),
-      }),
-    })
-    const mem = await rest("gh_conversation_members", {
-      method: "POST",
-      prefer: "resolution=merge-duplicates",
-      body: JSON.stringify({
-        conversation_id: cid,
-        gh_user_id: uid,
-        role: "owner",
-      }),
-    })
-    if (!mem.ok && mem.status !== 409) {
-      if (isProd()) console.error("[messaging] ensure community membership failed", mem.status)
-      return { ok: false, error: "MEMBERSHIP_WRITE_FAILED" }
-    }
-  } else if (isProd()) {
-    return { ok: false, error: "STORE_UNAVAILABLE" }
-  }
-
-  const set = memMembers.get(cid) || new Set<string>()
-  set.add(uid)
-  memMembers.set(cid, set)
-  if (!memConv.has(cid)) {
-    memConv.set(cid, {
-      id: cid,
-      kind: "community",
-      title: input.title || null,
-      createdBy: uid,
-      createdAt: now,
-      updatedAt: now,
-      lastMessageAt: null,
-      lastMessagePreview: null,
-      memberIds: [uid],
-    })
-  }
-  return { ok: true, conversationId: cid }
-}
-
-/** Add an active member to a community conversation (idempotent). */
-export async function ensureCommunityMember(input: {
-  communityId: string
-  userId: string
-  role?: "owner" | "member" | "admin"
-}): Promise<{ ok: true } | { ok: false; error: string }> {
-  const cid = String(input.communityId || "").trim()
-  const uid = String(input.userId || "").trim()
-  if (!cid || !uid) return { ok: false, error: "INVALID_INPUT" }
-  for (const vid of communityIdVariants(cid)) {
-    if (await isMember(vid, uid)) return { ok: true }
-  }
-
-  if (dbConfigured()) {
-    const exists = await rest<Array<{ id: string }>>(
-      `gh_conversations?id=eq.${encodeURIComponent(cid)}&select=id&limit=1`
-    )
-    if (exists.ok && Array.isArray(exists.data) && exists.data.length === 0) {
-      await rest("gh_conversations", {
-        method: "POST",
-        prefer: "resolution=merge-duplicates",
-        body: JSON.stringify({
-          id: cid,
-          kind: "community",
-          created_by: uid,
-          updated_at: new Date().toISOString(),
-        }),
-      })
-    }
-    const mem = await rest("gh_conversation_members", {
-      method: "POST",
-      prefer: "resolution=merge-duplicates",
-      body: JSON.stringify({
-        conversation_id: cid,
-        gh_user_id: uid,
-        role: input.role || "member",
-      }),
-    })
-    if (!mem.ok && mem.status !== 409) {
-      return { ok: false, error: "MEMBERSHIP_WRITE_FAILED" }
-    }
-  } else if (isProd()) {
-    return { ok: false, error: "STORE_UNAVAILABLE" }
-  }
-  const set = memMembers.get(cid) || new Set<string>()
-  set.add(uid)
-  memMembers.set(cid, set)
-  return { ok: true }
-}
+/**
+ * Community Chat membership is managed only by the dedicated
+ * gh_community_chat_create / gh_community_chat_join / gh_community_chat_review
+ * RPCs. Generic message persistence must never provision or grant it.
+ */
 
 export async function listMessages(input: {
   conversationId: string
@@ -888,6 +777,7 @@ function rowToMessage(row: Record<string, unknown>): DurableMessage {
     })(),
     sharedType: typeof row.shared_type === "string" ? row.shared_type : undefined,
     sharedId: typeof row.shared_id === "string" ? row.shared_id : undefined,
+    expiresAt: row.expires_at ? Date.parse(String(row.expires_at)) : null,
   }
 }
 
@@ -986,36 +876,8 @@ export async function appendMessage(input: {
   if (input.mediaAttachments && Array.isArray(input.mediaAttachments) && input.mediaAttachments.length && !mediaAttachments.length) {
     return { ok: false, error: "INVALID_ATTACHMENTS" }
   }
-  if (!(await isMember(cid, uid))) {
-    // Heal incomplete community/group membership (creator or re-join after social create).
-    if (dbConfigured()) {
-      const convRow = await rest<Array<{ id: string; kind: string; created_by: string }>>(
-        `gh_conversations?id=eq.${encodeURIComponent(cid)}&select=id,kind,created_by&limit=1`
-      )
-      const row = convRow.ok && Array.isArray(convRow.data) ? convRow.data[0] : null
-      const kind = String(row?.kind || "")
-      const isGroupish =
-        kind === "community" ||
-        kind === "group" ||
-        !row ||
-        cid.startsWith("comm_") ||
-        cid.startsWith("community") ||
-        cid.startsWith("group_")
-      if (isGroupish) {
-        // Always try to attach the sender; ensureCommunity* is idempotent.
-        await ensureCommunityConversation({
-          communityId: cid,
-          ownerId: String(row?.created_by || uid),
-        })
-        await ensureCommunityMember({ communityId: cid, userId: uid, role: "member" })
-      }
-    } else {
-      // In-memory store (non-prod): add sender so local tests work.
-      await ensureCommunityMember({ communityId: cid, userId: uid, role: "member" })
-    }
-    if (!(await isMember(cid, uid))) return { ok: false, error: "FORBIDDEN" }
-  }
-
+  // Idempotent replay may return the caller's exact previously committed
+  // message, but it must never create or repair Chat membership as a side effect.
   // Idempotent replay must return an already-persisted message even if privacy changed
   // between the original send and the client's retry; this never creates a new message.
   if (clientMessageId && dbConfigured()) {
@@ -1029,6 +891,8 @@ export async function appendMessage(input: {
       return { ok: true, message: prior, idempotent: true }
     }
   }
+
+  if (!(await isMember(cid, uid))) return { ok: false, error: "FORBIDDEN" }
 
   if (cid.startsWith("dm_")) {
     const peerId = (await listMemberIds(cid)).find((memberId) => memberId !== uid)
@@ -1084,6 +948,17 @@ export async function appendMessage(input: {
   }
 
   if (dbConfigured()) {
+    let expiresAt: string | null = null
+    // Expiry is opt-in and only active after the matching reviewed migration is applied.
+    // If enabled, a policy-read failure blocks the send rather than silently bypassing retention.
+    if (process.env.GH_MESSAGING_EXPIRY_ENABLED === "true") {
+      const policy = await rest<Array<{ retention_seconds: number }>>(
+        `gh_messaging_expiry_policies?conversation_id=eq.${encodeURIComponent(cid)}&select=retention_seconds&limit=1`
+      )
+      if (!policy.ok || !Array.isArray(policy.data)) return { ok: false, error: "EXPIRY_POLICY_UNAVAILABLE" }
+      const retention = Number(policy.data[0]?.retention_seconds || 0)
+      if (retention > 0) expiresAt = new Date(t + retention * 1000).toISOString()
+    }
     const ins = await rest<Array<Record<string, unknown>>>("gh_messages", {
       method: "POST",
       prefer: "return=representation",
@@ -1094,6 +969,7 @@ export async function appendMessage(input: {
         client_message_id: clientMessageId,
         body,
         status: "sent",
+        ...(expiresAt ? { expires_at: expiresAt } : {}),
         created_at: new Date(t).toISOString(),
         meta: {
           ...(replyToMessageId ? { replyToMessageId, replyToPreview } : {}),
@@ -1114,10 +990,12 @@ export async function appendMessage(input: {
           if (!matchesMessageIdempotencyPayload(prior, { body, replyToMessageId: expectedReplyToMessageId, sharedPostId: expectedSharedPostId, mediaAttachments })) {
             return { ok: false, error: "IDEMPOTENCY_CONFLICT" }
           }
+          await ensureSendReceipts(cid, prior.id, uid)
           return { ok: true, message: prior, idempotent: true }
         }
       }
-      if (isProd()) return { ok: false, error: "PERSIST_FAILED" }
+      // A configured database that rejected the insert must never be reported as a sent message.
+      return { ok: false, error: "PERSIST_FAILED" }
     } else if (ins.data?.[0]) {
       Object.assign(msg, rowToMessage(ins.data[0]))
     }
@@ -1132,19 +1010,9 @@ export async function appendMessage(input: {
         }),
       }
     )
-    const recipients = (await listMemberIds(cid)).filter((memberId) => memberId !== uid)
-    if (recipients.length) {
-      await rest("gh_message_receipts", {
-        method: "POST",
-        prefer: "resolution=ignore-duplicates,return=minimal",
-        body: JSON.stringify(recipients.map((recipientId) => ({
-          message_id: msg.id,
-          conversation_id: cid,
-          sender_id: uid,
-          recipient_id: recipientId,
-        }))),
-      })
-    }
+    // The message is already durable here, so a receipt failure must not fail the send. It is retried once and
+    // backfilled when the client replays the same clientMessageId.
+    await ensureSendReceipts(cid, msg.id, uid)
   } else if (isProd()) {
     return { ok: false, error: "STORE_UNAVAILABLE" }
   }
@@ -1182,10 +1050,12 @@ export async function softDeleteMessage(input: {
   if (!(await isMember(cid, uid))) return { ok: false, error: "FORBIDDEN" }
 
   if (dbConfigured()) {
-    // Only sender can soft-delete own message (MVP)
-    const q = `gh_messages?id=eq.${encodeURIComponent(mid)}&conversation_id=eq.${encodeURIComponent(cid)}&sender_id=eq.${encodeURIComponent(uid)}`
-    const res = await rest(q, {
+    // Only the sender can delete their own message. The PATCH returns the rows it changed so a request that
+    // matched nothing (someone else's message, wrong id) is never reported as a successful delete.
+    const base = `gh_messages?id=eq.${encodeURIComponent(mid)}&conversation_id=eq.${encodeURIComponent(cid)}`
+    const res = await rest<Array<{ id?: string }>>(`${base}&sender_id=eq.${encodeURIComponent(uid)}&select=id`, {
       method: "PATCH",
+      prefer: "return=representation",
       body: JSON.stringify({
         status: "deleted",
         body: "",
@@ -1193,8 +1063,14 @@ export async function softDeleteMessage(input: {
         deleted_by: uid,
       }),
     })
-    if (!res.ok && isProd()) return { ok: false, error: "DELETE_FAILED" }
-    return { ok: true }
+    if (!res.ok) return { ok: false, error: "DELETE_FAILED" }
+    if (Array.isArray(res.data) && res.data.length > 0) return { ok: true }
+    const probe = await rest<Array<{ sender_id?: string }>>(`${base}&select=sender_id&limit=1`)
+    if (!probe.ok || !Array.isArray(probe.data)) return { ok: false, error: "DELETE_FAILED" }
+    const row = probe.data[0]
+    if (!row) return { ok: false, error: "NOT_FOUND" }
+    if (row.sender_id !== uid) return { ok: false, error: "FORBIDDEN" }
+    return { ok: true } // already deleted: idempotent
   }
   const list = memMessages.get(cid) || []
   const idx = list.findIndex((m) => m.id === mid && m.senderId === uid)
@@ -1210,6 +1086,32 @@ export async function softDeleteMessage(input: {
   return { ok: true }
 }
 
+
+/**
+ * Create the pending delivery receipts for a sent message. Receipts drive unread counts and delivery state,
+ * so a failed write is retried once and reported instead of being ignored. Duplicates are ignored, which makes
+ * this safe to call again when a client replays an idempotent send.
+ */
+async function ensureSendReceipts(conversationId: string, messageId: string, senderId: string): Promise<boolean> {
+  const recipients = (await listMemberIds(conversationId)).filter((memberId) => memberId !== senderId)
+  if (!recipients.length) return true
+  const body = JSON.stringify(recipients.map((recipientId) => ({
+    message_id: messageId,
+    conversation_id: conversationId,
+    sender_id: senderId,
+    recipient_id: recipientId,
+  })))
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const written = await rest("gh_message_receipts", {
+      method: "POST",
+      prefer: "resolution=ignore-duplicates,return=minimal",
+      body,
+    })
+    if (written.ok) return true
+  }
+  console.error("[messaging] delivery receipts could not be written", conversationId)
+  return false
+}
 
 async function markMessagesDelivered(conversationId: string, recipientId: string, inbound: Array<{ id: string; senderId: string }>): Promise<boolean> {
   if (!dbConfigured() || !inbound.length) return false
@@ -1276,12 +1178,14 @@ export async function touchMessagingPresence(input: { userId: string; conversati
     record.typing_conversation_id = null
     record.typing_until = null
   }
+  let durable = false
   if (dbConfigured()) {
     const saved = await rest("gh_user_presence", {
       method: "POST",
       prefer: "resolution=merge-duplicates,return=minimal",
       body: JSON.stringify(record),
     })
+    durable = saved.ok
     if (!saved.ok && isProd()) return { ok: false, error: "PRESENCE_UNAVAILABLE" }
   } else if (isProd()) {
     return { ok: false, error: "STORE_UNAVAILABLE" }
@@ -1294,7 +1198,7 @@ export async function touchMessagingPresence(input: { userId: string; conversati
     typingUntil: effectiveAction === "typing" ? now + 8_000 : effectiveAction === "stop_typing" ? undefined : previous?.typingUntil,
   })
   const presence = await getConversationPresence({ conversationId: cid, userId: uid })
-  return { ok: true, presence, durable: dbConfigured() }
+  return { ok: true, presence, durable }
 }
 
 /** Only active members of the same conversation can inspect each other's presence. */
@@ -1347,7 +1251,7 @@ export async function markConversationRead(input: {
       method: "POST",
       body: JSON.stringify({ p_user_id: uid, p_conversation_id: cid }),
     })
-    if ((!marked.ok || marked.data !== true) && isProd()) return { ok: false, error: "RECEIPT_UPDATE_FAILED" }
+    if (!marked.ok || marked.data !== true) return { ok: false, error: "RECEIPT_UPDATE_FAILED" }
   } else if (isProd()) {
     return { ok: false, error: "STORE_UNAVAILABLE" }
   }

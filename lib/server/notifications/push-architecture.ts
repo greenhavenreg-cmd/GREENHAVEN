@@ -1,6 +1,6 @@
 import { readGhcServerEnv } from "@/lib/server/economy/env"
 import { hashPushEndpoint } from "@/lib/server/notifications/push-hash"
-import { hasPushSubscriptionEncryptionKey, validateVapidConfiguration } from "@/lib/server/notifications/push-secrets"
+import { getPushSubscriptionEncryptionKeyFingerprint, hasPushSubscriptionEncryptionKey, validateVapidConfiguration } from "@/lib/server/notifications/push-secrets"
 import { supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
 
 export { hashPushEndpoint }
@@ -14,6 +14,10 @@ export function getWebPushConfiguration() {
     process.env.WEB_PUSH_VAPID_SUBJECT || "",
   )
   const encryptionConfigured = hasPushSubscriptionEncryptionKey()
+  const workerSecretConfigured = (process.env.NOTIFICATION_PUSH_WORKER_SECRET || "").length >= 32
+  const senderEnabled = process.env.WEB_PUSH_SENDER_ENABLED === "true"
+  const databaseConfigured = Boolean(env.supabaseUrl && env.supabaseServiceRoleKey)
+  const ready = senderEnabled && workerSecretConfigured && vapid.valid && encryptionConfigured && databaseConfigured
   return {
     protocol: "web_push_vapid" as const,
     provider: "standards_based_web_push" as const,
@@ -21,9 +25,11 @@ export function getWebPushConfiguration() {
     vapidConfigurationValid: vapid.valid,
     vapidConfigurationError: vapid.reason,
     encryptionConfigured,
-    databaseConfigured: Boolean(env.supabaseUrl && env.supabaseServiceRoleKey),
-    senderImplemented: false as const,
-    ready: false as const,
+    databaseConfigured,
+    workerSecretConfigured,
+    senderEnabled,
+    senderImplemented: true as const,
+    ready,
     publicKey: vapid.valid ? vapid.publicKey : null,
   }
 }
@@ -57,4 +63,27 @@ export async function notificationPushRpc(name: string, body: Record<string, unk
     data,
     error: typeof data.error === "string" ? data.error : undefined,
   }
+}
+
+
+/** Verifies the separately deployed worker and its private configuration without exposing secrets. */
+export async function checkWebPushWorkerReady(): Promise<boolean> {
+  const config = getWebPushConfiguration()
+  if (!config.ready) return false
+  const env = readGhcServerEnv()
+  const secret = process.env.NOTIFICATION_PUSH_WORKER_SECRET || ""
+  const localEncryptionFingerprint = getPushSubscriptionEncryptionKeyFingerprint()
+  if (!env.supabaseUrl || !env.supabaseServiceRoleKey || secret.length < 32 || !localEncryptionFingerprint) return false
+  try {
+    const response = await fetch(`${env.supabaseUrl.replace(/\/$/, "")}/functions/v1/notification-push-worker`, {
+      method: "GET",
+      headers: { apikey: env.supabaseServiceRoleKey, Authorization: `Bearer ${secret}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5_000),
+    })
+    const result = await response.json().catch(() => null) as { ok?: boolean; ready?: boolean; schedulerActive?: boolean; publicKey?: string; encryptionKeyFingerprint?: string } | null
+    return response.ok && result?.ok === true && result.ready === true && result.schedulerActive === true
+      && result.publicKey === config.publicKey
+      && result.encryptionKeyFingerprint === localEncryptionFingerprint
+  } catch { return false }
 }

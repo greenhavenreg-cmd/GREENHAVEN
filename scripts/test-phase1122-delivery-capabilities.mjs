@@ -7,8 +7,9 @@ try {
   delete globalThis.navigator
   let caps = getNotificationDeliveryCapabilities()
   assert.equal(caps.browserAlerts.permission, "unsupported")
-  assert.equal(caps.remoteWebPush.status, "not_configured")
+  assert.equal(caps.remoteWebPush.status, "activation_required")
   assert.equal(caps.remoteWebPush.receiverPresent, true)
+  assert.equal(caps.remoteWebPush.subscriptionManagementPresent, true)
   assert.equal(canAttemptBrowserAlert(caps), false)
 
   globalThis.window = { Notification: { permission: "granted" } }
@@ -26,7 +27,7 @@ try {
   assert.equal(caps.browserAlerts.permission, "denied")
   assert.equal(caps.browserAlerts.serviceWorkerSupported, false)
   assert.equal(canAttemptBrowserAlert(caps), false)
-  assert.equal(caps.remoteWebPush.providerSenderPresent, false)
+  assert.equal(caps.remoteWebPush.providerSenderPresent, true)
   console.log("Phase 11.2.2 delivery capability runtime tests: 14/14")
 } finally {
   if (originalWindow === undefined) delete globalThis.window; else globalThis.window = originalWindow

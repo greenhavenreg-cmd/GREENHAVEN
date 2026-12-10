@@ -11,7 +11,12 @@ const checks = [
   ["home uses unified outcome panel", /<HomeOutcomePanel/.test(read("components/ghc/home-command-centre.tsx"))],
   ["legacy duplicate action card removed from home", !/<HomeActionCentre/.test(read("components/ghc/home-command-centre.tsx"))],
   ["legacy duplicate journey card removed from home", !/<HomeJourneyCard/.test(read("components/ghc/home-command-centre.tsx"))],
-  ["canonical nav preserved", /Home.*Messages.*Communities.*Cart.*Profile/s.test(read("components/ghc/app.tsx"))],
+  ["canonical nav preserved", (() => {
+    const nav = read("components/ghc/app.tsx").match(/const NAV_ITEMS = \[([\s\S]*?)\] as const/)?.[1] || ""
+    const expected = [["home", "Feed"], ["ecosystem", "Ecosystem"], ["marketplace", "Marketplace"], ["communities", "Community"], ["messages", "Messages"], ["profile", "Profile"]]
+    const actual = [...nav.matchAll(/\{\s*id:\s*"([^"]+)"[^}]*label:\s*"([^"]+)"/g)].map((m) => [m[1], m[2]])
+    return expected.length === actual.length && expected.every(([id, label], i) => actual[i]?.[0] === id && actual[i]?.[1] === label)
+  })()],
   ["no migration edits", fs.existsSync(path.join(root, "supabase/migrations"))],
 ]
 const failed = checks.filter(([, ok]) => !ok)

@@ -2,27 +2,32 @@
  * GET  /api/communities — list public communities
  * POST /api/communities — create (owner = session user)
  */
+import { securePrefixedId } from "@/lib/secure-id"
 import { NextResponse } from "next/server"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
 import { nonDurableReadResponse, nonDurableWriteResponse } from "@/lib/server/production-guard"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
+import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 import { feesRequireSettlement, quoteCommunityCreateFee } from "@/lib/server/fees/pilot-fee-policy"
 import { settlePilotFee } from "@/lib/server/fees/settle-pilot-fee"
-import { ensureCommunityConversation } from "@/lib/server/messaging/message-store"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 function genId() {
-  return `com_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
+  return securePrefixedId("com")
 }
 
 export async function GET(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   // Listing public communities may be useful pre-auth; still prefer session when present
   // auth used for membership enrichment below
+  if (auth?.userId) {
+    const rate = await checkDurableRateLimit(`community-directory-list:${auth.userId}`, 60, 60_000, { onUnavailable: "deny" })
+    if (!rate.ok) return NextResponse.json({ ok: false, error: durableRateLimitCode(rate), retryAfterSec: rate.retryAfterSec }, { status: durableRateLimitStatus(rate), headers: { "Cache-Control": "no-store, private", "Retry-After": String(rate.retryAfterSec), Vary: "Cookie, Authorization" } })
+  }
 
   if (!socialDbConfigured()) {
     const nd = nonDurableReadResponse("Communities list", { communities: [] })
@@ -60,6 +65,9 @@ export async function GET(request: Request) {
         p_user_id: auth.userId,
         p_limit: 100,
       })
+      if (!mine.ok || !mine.data || (mine.data as Record<string, unknown>).ok === false) {
+        return NextResponse.json({ ok: false, durable: false, error: "COMMUNITY_MEMBERSHIP_ENRICHMENT_UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization" } })
+      }
       const mdata = mine.data as { memberships?: Array<Record<string, unknown>> }
       const memberships = Array.isArray(mdata?.memberships) ? mdata.memberships : []
       const byId = new Map<string, Record<string, unknown>>()
@@ -105,7 +113,7 @@ export async function GET(request: Request) {
         })
       }
     } catch {
-      /* membership enrichment is best-effort; public list still returns */
+      return NextResponse.json({ ok: false, durable: false, error: "COMMUNITY_MEMBERSHIP_ENRICHMENT_UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization" } })
     }
   }
 
@@ -116,7 +124,7 @@ export async function GET(request: Request) {
       communities,
       ...(data?.pagination ? { pagination: data.pagination } : filtered ? { pagination: { limit, offset, returned: communities.length, filtering: "server-side" } } : {}),
     },
-    { headers: { "Cache-Control": "no-store" } }
+    { headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization" } }
   )
 }
 
@@ -167,9 +175,11 @@ export async function POST(request: Request) {
     )
   }
 
-  const privacy = ["public", "private", "invite-only"].includes(String(body.privacy || ""))
-    ? String(body.privacy)
-    : "public"
+  const requestedPrivacy = body.privacy == null || body.privacy === "" ? "public" : String(body.privacy)
+  if (!["public", "private", "invite-only"].includes(requestedPrivacy)) {
+    return NextResponse.json({ ok: false, error: "INVALID_PRIVACY" }, { status: 400 })
+  }
+  const privacy = requestedPrivacy
 
   // Prefer stable client/community id so chat membership and UI conversation share one key
   const clientId = String(body.id || body.conversationId || "").trim()
@@ -246,11 +256,7 @@ export async function POST(request: Request) {
       { status: 409 }
     )
   }
-  // Chat channel + membership so the creator can message immediately
-  await ensureCommunityConversation({
-    communityId: String(row.id),
-    ownerId: auth.userId,
-    title: name,
-  })
+  // Community creation grants Community membership only. Chat is a separate,
+  // explicit owner-created surface and is not provisioned or joined here.
   return NextResponse.json({ ok: true, durable: true, community: row })
 }

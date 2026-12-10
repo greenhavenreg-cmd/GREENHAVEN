@@ -21,6 +21,11 @@ test('TS dispute module exists', existsSync(join(root, 'lib/server/marketplace/o
 test('TS payout correction module exists', existsSync(join(root, 'lib/server/marketplace/operational-payout-corrections.ts')))
 test('TS membership renewal workflow exists', existsSync(join(root, 'lib/server/membership/renewal-workflow.ts')))
 test('operator refund route gated', /assertOperatorKey/.test(read('app/api/operator/operational/refunds/route.ts')))
+
+const refundRoute = read('app/api/operator/operational/refunds/route.ts')
+test('operator refund endpoint cannot promote caller-supplied provider evidence', /PROVIDER_VERIFICATION_REQUIRED/.test(refundRoute) && !/recordProviderConfirmedRefund\(/.test(refundRoute))
+test('operator refund endpoint retains request-only path', /action === "request"/.test(refundRoute) && /beginRefundRequest\(/.test(refundRoute))
+test('provider confirmation remains a separate verified-adapter responsibility', /independently verifying the provider's authoritative response/.test(refundRoute) && /gh_marketplace_record_provider_refund/.test(sql))
 test('operator dispute route gated', /assertOperatorKey/.test(read('app/api/operator/operational/disputes/route.ts')))
 test('operator payout-corrections route gated', /assertOperatorKey/.test(read('app/api/operator/operational/payout-corrections/route.ts')))
 test('operator membership-renew route gated', /assertOperatorKey/.test(read('app/api/operator/operational/membership-renew/route.ts')))

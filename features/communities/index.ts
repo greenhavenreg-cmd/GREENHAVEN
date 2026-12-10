@@ -6,3 +6,5 @@ export { CreateGroupModal } from "@/components/ghc/create-group-modal"
 export { PremiumCommunityHub } from "@/components/ghc/premium-community-hub"
 export { GroupCard } from "@/components/ghc/group-card"
 export * from "@/lib/active-upgrades/community"
+
+export * from "@/lib/active-upgrades/workflow-integrity"

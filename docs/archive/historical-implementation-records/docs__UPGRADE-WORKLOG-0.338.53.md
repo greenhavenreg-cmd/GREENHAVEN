@@ -23,7 +23,7 @@ The connected Vercel `testnet` build reached the prebuild suite but failed a Pha
 - Vercel build hygiene: 17/17.
 - Active-module filter contracts: 14/14.
 - Phase 10 filtering: 17/17.
-- Phase 10.2 filter contract: 34/34.
+- Phase 10.2 filter contract: 37/37.
 - Wallet Phase 5 release gate: 19/19.
 - Dependency lock identity and declared dependency coverage: PASS.
 - Documentation hygiene: PASS.

@@ -5,7 +5,7 @@
  * Identity link ≠ payout authorization. Server records consent in gh_pi_wallet_authorizations.
  * Never trusts client-supplied recipient UIDs.
  */
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { ShieldCheck, Loader2 } from "lucide-react"
 import { confirmDialog } from "@/lib/ui/global-interactions"
 import { fetchWalletAuthorizationStatus, requestPiWalletConsent } from "@/lib/client/pi-wallet-consent"
@@ -67,12 +67,14 @@ export function PiPayoutAuthorizationCard({
     }
   }, [refresh])
 
+  const authInFlightRef = useRef(false)
   const grant = async () => {
-    if (busy) return
+    if (busy || authInFlightRef.current) return
     if (!consent) {
       setMsg("Tick the consent box to authorize your Pi wallet.")
       return
     }
+    authInFlightRef.current = true
     setBusy(true)
     setMsg(null)
     try {
@@ -87,12 +89,13 @@ export function PiPayoutAuthorizationCard({
       setMsg("Pi payouts authorized and verified for your currently linked Pi identity.")
       await refresh()
     } finally {
+      authInFlightRef.current = false
       setBusy(false)
     }
   }
 
   const revoke = async () => {
-    if (busy) return
+    if (busy || authInFlightRef.current) return
     const ok = await confirmDialog({
       title: "Revoke Pi payout authorization?",
       message: "Future withdrawals will be blocked until you authorize again. Already submitted payouts are not reversed.",
@@ -100,7 +103,8 @@ export function PiPayoutAuthorizationCard({
       cancelLabel: "Keep authorized",
       danger: true,
     })
-    if (!ok) return
+    if (!ok || authInFlightRef.current) return
+    authInFlightRef.current = true
     setBusy(true)
     setMsg(null)
     try {
@@ -127,6 +131,7 @@ export function PiPayoutAuthorizationCard({
     } catch {
       setMsg("Network error while revoking.")
     } finally {
+      authInFlightRef.current = false
       setBusy(false)
     }
   }
@@ -190,6 +195,11 @@ export function PiPayoutAuthorizationCard({
           {snap?.authorizationReason === "PI_WALLET_ADDRESS_REQUIRED" || snap?.authorizationReason === "PI_WALLET_ADDRESS_UNVERIFIED" ? (
             <p className="mt-1 text-[11px] leading-relaxed text-amber-950 dark:text-amber-100">
               Your previous Pi consent did not include a verified wallet_address permission. Re-authorize below and tap Allow on the wallet-address prompt. If this repeats, check that wallet_address permission is enabled for GreenHaven in the Pi Developer Portal.
+            </p>
+          ) : null}
+          {snap?.authorizationReason === "PAYOUT_CONSENT_REFRESH_REQUIRED" ? (
+            <p className="mt-1 text-[11px] leading-relaxed text-amber-950 dark:text-amber-100" data-payout-consent-refresh>
+              GreenHaven has been upgraded. For your protection, please authorize Pi payouts once more. Your balance and history are unchanged, and nothing is sent until you confirm.
             </p>
           ) : null}
           <label className="mt-2 flex items-start gap-2 text-[12px] text-amber-950 dark:text-amber-100">

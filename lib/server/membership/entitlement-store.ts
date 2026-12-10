@@ -7,7 +7,7 @@ import { supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
  */
 
 import { durableMembershipUpsert } from "@/lib/server/economy/durable-emission"
-import { hasPrivilegedDatabase, readGhcServerEnv } from "@/lib/server/economy/env"
+import { readGhcServerEnv } from "@/lib/server/economy/env"
 import { isDatabaseConfigured, allowMemoryServer } from "@/lib/server/economy/http"
 import { listIntentsForUserAsync } from "@/lib/server/payments/intent-store"
 import type { PaymentIntent } from "@/lib/server/payments/intent-types"
@@ -118,40 +118,27 @@ export async function loadEntitlementFromDb(
   | { ok: true; entitlement: ServerMembershipEntitlement | null }
   | { ok: false; error: "MEMBERSHIP_STORE_UNAVAILABLE" }
 > {
-  if (!hasPrivilegedDatabase(readGhcServerEnv())) {
+  const env = readGhcServerEnv()
+  // Membership is a server-authoritative Supabase table. Use the shared REST
+  // client so the request always targets {SUPABASE_URL}/rest/v1/...; a bare
+  // relative fetch path is invalid in the Node runtime and made every status
+  // lookup appear unavailable even when the database credentials were present.
+  if (!env.supabaseUrl || !env.supabaseServiceRoleKey) {
     return { ok: false, error: "MEMBERSHIP_STORE_UNAVAILABLE" }
   }
-  const env = readGhcServerEnv()
   try {
-    const url = `ghc_membership_entitlements?user_id=eq.${encodeURIComponent(userId)}&select=*&limit=1`
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 8_000)
-    let res: Response
-    try {
-      res = await fetch(url, {
-        headers: {
-          apikey: env.supabaseServiceRoleKey!,
-          Authorization: `Bearer ${env.supabaseServiceRoleKey!}`,
-        },
-        cache: "no-store",
-        signal: controller.signal,
-      })
-    } finally {
-      clearTimeout(timeout)
-    }
-    // Table missing / network / RLS misconfig → unavailable (not "free")
-    if (res.status === 404 || res.status === 503 || res.status >= 500) {
+    const result = await supabaseRest<Record<string, unknown>[]>(
+      `ghc_membership_entitlements?user_id=eq.${encodeURIComponent(userId)}&select=*&limit=1`,
+      { method: "GET", timeoutMs: 8_000, maxResponseBytes: 64 * 1024 },
+    )
+    if (!result.ok || !Array.isArray(result.data)) {
+      // Table missing / network / RLS misconfig → unavailable (not "free").
       return { ok: false, error: "MEMBERSHIP_STORE_UNAVAILABLE" }
     }
-    if (!res.ok) {
-      // 401/403/PGRST... treat as store unavailable for membership authority
-      return { ok: false, error: "MEMBERSHIP_STORE_UNAVAILABLE" }
-    }
-    const rows = (await res.json()) as Record<string, unknown>[]
-    if (!Array.isArray(rows) || rows.length === 0) {
+    if (result.data.length === 0) {
       return { ok: true, entitlement: null }
     }
-    return { ok: true, entitlement: rowToEntitlement(rows[0], userId) }
+    return { ok: true, entitlement: rowToEntitlement(result.data[0], userId) }
   } catch {
     return { ok: false, error: "MEMBERSHIP_STORE_UNAVAILABLE" }
   }

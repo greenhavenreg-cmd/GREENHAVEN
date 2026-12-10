@@ -1,3 +1,5 @@
+import type { EntitlementKey } from "@/lib/domains/membership-domain"
+
 /**
  * Messaging premium utilities — optional, never required to talk.
  *
@@ -35,6 +37,8 @@ export type MessagingPremiumProduct = {
   priceGhc: number
   /** Requires VIP/VVIP instead of or in addition to GHC */
   requiresTier?: Array<"vip" | "vvip">
+  /** Canonical membership privilege required before any optional spend. */
+  requiresEntitlement?: EntitlementKey
   category: "request" | "priority" | "calls" | "boost" | "group" | "seller" | "business"
   /** Never blocks free sendMessage */
   doesNotGateBasicChat: true
@@ -99,7 +103,7 @@ export const MESSAGING_PREMIUM_CATALOG: Record<
     title: "Verified business tools",
     description: "Business-page inbox labels and auto-greet (verification still separate).",
     priceGhc: 40,
-    requiresTier: ["vip", "vvip"],
+    requiresEntitlement: "creator_business_tools",
     category: "business",
     doesNotGateBasicChat: true,
   },

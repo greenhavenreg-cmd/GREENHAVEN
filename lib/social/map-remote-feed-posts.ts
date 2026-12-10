@@ -45,6 +45,7 @@ export function mapRemoteFeedPosts(feedPosts: Partial<Post>[] | Record<string, u
     const likes = finiteCount(p.likes ?? p.like_count ?? p.likeCount)
     const shares = finiteCount(p.shares ?? p.share_count)
     const viewCount = finiteCount(p.viewCount ?? p.view_count)
+    const uniqueViewerCount = p.uniqueViewerCount == null ? undefined : finiteCount(p.uniqueViewerCount)
     const upvoteCount = finiteCount(p.upvoteCount ?? p.upvote_count)
     const downvoteCount = finiteCount(p.downvoteCount ?? p.downvote_count)
     const viewerCurationRaw = String(p.viewerCurationChoice ?? p.viewer_curation_choice ?? p.curationChoice ?? "").toLowerCase()
@@ -88,6 +89,7 @@ export function mapRemoteFeedPosts(feedPosts: Partial<Post>[] | Record<string, u
       contentType: (p.contentType || p.content_type) as Post["contentType"],
       shares: shares || undefined,
       viewCount: viewCount || undefined,
+      uniqueViewerCount,
       upvoteCount,
       downvoteCount,
       viewerCurationChoice,

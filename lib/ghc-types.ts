@@ -135,6 +135,13 @@ export interface Profile {
     services?: string[]
     locationLabel?: string
     hours?: string
+    tagline?: string
+    websiteUrl?: string
+    logoUrl?: string
+    coverUrl?: string
+    brandColor?: string
+    primaryCtaLabel?: string
+    primaryCtaUrl?: string
     businessVerified?: boolean
   }
 }
@@ -171,6 +178,8 @@ export interface Settings {
   /** Communities list visible on public profile */
   showCommunities?: boolean
   showLocation: boolean
+  /** Explicit consent for Nearby / location-based Discovery ranking. Default false. */
+  locationDiscoveryEnabled?: boolean
   locationRadius: number // miles
   ageMin: number
   ageMax: number
@@ -232,6 +241,8 @@ export interface Post {
   savedByMe?: boolean
   collections?: string[] // collection names (e.g., "Read Later", "Favorites")
   viewCount?: number
+  /** Distinct non-author accounts with a recorded view event. */
+  uniqueViewerCount?: number
   impressionRank?: number // algorithm rank for "why am I seeing this"
   nativeLanguage?: string
   engagement?: PostEngagementMetrics
@@ -434,6 +445,8 @@ export interface Conversation {
   welcomeMessage?: string
   rules?: string[]
   invitedMembers?: string[]
+  /** Moderator-visible pending Community membership requests; never a Chat participant list. */
+  pendingJoinRequests?: string[]
   /** Community board posts (group conversations only) */
   boardPosts?: Array<{
     id: string

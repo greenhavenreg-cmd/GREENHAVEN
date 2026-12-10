@@ -9,6 +9,7 @@ import { operatorDiagnosticsAuthorized } from "@/lib/server/security/operator-ke
 import { reconcileCashbackPeriod } from "@/lib/server/revenue/cashback-attribution"
 import { inspectPiIncompleteServerPayments, listOpenA2uReviews, listStuckA2uJobs } from "@/lib/server/payments/a2u-orchestration"
 import { getTreasuryFinancialReport, getMembershipReconciliationReport, listTreasuryCases } from "@/lib/server/revenue/treasury-operations"
+import { getEconomicReconciliationSnapshot } from "@/lib/server/economy/financial-statements"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -49,7 +50,7 @@ export async function GET(request: Request) {
   if (!window) return reply({ ok: false, error: "INVALID_REPORTING_WINDOW" }, 400)
   const olderThanMinutes = Math.min(24 * 60, Math.max(5, Number(url.searchParams.get("olderThanMinutes") || 30) || 30))
 
-  const [cashback, reviews, stuck, providerIncomplete, financialReport, operatorCases, membershipReconciliation] = await Promise.all([
+  const [cashback, reviews, stuck, providerIncomplete, financialReport, operatorCases, membershipReconciliation, economicIntegrity] = await Promise.all([
     reconcileCashbackPeriod(window),
     listOpenA2uReviews(50).catch(() => null),
     listStuckA2uJobs(olderThanMinutes).catch(() => null),
@@ -57,6 +58,7 @@ export async function GET(request: Request) {
     getTreasuryFinancialReport(window.startsAt, window.endsAt).catch(() => null),
     listTreasuryCases(100).catch(() => null),
     getMembershipReconciliationReport(100).catch(() => null),
+    getEconomicReconciliationSnapshot().catch(() => null),
   ])
 
   const reviewItems = reviews?.ok === true && Array.isArray(reviews.items) ? reviews.items : null
@@ -66,13 +68,24 @@ export async function GET(request: Request) {
   const providerIncompleteCount = providerIncomplete.ok && Array.isArray(providerIncomplete.items)
     ? providerIncomplete.items.length
     : 0
+  // The snapshot contract defines these counters explicitly. Keep the value
+  // optional when the read failed; Number(undefined) safely contributes zero,
+  // while the report status below remains degraded for incomplete diagnostics.
+  const integrityChecks = economicIntegrity?.checks
+  const integrityMismatchCount = [
+    integrityChecks?.completedVerifiedOrdersMissingProceeds,
+    integrityChecks?.completedVerifiedOrderProceedsMismatch,
+    integrityChecks?.duplicatePayoutAllocations,
+    integrityChecks?.postedReferralRewardsMissingLedgerReference,
+    integrityChecks?.creditedCurationRewardsMissingLedgerLink,
+  ].reduce<number>((total, value) => total + (Number(value) || 0), 0)
   const exceptionCount = (reviewItems?.length || 0)
     + (stuckItems?.cashback?.length || 0)
     + (stuckItems?.seller?.length || 0)
-    + providerIncompleteCount + openCaseCount
+    + providerIncompleteCount + openCaseCount + integrityMismatchCount
   const cashbackHealthy = cashback.ok === true && cashback.liabilityCoverageOk !== false
   const exceptionsAvailable = reviewItems !== null && stuckItems !== null && operatorCases?.ok === true
-  const status = !cashback.ok || !exceptionsAvailable || financialReport?.ok !== true
+  const status = !cashback.ok || !exceptionsAvailable || financialReport?.ok !== true || economicIntegrity?.completeness !== "complete"
     ? "degraded"
     : (!cashbackHealthy || exceptionCount > 0 ? "attention" : "healthy")
 
@@ -88,6 +101,7 @@ export async function GET(request: Request) {
       ghc: { status: "not_included", reason: "GHC utility ledger is a separate asset and is not company PI revenue." },
     },
     financialReport: financialReport?.ok ? financialReport : { ok: false, error: "TREASURY_FINANCIAL_REPORT_UNAVAILABLE" },
+    economicIntegrity: economicIntegrity || { ok: false, error: "ECONOMIC_INTEGRITY_DIAGNOSTICS_UNAVAILABLE" },
     operatorCases: caseItems,
     communityMembershipReconciliation: membershipReconciliation?.ok === true ? membershipReconciliation : { ok: false, error: "MEMBERSHIP_RECONCILIATION_UNAVAILABLE" },
     exceptions: {
@@ -107,6 +121,7 @@ export async function GET(request: Request) {
       bankSettlements: "not_included",
       ghcUtilityLedger: "separate_asset_not_included",
       communityMemberships: membershipReconciliation?.ok === true ? "completed_payment_intents_compared_with_canonical_entitlement_links;_read_only" : "unavailable",
+      economicLedgerAndSettlementIntegrity: economicIntegrity?.completeness || "unavailable",
     },
     controls: [
       "Read-only report; no payout, ledger, entitlement, or reservation mutations",

@@ -14,7 +14,7 @@ const checks = [
   ['diagnostic history is bounded and token-free', /PI_AUTH_HISTORY_MAX = 30/.test(runtime) && !/accessToken|Authorization|cookie/i.test((runtime.split('export function buildPiAuthDiagnosticReport')[1] || '').split('export function getPiSandboxLaunchHint')[0])],
   ['sandbox launch hint exists and only applies to unframed sandbox mode', /export function getPiSandboxLaunchHint/.test(runtime) && /if \(isPiSandboxFrame\(\) \|\| isWindowFramed\(\)\) return null/.test(runtime)],
   ['sign-in failure message appends the sandbox hint only for authenticate failures', /diagnosticCode === "PI_AUTHENTICATE_FAILED" \? getPiSandboxLaunchHint\(\)/.test(context)],
-  ['error screen offers copyable diagnostics', /buildPiAuthDiagnosticReport/.test(screen) && /Copy sign-in diagnostics/.test(screen)],
+  ['sign-in presentation hides technical diagnostics while the token-free diagnostic engine remains available internally', /buildPiAuthDiagnosticReport/.test(runtime) && !/buildPiAuthDiagnosticReport|Copy sign-in diagnostics|diagnosticReport/.test(screen) && /Welcome to GreenHaven/.test(screen)],
   ['no local identity fallback introduced', !/PI_AUTH_PROMPT_REJECTED[\s\S]{0,900}continueLocalPreview/.test(runtime)],
 ]
 let failures = 0

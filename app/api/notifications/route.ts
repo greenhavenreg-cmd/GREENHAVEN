@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
-import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
+import { checkRateLimit } from "@/lib/server/economy/rate-limit"
 import {
   listUnifiedNotifications,
   markUnifiedNotificationsRead,
@@ -20,28 +20,47 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export async function GET(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401, headers: privateNoStore })
-  const readLimit = await checkDurableRateLimit(`unified-notifications-read:${auth.userId}`, 60, 60_000, { onUnavailable: "deny" })
-  if (!readLimit.ok) return NextResponse.json({ ok: false, error: durableRateLimitCode(readLimit), retryAfterSec: readLimit.retryAfterSec }, { status: durableRateLimitStatus(readLimit), headers: { ...privateNoStore, "Retry-After": String(readLimit.retryAfterSec) } })
+  const readLimit = checkRateLimit(`unified-notifications-read:${auth.userId}`, 90, 60_000)
+  if (!readLimit.ok) return NextResponse.json({ ok: false, error: "RATE_LIMITED" }, { status: 429, headers: { ...privateNoStore, "Retry-After": String(readLimit.retryAfterSec) } })
   const url = new URL(request.url)
   if (url.searchParams.get("countOnly") === "1") {
     const result = await unifiedUnreadCount(auth.userId)
-    return NextResponse.json({ ok: result.ok, durable: result.ok, unreadCount: result.ok ? result.data : 0, error: result.error }, { headers: privateNoStore })
+    if (!result.ok) {
+      return NextResponse.json(
+        { ok: false, durable: false, error: result.error || "NOTIFICATIONS_UNAVAILABLE" },
+        { status: 503, headers: privateNoStore }
+      )
+    }
+    return NextResponse.json(
+      { ok: true, durable: true, unreadCount: Math.max(0, Math.floor(Number(result.data) || 0)) },
+      { headers: privateNoStore }
+    )
   }
   const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") || 60) || 60))
   const beforeCreatedAt = url.searchParams.get("beforeCreatedAt")
   const beforeId = url.searchParams.get("beforeId")
+  if ((beforeCreatedAt && !beforeId) || (!beforeCreatedAt && beforeId) || (beforeCreatedAt && (!Number.isFinite(Date.parse(beforeCreatedAt)) || !/^[A-Za-z0-9_-]{1,180}$/.test(beforeId || "")))) {
+    return NextResponse.json({ ok: false, error: "INVALID_CURSOR" }, { status: 400, headers: privateNoStore })
+  }
   const unreadOnly = url.searchParams.get("unreadOnly") === "1"
   const result = await listUnifiedNotifications(auth.userId, { limit, beforeCreatedAt, beforeId, unreadOnly })
-  const rows = result.ok ? result.data.notifications : []
-  const hasMore = result.ok && result.data.hasMore
-  return NextResponse.json({ ok: result.ok, durable: result.ok, notifications: rows, hasMore, error: result.error }, { headers: privateNoStore })
+  if (!result.ok) {
+    return NextResponse.json(
+      { ok: false, durable: false, error: result.error || "NOTIFICATIONS_UNAVAILABLE" },
+      { status: 503, headers: privateNoStore }
+    )
+  }
+  return NextResponse.json(
+    { ok: true, durable: true, notifications: result.data.notifications, hasMore: result.data.hasMore },
+    { headers: privateNoStore }
+  )
 }
 
 export async function POST(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401, headers: privateNoStore })
-  const rl = await checkDurableRateLimit(`unified-notifications-write:${auth.userId}`, 60, 60_000, { onUnavailable: "deny" })
-  if (!rl.ok) return NextResponse.json({ ok: false, error: durableRateLimitCode(rl), retryAfterSec: rl.retryAfterSec }, { status: durableRateLimitStatus(rl), headers: { ...privateNoStore, "Retry-After": String(rl.retryAfterSec) } })
+  const rl = checkRateLimit(`unified-notifications:${auth.userId}`, 60, 60_000)
+  if (!rl.ok) return NextResponse.json({ ok: false, error: "RATE_LIMITED" }, { status: 429, headers: { ...privateNoStore, "Retry-After": String(rl.retryAfterSec) } })
   const parsedBody = await readBoundedJson(request, 16 * 1024)
   if (!parsedBody.ok) return NextResponse.json({ ok: false, error: parsedBody.error }, { status: parsedBody.error === "REQUEST_TOO_LARGE" ? 413 : 400, headers: privateNoStore })
   if (!isRecord(parsedBody.value)) return NextResponse.json({ ok: false, error: "INVALID_ACTION" }, { status: 400, headers: privateNoStore })

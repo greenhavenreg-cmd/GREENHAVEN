@@ -3,3 +3,5 @@ export { GhPayPanel, runGhPayMembership, runGhPayBoost } from "@/components/ghc/
 export { PiPaymentDetail } from "@/components/ghc/pi-payment-detail"
 export * from "@/lib/active-upgrades/pi-payments"
 export * from "@/lib/gh-pay"
+
+export * from "@/lib/active-upgrades/workflow-integrity"

@@ -19,7 +19,6 @@ import {
   inferJudgmentMode,
 } from "@/lib/server/ghpv/vote-weight"
 import type { CurationChoice } from "@/lib/server/ghpv/types"
-import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -44,12 +43,10 @@ export async function POST(
       { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
     )
   }
-  const durableLimit = await checkDurableRateLimit(`ghpv-curation:${auth.userId}`, 60, 60_000, { onUnavailable: "deny" })
-  if (!durableLimit.ok) return NextResponse.json({ ok: false, error: durableRateLimitCode(durableLimit), retryAfterSec: durableLimit.retryAfterSec }, { status: durableRateLimitStatus(durableLimit), headers: { "Cache-Control": "no-store", "Retry-After": String(durableLimit.retryAfterSec) } })
 
   const { id } = await ctx.params
   const postId = String(id || "").trim()
-  if (!postId || postId.length > 128) {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(postId)) {
     return NextResponse.json({ ok: false, error: "INVALID_ID" }, { status: 400 })
   }
 
@@ -70,6 +67,12 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "INVALID_REWARD_PERCENTAGE" }, { status: 400 })
   }
   const rewardPercentage = Math.round(rawPercentage * 100) / 100
+  if (body.contributeGhc !== undefined && typeof body.contributeGhc !== "boolean") {
+    return NextResponse.json({ ok: false, error: "INVALID_CONTRIBUTION_CONSENT" }, { status: 400 })
+  }
+  // A curation vote must never spend a member's wallet balance by implication.
+  // Redistribution requires an explicit per-vote consent from the client.
+  const contributeGhc = body.contributeGhc === true
 
   if (!socialDbConfigured()) {
     const nd = nonDurableWriteResponse("Post curation", {
@@ -234,9 +237,7 @@ export async function POST(
     void (async () => {
       const authorId = await lookupPostAuthor(postId)
       if (!authorId || authorId === auth.userId) return
-      const isUp = choice === "upvote"
-      const isDown = choice === "downvote"
-      if (choice === "neutral") return
+      const isUp = finalChoice === "upvote"
       await emitSocialNotification({
         recipientUserId: authorId,
         actorUserId: auth.userId,
@@ -247,48 +248,62 @@ export async function POST(
         body: isUp
           ? "Someone upvoted your post"
           : "Someone downvoted your post",
-        dedupeKey: `curation:${auth.userId}:${postId}:${choice}`,
-        metadata: { postId, choice, publicOnly: true, category: "social" },
+        dedupeKey: `curation:${auth.userId}:${postId}:${finalChoice}`,
+        metadata: { postId, choice: finalChoice, publicOnly: true, category: "social" },
       })
-    })()
+    })().catch(() => undefined)
   }
 
   // Stage 4: optional balance-funded redistribution (flagged; no mint)
   let redistribute: Record<string, unknown> | undefined
   if (
+    contributeGhc &&
     curationRedistributeEnabled() &&
     finalChoice === "upvote" &&
     rewardPercentage > 0
   ) {
-    const authorId = await lookupPostAuthor(postId)
-    if (authorId && authorId !== auth.userId) {
-      const amount = Math.round(Math.min(1, Math.max(0, (Number(rewardPercentage) / 100) * 0.1)) * 10_000) / 10_000
-      if (amount > 0) {
-        const red = await redistributeCurationReward({
-          voterId: auth.userId,
-          authorId,
-          postId,
-          amount,
-          referenceId: `curation_redist_${postId}_${auth.userId}`,
-        })
-        redistribute = {
-          attempted: true,
-          ok: red.ok,
-          credited: red.credited,
-          amount: red.amount,
-          reason: red.reason || red.error,
-          availableBalanceAfter: (red as { availableBalanceAfter?: number }).availableBalanceAfter,
-          requiredBalance: (red as { requiredBalance?: number }).requiredBalance,
-          contentRewardRecorded: (red as { contentRewardRecorded?: boolean }).contentRewardRecorded,
+    try {
+      const authorId = await lookupPostAuthor(postId)
+      if (authorId && authorId !== auth.userId) {
+        const amount = Math.min(1, Math.max(0, (Number(rewardPercentage) / 100) * 0.1))
+        if (amount > 0) {
+          const red = await redistributeCurationReward({
+            voterId: auth.userId,
+            authorId,
+            postId,
+            amount,
+            referenceId: `curation_redist_${postId}_${auth.userId}`,
+          })
+          redistribute = {
+            attempted: true,
+            ok: red.ok,
+            credited: red.credited,
+            amount: red.amount,
+            reason: red.reason || red.error,
+            availableBalanceAfter: (red as { availableBalanceAfter?: number }).availableBalanceAfter,
+            requiredBalance: (red as { requiredBalance?: number }).requiredBalance,
+            contentRewardRecorded: (red as { contentRewardRecorded?: boolean }).contentRewardRecorded,
+          }
         }
       }
+    } catch (err) {
+      // The vote is already durable; report the funding step as not completed instead of failing the vote.
+      console.error("[curation] redistribution step failed", err instanceof Error ? err.message.slice(0, 120) : "unknown")
+      redistribute = { attempted: true, ok: false, credited: false, reason: "REDISTRIBUTE_UNAVAILABLE" }
     }
   }
 
+  const redistributionEnabled = curationRedistributeEnabled()
   return NextResponse.json({
     ok: true,
     durable: true,
     contentRewardUpdated: Boolean(redistribute?.credited) || Boolean(reward?.credited),
+    curationRewardPolicy: {
+      directVoteCreditEnabled: false,
+      issuancePolicy: "DAILY_CLAIM_ONLY",
+      balanceFundedRedistributionEnabled: redistributionEnabled,
+      contributionConsentProvided: contributeGhc,
+    },
     redistribute,
     choice: finalChoice,
     upvoteCount: data.upvoteCount ?? 0,
@@ -297,10 +312,10 @@ export async function POST(
     reward,
     funding: {
       enabled: curationRedistributeEnabled(),
-      balanceFunded: true,
+      balanceFunded: Boolean(redistribute?.attempted),
       contributionRecorded: Boolean(redistribute?.credited),
       contentRewardRecorded: Boolean((redistribute as Record<string, unknown> | undefined)?.contentRewardRecorded),
-      reason: redistribute?.reason || null,
+      reason: redistribute?.reason || (!redistributionEnabled ? "CURATION_REDISTRIBUTE_DISABLED" : !contributeGhc ? "CONTRIBUTION_CONSENT_NOT_PROVIDED" : finalChoice !== "upvote" ? "NO_REWARD_FOR_NON_UPVOTE" : null),
     },
   })
 }

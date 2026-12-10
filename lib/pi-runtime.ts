@@ -14,6 +14,8 @@
 import { getPiClientId, resolvePiSandbox } from "@/lib/pi-env"
 import { PI_NETWORK_CONFIG } from "@/lib/system-config"
 import { onIncompletePaymentFound } from "@/lib/pi-incomplete-payment"
+import { isTrustedPiSandboxReferrerHost, isPiAppCdnReferrerHost } from "@/lib/pi-frame-classification"
+export { isTrustedPiSandboxReferrerHost, isPiAppCdnReferrerHost } from "@/lib/pi-frame-classification"
 
 export type PiNetworkMode = "sandbox" | "mainnet"
 
@@ -31,13 +33,15 @@ export type PiRuntimeSnapshot = {
   referrerHost: string
   inIframe: boolean
   sandboxFrame: boolean
+  appCdnFrame: boolean
+  ancestorHosts: string
 }
 
 
 /** Emit stable, token-free Pi auth diagnostics for field troubleshooting. */
 export function reportPiAuthDiagnostic(
   code: string,
-  details: { stage?: string; status?: number; sandbox?: boolean; hasPi?: boolean; hasAccessToken?: boolean; errorName?: string; errorShape?: string; reasonClass?: string; reason?: string; sdkErrorCode?: string; sdkErrorStatus?: number; sdkErrorFields?: string; inIframe?: boolean; userActivationActive?: boolean } = {},
+  details: { stage?: string; status?: number; sandbox?: boolean; hasPi?: boolean; hasAccessToken?: boolean; errorName?: string; errorShape?: string; reasonClass?: string; reason?: string; sdkErrorCode?: string; sdkErrorStatus?: number; sdkErrorFields?: string; inIframe?: boolean; userActivationActive?: boolean; frameKind?: string; referrerHost?: string; ancestorHosts?: string; piMethods?: string; rejectionShape?: string; initSandbox?: boolean; requestedScopes?: string; cspDirective?: string; cspBlockedHost?: string; cspDisposition?: string } = {},
 ): void {
   const safeCode = /^[A-Z0-9_]{3,64}$/.test(code) ? code : "PI_AUTH_DIAGNOSTIC_INVALID"
   const safeDetails = {
@@ -56,6 +60,17 @@ export function reportPiAuthDiagnostic(
     sdkErrorFields: typeof details.sdkErrorFields === "string" ? details.sdkErrorFields.slice(0, 120) : undefined,
     inIframe: typeof details.inIframe === "boolean" ? details.inIframe : undefined,
     userActivationActive: typeof details.userActivationActive === "boolean" ? details.userActivationActive : undefined,
+    // RUN374 field evidence: host names and identifier names only; never values, tokens or URLs with paths.
+    frameKind: details.frameKind && /^[a-z_]{1,24}$/.test(details.frameKind) ? details.frameKind : undefined,
+    referrerHost: details.referrerHost && /^[a-z0-9.\-]{1,80}$/.test(details.referrerHost) ? details.referrerHost : undefined,
+    ancestorHosts: typeof details.ancestorHosts === "string" && /^[a-z0-9.\-,]{0,200}$/.test(details.ancestorHosts) ? details.ancestorHosts : undefined,
+    piMethods: typeof details.piMethods === "string" && /^[A-Za-z0-9_$,]{0,200}$/.test(details.piMethods) ? details.piMethods : undefined,
+    rejectionShape: typeof details.rejectionShape === "string" && /^[A-Za-z0-9_$:,]{0,200}$/.test(details.rejectionShape) ? details.rejectionShape : undefined,
+    initSandbox: typeof details.initSandbox === "boolean" ? details.initSandbox : undefined,
+    requestedScopes: typeof details.requestedScopes === "string" && /^(username|payments|wallet_address)(,(username|payments|wallet_address))*$/.test(details.requestedScopes) ? details.requestedScopes : undefined,
+    cspDirective: typeof details.cspDirective === "string" && /^[a-z-]{1,48}$/.test(details.cspDirective) ? details.cspDirective : undefined,
+    cspBlockedHost: typeof details.cspBlockedHost === "string" && /^(inline|eval|[a-z0-9.-]{1,100}|unknown)$/.test(details.cspBlockedHost) ? details.cspBlockedHost : undefined,
+    cspDisposition: details.cspDisposition === "enforce" || details.cspDisposition === "report" ? details.cspDisposition : undefined,
   }
   // Never include tokens, usernames, Pi UIDs, cookies, request bodies, or raw errors.
   console.info("[GH_PI_AUTH_DIAGNOSTIC]", { code: safeCode, ...safeDetails })
@@ -80,6 +95,30 @@ function recordPiAuthDiagnostic(entry: PiAuthDiagnosticEntry): void {
   } catch { /* diagnostics must never break authentication */ }
 }
 
+let cspDiagnosticsInstalled = false
+
+/** Capture CSP violations without recording paths, query strings, credentials or page content. */
+function installPiCspDiagnostics(): void {
+  if (typeof window === "undefined" || cspDiagnosticsInstalled) return
+  cspDiagnosticsInstalled = true
+  window.addEventListener("securitypolicyviolation", (event: SecurityPolicyViolationEvent) => {
+    let blockedHost = "unknown"
+    const blocked = event.blockedURI || ""
+    if (blocked === "inline" || blocked === "eval" || blocked === "wasm-eval") {
+      blockedHost = blocked
+    } else {
+      try { blockedHost = new URL(blocked).hostname.toLowerCase() || "unknown" } catch { blockedHost = "unknown" }
+    }
+    const directive = (event.effectiveDirective || event.violatedDirective || "unknown").toLowerCase()
+    reportPiAuthDiagnostic("PI_CSP_VIOLATION", {
+      stage: "csp",
+      cspDirective: directive,
+      cspBlockedHost: blockedHost,
+      cspDisposition: event.disposition === "report" ? "report" : "enforce",
+    })
+  })
+}
+
 function getReferrerHost(): string {
   if (typeof document === "undefined" || !document.referrer) return "none"
   try { return new URL(document.referrer).hostname.toLowerCase() } catch { return "unparseable" }
@@ -90,18 +129,66 @@ export function isPiSandboxFrame(): boolean {
   let framed = false
   try { framed = window.self !== window.top } catch { framed = true }
   const referrerHost = getReferrerHost()
-  // Pi's Developer Sandbox can embed the registered app through either its
-  // sandbox host or the Pi app CDN wrapper. The reported Pi Browser frame uses
-  // app-cdn.minepi.com; excluding it sends sign-in through the legacy parent
-  // credential probe, which awaits postMessage and loses the original tap's
-  // transient user activation before Pi.authenticate is invoked.
-  // Framing and Testnet mode are still mandatory; a copied referrer alone is
-  // never enough to classify a top-level page as a trusted Sandbox frame.
-  const trustedSandboxReferrer =
-    referrerHost === "sandbox.minepi.com" ||
-    referrerHost.endsWith(".sandbox.minepi.com") ||
-    referrerHost === "app-cdn.minepi.com"
-  return framed && trustedSandboxReferrer
+  // Keep this exact-host check aligned with RUN353. app-cdn.minepi.com is a Pi
+  // SDK/bridge host, not proof that the page is inside the Developer Sandbox.
+  // Misclassifying it skips the App Studio parent-credentials handshake and
+  // sends the user down Pi.authenticate(), which can fail before our API runs.
+  return framed && isTrustedPiSandboxReferrerHost(referrerHost)
+}
+
+/** RUN374: framed by the Pi app CDN. Distinct from, and never treated as, the Developer Sandbox. */
+export function isPiAppCdnFrame(): boolean {
+  if (typeof window === "undefined") return false
+  let framed = false
+  try { framed = window.self !== window.top } catch { framed = true }
+  return framed && isPiAppCdnReferrerHost(getReferrerHost())
+}
+
+/** Frames with no App Studio parent-credentials responder: authenticate directly. */
+export function isPiDirectAuthFrame(): boolean {
+  return isPiSandboxFrame() || isPiAppCdnFrame()
+}
+
+function getFrameKind(): string {
+  if (isPiSandboxFrame()) return "sandbox"
+  if (isPiAppCdnFrame()) return "app_cdn"
+  return isWindowFramed() ? "other_frame" : "top_level"
+}
+
+/** Hostnames of ancestor frames where the browser exposes them (hosts only, no paths). */
+function getAncestorHosts(): string {
+  try {
+    const list = (window.location as Location & { ancestorOrigins?: ArrayLike<string> }).ancestorOrigins
+    if (!list) return "unavailable"
+    const hosts: string[] = []
+    for (let i = 0; i < list.length && i < 4; i++) {
+      try { hosts.push(new URL(list[i]).hostname.toLowerCase()) } catch { hosts.push("unparseable") }
+    }
+    return hosts.join(",") || "none"
+  } catch { return "unavailable" }
+}
+
+/** Names (not values) of the functions the Pi SDK exposes, to detect a wrong/partial SDK. */
+function getPiMethodNames(): string {
+  const Pi = getWindowPi()
+  if (!Pi) return ""
+  try {
+    return Object.keys(Pi).filter((k) => /^[A-Za-z0-9_$]{1,32}$/.test(k) && typeof Pi[k] === "function").sort().slice(0, 12).join(",")
+  } catch { return "" }
+}
+
+/** Own property names and value types of a rejection (including non-enumerable). Never values. */
+export function getPiRejectionShape(err: unknown): string {
+  if (err === null || err === undefined) return "nullish"
+  if (typeof err !== "object") return `primitive:${typeof err}`
+  try {
+    const o = err as Record<string, unknown>
+    const ctor = (Object.getPrototypeOf(err) as { constructor?: { name?: string } } | null)?.constructor?.name
+    const names = Object.getOwnPropertyNames(err).filter((k) => /^[A-Za-z0-9_$]{1,32}$/.test(k)).slice(0, 12)
+    const parts = names.map((k) => `${k}:${o[k] === null ? "null" : typeof o[k]}`)
+    const head = ctor && /^[A-Za-z0-9_$]{1,32}$/.test(ctor) ? ctor : "Object"
+    return [head, ...parts].join(",").slice(0, 200)
+  } catch { return "unreadable" }
 }
 
 function isWindowFramed(): boolean {
@@ -193,7 +280,8 @@ export function buildPiAuthDiagnosticReport(): string {
     `GH Pi auth diagnostics ${new Date().toISOString()}`,
     `host=${snap.hostname} origin=${snap.origin || "none"} mode=${snap.mode} sandbox=${snap.sandbox}`,
     `clientIdConfigured=${snap.clientIdConfigured} hasWindowPi=${snap.hasWindowPi} hasInit=${snap.hasInit} hasAuthenticate=${snap.hasAuthenticate} initialized=${snap.initialized}`,
-    `inIframe=${snap.inIframe} referrerHost=${referrerHost} sandboxFrame=${snap.sandboxFrame}`,
+    `inIframe=${snap.inIframe} referrerHost=${referrerHost} sandboxFrame=${snap.sandboxFrame} appCdnFrame=${snap.appCdnFrame} ancestorHosts=${snap.ancestorHosts}`,
+    `cspViolations=${history.filter((e) => e.code === "PI_CSP_VIOLATION").map((e) => `${e.cspDisposition || "unknown"}:${e.cspDirective || "unknown"}@${e.cspBlockedHost || "unknown"}`).join(";") || "none"}`,
     ...history.map((e) => JSON.stringify(e)),
   ].join("\n")
 }
@@ -251,6 +339,8 @@ export function getPiRuntimeSnapshot(): PiRuntimeSnapshot {
     referrerHost: getReferrerHost(),
     inIframe: typeof window !== "undefined" ? isWindowFramed() : false,
     sandboxFrame: isPiSandboxFrame(),
+    appCdnFrame: isPiAppCdnFrame(),
+    ancestorHosts: typeof window !== "undefined" ? getAncestorHosts() : "unavailable",
   }
 }
 
@@ -311,6 +401,8 @@ export async function ensurePiInitialized(): Promise<PiRuntimeSnapshot> {
   if (typeof window === "undefined") {
     throw new Error("Pi runtime is client-only")
   }
+
+  installPiCspDiagnostics()
 
   if (initialized && getWindowPi()) {
     reportPiAuthDiagnostic("PI_SDK_ALREADY_INITIALIZED", { stage: "sdk_init", sandbox: getPiSandbox(), hasPi: true })
@@ -391,14 +483,24 @@ export async function piAuthenticateOfficial(
   }>
 
   const authenticate = Pi.authenticate as PiAuthFn
+  reportPiAuthDiagnostic("PI_AUTH_FRAME_CONTEXT", {
+    stage: "pi_authenticate",
+    sandbox: getPiSandbox(),
+    initSandbox: getPiSandbox(),
+    frameKind: getFrameKind(),
+    referrerHost: getReferrerHost(),
+    ancestorHosts: getAncestorHosts(),
+    piMethods: getPiMethodNames(),
+  })
   reportPiAuthDiagnostic("PI_AUTH_INVOKE_CONTEXT", {
     stage: "pi_authenticate",
     sandbox: getPiSandbox(),
     hasPi: true,
     inIframe: isWindowFramed(),
     userActivationActive: isUserActivationActive(),
+    requestedScopes: scopes.filter((scope) => scope === "username" || scope === "payments" || scope === "wallet_address").join(","),
   })
-  reportPiAuthDiagnostic("PI_AUTH_PROMPT_START", { stage: "pi_authenticate", sandbox: getPiSandbox(), hasPi: true })
+  reportPiAuthDiagnostic("PI_AUTH_PROMPT_START", { stage: "pi_authenticate", sandbox: getPiSandbox(), hasPi: true, requestedScopes: scopes.filter((scope) => scope === "username" || scope === "payments" || scope === "wallet_address").join(",") })
   let authResult: Awaited<ReturnType<PiAuthFn>>
   // The Pi bridge can leave authenticate() pending indefinitely when its host
   // cannot present/complete the authorization prompt. Bound this wait so the
@@ -443,6 +545,7 @@ export async function piAuthenticateOfficial(
       sdkErrorCode: metadata.code,
       sdkErrorStatus: metadata.status,
       sdkErrorFields: metadata.fields,
+      rejectionShape: getPiRejectionShape(err),
       inIframe: isWindowFramed(),
     })
     // The Pi bridge often rejects with a plain string/object. Wrap it so callers
@@ -462,6 +565,7 @@ export async function piAuthenticateOfficial(
     throw new Error("Pi authentication did not return a usable access token")
   }
   reportPiAuthDiagnostic("PI_AUTH_PROMPT_OK", { stage: "pi_authenticate", sandbox: getPiSandbox(), hasPi: true, hasAccessToken: true })
+  lastAuthenticatedScopes = scopes.filter((scope) => scope === "username" || scope === "payments" || scope === "wallet_address")
 
   return {
     uid,
@@ -470,6 +574,32 @@ export async function piAuthenticateOfficial(
       ? String(authResult?.user?.wallet_address || authResult?.user?.walletAddress || authResult?.wallet_address || authResult?.walletAddress).trim()
       : null,
     accessToken: authResult?.accessToken ? String(authResult.accessToken) : null,
+  }
+}
+
+/**
+ * RUN523: the Pi SDK scopes payments to the most recent Pi.authenticate() of this page. The wallet-consent step
+ * authenticates with only wallet_address (by design), after which Pi.createPayment fails with
+ * 'Cannot create a payment without "payments" scope' until the page authenticates with payments again.
+ * We therefore remember the scopes of the last successful authenticate and re-authorize payments on demand.
+ */
+let lastAuthenticatedScopes: string[] | null = null
+export function piScopesCoverPayments(scopes: readonly string[] | null | undefined): boolean {
+  return Array.isArray(scopes) && scopes.includes("payments")
+}
+export function getPiAuthenticatedScopes(): string[] | null {
+  return lastAuthenticatedScopes ? [...lastAuthenticatedScopes] : null
+}
+export async function ensurePiPaymentsScope(): Promise<{ ok: true; reauthorized: boolean } | { ok: false; error: string }> {
+  if (piScopesCoverPayments(lastAuthenticatedScopes)) return { ok: true, reauthorized: false }
+  try {
+    await piAuthenticateOfficial(["username", "payments"])
+    return piScopesCoverPayments(lastAuthenticatedScopes)
+      ? { ok: true, reauthorized: true }
+      : { ok: false, error: "Pi did not confirm payment permission. Tap Allow on the Pi prompt and try again." }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : ""
+    return { ok: false, error: reason && !/^[A-Z0-9_]+$/.test(reason) ? reason : "Pi payment permission was not granted. Please try again and tap Allow." }
   }
 }
 

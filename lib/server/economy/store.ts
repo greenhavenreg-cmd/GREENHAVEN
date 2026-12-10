@@ -1,4 +1,5 @@
 import { readGhcServerEnv } from "./env"
+import { registerGhcStoreEventSink } from "./store-event-bridge"
 import { supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
 /**
  * Authoritative GHC store interface + in-memory implementation for tests.
@@ -527,6 +528,10 @@ export function getProcessGhcStore(): GhcAuthoritativeStore {
 }
 
 /** Alias used by reward-engine and payment fulfillment — memory only when allowed */
+registerGhcStoreEventSink((event) => {
+  getProcessGhcStore().pushEvent(event.userId, event.type, event.payload, event.referenceId)
+})
+
 export function getGhcAuthoritativeStore(): GhcAuthoritativeStore {
   return getProcessGhcStore()
 }

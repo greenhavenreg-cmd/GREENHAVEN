@@ -1,7 +1,7 @@
 /**
  * GET /api/admin/revenue-summary
- * Operator-only commerce summary. Requires x-ghc-admin-key matching GHC_ADMIN_API_KEY
- * (or GHC_A2U_ADMIN_KEY as fallback). Does not expose user PII.
+ * Operator-only commerce summary. Requires the dedicated GHC_ADMIN_API_KEY.
+ * Does not expose user PII.
  */
 import { NextResponse } from "next/server"
 import { createHash } from "node:crypto"

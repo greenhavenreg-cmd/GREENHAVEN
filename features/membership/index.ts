@@ -6,3 +6,5 @@ export {
   type MembershipStatus,
 } from "@/lib/domains/membership-domain"
 export * from "@/lib/active-upgrades/membership"
+
+export * from "@/lib/active-upgrades/workflow-integrity"

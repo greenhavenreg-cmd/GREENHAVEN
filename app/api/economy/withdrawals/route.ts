@@ -7,9 +7,6 @@ import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { rpcWalletSnapshot } from "@/lib/server/economy/db"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
-import { checkPinProof, pinProofConfigured } from "@/lib/server/identity/withdrawal-pin-proof"
-import { assertPayoutWalletAuthorization } from "@/lib/server/identity/wallet-authorization"
-import { getByGhUserId } from "@/lib/server/identity/pi-identity-store"
 import {
   createWithdrawalRequest,
   fetchLockedGhc,
@@ -18,7 +15,6 @@ import {
   minGhcForWithdrawal,
   getApprovedGhcPerPi,
   areGhcPiWithdrawalsEnabled,
-  isValidPiWithdrawalAddress,
 } from "@/lib/server/economy/withdrawal"
 
 export const runtime = "nodejs"
@@ -42,9 +38,11 @@ export async function GET(request: Request) {
     )
   }
   const snap = await rpcWalletSnapshot(auth.userId).catch(() => null)
-  const balanceRaw = (snap as { balance?: number } | null)?.balance
-  const balance = Number(balanceRaw)
-  if (!snap || !Number.isFinite(balance) || balance < 0) {
+  // `balance` in the wallet snapshot is already spendable (posted ledger less
+  // active withdrawal reservations). Quotes require the posted ledger total so
+  // reservations are subtracted exactly once by getWithdrawalQuote().
+  const ledgerBalance = Number(snap?.ledgerBalance)
+  if (!snap || !Number.isFinite(ledgerBalance) || ledgerBalance < 0) {
     return NextResponse.json(
       { ok: false, error: "WALLET_SNAPSHOT_UNAVAILABLE", message: "Withdrawal eligibility cannot be calculated safely right now." },
       { status: 503, headers: { "Cache-Control": "no-store" } }
@@ -57,7 +55,13 @@ export async function GET(request: Request) {
       { status: 503, headers: { "Cache-Control": "no-store" } }
     )
   }
-  const quote = await getWithdrawalQuote(balance, locked)
+  if (locked > ledgerBalance + 0.00000001) {
+    return NextResponse.json(
+      { ok: false, error: "WALLET_LOCK_RECONCILIATION_REQUIRED", message: "Withdrawal eligibility is temporarily unavailable while wallet reservations are reconciled." },
+      { status: 503, headers: { "Cache-Control": "no-store" } }
+    )
+  }
+  const quote = await getWithdrawalQuote(ledgerBalance, locked)
   const items = await listWithdrawalsForUser(auth.userId)
   if (items === null) {
     return NextResponse.json(
@@ -111,31 +115,6 @@ export async function POST(request: Request) {
     )
   }
 
-  if (!pinProofConfigured()) {
-    return NextResponse.json({ ok: false, error: "PIN_PROOF_SECRET_MISSING" }, { status: 503, headers: { "Cache-Control": "no-store" } })
-  }
-  const pinProof = body.pinProof
-  if (!checkPinProof(auth.userId, idempotencyKey, pinProof)) {
-    return NextResponse.json({ ok: false, error: "PIN_PROOF_REQUIRED" }, { status: 403, headers: { "Cache-Control": "no-store" } })
-  }
-
-  let identity
-  try { identity = await getByGhUserId(auth.userId) } catch {
-    return NextResponse.json({ ok: false, error: "PI_IDENTITY_UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store" } })
-  }
-  if (!identity?.piAppUid) {
-    return NextResponse.json({ ok: false, error: "MAPPED_PI_IDENTITY_REQUIRED" }, { status: 409, headers: { "Cache-Control": "no-store" } })
-  }
-  const walletAuthorization = await assertPayoutWalletAuthorization({ ghUserId: auth.userId, recipientUid: identity.piAppUid })
-  const verifiedWallet = String(walletAuthorization.piWalletAddress || "").trim().toUpperCase()
-  if (!walletAuthorization.ok || walletAuthorization.walletAddressSource !== "platform_api"
-    || !walletAuthorization.walletAddressVerifiedAt || !isValidPiWithdrawalAddress(verifiedWallet)) {
-    return NextResponse.json({ ok: false, error: walletAuthorization.error || "PLATFORM_VERIFIED_WALLET_REQUIRED" }, { status: 409, headers: { "Cache-Control": "no-store" } })
-  }
-  if (!isValidPiWithdrawalAddress(piWalletAddress) || piWalletAddress.trim().toUpperCase() !== verifiedWallet) {
-    return NextResponse.json({ ok: false, error: "WITHDRAWAL_DESTINATION_MISMATCH" }, { status: 400, headers: { "Cache-Control": "no-store" } })
-  }
-
   if (!Number.isFinite(ghcAmount) || ghcAmount <= 0) {
     return NextResponse.json({ ok: false, error: "INVALID_AMOUNT" }, { status: 400 })
   }
@@ -159,12 +138,12 @@ export async function POST(request: Request) {
   const result = await createWithdrawalRequest({
     userId: auth.userId,
     ghcAmount,
-    piWalletAddress: verifiedWallet,
+    piWalletAddress,
     idempotencyKey,
   })
   if (!result.ok || !result.request) {
     const status =
-      result.error === "INSUFFICIENT_WITHDRAWABLE" || result.error === "BELOW_MINIMUM"
+      result.error === "INSUFFICIENT_WITHDRAWABLE"
         ? 400
         : result.error === "INVALID_WALLET"
           ? 400

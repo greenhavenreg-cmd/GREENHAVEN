@@ -1,11 +1,13 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 import { useState, useMemo, useRef, useCallback, useEffect, memo, type KeyboardEvent } from "react"
 import { Send, Smile, Paperclip, X, Search, MessageCircle, Pin, Archive, VolumeX, AudioLines, FileText, Play, Phone, Video, Images, Info , Mic } from "lucide-react"
 import type { Conversation } from "@/lib/ghc-types"
 import { timeAgo } from "@/lib/ghc-data"
 import { LazyImage } from "./lazy-image"
 import { downloadMedia } from "@/lib/media/download-media"
+import { isCommunityMessagingConversation, isGroupMessagingConversation } from "@/lib/messaging/conversation-classification"
 // Import for re-export: enhanced group message component available
 // Group chats use MessageScreen threads (conversationType/group). EnhancedGroupMessage is deprecated.
 // This file preserves private message components and maintains separation of concerns
@@ -105,15 +107,15 @@ export function ConversationSearchBar({ searchQuery, onSearchChange }: { searchQ
     <div className="relative">
       <div className="relative flex items-center">
         <Search size={16} className="pointer-events-none absolute left-3 text-muted-foreground" />
-        <input
-          type="search"
+        <GHCSearchField aria-label="Search name or message…"
+           enterKeyHint="search"
           placeholder="Search name or message…"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           className="min-h-10 w-full rounded-xl border border-border bg-background py-2 pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground transition focus:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
         />
         {searchQuery && (
-          <button type="button" onClick={() => onSearchChange("")} className="absolute right-1 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label="Clear search">
+          <button type="button" onClick={() => onSearchChange("")} className="gh-hit-44 absolute right-1 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label="Clear search">
             <X size={16} aria-hidden />
           </button>
         )}
@@ -142,15 +144,13 @@ function ConversationItemBase({
 }) {
   const hasUnread = conversation.unread || Boolean(conversation.unreadCount)
   const unreadCount = conversation.unreadCount || (conversation.unread ? 1 : 0)
-  const isCommunity =
-    conversation.conversationType === "group" ||
-    Boolean((conversation as { isCommunity?: boolean }).isCommunity) ||
-    (conversation as { kind?: string }).kind === "community"
+  const isCommunity = isCommunityMessagingConversation(conversation)
+  const isGroup = isGroupMessagingConversation(conversation)
   const displayName = (
     isCommunity
       ? conversation.groupName || conversation.participantName
-      : conversation.participantName || conversation.groupName
-  )?.trim() || (isCommunity ? "Community" : "Member")
+      : isGroup ? conversation.groupName || conversation.participantName : conversation.participantName || conversation.groupName
+  )?.trim() || (isCommunity ? "Community" : isGroup ? "Group" : "Member")
   const messagePreview = useMemo(() => {
     if (conversation.isTyping) return `${conversation.typingUser || conversation.participantName} is typing…`
     if (!conversation.lastMessage) return "Start a conversation"
@@ -174,10 +174,9 @@ function ConversationItemBase({
               }}
               className="block min-h-[44px] min-w-[44px] rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               aria-label={
-                conversation.conversationType === "group" ||
-                (conversation as { isCommunity?: boolean }).isCommunity ||
-                (conversation as { kind?: string }).kind === "community"
+                isCommunity
                   ? `Open community ${displayName}`
+                  : isGroup ? `Open group ${displayName}`
                   : `Open ${displayName}'s profile`
               }
             >
@@ -187,28 +186,21 @@ function ConversationItemBase({
                   conversation.participantPhoto
                 }
                 alt={
-                  conversation.conversationType === "group" ||
-                  (conversation as { isCommunity?: boolean }).isCommunity
-                    ? `${displayName} community`
-                    : `${displayName} profile photo`
+                  isCommunity ? `${displayName} community` : isGroup ? `${displayName} group` : `${displayName} profile photo`
                 }
                 className={
-                  conversation.conversationType === "group" ||
-                  (conversation as { isCommunity?: boolean }).isCommunity ||
-                  (conversation as { kind?: string }).kind === "community"
+                  isGroup || isCommunity
                     ? "h-12 w-12 rounded-xl bg-emerald-50 object-cover ring-1 ring-emerald-200/80"
                     : "h-12 w-12 rounded-full bg-muted object-cover ring-1 ring-border/50"
                 }
               />
             </button>
-            {conversation.conversationType === "group" ||
-            (conversation as { isCommunity?: boolean }).isCommunity ||
-            (conversation as { kind?: string }).kind === "community" ? (
+            {isGroup || isCommunity ? (
               <span
-                className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-md border-2 border-white bg-sky-500 text-[8px] font-bold text-white"
-                aria-label="Community"
+                className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-md border-2 border-white bg-sky-500 text-[10px] font-bold text-white"
+                aria-label={isCommunity ? "Community" : "Group"}
               >
-                C
+                {isCommunity ? "C" : "G"}
               </span>
             ) : (
               <span
@@ -226,15 +218,16 @@ function ConversationItemBase({
           >
             <div className="flex items-center gap-2">
               <p className={`min-w-0 flex-1 truncate text-[15px] text-foreground ${hasUnread ? "font-semibold" : "font-medium"}`}>
-                {(conversation.conversationType === "group" || (conversation as { isCommunity?: boolean }).isCommunity)
+                {isCommunity
                   ? `Community · ${displayName}`
+                  : isGroup ? `Group · ${displayName}`
                   : displayName}
                 {(conversation as { isRequest?: boolean }).isRequest ? (
-                  <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">Request</span>
-                ) : conversation.conversationType === "group" || (conversation as { isCommunity?: boolean }).isCommunity ? (
-                  <span className="ml-1.5 rounded-full bg-sky-100 px-1.5 py-0.5 text-[9px] font-bold text-sky-800">Community</span>
+                  <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">Request</span>
+                ) : isCommunity || isGroup ? (
+                  <span className="ml-1.5 rounded-full bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">{isCommunity ? "Community" : "Group"}</span>
                 ) : (
-                  <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-bold text-muted-foreground">DM</span>
+                  <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">DM</span>
                 )}
               </p>
               <time dateTime={conversation.lastMessageTime ? new Date(conversation.lastMessageTime).toISOString() : undefined} className={`shrink-0 text-[11px] ${hasUnread ? "font-bold text-emerald-600" : "text-muted-foreground"}`}>
@@ -329,12 +322,6 @@ export function MessageInput({
     composer.style.height = `${nextHeight}px`
     composer.style.overflowY = composer.scrollHeight > 120 ? "auto" : "hidden"
   }, [messageText])
-  const emitTypingUi = (active: boolean) => {
-    try {
-      window.dispatchEvent(new CustomEvent("ghc:message-typing", { detail: { active } }))
-    } catch { /* */ }
-  }
-
 
   const handleEmojiSelect = useCallback((emoji: string) => {
     onMessageChange(messageText + emoji)
@@ -407,8 +394,6 @@ export function MessageInput({
           ref={composerRef}
           value={messageText}
           onChange={(e) => onMessageChange(e.target.value)}
-          onFocus={() => emitTypingUi(true)}
-          onBlur={() => emitTypingUi(false)}
           onKeyDown={handleKeyPress}
           placeholder={disabled ? "Messaging unavailable…" : "Type a message…"}
           disabled={disabled}
@@ -476,8 +461,11 @@ function MessageBubbleBase({
   onReact,
   onDelete,
   onReport,
+  onEdit,
+  onPin,
   onCopy,
   onRetry,
+  quickReaction = "❤️",
 }: {
   message: {
     id: string
@@ -499,6 +487,8 @@ function MessageBubbleBase({
     deliveredAt?: number | null
     readAt?: number
     failureReason?: string
+    reactionCounts?: Record<string, number>
+    viewerReactions?: string[]
   }
   isSentByCurrentUser: boolean
   onReply?: (messageId: string) => void
@@ -507,8 +497,11 @@ function MessageBubbleBase({
   /** deleteForEveryone=true when sender chooses "Delete for everyone" within the allowed window */
   onDelete?: (messageId: string, deleteForEveryone?: boolean) => void
   onReport?: (messageId: string) => void
+  onEdit?: (messageId: string) => void
+  onPin?: (messageId: string, pinned: boolean) => void
   onCopy?: (text: string) => void
   onRetry?: (messageId: string) => void
+  quickReaction?: string
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -518,7 +511,7 @@ function MessageBubbleBase({
     [message.createdAt]
   )
 
-  const reactionEmojis = useMemo(() => ["😀", "😂", "❤️", "👍", "😢", "😡"], [])
+  const reactionEmojis = useMemo(() => Array.from(new Set([quickReaction, "😀", "😂", "❤️", "👍", "😢", "😡"])).filter(Boolean).slice(0, 7), [quickReaction])
 
   const clearLongPress = () => {
     if (longPressTimer.current) {
@@ -712,24 +705,26 @@ function MessageBubbleBase({
         </div>
         )}
 
-        {/* Reactions display */}
-        {message.reactions && Object.keys(message.reactions).length > 0 && (
-          <div className="flex flex-wrap gap-1 mt-1 px-2">
-            {Object.entries(message.reactions).map(([emoji, users]) => (
-              <div
-                key={emoji}
-                className={`text-xs px-2 py-1 rounded-full flex items-center gap-1 ${
-                  isSentByCurrentUser
-                    ? "bg-emerald-100 text-emerald-700"
-                    : "bg-muted text-foreground/90"
-                }`}
-              >
-                <span>{emoji}</span>
-                <span className="text-xs font-semibold">{users.length}</span>
-              </div>
-            ))}
-          </div>
-        )}
+        {/* Reactions are rendered from the durable per-message aggregate. */}
+        {(() => {
+          const counts = message.reactionCounts && Object.keys(message.reactionCounts).length
+            ? message.reactionCounts
+            : Object.fromEntries(Object.entries(message.reactions || {}).map(([emoji, users]) => [emoji, users.length]))
+          return Object.keys(counts).length ? (
+            <div className="mt-1 flex flex-wrap gap-1 px-2" aria-label="Message reactions">
+              {Object.entries(counts).filter(([, count]) => Number(count) > 0).map(([emoji, count]) => {
+                const selected = (message.viewerReactions || []).includes(emoji)
+                return (
+                  <button key={emoji} type="button" onClick={() => onReact?.(message.id, emoji)}
+                    aria-pressed={selected} aria-label={`${emoji} reaction, ${count} total${selected ? ', yours' : ''}`}
+                    className={`flex min-h-8 items-center gap-1 rounded-full border px-2 py-1 text-xs ${selected ? "border-emerald-500/60 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200" : "border-border/60 bg-muted text-foreground/90"}`}>
+                    <span>{emoji}</span><span className="font-semibold tabular-nums">{count}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : null
+        })()}
 
         {/* Desktop hover actions */}
         <div
@@ -801,6 +796,14 @@ function MessageBubbleBase({
                 >
                   Reply
                 </button>
+              )}
+              {isSentByCurrentUser && onEdit && !message.isDeleted && (
+                <button type="button" className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-foreground hover:bg-muted/40"
+                  onClick={() => { onEdit(message.id); setMenuOpen(false) }}>Edit message</button>
+              )}
+              {onPin && !message.isDeleted && (
+                <button type="button" className="w-full rounded-xl px-4 py-3 text-left text-sm font-semibold text-foreground hover:bg-muted/40"
+                  onClick={() => { onPin(message.id, !Boolean(message.isPinned)); setMenuOpen(false) }}>{message.isPinned ? "Unpin message" : "Pin message"}</button>
               )}
               <button
                 type="button"
@@ -894,6 +897,7 @@ export function ChatHeader({
   onBlock,
   onReport,
   isCommunity = false,
+  isGroup = false,
 }: {
   participantName: string
   participantPhoto: string
@@ -910,15 +914,16 @@ export function ChatHeader({
   onBlock?: () => void
   onReport?: () => void
   isCommunity?: boolean
+  isGroup?: boolean
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   return (
-    <div className="flex items-center justify-between border-b border-border bg-card px-4 py-3">
+    <div className="flex min-h-14 items-center justify-between border-b border-border bg-card px-2 py-2 sm:px-3">
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-muted-foreground transition hover:bg-muted active:scale-95"
+          className="gh-hit-44 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-muted-foreground transition hover:bg-muted active:scale-95"
           aria-label="Back to inbox"
         >
           ←
@@ -926,13 +931,15 @@ export function ChatHeader({
         <button
           type="button"
           onClick={onOpenProfile}
-          className="flex min-w-0 items-center gap-3 text-left transition active:scale-[0.98]"
+          disabled={!onOpenProfile || isCommunity || isGroup}
+          aria-label={isCommunity ? `Community ${participantName}` : isGroup ? `Group ${participantName}` : `Open ${participantName} profile`}
+          className="flex min-w-0 items-center gap-2 text-left transition active:scale-[0.98] disabled:cursor-default"
         >
           <div className="relative shrink-0">
             <LazyImage
               src={participantPhoto || "/placeholder.svg?width=80&height=80"}
               alt=""
-              className="h-12 w-12 rounded-full object-cover shadow-sm ring-1 ring-black/5"
+              className="h-10 w-10 rounded-full object-cover shadow-sm ring-1 ring-black/5"
             />
             {isOnline && (
               <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-card bg-emerald-500" />
@@ -940,7 +947,7 @@ export function ChatHeader({
           </div>
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-foreground">
-              {participantName.startsWith("Community ·") ? participantName : isCommunity ? `Community · ${participantName}` : participantName}
+              {participantName.startsWith("Community ·") || participantName.startsWith("Group ·") ? participantName : isCommunity ? `Community · ${participantName}` : isGroup ? `Group · ${participantName}` : participantName}
             </p>
             <p className={`text-[12px] ${isTyping ? "font-semibold text-emerald-600" : "text-muted-foreground"}`}>
               {isTyping ? "Typing…" : isOnline ? "Active now" : lastSeenLabel || "Offline"}
@@ -949,12 +956,12 @@ export function ChatHeader({
         </button>
       </div>
 
-      <div className="relative flex items-center gap-0.5">
+      <div className="relative flex shrink-0 items-center gap-0">
         {onDetails && (
           <button
             type="button"
             onClick={onDetails}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
+            className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
             aria-label="Conversation information and settings"
             title="Conversation information"
           >
@@ -965,7 +972,7 @@ export function ChatHeader({
           <button
             type="button"
             onClick={onSharedMedia}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
+            className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
             aria-label="View shared media"
             title="Shared media"
           >
@@ -976,29 +983,29 @@ export function ChatHeader({
           <button
             type="button"
             onClick={onSearch}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
+            className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-95"
             aria-label="Search recent messages"
             title="Search recent messages"
           >
             <Search size={19} strokeWidth={2} />
           </button>
         )}
-        {onCall && !isCommunity && (
+        {onCall && !isCommunity && !isGroup && (
           <button
             type="button"
             onClick={onCall}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition hover:bg-emerald-50 hover:text-emerald-700 active:scale-95"
+            className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-emerald-50 hover:text-emerald-700 active:scale-95"
             aria-label="Voice call"
             title="Voice call"
           >
             <Phone size={20} strokeWidth={2} />
           </button>
         )}
-        {onVideo && !isCommunity && (
+        {onVideo && !isCommunity && !isGroup && (
           <button
             type="button"
             onClick={onVideo}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition hover:bg-emerald-50 hover:text-emerald-700 active:scale-95"
+            className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-emerald-50 hover:text-emerald-700 active:scale-95"
             aria-label="Video call"
             title="Video call"
           >

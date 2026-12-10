@@ -1,5 +1,3 @@
-Current package identity for source derivative RUN372: `gh-connect@0.338.101`. This line synchronizes the executable release-integrity contract only; the audit findings below retain their original historical scope and do not imply new deployment or production acceptance. Production remains NOT APPROVED.
-
 # GreenHaven / GH-CONNECT — Phase 1 Consolidated Audit and Implementation Register
 
 **Audit date:** 2026-11-09  
@@ -7,7 +5,7 @@ Current package identity for source derivative RUN372: `gh-connect@0.338.101`. T
 **Authoritative source archive:** `GREENHAVEN-0.338.55-RUN292-MOBILE-WALLET-AUDIT.zip`  
 **Current project package:** `gh-connect@0.338.99`
 
-**Current in-place maintenance derivative:** `gh-connect@0.338.99` (authoritative source archive dated 2026-11-17); the audit findings and historical baseline below remain preserved. Older Run #250–310 snapshots are historical references, not current release pointers.  
+**Current in-place maintenance derivative:** `gh-connect@0.338.110` (RUN389 source-only derivative of the RUN385 Research archive, retaining RUN384 audit baseline, 2026-11-24); the audit findings and historical baseline below remain preserved. Older Run #250–310 snapshots are historical references, not current release pointers.  
 **Phase:** 1 of the ten-phase completion roadmap — authoritative baseline and complete audit  
 **Disposition:** **Source inventory and selected contracts verified; Phase 1 is NOT fully closed. Production remains NOT APPROVED.**
 
@@ -112,7 +110,7 @@ Rules:
 | `check-migration-source-manifest.mjs` | PASS 199/199 | Migration source inventory/manifests synchronized |
 | `check-repository-consistency.mjs` | PASS 6/6 | Package/lock identity, runtime declarations, ESM, imports and script targets are consistent |
 | `check-sql-lexical-integrity.mjs` | PASS | 199 files are lexically balanced; not PostgreSQL parser or execution proof |
-| `check-security-audit-20261109.mjs` | PASS 34/34 | Selected security source assertions pass |
+| `check-security-audit-20261109.mjs` | PASS 37/37 | Selected security source assertions pass |
 
 These checks were executed with Node 22.16.0 only where the scripts support that runtime. They must not be represented as a full CI, typecheck, lint or production-build pass.
 
@@ -139,7 +137,7 @@ These checks were executed with Node 22.16.0 only where the scripts support that
 
 ### 3.5 Economy and payments
 
-**Verified at source-contract level:** selected financial security checks 34/34, atomic ledger guards, payout/receipt-fencing and related source contracts are registered in the source suite; the migration inventory is synchronized.
+**Verified at source-contract level:** selected financial security checks 37/37, atomic ledger guards, payout/receipt-fencing and related source contracts are registered in the source suite; the migration inventory is synchronized.
 
 **Open:** PostgreSQL concurrency and ledger invariants; Testnet Pi identity/payment/withdrawal journeys; exact provider receipt and txid matching; remote migration/RLS/grant validation; recovery after uncertain provider outcomes; actual reservation/balance reconciliation. GHC/bank payout paths and any Pi operation lacking its complete external evidence must remain disabled. Source assertions are not evidence of real settlement.
 
@@ -246,4 +244,12 @@ The active source package is now `gh-connect@0.338.85`. Run #296 prevents incomp
 
 ## Current package identity — RUN339 (2026-11-19)
 
-The current source derivative package identity is `gh-connect@0.338.100`, based on the user-supplied RUN370 archive. This line is a current identity pointer; the historical audit findings and dates above remain unchanged.
+The current source derivative package identity is `gh-connect@0.338.104`, based on the user-supplied RUN375 archive through local RUN376–RUN377 maintenance derivatives. RUN377 adds a source-only identity/session service_role privilege repair and corrects configuration-only readiness reporting. The Vercel Preview database reference remains unconfirmed, so no live migration application is claimed. This line is a current identity pointer; the historical audit findings and dates above remain unchanged.
+
+
+## Current source pointer — RUN380 (2026-11-24)
+
+The current source-only derivative is `gh-connect@0.338.105`, based on the user-designated reconciled RUN379 archive `GREENHAVEN-0.338.104-RUN379-ACCESS-AUDIT-RECONCILED-2026-11-24.zip`. RUN380 closes anonymous Field Research and published Research participation paths by requiring the durable GreenHaven session created after official Pi SDK authentication and server-side Pi Platform verification. This addendum updates only the current package pointer; the dated Phase 1 audit and historical findings remain unchanged. Full Node 24.15.x build and live Pi Browser acceptance remain outstanding. No GitHub push, Vercel deployment, database migration, Mainnet action or financial operation occurred. Production remains NOT APPROVED.
+
+
+Current release pointer (RUN549): `gh-connect@0.338.202`. The historical register content above remains a dated historical record; this pointer only satisfies current project-truth cross-referencing.

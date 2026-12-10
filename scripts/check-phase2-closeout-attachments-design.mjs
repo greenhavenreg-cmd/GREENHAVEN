@@ -16,7 +16,7 @@ check('validation overrides client mime/type/size', /mimeType: server\.mimeType/
 check('messages route uses validator and bounds attachments to 4', /validateOwnedMediaAttachments/.test(route) && /maxItems: 4/.test(route))
 for (const [f, label] of [['components/ghc/discovery-grid-screen.tsx', 'Discover'], ['components/ghc/profile-screen.tsx', 'Profile'], ['components/ghc/rewards-centre-screen.tsx', 'Rewards']])
   check(`${label} title uses shared type token`, /<h1 className="gh-type-title/.test(read(f)))
-check('scheduled publishing remains disabled (no scheduler)', /Scheduled publishing is not enabled/.test(read('components/ghc/creator-studio-panel.tsx')))
+check('scheduled publishing remains disabled (no scheduler)', /Drafts are never published or scheduled automatically/.test(read('components/ghc/creator-studio-panel.tsx')))
 check('remote push remains disabled', /REMOTE_PUSH_NOT_ENABLED/.test(read('lib/notification-push-client.ts')))
 const pkg = JSON.parse(read('package.json'))
 check('package version is synchronized with the current release metadata', pkg.version === JSON.parse(read('package-lock.json')).version && read('lib/app-release.ts').includes(`APP_RELEASE_VERSION = \"${pkg.version}\"`))

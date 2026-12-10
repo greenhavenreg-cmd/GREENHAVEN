@@ -77,11 +77,10 @@
   --gh-font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  /* Bottom navigation + safe-area clearance (global layout)
-     Nav sits in normal document flow (flex sibling of main). Content only needs a
-     modest breathing gap — not a second full nav-height pad. When nav auto-hides
-     on scroll, --gh-bottom-content-inset can shrink via [data-nav-hidden].
-     Full-screen overlays (Settings / Wallet / Membership) use a larger screen inset. */
+  /* Bottom navigation + safe-area clearance (global layout).
+     Nav stays in normal document flow with a constant flex footprint; content
+     receives a modest breathing gap without a second full nav-height pad.
+     Full-screen overlays use a larger screen inset. */
   --gh-bottom-nav-height: 3.5rem;
   /* When nav is in document flow, content only needs a small breathing gap + safe-area.
      Do NOT stack a second full nav-height pad — that creates the empty “shadow band”. */
@@ -1887,7 +1886,7 @@ body {
   .gh-world-compose > div { border-inline:1px solid var(--gh-ref-line); background:var(--gh-ref-surface); }
   .gh-world-compose > footer { border:1px solid var(--gh-ref-line) !important; border-radius:0 0 1.55rem 1.55rem; box-shadow:var(--gh-ref-shadow); }
   .dark .gh-world-compose > [role="tablist"], .dark .gh-world-compose > div { background:var(--card) !important; }
-  .gh-world-notifications > div:last-child { top:1rem !important; border-radius:1.55rem !important; max-height:min(86vh,46rem) !important; }
+  .gh-world-notifications > div:last-child { top:1rem !important; border-radius:1.55rem !important; max-height:min(86dvh,46rem) !important; }
   .gh-world-media-viewer > div:nth-child(2) { padding:1.25rem 2rem; }
 }
 
@@ -2835,19 +2834,7 @@ body { overflow-x: clip; }
 .gh-app-shell {
   --gh-toast-bottom-inset: var(--gh-fixed-nav-content-inset, calc(var(--gh-bottom-nav-height, 3.5rem) + env(safe-area-inset-bottom, 0px) + 1.1rem));
 }
-.gh-app-shell[data-nav-hidden="true"] {
-  --gh-toast-bottom-inset: calc(0.85rem + env(safe-area-inset-bottom, 0px));
-  /* In-flow navigation collapses, so scroll surfaces reclaim its space too. */
-  --gh-screen-bottom-inset: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-}
-.gh-app-shell[data-nav-hidden="true"] > nav.gh-bottom-nav {
-  min-height: 0 !important;
-  height: 0 !important;
-  flex-basis: 0 !important;
-  padding-block: 0 !important;
-  border-top-width: 0 !important;
-  pointer-events: none !important;
-}
+
 
 /* Phase 5 — semantic states and reusable feedback primitives. */
 .gh-status {
@@ -3332,12 +3319,12 @@ header img[alt="GreenHaven"],
 @keyframes gh-pab-pop { 0% { transform: scale(0.7); } 55% { transform: scale(1.25); } 100% { transform: scale(1); } }
 @keyframes gh-pab-burst { 0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -22px) scale(1.2); } }
 @keyframes gh-pab-save { 0% { clip-path: inset(100% 0 0 0); transform: scale(0.8); } 60% { clip-path: inset(0 0 0 0); transform: scale(1.18); } 100% { transform: scale(1); } }
-@keyframes gh-pab-panel { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes gh-pab-panel { from { opacity: 0; } to { opacity: 1; } }
 @keyframes gh-pab-tray { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
 .gh-pab-pop { animation: gh-pab-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 .gh-pab-burst { animation: gh-pab-burst 800ms ease-out forwards; }
 .gh-pab-save { animation: gh-pab-save 380ms ease-out; }
-.gh-pab-panel { animation: gh-pab-panel 160ms ease-out; }
+.gh-pab-panel { animation: gh-pab-panel 120ms ease-out; transform: none; transform-origin: top; }
 .gh-pab-tray { animation: gh-pab-tray 180ms ease-out; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .gh-pab-tray > button:not(:last-child) { transition: transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 .gh-pab-tray > button:not(:last-child):hover, .gh-pab-tray > button:not(:last-child):focus-visible { transform: translateY(-3px) scale(1.18); }
@@ -3580,11 +3567,12 @@ header img[alt="GreenHaven"],
 }
 .gh-post-action-primary,
 .gh-post-action-secondary {
-  width: 100%;
+  width: auto;
 }
+.gh-post-action-line { width: 100%; }
 .gh-post-action-secondary .gh-post-response-action {
   min-height: 44px;
-  min-width: 0;
+  min-width: 2.75rem;
   gap: .35rem;
   white-space: nowrap;
   font-size: 11px;
@@ -3612,8 +3600,8 @@ header img[alt="GreenHaven"],
   }
   .gh-post-action-secondary .gh-post-response-action {
     flex: 0 0 auto;
-    min-width: 6.25rem;
-    padding-inline: .75rem;
+    min-width: 2.75rem;
+    padding-inline: .625rem;
     font-size: 12px;
   }
 }
@@ -4045,7 +4033,7 @@ header img[alt="GreenHaven"],
   }
 }
 .gh-post-card[data-post-surface] video {
-  max-height: min(70vh, 520px);
+  max-height: min(70dvh, 520px);
   background: #000;
 }
 .gh-fb-reaction-summary {
@@ -4380,7 +4368,11 @@ body { background: var(--gh-premium-canvas); letter-spacing: -.008em; }
 /* 05 · Wallet hero typography scales without clipping larger balances. */
 [data-gh-module="wallet"] .gh-balance-hero :where([data-balance-value], .tabular-nums) { font-variant-numeric: tabular-nums lining-nums; overflow-wrap: anywhere; }
 /* 06 · Wallet primary actions remain evenly sized on narrow screens. */
-[data-gh-module="wallet"] :where([aria-label="GHC wallet actions"], [aria-label="PI wallet actions"]) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+[data-gh-module="wallet"] :where([aria-label="GHC wallet actions"], [aria-label="PI wallet actions"]) { display: block; }
+[data-gh-module="wallet"] [aria-label="GHC wallet actions"] > div:last-child { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+[data-gh-module="wallet"] [aria-label="PI wallet actions"] > div:last-child { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+[data-gh-module="wallet"] [aria-label="PI wallet actions"] > div:last-child > button { min-width: 0; min-height: 4.5rem; padding-inline: .75rem; }
+[data-gh-module="wallet"] [aria-label="PI wallet actions"] > div:last-child > button > span:last-child { min-width: 0; }
 /* 07 · Transaction rows use stable alignment for amounts and status labels. */
 [data-gh-module="wallet"] :where([data-transaction-row], .gh-wallet-transaction-row) { min-width: 0; display: flex; align-items: center; gap: .75rem; }
 /* 08 · Wallet history section headings remain visible while scanning long activity. */
@@ -4446,7 +4438,223 @@ body { background: var(--gh-premium-canvas); letter-spacing: -.008em; }
   [data-gh-module="membership"] .gh-premium-membership-content { padding-inline: 1.25rem; }
 }
 @media (max-width: 420px) {
-  [data-gh-module="wallet"] :where([aria-label="GHC wallet actions"], [aria-label="PI wallet actions"]) { gap: .25rem; }
+  [data-gh-module="wallet"] [aria-label="GHC wallet actions"] > div:last-child { gap: .25rem; }
+  [data-gh-module="wallet"] [aria-label="PI wallet actions"] > div:last-child { gap: .5rem; }
   .gh-message-bubble { max-width: min(86vw, 30rem); }
   .gh-marketplace-listing-grid { gap: .5rem; }
+}
+
+
+/* RUN453 — resilient app viewport sizing for Android WebViews and Pi Browser.
+   Keep a legacy 100vh fallback, then prefer the dynamic viewport where supported.
+   min-height:0 preserves the flex/scroll contract for nested screen panels. */
+.gh-app-shell {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  max-height: 100dvh;
+}
+@supports not (height: 100dvh) {
+  .gh-app-shell { max-height: 100vh; }
+}
+.gh-bottom-nav > div > button {
+  min-height: 3rem;
+  touch-action: manipulation;
+}
+
+/* RUN452 — consistent, non-janky vertical scrolling across app surfaces.
+   Keep native momentum and pinch zoom; avoid scripted smooth-scroll animation
+   on long lists, which can lag behind fast swipes in mobile WebViews. */
+.gh-app-shell :where(.gh-scroll-root, .gh-scroll-stable, .gh-premium-feed-scroll, [data-surface-scroll]) {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y pinch-zoom;
+  scroll-behavior: auto;
+  overflow-anchor: auto;
+  scroll-padding-block: 0.75rem;
+}
+.gh-app-shell :where(main, [data-gh-tab-panel]) { min-height: 0; }
+.gh-app-shell :where(.overflow-y-auto, [data-surface-scroll]) {
+  min-height: 0;
+  max-height: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-app-shell :where(.gh-scroll-root, .gh-scroll-stable, .gh-premium-feed-scroll) { scroll-behavior: auto !important; }
+}
+
+/* RUN463 — production-grade form and dialog baseline.
+   iOS/Android zoom the viewport when a focused field is under 16px, which breaks
+   fixed-position sheets and the app shell. Keep text entry at 16px on touch devices
+   (opt out per field with data-allow-small-text). */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([data-allow-small-text]),
+  select:not([data-allow-small-text]),
+  textarea:not([data-allow-small-text]) {
+    font-size: 16px !important;
+  }
+}
+
+/* Dialog panels receive programmatic focus; never draw a ring around the whole sheet. */
+[role="dialog"][tabindex="-1"]:focus,
+[role="dialog"][tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+/* Disabled money/destructive actions must look and behave disabled. */
+button:disabled,
+[role="button"][aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+/* Search inputs use type="search" for mobile keyboards; our own clear buttons replace the native one. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+/*
+ * Touch-target expansion (RUN468). Small icon buttons keep their visual size but get an invisible
+ * 44x44 hit area so they are reliable to tap on a phone. Positioned buttons (absolute/fixed/sticky)
+ * keep their own positioning; only static ones become the pseudo-element's containing block.
+ */
+.gh-hit-44:not(.absolute):not(.fixed):not(.sticky):not(.relative) {
+  position: relative;
+}
+.gh-hit-44::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+
+
+/* RUN535: keep the primary app shell on the stable small viewport. Dynamic
+   viewport units change as Android browser chrome expands/collapses while
+   scrolling; using 100dvh here resized the flex shell under the bottom nav. */
+.gh-app-shell {
+  height: 100vh;
+  min-height: 0;
+  max-height: 100vh;
+}
+@supports (height: 100svh) {
+  .gh-app-shell {
+    height: 100svh;
+    max-height: 100svh;
+  }
+}
+
+/* The navigation bar keeps a constant layout footprint during scroll. */
+.gh-bottom-nav {
+  flex: 0 0 var(--gh-bottom-nav-height);
+  min-height: var(--gh-bottom-nav-height);
+  max-height: none;
+  transform: none;
+  transition: opacity 150ms ease;
+  contain: layout paint;
+}
+
+/* RUN535: avoid expensive live backdrop sampling on mobile WebViews. The app
+   chrome uses an opaque surface so scrolling does not repeatedly composite
+   large blurred layers above moving content. */
+@media (max-width: 767px) {
+  .gh-bottom-nav,
+  .gh-app-header,
+  .gh-page-header-slim {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* RUN537 — compact, calm chrome and intentional immersive reading.
+   Keep a single vertical scroll owner per tab; chrome must not resize content
+   during momentum scrolling. */
+:root { --gh-bottom-nav-height: 4.05rem; }
+.gh-bottom-nav {
+  flex-basis: var(--gh-bottom-nav-height) !important;
+  min-height: var(--gh-bottom-nav-height) !important;
+  padding-top: .12rem !important;
+  padding-bottom: max(.12rem, env(safe-area-inset-bottom, 0px)) !important;
+  background: var(--background) !important;
+  border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.gh-bottom-nav > div > button {
+  min-height: 2.75rem !important;
+  padding-block: .18rem !important;
+  gap: .12rem !important;
+  border-radius: .55rem !important;
+}
+.gh-bottom-nav button :where(svg) { width: 1.08rem; height: 1.08rem; }
+.gh-app-header-expanded {
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.gh-app-header-compact > div {
+  min-height: 2.45rem !important;
+  box-shadow: none !important;
+  background: var(--background) !important;
+}
+.gh-communities-shell { min-height: 0; overflow: hidden; }
+.gh-world-community .gh-app-header-expanded > div { padding-block: .12rem !important; }
+.gh-world-community .gh-scroll-stable {
+  min-height: 0;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y pinch-zoom;
+  scroll-behavior: auto !important;
+  overflow-anchor: none;
+}
+.gh-world-community [data-filter-panel-content="true"] { max-height: min(38dvh, 17rem) !important; }
+.gh-world-community :where(input[type="search"], input[placeholder*="Search" i]) { min-height: 2.35rem !important; }
+.gh-immersive-reading .gh-bottom-nav {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(105%) !important;
+}
+.gh-immersive-reading .gh-app-header {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(-105%) !important;
+}
+.gh-bottom-nav { transition: opacity 160ms ease, transform 180ms ease !important; }
+@media (prefers-reduced-motion: reduce) {
+  .gh-bottom-nav, .gh-app-header { transition: none !important; }
+}
+
+
+/* RUN622 — social-surface accessibility and motion baseline.
+   Keep the focus indicator visible even where component utilities remove the
+   browser outline. Use the foreground token so the indicator adapts to theme. */
+:where(
+  [data-gh-module="feed"],
+  [data-gh-module="profile"],
+  [data-gh-module="messages"],
+  [data-gh-module="communities"],
+  .gh-world-community
+) :where(button, a, input, select, textarea, [role="button"], [role="menuitem"], [tabindex]):focus-visible {
+  outline: 2px solid var(--ring, var(--foreground)) !important;
+  outline-offset: 2px;
+  scroll-margin-block: 0.75rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(
+    [data-gh-module="feed"],
+    [data-gh-module="profile"],
+    [data-gh-module="messages"],
+    [data-gh-module="communities"],
+    .gh-world-community
+  ) :where(button, a, [role="button"], [role="menuitem"]) {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

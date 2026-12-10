@@ -1,9 +1,17 @@
 # GreenHaven Testnet migration review order
 
 **Generated from:** `supabase/migrations/*.sql` and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
-**Current source inventory:** 231 migrations.
+**Current source inventory:** 274 migrations.
 
-> **This is a review order, not permission to apply.** It does not prove remote migration history, database compatibility, or Testnet/Mainnet readiness. See docs/RUN278-SUPABASE-SOURCE-DRIFT-2026-11-11.md and docs/TESTNET-RECONCILIATION-2026-11-10.md for the latest source-drift and Testnet snapshots. Never run `supabase db push` while any pending migration is held for review, approval, validation, or marked proposal. Supabase CLI does not enforce these classifications.
+> **This is a review order, not permission to apply.** It does not prove remote migration history, database compatibility, or Testnet/Mainnet readiness. Never run `supabase db push` while any pending migration is held for review, approval, validation, or marked proposal. Supabase CLI does not enforce these classifications.
+
+## Current Testnet application overlay — RUN443 (26 November 2026)
+
+Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. Seven operations were applied across RUN442/RUN443. RUN442: RUN384 FK indexes `20261126153605` (17/17), RUN384 server REST grants `20261126153609` (13/13), RUN390 read grants `20261126153614`. RUN443: RUN388 quota RPC `20261126161545`, RUN396 payout history `20261126161553`, RUN405 account-discovery replacement `20261126161603`, RUN429 Community invitations with RUN441 lock-order correction `20261126161651`. Testnet history: 247 rows, 246 distinct names; duplicate RUN406 remains. Generated versions differ from source timestamps; do not replay, run db push, repair or hand-edit history until row-by-row reconciliation. RUN405 backfill was not invoked. RUN429 two-connection concurrency rehearsal remains outstanding. See `docs/RUN443-TESTNET-MIGRATION-APPLICATION-REPORT-2026-11-26.md`. Mainnet was not accessed.
+
+## Current Testnet application overlay — RUN657 (8 December 2026)
+
+Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. The initial RUN657 overlay applied eleven post-RUN572 migrations (see `docs/testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md`). A subsequent Testnet-only follow-up applied RUN641 under remote migration version `20261208051559`; do not replay the local source timestamp or edit migration history. Twelve post-RUN572 migrations are therefore recorded as applied across the initial overlay and follow-up. Six migrations remain held: RUN644, RUN648, RUN649, RUN650, RUN655 and RUN656. RUN655/RUN656 still require PostgreSQL 17 integration and concurrency acceptance. Reconcile source-to-remote version/name/effect mappings before any further application. Mainnet was not accessed; payout execution remains disabled.
 
 ## Required operator procedure
 
@@ -236,21 +244,64 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 214 | `20261110193134_social_feed_profile_rpc_search_path_hardening.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 215 | `20261110200001_supporting_foreign_key_indexes.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 216 | `20261110210001_pi_a2u_ecosystem_qualification.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 217 | `20261111064321_call_pair_lock_order_and_retry_safety.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 218 | `20261111064446_call_expiry_sweeper_before_start.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 219 | `20261111064542_call_expiry_sweeper_pair_lock_order.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 220 | `20261111120001_pi_earnings_release_stale_incomplete.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 221 | `20261111131500_run285_durable_message_reactions.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 222 | `20261112100001_financial_stale_hold_reaper.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 223 | `20261114100001_gh_feed_preferences_durable.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 224 | `20261116045934_pi_wallet_scope_consent_provider_address_discovery.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 225 | `20261116170409_gh_field_reports_public_intake.sql` | REQUIRED | REVIEW_THEN_APPLY |
-| 226 | `20261116171144_gh_research_studio_public_forms.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 227 | `20261116182000_gh_research_intelligence_platform_foundation.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 228 | `20261116190000_gh_media_evidence_engine.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 229 | `20261117010001_gh_evidence_scoped_upload_chain_of_custody.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 230 | `20261118033839_revoke_client_select_on_server_only_tables.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 231 | `20261118194252_testnet_a2u_network_fence.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 217 | `20261111064320_gh_direct_call_tables_foundation.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 218 | `20261111064321_call_pair_lock_order_and_retry_safety.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 219 | `20261111064446_call_expiry_sweeper_before_start.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 220 | `20261111064542_call_expiry_sweeper_pair_lock_order.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 221 | `20261111120001_pi_earnings_release_stale_incomplete.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 222 | `20261111131500_run285_durable_message_reactions.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 223 | `20261112100001_financial_stale_hold_reaper.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 224 | `20261114100001_gh_feed_preferences_durable.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 225 | `20261116045934_pi_wallet_scope_consent_provider_address_discovery.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 226 | `20261116170409_gh_field_reports_public_intake.sql` | REQUIRED | REVIEW_THEN_APPLY |
+| 227 | `20261116171144_gh_research_studio_public_forms.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 228 | `20261116182000_gh_research_intelligence_platform_foundation.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 229 | `20261116190000_gh_media_evidence_engine.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 230 | `20261117010001_gh_evidence_scoped_upload_chain_of_custody.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 231 | `20261118033839_revoke_client_select_on_server_only_tables.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 232 | `20261118194252_testnet_a2u_network_fence.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 233 | `20261122133100_gh_call_sessions_conversation_fk_index.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 234 | `20261123145603_gh_identity_session_service_role_grants.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 235 | `20261124095500_run383_identity_privacy_service_role_grants.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 236 | `20261124110000_run384_research_foreign_key_indexes.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 237 | `20261124120000_run384_server_rest_table_grants.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 238 | `20261124143000_run390_marketplace_membership_feed_read_grants.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 239 | `20261124150000_run388_research_atomic_schedule_quota.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 240 | `20261125090000_run407_service_role_earnings_ledger_privileges.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 241 | `20261125120000_run396_pi_payout_history_rpc.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 242 | `20261125130000_run397_testnet_registration_bonus_100_pi.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 243 | `20261125140000_run397_referral_quality_caps_and_summary.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 244 | `20261125150000_run405_registration_backfill_account_discovery.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 245 | `20261125160000_run406_server_read_privilege_reconciliation.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 246 | `20261126090001_run429_durable_community_invitations.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 247 | `20261128120001_run516_pi_earnings_end_execution_unstarted.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 248 | `20261128150001_run517_preserve_first_payout_failure_code.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 249 | `20261129100001_run518_service_role_select_grants.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 250 | `20261129120001_run520_payout_failure_auto_refund.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 251 | `20261129130001_platform_checkout_pi_internal_spend.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 252 | `20261129140001_platform_checkout_internal_refunds.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 253 | `20261201170300_run543_community_outgoing_join_requests.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 254 | `20261201170400_run544_durable_community_polls.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 255 | `20261202190000_run566_social_notification_keyset_pagination.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 256 | `20261203090001_gh_post_feed_view_counts.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 257 | `20261203100001_run573_engagement_roster_pagination.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 258 | `20261203110001_run574_unique_post_viewers.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 259 | `20261203190000_run594_atomic_matching_block_boundary.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 260 | `20261203200000_run596_phase7_search_keyset.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 261 | `20261203210000_run597_search_mute_privacy.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 262 | `20261203220000_run598_phase7_matching_transactional_outbox.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 263 | `20261204120000_run616_community_chat_membership_automation.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 264 | `20261205100000_phaseA_premium_service_entitlements.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 265 | `20261205120000_phaseB_creator_research_premium_entitlements.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 266 | `20261207110000_run641_messaging_scheduler_expiry.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 267 | `20261207120000_run642_social_privacy_list_rpcs.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 268 | `20261207130000_run644_community_governance_lifecycle.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 269 | `20261207140000_run645_referral_attribution_concurrency.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 270 | `20261207170000_run648_marketplace_seller_relationships.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 271 | `20261207180000_run649_verified_marketplace_reviews.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 272 | `20261207190000_run650_marketplace_offers_returns_storefront.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 273 | `20261207210000_run655_atomic_social_domain_outbox_producers.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 274 | `20261208200000_run656_social_graph_atomicity_and_relationship_integrity.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 
 ## Classification meanings
 

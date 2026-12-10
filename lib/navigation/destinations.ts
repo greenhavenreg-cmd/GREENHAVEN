@@ -3,7 +3,8 @@
  * Single source of truth for tabs, overlays, and deep-link aliases.
  * Do not invent parallel routers — shell (app.tsx) owns presentation.
  *
- * Visible bottom nav (6): Home · Discovery · Communities · Cart · Messages · Profile.
+ * Visible bottom nav (6): Feed (Home) · Ecosystem · Marketplace · Community · Messages · Profile.
+ * Discovery is a compact header shortcut; Cart remains a global header action and the Notification Bell is shown on the Feed header.
  * PRIMARY_TABS still mounts matches + communities + messages for deep-links.
  */
 
@@ -23,9 +24,9 @@ export type PrimaryTab = (typeof PRIMARY_TABS)[number]
 
 /**
  * Visible bottom-bar destinations (Create is an overlay, not a PRIMARY_TAB).
- * Primary visible bar: Home · Discovery · Communities · Cart · Messages · Profile.
+ * Primary visible bar: Feed (Home) · Ecosystem · Marketplace · Community · Messages · Profile.
  */
-export const BOTTOM_NAV_IDS = ["home", "discover", "messages", "communities", "cart", "profile"] as const
+export const BOTTOM_NAV_IDS = ["home", "ecosystem", "marketplace", "communities", "messages", "profile"] as const
 
 export type OverlayDestination =
   | "wallet"

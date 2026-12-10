@@ -68,7 +68,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => Promise.all(
-      cacheNames.filter((name) => name.startsWith("gh-connect-") && name !== CACHE_NAME)
+      cacheNames.filter((name) => (name.startsWith("gh-connect-") || name.startsWith("greenhaven-v") || name.startsWith("greenhaven-public-static")) && name !== CACHE_NAME)
         .map((name) => caches.delete(name))
     ))
   )
@@ -133,6 +133,14 @@ self.addEventListener("push", (event) => {
   event.waitUntil(self.registration.showNotification(title, options))
 })
 
+self.addEventListener("pushsubscriptionchange", (event) => {
+  // Do not silently create a new subscription without a fresh foreground consent flow.
+  // Notify controlled clients so Settings can surface a re-enable action.
+  event.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+    for (const client of clientList) client.postMessage({ type: "GHC_PUSH_SUBSCRIPTION_CHANGED" })
+  }))
+})
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close()
   let target = "/"
@@ -146,7 +154,9 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if (new URL(client.url).origin === self.location.origin && "focus" in client) {
+        let sameOrigin = false
+        try { sameOrigin = new URL(client.url).origin === self.location.origin } catch { sameOrigin = false }
+        if (sameOrigin && "focus" in client) {
           if ("navigate" in client) return client.navigate(target).then(() => client.focus())
           return client.focus()
         }

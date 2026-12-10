@@ -20,7 +20,7 @@ import {
   piAuthenticateOfficial,
   reportPiAuthDiagnostic,
   getPiSandboxLaunchHint,
-  isPiSandboxFrame,
+  isPiDirectAuthFrame,
 } from "@/lib/pi-runtime";
 import {
   INITIAL_AUTH_LIFECYCLE,
@@ -36,6 +36,8 @@ import type {
   UserPurchaseBalance,
 } from "@/lib/sdklite-types";
 
+import { secureHex } from "@/lib/secure-id"
+import { celebrate, firstNameOf } from "@/lib/success-moment"
 const COMMUNICATION_REQUEST_TYPE = '@pi:app:sdk:communication_information_request';
 
 function isInIframe(): boolean {
@@ -70,7 +72,7 @@ function requestParentCredentials(): Promise<{ accessToken: string; appId: strin
     return Promise.resolve(null);
   }
 
-  const requestId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const requestId = `${Date.now()}-${secureHex(8)}`;
   const timeoutMs = PI_NETWORK_CONFIG.PARENT_CREDENTIAL_TIMEOUT_MS || 4000;
 
   return new Promise((resolve) => {
@@ -226,12 +228,6 @@ function humanizePiAuthError(err: unknown): string {
     }
     return "Open GreenHaven from inside the Pi app (Develop → your app, or the production link). External browsers cannot complete Pi sign-in."
   }
-  if (/^authentication failed\.?$/i.test(raw) && inPi) {
-    if (isPiSandboxFrame()) {
-      return "Pi Sandbox rejected sign-in before GreenHaven received an access token. Check that the app is registered for Testnet, its exact hosted URL matches the Pi Developer Portal, and this Sandbox app is authorized in Pi Utilities. Then reopen GreenHaven from Pi → Develop and retry. If it still fails, copy the sign-in diagnostics for the operator."
-    }
-    return "Pi rejected sign-in before GreenHaven received an access token. Reopen the registered GreenHaven app inside Pi Browser and retry. If it repeats, ask the operator to verify the app's registered URL and Pi network configuration, then copy the sign-in diagnostics."
-  }
   if (/timed out|timeout/i.test(raw) && inPi) {
     return "Pi took too long to respond. Stay in Pi Browser and tap Retry Pi authentication."
   }
@@ -258,11 +254,11 @@ async function officialPiAuthenticate(): Promise<{
   if (typeof window === "undefined") {
     throw new Error("No window")
   }
-  // Sign-in needs identity only. Payment and wallet permissions are requested
-  // later, inside the specific payment/authorization flow that needs them.
-  // Keeping the payments scope out of bootstrap avoids making ordinary login
-  // depend on optional commerce permissions or payment capability.
-  return piAuthenticateOfficial(["username"])
+  // The official sign-in flow requests both username and payments scopes.
+  // Wallet-address permission remains separate and is requested only inside
+  // an explicit wallet-consent flow. The backend independently verifies the
+  // returned access token and identity before creating a GreenHaven session.
+  return piAuthenticateOfficial(["username", "payments"])
 }
 
 
@@ -332,7 +328,29 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
   const [restoredPurchases, setRestoredPurchases] = useState<
     UserPurchaseBalance[] | null
   >(null);
-  const [authLifecycle, setAuthLifecycle] = useState<AuthLifecycleState>(INITIAL_AUTH_LIFECYCLE);
+  const [authLifecycle, setAuthLifecycle] = useState<AuthLifecycleState>(INITIAL_AUTH_LIFECYCLE)
+
+  // Onboarding completion is announced only after the server identity endpoint
+  // confirms the durable flag. Update the same auth gate that controls whether
+  // the registration screen or authenticated app is rendered.
+  useEffect(() => {
+    const onOnboardingCompleted = (event: Event) => {
+      const detail = (event as CustomEvent<{ serverVerified?: boolean }>).detail
+      if (detail?.serverVerified !== true) return
+      setAuthLifecycle((current) => {
+        if (!current.serverVerified) return current
+        return {
+          ...current,
+          phase: "READY",
+          onboardingStatus: "complete",
+          error: null,
+        }
+      })
+    }
+    window.addEventListener("ghc:onboarding-completed", onOnboardingCompleted)
+    return () => window.removeEventListener("ghc:onboarding-completed", onOnboardingCompleted)
+  }, [])
+;
 
   const fetchProducts = useCallback(async (sdkInstance: SDKLiteInstance): Promise<void> => {
     try {
@@ -348,6 +366,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
     if (authAttemptRef.current) return;
     let diagnosticStage = "PI_BOOTSTRAP_START";
     authAttemptRef.current = true;
+    const identityTransitionId = IdentityService.beginTransition();
     setHasError(false);
     setRestoredPurchases(null);
     setAuthLifecycle(INITIAL_AUTH_LIFECYCLE);
@@ -358,13 +377,16 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
       // Pi Developer Sandbox is not the legacy App Studio parent bridge. Skip
       // the 4-second postMessage probe there so a user's Retry tap can reach the
       // already-initialized Pi.authenticate call without an intervening await.
-      const sandboxFrame = isPiSandboxFrame()
+      // RUN374: the Pi app CDN frame (app-cdn.minepi.com) is not the Sandbox but
+      // never answered the parent-credentials probe in field diagnostics, so it
+      // also authenticates directly. Server verification stays mandatory.
+      const sandboxFrame = isPiDirectAuthFrame()
       const parentCredentials = sandboxFrame ? null : await requestParentCredentials();
       if (parentCredentials?.accessToken) {
         setAuthMessage("Authenticated via App Studio...");
         // Establish a GH server session so uploads / profile saves are authorized.
         // Best effort: on failure we keep the previous local-only behaviour.
-        let bridged: { ghUserId: string; needsOnboarding: boolean } | null = null;
+        let bridged: { piAppUid: string; ghUserId: string; needsOnboarding: boolean } | null = null;
         try {
           const r = await fetch("/api/auth/pi", {
             method: "POST",
@@ -375,34 +397,62 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
           });
           const b = (await r.json().catch(() => ({}))) as {
             ok?: boolean;
+            durable?: boolean;
+            sessionDurable?: boolean;
             needsOnboarding?: boolean;
-            identity?: { piAppUid?: string; ghUserId?: string; onboardingCompleted?: boolean };
+            identity?: { piAppUid?: string; ghUserId?: string; onboardingCompleted?: boolean; serverVerified?: boolean };
           };
-          if (r.ok && b.ok === true && b.identity?.piAppUid) {
-            const completed = b.identity.onboardingCompleted === true;
-            bridged = {
-              ghUserId: String(b.identity.ghUserId || b.identity.piAppUid),
-              needsOnboarding: completed ? false : Boolean(b.needsOnboarding),
+          if (
+            r.ok && b.ok === true && b.durable === true && b.sessionDurable === true &&
+            b.identity?.serverVerified === true && b.identity.piAppUid && b.identity.ghUserId
+          ) {
+            const sessionResponse = await fetch("/api/auth/session", {
+              method: "GET", credentials: "include", cache: "no-store",
+            });
+            const session = await sessionResponse.json().catch(() => ({})) as {
+              authenticated?: boolean; durable?: boolean;
+              session?: { ghUserId?: string };
+              identity?: { serverVerified?: boolean };
             };
+            const ghUserId = String(b.identity.ghUserId);
+            if (
+              sessionResponse.ok && session.authenticated === true && session.durable === true &&
+              session.identity?.serverVerified === true && session.session?.ghUserId === ghUserId
+            ) {
+              const completed = b.identity.onboardingCompleted === true;
+              bridged = {
+                piAppUid: String(b.identity.piAppUid),
+                ghUserId,
+                needsOnboarding: completed ? false : Boolean(b.needsOnboarding),
+              };
+            }
           }
         } catch {
           /* offline or API unavailable */
         }
-        // Provide local state SDK so profile/onboarding can persist
+        // Production/App Studio must never become locally authenticated when the
+        // durable Pi→GH identity mapping and HttpOnly session could not be issued.
+        if (!bridged && !allowLocalAuthFallback()) {
+          throw new Error("PI_SERVER_VERIFY_FAILED")
+        }
+        if (!IdentityService.isCurrentTransition(identityTransitionId)) return;
+        // Provide local state SDK only for an explicitly permitted local preview.
         const localSdk = createLocalSdkLite(
-          parentCredentials.appId || "app-studio-user"
+          bridged?.ghUserId || parentCredentials.appId || "app-studio-user"
         );
         setSdk(localSdk);
         setIsAuthenticated(true);
         setProducts([]);
         setRestoredPurchases([]);
         IdentityService.setFromPi({
-          uid: bridged?.ghUserId ?? (parentCredentials.appId || null),
+          uid: bridged?.piAppUid ?? null,
+          canonicalUserId: bridged?.ghUserId ?? null,
           accessToken: parentCredentials.accessToken,
           username: null,
           ...(bridged
             ? { verifiedByServer: true, needsOnboarding: bridged.needsOnboarding }
             : {}),
+          transitionId: identityTransitionId,
         });
         setAuthLifecycle((s) =>
           transitionAuth(s, "READY", {
@@ -414,7 +464,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
             serverVerified: Boolean(bridged),
             sessionReady: Boolean(bridged),
             ghUserId: bridged?.ghUserId ?? null,
-            piUid: parentCredentials.appId || undefined,
+            piUid: bridged?.piAppUid || undefined,
           })
         );
         return;
@@ -585,11 +635,13 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
               const completed = bridgeIdentity.onboardingCompleted === true
               needsOnboarding = completed ? false : Boolean(bridge.needsOnboarding)
               isReturning = Boolean(bridge.isReturning) || completed
+              // ghUserId is present for both newly-created and returning
+              // identities; its presence alone must never classify a new user
+              // as returning. Trust only the explicit server classification.
               identityExisted =
                 bridge.identityExisted === true ||
                 bridge.isReturning === true ||
-                completed ||
-                Boolean(bridgeIdentity.ghUserId)
+                completed
               if (bridge.durabilityWarning) {
                 console.warn(
                   "[PiAuth] identity/session not durable on this deployment:",
@@ -701,13 +753,16 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
           }
         }
 
+        if (!IdentityService.isCurrentTransition(identityTransitionId)) return;
         IdentityService.setFromPi({
-          uid: ghUserId,
+          uid: identity.uid,
+          canonicalUserId: ghUserId,
           username: verifiedUsername,
           displayName: verifiedUsername,
           accessToken: identity.accessToken,
           verifiedByServer: serverVerified,
           needsOnboarding: serverVerified ? needsOnboarding : true,
+          transitionId: identityTransitionId,
         });
 
         if (serverVerified) {
@@ -800,6 +855,22 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
         // product discovery, or purchase restoration.
         setIsAuthenticated(true);
         setAuthMessage("Signed in with Pi");
+        // RUN524: a brief welcome, once per browser session, only for a server-verified
+        // returning account (new accounts get their moment when registration completes).
+        try {
+          if (serverVerified && !needsOnboarding) {
+            const welcomedKey = `gh:welcomed:${ghUserId}`;
+            if (window.sessionStorage.getItem(welcomedKey) !== "1") {
+              window.sessionStorage.setItem(welcomedKey, "1");
+              const who = firstNameOf(verifiedUsername);
+              celebrate({
+                kind: "login",
+                key: `login:${ghUserId}`,
+                title: who ? `Welcome back, ${who}.` : undefined,
+              });
+            }
+          }
+        } catch { /* a welcome is never allowed to affect sign-in */ }
         setProducts([]);
         setRestoredPurchases([]);
 
@@ -870,10 +941,12 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
           }
           const piUser = pi.auth.getUser?.() || null;
           sdkInstance = createSdk(sdkLite, pi);
-          IdentityService.setFromPi({
+          if (!IdentityService.isCurrentTransition(identityTransitionId)) return;
+        IdentityService.setFromPi({
             uid: piUser?.uid || null,
             username: piUser?.username || null,
             displayName: piUser?.username || null,
+            transitionId: identityTransitionId,
           });
         } catch (loginErr) {
           debugWarn("PiAuth", "Hybrid login failed, using SDKLite only:", loginErr);
@@ -885,7 +958,8 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
             const wPi = (window as unknown as { Pi?: { getUser?: () => { uid?: string; username?: string } | null } }).Pi;
             const u = wPi?.getUser?.() || null;
             if (u?.uid) {
-              IdentityService.setFromPi({ uid: u.uid, username: u.username || null });
+              if (!IdentityService.isCurrentTransition(identityTransitionId)) return;
+              IdentityService.setFromPi({ uid: u.uid, username: u.username || null, transitionId: identityTransitionId });
             }
           } catch { /* */ }
         }
@@ -999,7 +1073,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // User explicitly logged out: do not silently sign back in on reload.
     if (readSignedOutFlag()) {
-      if (isPiSandboxFrame()) {
+      if (isPiDirectAuthFrame()) {
         let cancelled = false
         setHasError(false)
         setAuthMessage("Preparing Pi Sandbox sign-in…")
@@ -1024,7 +1098,7 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
       return undefined;
     }
     let cancelled = false;
-    if (isPiSandboxFrame()) {
+    if (isPiDirectAuthFrame()) {
       setAuthMessage("Preparing Pi Sandbox sign-in…")
       void ensurePiInitialized().then(() => {
         if (cancelled) return
@@ -1080,6 +1154,8 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = () => {
     writeSignedOutFlag(true);
+    // Invalidate any in-flight Pi/API response before clearing local auth state.
+    IdentityService.clear();
     setIsAuthenticated(false);
     setSdk(null);
     setProducts(null);
@@ -1087,6 +1163,20 @@ export function PiAuthProvider({ children }: { children: ReactNode }) {
     setAuthLifecycle(INITIAL_AUTH_LIFECYCLE);
     setHasError(true);
     setAuthMessage("You are signed out. Tap Sign in with Pi to continue.");
+    // Revoke the durable GreenHaven session and clear its HttpOnly cookie. Pi's
+    // global provider authorization is intentionally not revoked by this route.
+    void fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+      keepalive: true,
+    }).then((response) => {
+      if (!response.ok) {
+        window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Signed out locally, but server session revocation could not be confirmed. Reconnect and sign out again.", type: "info" } }));
+      }
+    }).catch(() => {
+      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Signed out locally. Server session revocation is pending because the connection is unavailable.", type: "info" } }));
+    });
   };
 
   const reinitialize = async () => {

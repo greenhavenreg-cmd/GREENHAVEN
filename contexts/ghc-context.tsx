@@ -1,12 +1,14 @@
 "use client"
 
 import { broadcastPostEngagement, normalizeEngagementMetrics, POST_ENGAGEMENT_EVENT } from "@/lib/engagement/post-engagement"
+import { toastSafeMessage } from "@/lib/ux/toast-safe-message"
 import { isStrictlyOlderFeedCursor } from "@/lib/feed/phase5-feed-primitives"
 import { broadcastPostSync } from "@/lib/social/post-sync"
 import { mapRemoteFeedPosts } from "@/lib/social/map-remote-feed-posts"
 import { reconcileFeedPosts } from "@/lib/social/reconcile-feed-posts"
 import { emitSocialMutation, SOCIAL_MUTATION_EVENT } from "@/lib/social/social-events"
 import { isLikelyServerUserId } from "@/lib/social/is-server-user-id"
+import { deriveFriendRequestRelationshipIds } from "@/lib/social/friend-request-selectors"
 import {
   fetchServerProfile,
   persistServerProfile,
@@ -57,11 +59,10 @@ import {
   summarizeSessionConnections,
 } from "@/lib/domains/adapters/session-domain-mappers"
 import { IdentityService } from "@/lib/identity/identity-service"
+import { revokeRemotePushForCurrentDevice } from "@/lib/notification-push-client"
 import { startUserToAppPayment } from "@/lib/pi-u2a-payment"
+import { celebrate } from "@/lib/success-moment"
 import {
-  findCompletedLocalProfileForUser,
-  isCompletedProfileShape,
-  hasLocalOnboardingStampForUser,
   stampLocalOnboardingComplete,
   isStrongCompletedProfileShape,
 } from "@/lib/onboarding-local"
@@ -97,15 +98,12 @@ import {
   prepareMessageForSending,
   handleMessageEdit,
   handleMessageDeletion,
-  handleMessageReaction,
-  handleMessageForwarding,
   handleMessageRead,
   TypingIndicatorManager,
   searchMessages as searchMessagesInThread,
   toggleConversationPin,
   toggleConversationArchive,
   toggleConversationMute,
-  createVoiceNoteMessage,
   ScheduledMessageQueue,
   updateGroupRole,
   removeGroupMember as applyRemoveGroupMember,
@@ -202,6 +200,8 @@ export interface GHCContextType {
   /** Transient mutual-match confirmation (UI only) */
   matchCelebration: null | { userId: string; userName: string; userPhoto: string }
   likes: Like[]
+  /** Durable outgoing pass signals; not the same as a match or connection. */
+  passedUserIds: string[]
   conversations: Conversation[]
   friendRequests: FriendRequest[]
   following: string[]
@@ -295,16 +295,17 @@ export interface GHCContextType {
   // Messages - unified for both private chats and group chats
   sendMessage: (conversationId: string, text: string, replyToMessageId?: string, sharedPostId?: string) => Promise<boolean>
   loadConversationMessages: (conversationId: string) => Promise<{ ok: boolean; count: number; durable?: boolean }>
-  editMessage: (conversationId: string, messageId: string, newText: string) => Promise<void>
+  refreshConversations: () => Promise<{ ok: boolean; count: number; durable?: boolean }>
+  editMessage: (conversationId: string, messageId: string, newText: string) => Promise<boolean>
   deleteMessage: (conversationId: string, messageId: string, deleteForEveryone?: boolean) => Promise<void>
   replyToMessage: (conversationId: string, replyToMessageId: string, text: string) => Promise<boolean>
-  forwardMessage: (conversationId: string, messageId: string) => Promise<void>
+  forwardMessage: (conversationId: string, messageId: string, targetConversationId?: string) => Promise<boolean>
   addMessageReaction: (conversationId: string, messageId: string, emoji: string) => Promise<void>
   removeMessageReaction: (conversationId: string, messageId: string, emoji: string) => Promise<void>
   pinMessage: (conversationId: string, messageId: string) => Promise<void>
   unpinMessage: (conversationId: string, messageId: string) => Promise<void>
-  sendVoiceNote: (conversationId: string, audioBlob: Blob, waveform: number[]) => Promise<void>
-  sendMediaMessage: (conversationId: string, mediaUrl: string, type: "image" | "file" | "video", fileName?: string) => Promise<void>
+  sendVoiceNote: (conversationId: string, audioBlob: Blob, waveform: number[]) => Promise<boolean>
+  sendMediaMessage: (conversationId: string, mediaUrl: string, type: "image" | "file" | "video" | "voice", fileName?: string, clientMessageId?: string) => Promise<boolean>
   scheduleMessage: (conversationId: string, text: string, scheduledFor: number) => Promise<void>
   sendDisappearingMessage: (conversationId: string, text: string, expiresInSeconds?: number) => Promise<void>
   saveDraft: (conversationId: string, text: string) => void
@@ -367,10 +368,11 @@ export interface GHCContextType {
       startTime: number
       endTime: number
       location?: string
+      virtualLink?: string
       category?: "meeting" | "social" | "workshop" | "discussion" | "celebration"
     }
   ) => Promise<boolean>
-  rsvpCommunityEvent: (communityId: string, eventId: string) => Promise<boolean>
+  rsvpCommunityEvent: (communityId: string, eventId: string, status?: "going" | "maybe" | "declined") => Promise<boolean>
   createBoardPost: (
     communityId: string,
     body: string,
@@ -420,6 +422,13 @@ export const GHCDiscoveryContext = createContext<{
   candidates: Candidate[]
   matches: MatchEntry[]
   following: string[]
+  friends: string[]
+  blockedUsers: string[]
+  mutedUsers: string[]
+  outgoingFriendRequestIds: string[]
+  incomingFriendRequestIds: string[]
+  matchIds: string[]
+  passedUserIds: string[]
   swipe: GHCContextType["swipe"]
   followUser: GHCContextType["followUser"]
   addFriend: GHCContextType["addFriend"]
@@ -429,7 +438,10 @@ export const GHCDiscoveryContext = createContext<{
   startConversation: GHCContextType["startConversation"]
   acceptMatch: GHCContextType["acceptMatch"]
   rejectMatch: GHCContextType["rejectMatch"]
+  updateProfile: GHCContextType["updateProfile"]
+  addToast: (message: string, type: "success" | "error" | "info") => void
   profile: Profile
+  settings: Settings
 } | null>(null)
 
 export const GHCMessagingContext = createContext<{
@@ -437,6 +449,7 @@ export const GHCMessagingContext = createContext<{
   sendMessage: GHCContextType["sendMessage"]
   sendMediaMessage: GHCContextType["sendMediaMessage"]
   loadConversationMessages: GHCContextType["loadConversationMessages"]
+  refreshConversations: GHCContextType["refreshConversations"]
   markConversationRead: GHCContextType["markConversationRead"]
   pinConversation: GHCContextType["pinConversation"]
   unpinConversation: GHCContextType["unpinConversation"]
@@ -519,6 +532,7 @@ interface ConsolidatedState {
   /** Transient mutual-match confirmation (UI only) */
   matchCelebration: null | { userId: string; userName: string; userPhoto: string }
   likes: Like[]
+  passedUserIds: string[]
   conversations: Conversation[]
   friendRequests: FriendRequest[]
   // User relationships (session cache; Social Graph domain owns mutations)
@@ -547,6 +561,7 @@ const initialState: ConsolidatedState = {
   matches: [],
   matchCelebration: null,
   likes: [],
+  passedUserIds: [],
   conversations: [],
   friendRequests: [],
   following: [],
@@ -632,7 +647,7 @@ export function GHCProvider({ children }: { children: ReactNode }) {
     feedRequestRef.current = { generation: feedRequestRef.current.generation + 1, controller: null }
     feedCursorRef.current = null
     postsSnapshotRef.current = []
-    setState((current) => ({ ...current, posts: [], likes: [], likedPostIds: [] }))
+    setState((current) => ({ ...current, posts: [], likes: [], passedUserIds: [], likedPostIds: [] }))
   }, [identityUserId])
   // The server-issued cursor is the only pagination authority. Never derive it
   // from locally merged posts, which may include optimistic/offline records.
@@ -685,12 +700,9 @@ export function GHCProvider({ children }: { children: ReactNode }) {
           if (!profile.username) profile.username = d.username
           if (!profile.displayName) profile.displayName = d.username
         }
-        // Server-authoritative onboarding (Phase 2A):
-        // profile.onboarded is UI/cache only — never security proof.
-        // When serverVerified AND durable, server mapping wins.
-        // If the user already completed local profile registration this session,
-        // do not force them back through onboarding solely because a non-durable
-        // (memory) identity store still has needsOnboarding=true after PIN unlock / Pi reinit.
+        // The verified server identity bridge is authoritative. A local profile
+        // or onboarding stamp may belong to another Pi account on a shared device;
+        // never let cached local state override an explicit server "required".
         if (d.serverVerified) {
           if (
             d.onboardingStatus === "complete" ||
@@ -699,65 +711,10 @@ export function GHCProvider({ children }: { children: ReactNode }) {
           ) {
             profile.onboarded = true
           } else if (d.onboardingStatus === "required" || d.needsOnboarding === true) {
-            // Phase 4 — never re-force registration when this device already finished setup
-            let alreadyLocal = false
-            try {
-              if (
-                hasLocalOnboardingStampForUser({
-                  userId: String(d.uid || profile.id || ""),
-                  username: d.username || (profile.username as string) || null,
-                  candidateUserIds: [d.uid, (d as { piUid?: string }).piUid, profile.id],
-                })
-              ) {
-                alreadyLocal = true
-                profile.onboarded = true
-              }
-            } catch {
-              /* */
-            }
-            alreadyLocal =
-              alreadyLocal ||
-              profile.onboarded === true ||
-              (typeof profile.displayName === "string" &&
-                profile.displayName.trim().length > 0 &&
-                Array.isArray(profile.photos) &&
-                profile.photos.length > 0)
-            // Also consult local profile store (PIN unlock / cold start race)
-            if (!alreadyLocal) {
-              try {
-                if (isCompletedProfileShape(profile as never)) alreadyLocal = true
-                const found = findCompletedLocalProfileForUser({
-                  userId: String(d.uid || profile.id || ""),
-                  username: d.username || (profile.username as string) || null,
-                  candidateUserIds: [d.uid, profile.id],
-                })
-                if (found) {
-                  alreadyLocal = true
-                  profile.onboarded = true
-                  // Merge stable fields so UI is not empty
-                  if (!profile.displayName && found.displayName) profile.displayName = found.displayName
-                  if ((!profile.photos || profile.photos.length === 0) && found.photos) {
-                    profile.photos = found.photos
-                  }
-                  if ((!profile.interests || !(profile.interests as unknown[]).length) && found.interests) {
-                    profile.interests = found.interests
-                  }
-                  if (!profile.city && found.city) profile.city = found.city
-                  if (!profile.primaryMode && found.primaryMode) profile.primaryMode = found.primaryMode
-                  if (!profile.bio && found.bio) profile.bio = found.bio
-                  if (!profile.coverPhoto && found.coverPhoto) profile.coverPhoto = found.coverPhoto
-                }
-              } catch {
-                /* */
-              }
-            }
-            if (!alreadyLocal) {
-              profile.onboarded = false
-            } else {
-              profile.onboarded = true
-            }
+            profile.onboarded = false
           }
         }
+
         return { ...prev, profile }
       })
     }
@@ -994,13 +951,18 @@ export function GHCProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     ;(async () => {
       try {
-        const [followingR, friendsR, blockedR, mutedR] = await Promise.allSettled([
+        const socialApi = await import("@/lib/social/client")
+        const identityAtStart = IdentityService.getCurrentUserId()
+        const [followingR, friendsR, blockedR, mutedR, blocksRemoteR, mutesRemoteR, restrictsRemoteR] = await Promise.allSettled([
           withRetry(() => sdk.state.get(STORAGE_KEYS.following)),
           withRetry(() => sdk.state.get(STORAGE_KEYS.friends)),
           withRetry(() => sdk.state.get(STORAGE_KEYS.blockedUsers)),
           withRetry(() => sdk.state.get(STORAGE_KEYS.mutedUsers)),
+          socialApi.socialFetchBlocks(),
+          socialApi.socialFetchMutes(),
+          socialApi.socialFetchRestricts(),
         ])
-        if (cancelled) return
+        if (cancelled || IdentityService.getCurrentUserId() !== identityAtStart) return
         setState((s) => {
           const next = { ...s }
           if (followingR.status === "fulfilled" && Array.isArray(followingR.value?.blob)) {
@@ -1017,6 +979,18 @@ export function GHCProvider({ children }: { children: ReactNode }) {
           if (mutedR.status === "fulfilled" && Array.isArray(mutedR.value?.blob)) {
             next.mutedUsers = mutedR.value.blob.filter((id: unknown) => typeof id === "string")
           }
+          // Durable relationship reads supersede local cache only after a confirmed response.
+          // An outage preserves last-known local state rather than clearing privacy controls.
+          if (blocksRemoteR.status === "fulfilled" && blocksRemoteR.value.ok && blocksRemoteR.value.durable) {
+            next.blockedUsers = blocksRemoteR.value.blockedIds
+            next.settings = { ...next.settings, blockedUsers: blocksRemoteR.value.blockedIds }
+          }
+          if (mutesRemoteR.status === "fulfilled" && mutesRemoteR.value.ok && mutesRemoteR.value.durable) {
+            next.mutedUsers = mutesRemoteR.value.mutedIds
+          }
+          if (restrictsRemoteR.status === "fulfilled" && restrictsRemoteR.value.ok && restrictsRemoteR.value.durable) {
+            next.restrictedUsers = restrictsRemoteR.value.restrictedIds
+          }
           return next
         })
       } catch {
@@ -1026,7 +1000,7 @@ export function GHCProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [sdk, state.ready])
+  }, [sdk, state.ready, identityUserId])
 
   // Durable social hydrate (posts / stories / follows) — server authoritative when configured
   useEffect(() => {
@@ -1602,6 +1576,7 @@ export function GHCProvider({ children }: { children: ReactNode }) {
             ...s,
             likes: Array.from(likeMap.values()),
             matches: Array.from(matchMap.values()),
+            passedUserIds: Array.from(new Set(inbox.passes.filter((id) => id && id !== myId))),
           }
         })
       } catch {
@@ -1945,12 +1920,20 @@ export function GHCProvider({ children }: { children: ReactNode }) {
   }, [state.ready])
 
   // Define addToast first - it's used by other functions
-  const addToast = useCallback((message: string, type: "success" | "error" | "info") => {
+  const addToast = useCallback((rawMessage: string, type: "success" | "error" | "info") => {
     const id = generateId()
-    setState((s) => ({ ...s, toasts: [...s.toasts, { id, message, type }] }))
+    // Raw server codes (RATE_LIMITED, PI_...) and infrastructure text must never reach the person.
+    const message = toastSafeMessage(rawMessage, type)
+    setState((s) => {
+      // A repeat replaces the identical toast already listed, so the newest one gets a fresh display
+      // time instead of stacking duplicate cards or being swallowed after the older one was hidden.
+      return { ...s, toasts: [...s.toasts.filter((t) => !(t.message === message && t.type === type)), { id, message, type }] }
+    })
+    // The shell hides each toast after 3.2s (info/success) or 6.5s (error). The provider must keep the
+    // entry at least that long, otherwise an error is removed at 3s and the longer error time never applies.
     setTimeout(() => {
       setState((s) => ({ ...s, toasts: s.toasts.filter((t) => t.id !== id) }))
-    }, 3000)
+    }, type === "error" ? 7500 : 4000)
   }, [])
 
 
@@ -2280,32 +2263,13 @@ export function GHCProvider({ children }: { children: ReactNode }) {
     matches: state.matches || [],
     likes: state.likes || [],
     friends: state.friends || [],
-    outgoingFriendRequestIds: (state.friendRequests || [])
-      .filter((r: any) => {
-        const me = String(state.profile?.id || IdentityService.getCurrentUserId() || "").trim()
-        const from = String(r.fromUserId || "")
-        return from === me || from === "current-user"
-      })
-      .map((r: any) => r.toUserId)
-      .filter(Boolean),
-    incomingFriendRequestIds: (state.friendRequests || [])
-      .filter((r: any) => {
-        const me = String(state.profile?.id || IdentityService.getCurrentUserId() || "").trim()
-        const to = String(r.toUserId || "")
-        const from = String(r.fromUserId || "")
-        // Incoming: addressed to me (or legacy rows without toUserId from others)
-        if (to && me && to === me) return true
-        if (!to && from && from !== me && from !== "current-user") return true
-        return false
-      })
-      .map((r: any) => r.fromUserId)
-      .filter((id: string) => {
-        const me = String(state.profile?.id || IdentityService.getCurrentUserId() || "").trim()
-        return id && id !== me && id !== "current-user"
-      }),
+    ...deriveFriendRequestRelationshipIds(
+      state.friendRequests,
+      state.profile?.id || identityUserId || IdentityService.getCurrentUserId(),
+    ),
     candidates: state.candidates || [],
     conversations: state.conversations || [],
-  }), [state])
+  }), [state, identityUserId])
 
   const domains: DomainServices = useMemo(
     () =>
@@ -2493,24 +2457,31 @@ export function GHCProvider({ children }: { children: ReactNode }) {
 
   const completeOnboarding = useCallback(async (): Promise<boolean> => {
     try {
-      // Persist on server identity bridge first. The server independently checks
-      // every required registration field before changing the identity lifecycle.
-      // Client state advances only after authoritative success (or local-dev fallback).
+      // Persist onboarding completion against the verified server identity.
+      // Profile enrichment is optional and is saved independently; feature-specific
+      // eligibility checks remain enforced by the features that require them.
       let serverOk = false
-      let serverRejectedIncompleteProfile = false
       try {
         const headers = {
           "Content-Type": "application/json",
           ...IdentityService.getAuthHeaders(),
         }
-        const res = await fetch("/api/auth/onboarding-complete", {
+        const controller = new AbortController()
+      const requestTimeout = window.setTimeout(() => controller.abort(), 15_000)
+      let res: Response
+      try {
+        res = await fetch("/api/auth/onboarding-complete", {
           method: "POST",
           headers,
           credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
         })
+      } finally {
+        window.clearTimeout(requestTimeout)
+      }
         const body = await res.json().catch(() => ({}))
         serverOk = Boolean(res.ok && body?.ok && body?.identity?.onboardingCompleted === true)
-        serverRejectedIncompleteProfile = res.status === 422 || body?.error === "ONBOARDING_PROFILE_INCOMPLETE"
         if (!serverOk) {
           console.warn("[completeOnboarding] server did not confirm", body?.error || res.status)
         }
@@ -2519,23 +2490,33 @@ export function GHCProvider({ children }: { children: ReactNode }) {
       }
 
       const { allowLocalAuthFallback } = await import("@/lib/system-config")
-      if (!serverOk && (serverRejectedIncompleteProfile || !allowLocalAuthFallback())) {
-        addToast(
-          serverRejectedIncompleteProfile
-            ? "Some required registration details are still missing. Return to the indicated steps and complete them."
-            : "Could not save onboarding on the server. Please check your connection and try again.",
-          "error"
-        )
+      if (!serverOk && !allowLocalAuthFallback()) {
+        addToast("Could not save onboarding on the server. Please check your connection and try again.", "error")
         return false
       }
 
-      const bound = getBoundDomainServices()
-      const domainResult = bound?.identity
-        ? await bound.identity.completeOnboarding()
-        : { ok: false as const, error: "Services not ready" }
-      if (!domainResult.ok) {
-        addToast(("error" in domainResult && domainResult.error) || "Onboarding could not be finalized", "error")
-        return false
+      // The verified server identity is the completion authority. The in-memory
+      // domain event is useful for local subscribers, but must never veto a
+      // completion already durably confirmed by /api/auth/onboarding-complete.
+      // This previously left users on the final review screen when the domain
+      // service was not yet bound during provider/bootstrap timing.
+      if (!serverOk) {
+        const bound = getBoundDomainServices()
+        const domainResult = bound?.identity
+          ? await bound.identity.completeOnboarding()
+          : { ok: false as const, error: "Services not ready" }
+        if (!domainResult.ok) {
+          addToast(("error" in domainResult && domainResult.error) || "Onboarding could not be finalized", "error")
+          return false
+        }
+      } else {
+        // Best-effort domain event after durable server confirmation.
+        try {
+          const bound = getBoundDomainServices()
+          if (bound?.identity) await bound.identity.completeOnboarding()
+        } catch {
+          /* server identity remains authoritative */
+        }
       }
 
       IdentityService.setOnboardingCompleted()
@@ -2558,6 +2539,14 @@ export function GHCProvider({ children }: { children: ReactNode }) {
         /* */
       }
       setState((s) => ({ ...s, profile: { ...s.profile, onboarded: true as const } }))
+      // Move the auth gate out of REQUIRED immediately after server confirmation.
+      // Without this lifecycle transition the app kept rendering onboarding even
+      // though the identity row had already been marked complete.
+      if (serverOk && typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("ghc:onboarding-completed", {
+          detail: { userId: IdentityService.getCurrentUserId(), serverVerified: true },
+        }))
+      }
       // Await durable social profile so reload/login restores name, photos, fields
       try {
         await persistServerProfile({ ...profile, onboarded: true })
@@ -2619,6 +2608,12 @@ export function GHCProvider({ children }: { children: ReactNode }) {
     requestId?: string,
   ): Promise<boolean> => {
     try {
+      // Feed publishing is online-only until a durable server-backed outbox exists.
+      // navigator.onLine closes the event-loop race; context state is a second guard.
+      if (!state.isOnline || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+        addToast("You're offline. Your draft stays on this device; reconnect before publishing.", "error")
+        return false
+      }
       // Rate limit check
       if (!postLimiter.isAllowed(`post_${state.profile.displayName}`)) {
         addToast("Too many posts. Please wait before posting again.", "error")
@@ -2706,14 +2701,10 @@ export function GHCProvider({ children }: { children: ReactNode }) {
           return false
         }
       } else {
-        offlineQueue.addAction({
-          type: "create_post",
-          payload: newPost,
-          maxRetries: 3,
-        })
-        setState((s) => ({ ...s, posts: [newPost, ...s.posts] }))
-        addToast("Post queued - will upload when online", "info")
-        return true
+        // Network state changed after the initial guard. Never report a local
+        // queue entry as a published feed post; keep the caller's draft intact.
+        addToast("Connection changed before publishing. Your draft is safe; reconnect and retry.", "error")
+        return false
       }
 
       setState((s) => ({ ...s, posts: [publishedPost, ...s.posts] }))
@@ -4378,6 +4369,7 @@ export function GHCProvider({ children }: { children: ReactNode }) {
         let alreadyMatched = interest.data.alreadyMatched
 
         setState((s) => {
+          const nextPassedUserIds = (s.passedUserIds || []).filter((id) => id !== candidateId)
           const alreadyLiked = s.likes.some(
             (like) =>
               (like.fromUserId === myId || like.fromUserId === "current-user") &&
@@ -4394,9 +4386,10 @@ export function GHCProvider({ children }: { children: ReactNode }) {
           if (existingMatch) {
             alreadyMatched = true
             return alreadyLiked
-              ? s
+              ? (nextPassedUserIds.length === (s.passedUserIds || []).length ? s : { ...s, passedUserIds: nextPassedUserIds })
               : {
                   ...s,
+                  passedUserIds: nextPassedUserIds,
                   likes: [
                     ...s.likes,
                     {
@@ -4419,8 +4412,9 @@ export function GHCProvider({ children }: { children: ReactNode }) {
                   createdAt: now,
                 },
               ]
-          // Mutual consent only — does not add to friends[]
-          if (!hasMutualLike) return { ...s, likes: nextLikes }
+          // Mutual consent only — does not add to friends[]. A new like replaces
+          // a previous pass for the same pair in both durable and session state.
+          if (!hasMutualLike) return { ...s, passedUserIds: nextPassedUserIds, likes: nextLikes }
 
           createdMatch = {
             id: generateId(),
@@ -4456,6 +4450,7 @@ export function GHCProvider({ children }: { children: ReactNode }) {
           const priorMatches = (s.matches || []).filter((m) => m.userId !== candidateId)
           return {
             ...s,
+            passedUserIds: nextPassedUserIds,
             likes: nextLikes,
             matches: [...priorMatches, createdMatch],
             matchCelebration: {
@@ -4510,13 +4505,14 @@ export function GHCProvider({ children }: { children: ReactNode }) {
               addToast(remote.error || "Could not save pass on the server", "error")
               return
             }
+            setState((current) => ({ ...current, passedUserIds: Array.from(new Set([...(current.passedUserIds || []), candidateId])) }))
             addToast("Passed", "info")
           } catch {
             addToast("Could not reach the server to save this pass", "error")
             return
           }
         } else {
-          addToast("You're offline — pass will sync when you're back online", "info")
+          addToast("Passing requires a connection. Try again when you're online.", "info")
         }
       }
     } catch (err) {
@@ -5645,7 +5641,7 @@ const dismissMatchCelebration = useCallback(() => {
   )
 
   // Unified message operations - reused by both Messages (private) and Chat (group)
-  const editMessage = useCallback(async (conversationId: string, messageId: string, newText: string) => {
+  const editMessage = useCallback(async (conversationId: string, messageId: string, newText: string): Promise<boolean> => {
     try {
       const result = await domains.messaging.editMessage({
         conversationId,
@@ -5654,7 +5650,7 @@ const dismissMatchCelebration = useCallback(() => {
       })
       if (!result.ok) {
         addToast(result.error, "error")
-        return
+        return false
       }
       setState((s) => ({
         ...s,
@@ -5671,6 +5667,7 @@ const dismissMatchCelebration = useCallback(() => {
       }))
       analytics.trackEvent("message_edited", { conversationId, messageId }, state.profile.displayName)
       addToast("Message updated", "success")
+      return true
     } catch (err) {
       errorLogger.logError(err instanceof Error ? err : new Error(String(err)))
       addToast(
@@ -5679,6 +5676,7 @@ const dismissMatchCelebration = useCallback(() => {
           : "Could not edit message. Try again.",
         "error"
       )
+      return false
     }
   }, [domains, state.profile.displayName, addToast])
 
@@ -5749,79 +5747,66 @@ const dismissMatchCelebration = useCallback(() => {
   )
 
   const forwardMessage = useCallback(
-    async (conversationId: string, messageId: string) => {
-      const conv = state.conversations.find((c) => c.id === conversationId)
-      if (!conv) return
-
-      const message = conv.messages.find((m) => m.id === messageId)
-      if (!message) return
-
-      const forwarded = handleMessageForwarding(message, "current-user")
-      if (!forwarded) {
-        addToast("Cannot forward this message", "error")
-        return
+    async (conversationId: string, messageId: string, targetConversationId?: string): Promise<boolean> => {
+      const sourceConversation = state.conversations.find((conversation) => conversation.id === conversationId)
+      const message = sourceConversation?.messages?.find((item) => item.id === messageId)
+      if (!message || message.isDeleted || message.isDeletedForEveryone) {
+        addToast("This message is no longer available to forward", "error")
+        return false
       }
-
-      setState((s) => ({
-        ...s,
-        conversations: s.conversations.map((c) =>
-          c.id === conversationId
-            ? {
-                ...c,
-                messages: [...c.messages, forwarded],
-                lastMessage: message.text,
-                lastMessageTime: Date.now(),
-              }
-            : c
-        ),
-      }))
-
-      analytics.trackEvent("message_forwarded", { conversationId, messageId }, state.profile.displayName)
+      const destinationId = String(targetConversationId || "").trim()
+      if (!destinationId || destinationId === conversationId || !state.conversations.some((conversation) => conversation.id === destinationId && !conversation.isArchived)) {
+        addToast("Choose an active destination conversation to forward this message", "error")
+        return false
+      }
+      const text = String(message.text || "").trim()
+      if (!text) {
+        addToast("Only message text can be forwarded here. Attachments are not copied by this action.", "error")
+        return false
+      }
+      const senderLabel = message.senderId === IdentityService.getCurrentUserId() ? "you" : (sourceConversation?.participantName || "a conversation member")
+      const accepted = await sendMessage(destinationId, `↪ Forwarded from ${senderLabel}:\n\n${text.slice(0, 7920)}`)
+      if (!accepted) {
+        addToast("Message forwarding was not confirmed. Please retry.", "error")
+        return false
+      }
+      analytics.trackEvent("message_forwarded", { conversationId, targetConversationId: destinationId, messageId }, state.profile.displayName)
       addToast("Message forwarded", "success")
+      return true
     },
-    [state.conversations, state.profile.displayName, addToast]
+    [state.conversations, state.profile.displayName, addToast, sendMessage]
   )
 
   const addMessageReaction = useCallback(
     async (conversationId: string, messageId: string, emoji: string) => {
-      setState((s) => ({
-        ...s,
-        conversations: s.conversations.map((c) =>
-          c.id === conversationId
-            ? {
-                ...c,
-                messages: c.messages.map((m) =>
-                  m.id === messageId ? handleMessageReaction(m, emoji, "current-user", true) : m
-                ),
-              }
-            : c
-        ),
-      }))
-
-      analytics.trackEvent("reaction_added", { conversationId, messageId, emoji }, state.profile.displayName)
+      try {
+        const result = await domains.messaging.react(conversationId, messageId, emoji)
+        if (!result.ok) {
+          addToast(result.error || "Could not save reaction", "error")
+          return
+        }
+        setState((current) => ({
+          ...current,
+          conversations: current.conversations.map((conversation) => conversation.id === conversationId
+            ? { ...conversation, messages: conversation.messages.map((message) => message.id === messageId ? result.data.message : message) }
+            : conversation),
+        }))
+        analytics.trackEvent("reaction_added", { conversationId, messageId, emoji }, state.profile.displayName)
+      } catch {
+        addToast("Reaction could not be saved. Please retry.", "error")
+      }
     },
-    [state.profile.displayName]
+    [domains, state.profile.displayName, addToast]
   )
 
   const removeMessageReaction = useCallback(
     async (conversationId: string, messageId: string, emoji: string) => {
-      setState((s) => ({
-        ...s,
-        conversations: s.conversations.map((c) =>
-          c.id === conversationId
-            ? {
-                ...c,
-                messages: c.messages.map((m) =>
-                  m.id === messageId ? handleMessageReaction(m, emoji, "current-user", false) : m
-                ),
-              }
-            : c
-        ),
-      }))
-
-      analytics.trackEvent("reaction_removed", { conversationId, messageId, emoji }, state.profile.displayName)
+      const message = state.conversations.find((conversation) => conversation.id === conversationId)?.messages?.find((item) => item.id === messageId)
+      if (!message?.viewerReactions?.includes(emoji)) return
+      // The durable toggle RPC removes the actor's reaction when it is already active.
+      await addMessageReaction(conversationId, messageId, emoji)
     },
-    [state.profile.displayName]
+    [state.conversations, addMessageReaction]
   )
 
   const pinMessage = useCallback(async (conversationId: string, messageId: string) => {
@@ -5929,56 +5914,89 @@ const dismissMatchCelebration = useCallback(() => {
   }, [addToast])
 
   const sendVoiceNote = useCallback(
-    async (conversationId: string, audioBlob: Blob, waveform: number[]) => {
-      // Durable messaging API is text-only; do not claim durable delivery for voice.
-      if (isDurableMessagingEnabled()) {
-        addToast("Voice notes are not available with durable messaging yet", "error")
-        return
+    async (conversationId: string, audioBlob: Blob, waveform: number[]): Promise<boolean> => {
+      const ownerId = IdentityService.getCurrentUserId()
+      if (!ownerId || !conversationId || !audioBlob.size) {
+        addToast("Voice note could not be prepared. Please try recording again.", "error")
+        return false
       }
       try {
-        const message = await createVoiceNoteMessage(audioBlob, waveform, "current-user")
-        setState((s) => ({
-          ...s,
-          conversations: s.conversations.map((c) =>
-            c.id === conversationId
-              ? { ...c, messages: [...c.messages, message], lastMessage: "🎤 Voice message", lastMessageTime: Date.now() }
-              : c
-          ),
+        const { uploadDurableMedia } = await import("@/lib/media/upload-client")
+        const { apiSendMessage } = await import("@/lib/messaging/server-messaging-sync")
+        const mimeType = audioBlob.type || "audio/webm"
+        const fileName = `voice-${Date.now()}.webm`
+        const file = new File([audioBlob], fileName, { type: mimeType })
+        const uploaded = await uploadDurableMedia(file, { category: "audio", expectedUserId: ownerId })
+        if (!uploaded.ok) {
+          addToast(uploaded.userMessage || "Voice note upload failed. Please retry.", "error")
+          return false
+        }
+        if (IdentityService.getCurrentUserId() !== ownerId) {
+          addToast("Your account changed during upload. Reopen the conversation before sending.", "error")
+          return false
+        }
+        const clientMessageId = generateId()
+        const attachment = {
+          id: uploaded.mediaId, type: "file" as const, url: uploaded.url, fileName,
+          mimeType, sizeBytes: audioBlob.size,
+        }
+        const result = await apiSendMessage(conversationId, "🎤 Voice message", clientMessageId, undefined, undefined, [attachment])
+        if (!result.httpOk || result.ok !== true || !result.message) {
+          addToast(typeof result.error === "string" ? `Voice note could not be sent (${result.error})` : "Voice note could not be sent. Please retry.", "error")
+          return false
+        }
+        const serverMessage = result.message as { id?: string; created_at?: string; createdAt?: number }
+        const message: Message = {
+          id: String(serverMessage.id || clientMessageId), senderId: ownerId,
+          text: "🎤 Voice message", createdAt: typeof serverMessage.createdAt === "number" ? serverMessage.createdAt : Date.parse(String(serverMessage.created_at || "")) || Date.now(),
+          status: "sent", mediaAttachments: [{ id: uploaded.mediaId, type: "voice", url: uploaded.url, fileName, mimeType, size: audioBlob.size, waveform: Array.isArray(waveform) ? waveform.slice(0, 64) : [] }],
+        }
+        setState((current) => ({
+          ...current,
+          conversations: current.conversations.map((conversation) => conversation.id === conversationId
+            ? { ...conversation, messages: [...(conversation.messages || []).filter((item) => item.id !== message.id), message], lastMessage: "🎤 Voice message", lastMessageTime: message.createdAt }
+            : conversation),
         }))
-        analytics.trackEvent("voice_note_sent", { conversationId }, state.profile.displayName)
-        addToast("Voice note is device-local only — durable messaging is text-first", "info")
+        analytics.trackEvent("voice_note_sent", { conversationId, durable: true }, state.profile.displayName)
+        return true
       } catch (error) {
         errorLogger.logError(error instanceof Error ? error : new Error(String(error)))
-        addToast("Failed to send voice note", "error")
+        addToast("Voice note could not be sent. Your recording has not been confirmed as delivered.", "error")
+        return false
       }
     },
     [state.profile.displayName, addToast]
   )
 
   const sendMediaMessage = useCallback(
-    async (conversationId: string, mediaUrl: string, type: "image" | "file" | "video", fileName?: string) => {
+    async (conversationId: string, mediaUrl: string, type: "image" | "file" | "video" | "voice", fileName?: string, suppliedClientMessageId?: string) => {
       const url = String(mediaUrl || "").trim()
       // Fail closed: never claim cross-device delivery for blob/data URLs.
       if (!url || url.startsWith("blob:") || url.startsWith("data:")) {
         addToast("Upload the file to the server first, then send it in chat", "error")
-        return
+        return false
       }
       try {
         const { isDurableMediaUrl } = await import("@/lib/media/durable-url")
         if (!isDurableMediaUrl(url) && !/^https?:\/\//i.test(url)) {
           addToast("Only server-stored media can be sent in chat", "error")
-          return
+          return false
         }
       } catch { /* */ }
 
       const text =
-        type === "image" ? "📷 Photo" : type === "video" ? "🎥 Video" : `📎 ${fileName || "File"}`
-      const clientMessageId = generateId()
+        type === "image" ? "📷 Photo" : type === "video" ? "🎥 Video" : type === "voice" ? "🎤 Voice message" : `📎 ${fileName || "File"}`
+      const clientMessageId = String(suppliedClientMessageId || generateId()).trim()
+      if (!clientMessageId || clientMessageId.length > 80) {
+        addToast("This attachment could not be sent safely. Please try again.", "error")
+        return false
+      }
       const attachment = {
         id: generateId(),
         type,
         url,
         fileName,
+        ...(type === "voice" ? { mimeType: fileName?.toLowerCase().endsWith(".mp3") ? "audio/mpeg" : fileName?.toLowerCase().endsWith(".m4a") ? "audio/mp4" : "audio/webm" } : {}),
       }
       const optimistic: Message = {
         id: clientMessageId,
@@ -5994,7 +6012,9 @@ const dismissMatchCelebration = useCallback(() => {
           c.id === conversationId
             ? {
                 ...c,
-                messages: [...(c.messages || []), optimistic],
+                messages: (c.messages || []).some((message) => message.id === clientMessageId)
+                  ? (c.messages || []).map((message) => message.id === clientMessageId ? { ...message, ...optimistic, status: "sending" as const } : message)
+                  : [...(c.messages || []), optimistic],
                 lastMessage: text,
                 lastMessageTime: Date.now(),
               }
@@ -6010,7 +6030,7 @@ const dismissMatchCelebration = useCallback(() => {
           clientMessageId,
           undefined,
           undefined,
-          [attachment]
+          [{ ...attachment, type: type === "voice" ? "file" : type }]
         )
         if (!res.httpOk || res.ok === false) {
           setState((s) => ({
@@ -6030,7 +6050,7 @@ const dismissMatchCelebration = useCallback(() => {
             typeof res.error === "string" ? `Could not send media (${res.error})` : "Could not send media message",
             "error"
           )
-          return
+          return false
         }
         const serverMsg = res.message as { id?: string } | undefined
         setState((s) => ({
@@ -6054,6 +6074,7 @@ const dismissMatchCelebration = useCallback(() => {
           ),
         }))
         analytics.trackEvent("media_sent", { conversationId, type, durable: true }, state.profile.displayName)
+        return true
       } catch {
         setState((s) => ({
           ...s,
@@ -6069,6 +6090,7 @@ const dismissMatchCelebration = useCallback(() => {
           ),
         }))
         addToast("Could not send media message", "error")
+        return false
       }
     },
     [state.profile?.id, state.profile.displayName, addToast]
@@ -6343,6 +6365,16 @@ const dismissMatchCelebration = useCallback(() => {
         }
 
         communityFeePaymentByDraft.current.delete(proposedId)
+        // RUN524: the server confirmed both fee settlement and creation.
+        if (feePaymentId) {
+          celebrate({
+            kind: "payment",
+            key: `community-fee:${feePaymentId}`,
+            eyebrow: "Community created",
+            title: "Your community is open.",
+            message: "Your creation fee was confirmed and your community is ready for its first members.",
+          })
+        }
         const serverCommunity = (durable.community || {}) as Record<string, unknown>
         const result = await domains.community.createCommunity({
           name: String(formData.name || "").trim(),
@@ -6385,13 +6417,8 @@ const dismissMatchCelebration = useCallback(() => {
         } catch {
           /* */
         }
-        // Server membership (idempotent) so first message is not FORBIDDEN
-        try {
-          const { apiEnsureConversationMember } = await import("@/lib/messaging/server-messaging-sync")
-          await apiEnsureConversationMember(stamped.id, stamped.groupName || stamped.participantName)
-        } catch {
-          /* */
-        }
+        // The creator is a Community member, not automatically a Chat member.
+        // Chat creation/join remains an explicit action in the Chat workflow.
         analytics.trackEvent(
           "group_created",
           { groupId: newGroup.id, category: formData.category, privacy: formData.privacy },
@@ -6415,428 +6442,254 @@ const dismissMatchCelebration = useCallback(() => {
 
   const joinCommunity = useCallback(
     async (communityId: string): Promise<boolean> => {
+      const id = String(communityId || "").trim()
+      if (!id) return false
       try {
-        const conv = state.conversations.find((c) => c.id === communityId)
-        const privacy = (conv?.privacy || "public") as string
-        if (privacy === "invite-only") {
-          const req = await domains.community.requestJoin(communityId)
-          if (!req.ok) {
-            addToast(req.error, "error")
-            return false
-          }
-          setState((s) => ({
-            ...s,
-            conversations: s.conversations.map((c) =>
-              c.id === communityId
-                ? {
-                    ...c,
-                    pendingJoinRequests: req.data.pendingRequests,
-                  }
-                : c
-            ),
-          }))
-          // Durable pending membership: POST /api/communities/:id/join → gh_community_join
-          // (non-public → status "pending"). Never toast "Joined" for a request-only path.
-          try {
-            const { socialJoinCommunity } = await import("@/lib/social/client")
-            const durable = await socialJoinCommunity(communityId)
-            if (durable.ok === false || durable.durable === false) {
-              addToast(
-                durable.error || "Could not send join request to the server",
-                "error"
-              )
-              return false
-            }
-            if (String(durable.status || "") === "active") {
-              addToast("Joined community", "success")
-              try {
-                const { reportPioneerActivity } = await import("@/lib/engagement/pioneer-activity-client")
-                reportPioneerActivity("community_joined")
-              } catch { /* */ }
-              return true
-            }
-          } catch {
-            addToast("Could not reach the server to send join request", "error")
-            return false
-          }
+        // The authenticated server RPC is the sole membership authority. Do not
+        // optimistically add the user before we know whether the result is active
+        // membership or a pending approval request.
+        const { socialJoinCommunity } = await import("@/lib/social/client")
+        const durable = await socialJoinCommunity(id)
+        if (durable.ok === false || durable.durable === false) {
+          addToast(durable.error || "Could not join this community", "error")
+          return false
+        }
+        const status = String(durable.status || "").toLowerCase()
+        if (status === "pending" || durable.pendingApproval === true) {
+          // Pending applicants are not members and must not be added to the
+          // manager-facing pendingJoinRequests cache or the Chat participant list.
           addToast("Join request sent — waiting for approval", "info")
           return true
         }
-        const result = await domains.community.joinCommunity(communityId)
-        if (!result.ok) {
-          // Seed/demo communities may not be in conversations yet — admit locally only in hybrid
-          if (!conv) {
-            setState((s) => {
-              const existing = s.conversations.find((c) => c.id === communityId)
-              if (existing) {
-                return {
-                  ...s,
-                  conversations: s.conversations.map((c) =>
-                    c.id === communityId
-                      ? {
-                          ...c,
-                          members: Array.from(
-                            new Set([
-                              ...(c.members || []),
-                              IdentityService.getCurrentUserId() || "current-user",
-                            ])
-                          ),
-                        }
-                      : c
-                  ),
-                }
-              }
-              return s
-            })
-            markJoined(communityId)
-            addToast("Joined on this device only — server not confirmed", "error")
-            return true
-          }
-          addToast(result.error, "error")
+        if (status !== "active" && durable.isMember !== true) {
+          addToast("The server did not confirm membership. Please refresh and try again.", "error")
           return false
         }
-        let durableOk: boolean | null = null
-        const online = typeof navigator === "undefined" ? true : navigator.onLine !== false
-        if (online) {
-          try {
-            const { socialJoinCommunity } = await import("@/lib/social/client")
-            const durable = await socialJoinCommunity(communityId)
-            if (durable.ok === false || durable.durable === false) {
-              addToast(
-                durable.error || "Could not join community on the server",
-                "error"
-              )
-              return false
-            }
-            durableOk = true
-          } catch {
-            addToast("Could not reach the server to join this community", "error")
-            return false
-          }
-        } else {
-          durableOk = false
-          addToast("You're offline — join will sync when online", "info")
-        }
-        setState((s) => {
-          const memberId = IdentityService.getCurrentUserId() || "current-user"
-          const next: Conversation[] = s.conversations.map((c) => {
-            if (c.id !== communityId) return c
+        const memberId = IdentityService.getCurrentUserId() || "current-user"
+        setState((current) => ({
+          ...current,
+          conversations: current.conversations.map((conversation) => {
+            if (conversation.id !== id) return conversation
             const groupRoles: NonNullable<Conversation["groupRoles"]> = {
-              ...(c.groupRoles || {}),
+              ...(conversation.groupRoles || {}),
               [memberId]: "member",
             }
-            const memberList = Array.from(
-              new Set([...(result.data.members || []), memberId, ...(c.members || [])])
-            )
-            return {
-              ...c,
-              members: memberList,
-              groupRoles,
-              kind: (c as { kind?: string }).kind || "community",
-              isCommunity: true,
-              communityId: (c as { communityId?: string }).communityId || communityId,
-              conversationType: "group" as const,
-            }
-          })
-          const row = next.find((c) => c.id === communityId)
-          if (row) {
-            try {
-              persistCommunityConversation(row)
-            } catch {
-              /* */
-            }
-          }
-          return { ...s, conversations: next }
-        })
-        markJoined(communityId)
+            const members = Array.from(new Set([...(conversation.members || []), memberId]))
+            const updated = { ...conversation, members, groupRoles, kind: "community", isCommunity: true, communityId: id, conversationType: "group" as const }
+            try { persistCommunityConversation(updated) } catch { /* cache is optional */ }
+            return updated
+          }),
+        }))
+        markJoined(id)
+        // Community membership and realtime Chat membership are intentionally
+        // separate. Chat access is granted only through its own chat workflow.
+        addToast("Joined community", "success")
         try {
-          const { apiEnsureConversationMember } = await import("@/lib/messaging/server-messaging-sync")
-          await apiEnsureConversationMember(communityId)
-        } catch {
-          /* */
-        }
-        if (durableOk !== false) {
-          addToast("Joined community", "success")
-          try {
-            const { reportMissionProgress } = await import("@/lib/missions/progress")
-            const m = await reportMissionProgress("join_community", { communityId })
-            if (m.ok && m.grantedGhc && m.grantedGhc > 0) {
-              addToast(m.message || `Mission · ₲ ${m.grantedGhc}`, "success")
-            } else if (m.ok && m.completed) {
-              addToast(m.message || "Mission progress saved", "info")
-            }
-          } catch { /* */ }
-        }
-        analytics.trackEvent("community_joined", { communityId }, state.profile.displayName)
+          const { reportMissionProgress } = await import("@/lib/missions/progress")
+          const mission = await reportMissionProgress("join_community", { communityId: id })
+          if (mission.ok && mission.grantedGhc && mission.grantedGhc > 0) addToast(mission.message || `Mission · ₲ ${mission.grantedGhc}`, "success")
+          else if (mission.ok && mission.completed) addToast(mission.message || "Mission progress saved", "info")
+        } catch { /* mission reporting is non-blocking */ }
+        analytics.trackEvent("community_joined", { communityId: id }, state.profile.displayName)
         return true
-      } catch (err) {
-        errorLogger.logError(err instanceof Error ? err : new Error(String(err)))
-        addToast("Could not join community", "error")
+      } catch (error) {
+        errorLogger.logError(error instanceof Error ? error : new Error(String(error)))
+        addToast("Could not reach the server to join this community", "error")
         return false
       }
     },
-    [state.conversations, state.profile.displayName, addToast, domains]
+    [addToast, state.profile.displayName]
   )
 
   const leaveCommunity = useCallback(
     async (communityId: string): Promise<boolean> => {
+      const id = String(communityId || "").trim()
+      if (!id) return false
       try {
-        const result = await domains.community.leaveCommunity(communityId)
-        if (!result.ok) {
-          addToast(result.error, "error")
+        const { socialLeaveCommunity } = await import("@/lib/social/client")
+        const durable = await socialLeaveCommunity(id)
+        if (durable.ok === false || durable.durable === false) {
+          addToast(durable.error || "Could not leave this community on the server", "error")
           return false
         }
-        try {
-          const { socialLeaveCommunity } = await import("@/lib/social/client")
-          const durable = await socialLeaveCommunity(communityId)
-          if (durable.ok === false) {
-            addToast(
-              durable.error || "Left locally — server leave not confirmed",
-              "info"
-            )
-          }
-        } catch {
-          addToast("Left locally — server leave not confirmed", "info")
-        }
-        setState((s) => {
-          const next: Conversation[] = s.conversations.map((c) =>
-            c.id === communityId
-              ? {
-                  ...c,
-                  members: result.data.members,
-                }
-              : c
-          )
-          const row = next.find((c) => c.id === communityId)
-          if (row) {
-            try {
-              persistCommunityConversation(row)
-            } catch {
-              /* */
+        const memberId = IdentityService.getCurrentUserId() || "current-user"
+        setState((current) => ({
+          ...current,
+          conversations: current.conversations.map((conversation) => {
+            if (conversation.id !== id) return conversation
+            const groupRoles = { ...(conversation.groupRoles || {}) }
+            delete groupRoles[memberId]
+            const updated = {
+              ...conversation,
+              members: (conversation.members || []).filter((userId) => userId !== memberId),
+              groupRoles,
             }
-          }
-          return { ...s, conversations: next }
-        })
-        markLeft(communityId)
-        addToast("Left community", "info")
+            try { persistCommunityConversation(updated) } catch { /* cache is optional */ }
+            return updated
+          }),
+        }))
+        markLeft(id)
+        addToast("Left community", "success")
         return true
-      } catch (err) {
-        errorLogger.logError(err instanceof Error ? err : new Error(String(err)))
-        addToast("Could not leave community", "error")
+      } catch (error) {
+        errorLogger.logError(error instanceof Error ? error : new Error(String(error)))
+        addToast("Could not reach the community server", "error")
         return false
       }
     },
-    [addToast, domains]
+    [addToast]
   )
+
+  const findDurableCommunityInvitationId = useCallback(async (communityId: string): Promise<string | null> => {
+    const response = await fetch("/api/communities/invitations", { credentials: "include", cache: "no-store" })
+    const payload = await response.json().catch(() => null)
+    if (!response.ok || payload?.ok !== true || payload?.durable !== true || !Array.isArray(payload.invitations)) return null
+    const match = payload.invitations.find((invite: any) => invite?.communityId === communityId && typeof invite?.id === "string")
+    return match?.id || null
+  }, [])
 
   const acceptCommunityInvitation = useCallback(
     async (communityId: string): Promise<boolean> => {
       try {
-        const result = await domains.community.acceptInvitation(communityId)
-        if (!result.ok) {
-          addToast(result.error || "Invitation unavailable", "error")
+        const invitationId = await findDurableCommunityInvitationId(communityId)
+        if (!invitationId) {
+          addToast("Invitation unavailable or expired", "error")
           return false
         }
-        setState((s) => {
-          const memberId = IdentityService.getCurrentUserId() || "current-user"
-          return {
-            ...s,
-            conversations: s.conversations.map((c) => {
-              if (c.id !== communityId) return c
-              const groupRoles: NonNullable<Conversation["groupRoles"]> = {
-                ...(c.groupRoles || {}),
-                [memberId]: "member",
-              }
-              return {
-                ...c,
-                members: result.data.members,
-                invitedMembers: (c.invitedMembers || []).filter((id: string) => id !== memberId),
-                groupRoles,
-              }
-            }),
-          }
+        const response = await fetch(`/api/communities/invitations/${encodeURIComponent(invitationId)}`, {
+          method: "PATCH", credentials: "include", cache: "no-store",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accept: true }),
         })
+        const payload = await response.json().catch(() => null)
+        if (!response.ok || payload?.ok !== true || payload?.durable !== true || payload?.accepted !== true) {
+          addToast(payload?.error || "Invitation unavailable", "error")
+          return false
+        }
+        const memberId = IdentityService.getCurrentUserId() || "current-user"
+        setState((s) => ({
+          ...s,
+          conversations: s.conversations.map((c) => c.id !== communityId ? c : ({
+            ...c,
+            members: Array.from(new Set([...(c.members || []), memberId])),
+            invitedMembers: (c.invitedMembers || []).filter((id: string) => id !== memberId),
+            groupRoles: { ...(c.groupRoles || {}), [memberId]: "member" },
+          })),
+        }))
         try {
-          const communityName =
-            (state.conversations.find((c) => c.id === communityId))?.groupName || "community"
+          const communityName = state.conversations.find((c) => c.id === communityId)?.groupName || "community"
           emitCommunityNotification({
-            subtype: "invitation_accepted",
-            communityId,
-            communityName,
-            userId: IdentityService.getCurrentUserId() || undefined,
-            actorName: state.profile.displayName || "Member",
-            referenceId: `invitation_accepted:${communityId}:${IdentityService.getCurrentUserId()}`,
+            subtype: "invitation_accepted", communityId, communityName,
+            userId: memberId, actorName: state.profile.displayName || "Member",
+            referenceId: `invitation_accepted:${communityId}:${memberId}`,
           })
-        } catch { /* */ }
+        } catch { /* notifications are secondary to the durable membership mutation */ }
         addToast("Joined community", "success")
+        window.dispatchEvent(new CustomEvent("ghc:community-refresh", { detail: { communityId } }))
         return true
-      } catch (err) {
+      } catch {
         addToast("Could not accept invitation", "error")
         return false
       }
     },
-    [addToast, domains, state.conversations, state.profile.displayName]
+    [addToast, findDurableCommunityInvitationId, state.conversations, state.profile.displayName]
   )
 
   const declineCommunityInvitation = useCallback(
     async (communityId: string): Promise<boolean> => {
       try {
-        const result = await domains.community.declineInvitation(communityId)
-        if (!result.ok) {
-          addToast(result.error || "Invitation unavailable", "error")
+        const invitationId = await findDurableCommunityInvitationId(communityId)
+        if (!invitationId) {
+          addToast("Invitation unavailable or expired", "error")
           return false
         }
+        const response = await fetch(`/api/communities/invitations/${encodeURIComponent(invitationId)}`, {
+          method: "PATCH", credentials: "include", cache: "no-store",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accept: false }),
+        })
+        const payload = await response.json().catch(() => null)
+        if (!response.ok || payload?.ok !== true || payload?.durable !== true || payload?.accepted !== false) {
+          addToast(payload?.error || "Invitation unavailable", "error")
+          return false
+        }
+        const memberId = IdentityService.getCurrentUserId() || "current-user"
         setState((s) => ({
           ...s,
-          conversations: s.conversations.map((c) =>
-            c.id === communityId
-              ? {
-                  ...c,
-                  invitedMembers: (c.invitedMembers || []).filter(
-                    (id: string) => id !== (IdentityService.getCurrentUserId() || "current-user")
-                  ),
-                }
-              : c
-          ),
+          conversations: s.conversations.map((c) => c.id === communityId
+            ? { ...c, invitedMembers: (c.invitedMembers || []).filter((id: string) => id !== memberId) }
+            : c),
         }))
         addToast("Invitation declined", "info")
+        window.dispatchEvent(new CustomEvent("ghc:community-refresh", { detail: { communityId } }))
         return true
       } catch {
         addToast("Could not decline invitation", "error")
         return false
       }
     },
-    [addToast, domains]
+    [addToast, findDurableCommunityInvitationId]
   )
 
 
   const approveCommunityJoinRequest = useCallback(
     async (communityId: string, userId: string): Promise<boolean> => {
       try {
-        const result = await domains.community.approveJoinRequest(communityId, userId)
-        if (!result.ok) {
-          addToast(result.error || "Could not approve", "error")
+        const { socialDecideJoinRequest } = await import("@/lib/social/client")
+        const durable = await socialDecideJoinRequest(communityId, userId, true)
+        if (durable.ok === false || durable.durable === false || durable.status !== "active") {
+          addToast(durable.error || "Could not approve this request on the server", "error")
           return false
         }
-        let durableOk: boolean | null = null
-        const online = typeof navigator === "undefined" ? true : navigator.onLine !== false
-        if (online) {
-          try {
-            const { socialDecideJoinRequest } = await import("@/lib/social/client")
-            const durable = await socialDecideJoinRequest(communityId, userId, true)
-            if (durable.ok === false || durable.durable === false) {
-              addToast(
-                durable.error || "Could not approve join on the server",
-                "error"
-              )
-              return false
-            }
-            durableOk = true
-          } catch {
-            addToast("Could not reach the server to approve this request", "error")
-            return false
-          }
-        } else {
-          durableOk = false
-          addToast("You're offline — approval will sync when online", "info")
-        }
-        const communityName =
-          (state.conversations.find((c) => c.id === communityId))?.groupName ||
-          (state.conversations.find((c) => c.id === communityId))?.participantName ||
-          "community"
-        setState((s) => ({
-          ...s,
-          conversations: s.conversations.map((c) =>
-            c.id === communityId
-              ? {
-                  ...c,
-                  members: result.data.members,
-                  pendingJoinRequests: result.data.pendingJoinRequests,
-                }
-              : c
-          ),
+        const communityName = state.conversations.find((conversation) => conversation.id === communityId)?.groupName || "community"
+        setState((current) => ({
+          ...current,
+          conversations: current.conversations.map((conversation) => conversation.id !== communityId ? conversation : ({
+            ...conversation,
+            members: Array.from(new Set([...(conversation.members || []), userId])),
+            groupRoles: { ...(conversation.groupRoles || {}), [userId]: "member" as const },
+            pendingJoinRequests: Array.from(new Set((Array.isArray(conversation.pendingJoinRequests) ? conversation.pendingJoinRequests : []).filter((id): id is string => typeof id === "string" && id.trim().length > 0))).filter((id) => id !== userId),
+          })),
         }))
         try {
-          emitCommunityNotification({
-            subtype: "join_accepted",
-            communityId,
-            communityName,
-            userId,
-            actorName: state.profile.displayName || "Admin",
-            referenceId: `join_accepted:${communityId}:${userId}`,
-          })
-        } catch { /* */ }
-        if (durableOk !== false) {
-          addToast("Join request approved", "success")
-        }
+          emitCommunityNotification({ subtype: "join_accepted", communityId, communityName, userId, actorName: state.profile.displayName || "Admin", referenceId: `join_accepted:${communityId}:${userId}` })
+        } catch { /* secondary notification only */ }
+        addToast("Join request approved", "success")
         return true
       } catch {
-        addToast("Could not approve request", "error")
+        addToast("Could not reach the server to approve this request", "error")
         return false
       }
     },
-    [addToast, domains, state.conversations, state.profile.displayName]
+    [addToast, state.conversations, state.profile.displayName]
   )
 
   const declineCommunityJoinRequest = useCallback(
     async (communityId: string, userId: string): Promise<boolean> => {
       try {
-        const result = await domains.community.declineJoinRequest(communityId, userId)
-        if (!result.ok) {
-          addToast(result.error || "Could not decline", "error")
+        const { socialDecideJoinRequest } = await import("@/lib/social/client")
+        const durable = await socialDecideJoinRequest(communityId, userId, false)
+        if (durable.ok === false || durable.durable === false || durable.status !== "rejected") {
+          addToast(durable.error || "Could not decline this request on the server", "error")
           return false
         }
-        let durableOk: boolean | null = null
-        const online = typeof navigator === "undefined" ? true : navigator.onLine !== false
-        if (online) {
-          try {
-            const { socialDecideJoinRequest } = await import("@/lib/social/client")
-            const durable = await socialDecideJoinRequest(communityId, userId, false)
-            if (durable.ok === false || durable.durable === false) {
-              addToast(
-                durable.error || "Could not decline join on the server",
-                "error"
-              )
-              return false
-            }
-            durableOk = true
-          } catch {
-            addToast("Could not reach the server to decline this request", "error")
-            return false
-          }
-        } else {
-          durableOk = false
-          addToast("You're offline — decline will sync when online", "info")
-        }
-        const communityName =
-          (state.conversations.find((c) => c.id === communityId))?.groupName || "community"
-        setState((s) => ({
-          ...s,
-          conversations: s.conversations.map((c) =>
-            c.id === communityId
-              ? { ...c, pendingJoinRequests: result.data.pendingJoinRequests }
-              : c
-          ),
+        const communityName = state.conversations.find((conversation) => conversation.id === communityId)?.groupName || "community"
+        setState((current) => ({
+          ...current,
+          conversations: current.conversations.map((conversation) => conversation.id !== communityId ? conversation : ({
+            ...conversation,
+            pendingJoinRequests: Array.from(new Set((Array.isArray(conversation.pendingJoinRequests) ? conversation.pendingJoinRequests : []).filter((id): id is string => typeof id === "string" && id.trim().length > 0))).filter((id) => id !== userId),
+          })),
         }))
         try {
-          emitCommunityNotification({
-            subtype: "join_declined",
-            communityId,
-            communityName,
-            userId,
-            referenceId: `join_declined:${communityId}:${userId}`,
-          })
-        } catch { /* */ }
-        if (durableOk !== false) {
-          addToast("Join request declined", "info")
-        }
+          emitCommunityNotification({ subtype: "join_declined", communityId, communityName, userId, referenceId: `join_declined:${communityId}:${userId}` })
+        } catch { /* secondary notification only */ }
+        addToast("Join request declined", "info")
         return true
       } catch {
-        addToast("Could not decline request", "error")
+        addToast("Could not reach the server to decline this request", "error")
         return false
       }
     },
-    [addToast, domains, state.conversations]
+    [addToast, state.conversations]
   )
 
   const inviteCommunityMember = useCallback(
@@ -6846,9 +6699,13 @@ const dismissMatchCelebration = useCallback(() => {
           addToast("Invalid invite target", "error")
           return false
         }
-        const result = await domains.community.inviteMember(communityId, userId)
-        if (!result.ok) {
-          addToast(result.error || "Could not invite", "error")
+        const response = await fetch(`/api/communities/${encodeURIComponent(communityId)}/invitations`, {
+          method: "POST", credentials: "include", cache: "no-store",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId }),
+        })
+        const payload = await response.json().catch(() => null)
+        if (!response.ok || payload?.ok !== true || payload?.durable !== true) {
+          addToast(payload?.error || "Could not send invitation", "error")
           return false
         }
         const communityName =
@@ -6859,9 +6716,7 @@ const dismissMatchCelebration = useCallback(() => {
             c.id === communityId
               ? {
                   ...c,
-                  invitedMembers: result.data.invitedMembers || [
-                    ...new Set([...(c.invitedMembers || []), userId]),
-                  ],
+                  invitedMembers: [...new Set([...(c.invitedMembers || []), userId])],
                 }
               : c
           ),
@@ -6883,7 +6738,7 @@ const dismissMatchCelebration = useCallback(() => {
         return false
       }
     },
-    [addToast, domains, state.conversations, state.profile.displayName]
+    [addToast, state.conversations, state.profile.displayName]
   )
 
   const requestJoinCommunity = useCallback(
@@ -6898,7 +6753,7 @@ const dismissMatchCelebration = useCallback(() => {
           ...s,
           conversations: s.conversations.map((c) =>
             c.id === communityId
-              ? { ...c, pendingJoinRequests: result.data.pendingRequests }
+              ? { ...c, pendingJoinRequests: Array.from(new Set((Array.isArray(result.data.pendingRequests) ? result.data.pendingRequests : []).filter((id): id is string => typeof id === "string" && id.trim().length > 0))).slice(0, 500) }
               : c
           ),
         }))
@@ -7332,11 +7187,6 @@ const dismissMatchCelebration = useCallback(() => {
       }
     ): Promise<boolean> => {
       try {
-        const result = await domains.community.reportCommunityContent(communityId, input)
-        if (!result.ok) {
-          addToast(result.error || "Could not submit report", "error")
-          return false
-        }
         const durableResponse = await fetch(`/api/communities/${encodeURIComponent(communityId)}/platform`, {
           method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({ action: "report_create", ...input }),
@@ -7353,7 +7203,7 @@ const dismissMatchCelebration = useCallback(() => {
         return false
       }
     },
-    [addToast, domains]
+    [addToast]
   )
 
   const createCommunityAnnouncement = useCallback(
@@ -7362,11 +7212,6 @@ const dismissMatchCelebration = useCallback(() => {
       input: { title: string; content: string; type?: "info" | "important" | "celebration" | "maintenance" }
     ): Promise<boolean> => {
       try {
-        const result = await domains.community.createAnnouncement(communityId, input)
-        if (!result.ok) {
-          addToast(result.error || "Could not announce", "error")
-          return false
-        }
         const durableResponse = await fetch(`/api/communities/${encodeURIComponent(communityId)}/platform`, {
           method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({ action: "announcement_create", ...input }),
@@ -7407,7 +7252,7 @@ const dismissMatchCelebration = useCallback(() => {
         return false
       }
     },
-    [addToast, domains, state.conversations, state.profile.displayName]
+    [addToast, state.conversations, state.profile.displayName]
   )
 
   const createCommunityEvent = useCallback(
@@ -7419,18 +7264,14 @@ const dismissMatchCelebration = useCallback(() => {
         startTime: number
         endTime: number
         location?: string
+        virtualLink?: string
         category?: "meeting" | "social" | "workshop" | "discussion" | "celebration"
       }
     ): Promise<boolean> => {
       try {
-        const result = await domains.community.createEvent(communityId, input)
-        if (!result.ok) {
-          addToast(result.error || "Could not create event", "error")
-          return false
-        }
         const durableResponse = await fetch(`/api/communities/${encodeURIComponent(communityId)}/platform`, {
           method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ action: "event_create", title: input.title, description: input.description, startsAt: new Date(input.startTime).toISOString(), endsAt: new Date(input.endTime).toISOString(), location: input.location, category: input.category }),
+          body: JSON.stringify({ action: "event_create", title: input.title, description: input.description, startsAt: new Date(input.startTime).toISOString(), endsAt: new Date(input.endTime).toISOString(), location: input.location, virtualLink: input.virtualLink, category: input.category }),
         })
         const durablePayload = await durableResponse.json().catch(() => ({}))
         if (!durableResponse.ok || durablePayload?.durable !== true || !durablePayload?.event) {
@@ -7453,15 +7294,15 @@ const dismissMatchCelebration = useCallback(() => {
         return false
       }
     },
-    [addToast, domains]
+    [addToast]
   )
 
   const rsvpCommunityEvent = useCallback(
-    async (communityId: string, eventId: string): Promise<boolean> => {
+    async (communityId: string, eventId: string, status: "going" | "maybe" | "declined" = "going"): Promise<boolean> => {
       try {
         const durableResponse = await fetch(`/api/communities/${encodeURIComponent(communityId)}/platform`, {
           method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ action: "event_rsvp", eventId, status: "going" }),
+          body: JSON.stringify({ action: "event_rsvp", eventId, status }),
         })
         const durablePayload = await durableResponse.json().catch(() => ({}))
         if (!durableResponse.ok || durablePayload?.durable !== true) {
@@ -7474,15 +7315,16 @@ const dismissMatchCelebration = useCallback(() => {
             if (c.id !== communityId) return c
             const events = ((c.events || []) as any[]).map((e) => {
               if (e.id !== eventId) return e
-              const attendees = Array.from(
-                new Set([...(e.attendees || []), IdentityService.getCurrentUserId() || "current-user"]),
-              )
-              return { ...e, attendees, rsvpCount: attendees.length }
+              const userId = IdentityService.getCurrentUserId() || "current-user"
+              const attendees = status === "going"
+                ? Array.from(new Set([...(e.attendees || []), userId]))
+                : (e.attendees || []).filter((attendee: string) => attendee !== userId)
+              return { ...e, attendees, rsvpStatus: status, rsvpCount: attendees.length }
             })
             return { ...c, events }
           }),
         }))
-        addToast("You're attending", "success")
+        addToast(status === "going" ? "You're attending" : status === "maybe" ? "Your RSVP is marked maybe" : "Attendance cancelled", "success")
         return true
       } catch {
         return false
@@ -7541,24 +7383,38 @@ const dismissMatchCelebration = useCallback(() => {
           role === "admin" || role === "owner" || role === "moderator" || role === "member"
             ? role
             : "member"
-        const result = await domains.community.setRole(conversationId, userId, normalized as any)
-        if (!result.ok) {
-          addToast(result.error, "error")
-          return
-        }
-        // Durable role when community membership is server-backed
+        // Server is the authority: owner transfer is not available through the roles API,
+        // so an owner request is sent as admin. Nothing is applied locally until the server confirms.
+        const roleApi = normalized === "owner" ? "admin" : normalized
+        let confirmedRole: string = roleApi
         try {
-          // Owner transfer is separate; map owner promotion request to admin on API
-          const roleApi =
-            normalized === "owner" ? "admin" : normalized
-          await fetch(`/api/communities/${encodeURIComponent(conversationId)}/roles`, {
+          const response = await fetch(`/api/communities/${encodeURIComponent(conversationId)}/roles`, {
             method: "POST",
             credentials: "include",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
             body: JSON.stringify({ targetUserId: userId, role: roleApi }),
+            signal: AbortSignal.timeout(10_000),
           })
+          const payload = (await response.json().catch(() => ({}))) as { ok?: boolean; durable?: boolean; role?: string; error?: string }
+          if (!response.ok || payload?.ok === false || payload?.durable !== true) {
+            addToast(
+              response.status === 403 || payload?.error === "FORBIDDEN"
+                ? "You don't have permission to change this role"
+                : "Role could not be updated. Please try again.",
+              "error"
+            )
+            return
+          }
+          if (typeof payload.role === "string") confirmedRole = payload.role
         } catch {
-          /* offline / studio */
+          addToast("Could not reach the community server", "error")
+          return
+        }
+        const result = await domains.community.setRole(conversationId, userId, confirmedRole as any)
+        if (!result.ok) {
+          // Server already saved the role; refresh the local mirror instead of reporting a failure.
+          addToast("Role saved. Refresh to see the latest members.", "info")
+          return
         }
         setState((s) => ({
           ...s,
@@ -7621,6 +7477,26 @@ const dismissMatchCelebration = useCallback(() => {
   const logout = useCallback(async () => {
     try {
       backupRecoveryManager.createBackup(state.profile, state.settings, state.posts, state.conversations, "manual")
+      // Revoke this browser's remote-push binding while the current account
+      // session is still authenticated; do not leave a logged-out device subscribed.
+      try {
+        const owner = IdentityService.getCurrentUserId()
+        if (owner && owner !== "current-user") {
+          const registration = typeof navigator !== "undefined" && "serviceWorker" in navigator
+            ? await navigator.serviceWorker.getRegistration("/") : undefined
+          const hadLocalSubscription = Boolean(await registration?.pushManager.getSubscription())
+          const pushCleanup = await revokeRemotePushForCurrentDevice(IdentityService.getAuthHeaders(), owner)
+          if (hadLocalSubscription && !pushCleanup.ok) {
+            addToast("Remote push could not be revoked on this device. Please retry before logging out.", "error")
+            return
+          }
+        }
+      } catch {
+        // If a local subscription exists but cannot be revoked, do not log out
+        // with a still-active device endpoint. Otherwise session revocation may proceed.
+        addToast("Remote push cleanup could not be verified. Please retry logging out.", "error")
+        return
+      }
       // Server-side GH session revoke + clear HttpOnly cookie (Phase 2B)
       try {
         await fetch("/api/auth/logout", {
@@ -8003,6 +7879,89 @@ const dismissMatchCelebration = useCallback(() => {
     }
   }, [feedDomain, connectionsDomain, discoveryDomain])
 
+  /** Refresh the authenticated durable inbox and merge it without discarding local-only rows. */
+  const refreshConversations = useCallback(async (): Promise<{ ok: boolean; count: number; durable?: boolean }> => {
+    try {
+      const { apiListConversations } = await import("@/lib/messaging/server-messaging-sync")
+      const result = await apiListConversations(50)
+      if (!result?.httpOk || result?.ok !== true || result?.durable !== true || !Array.isArray(result.conversations)) {
+        return { ok: false, count: 0, durable: Boolean(result?.durable) }
+      }
+      const remoteRows = result.conversations as Array<Record<string, unknown>>
+      setState((current) => {
+        const byId = new Map<string, Conversation>(current.conversations.map((conversation): [string, Conversation] => [conversation.id, conversation]))
+        for (const remote of remoteRows) {
+          const id = String(remote.id || "").trim()
+          if (!id) continue
+          const existing = byId.get(id)
+          const members = Array.isArray(remote.memberIds)
+            ? remote.memberIds.map((member) => String(member)).filter(Boolean)
+            : existing?.memberIds || existing?.members || []
+          const rawLastAt = remote.lastMessageAt
+          const lastMessageAt = typeof rawLastAt === "number" && Number.isFinite(rawLastAt)
+            ? rawLastAt
+            : typeof rawLastAt === "string" && Number.isFinite(Date.parse(rawLastAt))
+              ? Date.parse(rawLastAt)
+              : existing?.lastMessageTime || Date.now()
+          const rawUpdatedAt = remote.updatedAt
+          const updatedAt = typeof rawUpdatedAt === "number" && Number.isFinite(rawUpdatedAt)
+            ? rawUpdatedAt
+            : typeof rawUpdatedAt === "string" && Number.isFinite(Date.parse(rawUpdatedAt))
+              ? Date.parse(rawUpdatedAt)
+              : lastMessageAt
+          const preview = typeof remote.lastMessagePreview === "string"
+            ? remote.lastMessagePreview
+            : existing?.lastMessage || ""
+          const title = typeof remote.title === "string" && remote.title.trim()
+            ? remote.title.trim()
+            : existing?.name || existing?.groupName || existing?.participantName || "Chat"
+          byId.set(id, {
+            ...(existing || {
+              id,
+              participantId: members.find((memberId) => memberId !== identityUserId) || "",
+              participantName: title,
+              participantPhoto: "/placeholder.svg?width=40&height=40",
+              messages: [],
+              lastMessage: "",
+              lastMessageTime: lastMessageAt,
+              unread: false,
+              online: false,
+              conversationType: "private" as const,
+              members,
+              memberIds: members,
+              name: title,
+              unreadCount: 0,
+              updatedAt: lastMessageAt,
+            }),
+            id,
+            participantId: existing?.participantId || members.find((memberId) => memberId !== identityUserId) || "",
+            members,
+            memberIds: members,
+            name: title,
+            groupName: typeof remote.title === "string" ? remote.title : existing?.groupName,
+            lastMessage: preview,
+            lastMessageTime: lastMessageAt,
+            updatedAt,
+            ...(typeof remote.unreadCount === "number" && Number.isFinite(remote.unreadCount)
+              ? { unreadCount: Math.max(0, remote.unreadCount), unread: remote.unreadCount > 0 }
+              : {}),
+            ...(typeof remote.isPinned === "boolean" ? { isPinned: remote.isPinned } : {}),
+            ...(typeof remote.isArchived === "boolean" ? { isArchived: remote.isArchived } : {}),
+            ...(typeof remote.isMuted === "boolean" ? { isMuted: remote.isMuted } : {}),
+            ...(typeof remote.muteUntil === "number" && Number.isFinite(remote.muteUntil) ? { muteUntil: remote.muteUntil } : {}),
+          })
+        }
+        return {
+          ...current,
+          conversations: Array.from(byId.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)),
+        }
+      })
+      return { ok: true, count: remoteRows.length, durable: true }
+    } catch {
+      return { ok: false, count: 0, durable: false }
+    }
+  }, [identityUserId])
+
   // Stable context value — prevents every consumer re-rendering when only parent re-renders
   const contextValue = useMemo(
     () => ({
@@ -8019,6 +7978,7 @@ const dismissMatchCelebration = useCallback(() => {
       candidates: visibleSession.candidates,
       matches: visibleSession.matches,
       likes: state.likes,
+      passedUserIds: state.passedUserIds || [],
       conversations: visibleSession.conversations,
       friendRequests: state.friendRequests,
       following: state.following,
@@ -8086,6 +8046,7 @@ const dismissMatchCelebration = useCallback(() => {
       rejectMatch,
       sendMessage,
       loadConversationMessages,
+      refreshConversations,
       editMessage,
       deleteMessage,
       replyToMessage,
@@ -8148,6 +8109,7 @@ const dismissMatchCelebration = useCallback(() => {
       state.tab,
       state.toasts,
       state.likes,
+      state.passedUserIds,
       state.friendRequests,
       state.following,
       state.friends,
@@ -8205,6 +8167,7 @@ const dismissMatchCelebration = useCallback(() => {
       leaveCommunity,
       likePost,
       loadConversationMessages,
+      refreshConversations,
       loadDraft,
       loadPostComments,
       logout,
@@ -8323,11 +8286,28 @@ const dismissMatchCelebration = useCallback(() => {
     ],
   )
 
+  // Friend-request IDs are derived from the canonical request collection;
+  // they are intentionally not duplicated as fields on ExtendedGHCState.
+  const discoveryRequestIds = useMemo(
+    () => deriveFriendRequestRelationshipIds(
+      state.friendRequests,
+      state.profile?.id || identityUserId || IdentityService.getCurrentUserId(),
+    ),
+    [state.friendRequests, state.profile?.id, identityUserId],
+  )
+
   const discoveryValue = useMemo(
     () => ({
       candidates: visibleSession.candidates,
       matches: visibleSession.matches,
       following: state.following || [],
+      friends: state.friends || [],
+      blockedUsers: state.blockedUsers || [],
+      mutedUsers: state.mutedUsers || [],
+      outgoingFriendRequestIds: discoveryRequestIds.outgoingFriendRequestIds,
+      incomingFriendRequestIds: discoveryRequestIds.incomingFriendRequestIds,
+      matchIds: (visibleSession.matches || []).map((match) => match.userId),
+      passedUserIds: state.passedUserIds || [],
       swipe,
       followUser,
       addFriend,
@@ -8337,13 +8317,22 @@ const dismissMatchCelebration = useCallback(() => {
       startConversation,
       acceptMatch,
       rejectMatch,
+      updateProfile,
+      addToast,
       profile: state.profile,
+      settings: state.settings,
     }),
     [
       visibleSession.candidates,
       visibleSession.matches,
       state.following,
+      state.friends,
+      state.blockedUsers,
+      state.mutedUsers,
+      discoveryRequestIds,
+      state.passedUserIds,
       state.profile,
+      state.settings,
       swipe,
       followUser,
       addFriend,
@@ -8353,6 +8342,8 @@ const dismissMatchCelebration = useCallback(() => {
       startConversation,
       acceptMatch,
       rejectMatch,
+      updateProfile,
+      addToast,
     ],
   )
 
@@ -8362,6 +8353,7 @@ const dismissMatchCelebration = useCallback(() => {
       sendMessage,
       sendMediaMessage,
       loadConversationMessages,
+      refreshConversations,
       markConversationRead,
       pinConversation,
       unpinConversation,
@@ -8397,6 +8389,7 @@ const dismissMatchCelebration = useCallback(() => {
       sendMessage,
       sendMediaMessage,
       loadConversationMessages,
+      refreshConversations,
       markConversationRead,
       pinConversation,
       unpinConversation,

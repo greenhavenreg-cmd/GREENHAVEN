@@ -17,6 +17,8 @@ const follows = read('app/api/social/follows/route.ts')
 const signal = read('app/api/matching/signal/route.ts')
 const clarity = read('lib/discovery/match-clarity.ts')
 const conn = read('app/api/connections/request/route.ts')
+const connectionOutbox = read('lib/server/social/connection-outbox-status.ts')
+const run656Migration = read('supabase/migrations/20261208200000_run656_social_graph_atomicity_and_relationship_integrity.sql')
 const pkg = JSON.parse(read('package.json'))
 const release = read('lib/app-release.ts')
 
@@ -30,7 +32,7 @@ test('match signal actor is session user only', /p_from_user_id: auth\.userId/.t
 test('match signal validates target and signal enum', /sanitizeTargetUserId/.test(signal) && /superlike/.test(signal))
 test('match signal is rate limited', /match-signal:/.test(signal))
 test('match clarity separates Interest from Connect', /Like shows interest/.test(clarity) && /Connect sends a real request/.test(clarity))
-test('connection request emits social notification on durable write', /emitSocialNotification/.test(conn) && /connection/.test(conn))
+test('connection request confirms its atomically enqueued notification through the outbox', /readConnectionOutboxDeliveryState/.test(conn) && /connection.request.created/.test(conn) && /supabaseRpc\(\"gh_outbox_status\"/.test(connectionOutbox) && /gh_connection_outbox_emit/.test(run656Migration) && /AFTER INSERT OR UPDATE OF status/.test(run656Migration))
 test('package and app release versions agree', release.includes(`APP_RELEASE_VERSION = "${pkg.version}"`))
 test('phase 8 checker is registered in prebuild', Boolean(pkg.scripts?.['prebuild:checks']?.includes('check-phase8-profile-matching.mjs')))
 test(

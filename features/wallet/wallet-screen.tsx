@@ -68,6 +68,7 @@ import { PaymentRecoveryPanel } from "@/components/ghc/payment-recovery-panel"
 import { PiPaymentUtilityStatus } from "@/components/ghc/pi-payment-utility-status"
 import { PiCashbackSummary } from "@/components/ghc/pi-cashback-summary"
 import { UnifiedEarningsDashboard } from "@/components/ghc/unified-earnings-dashboard"
+import { RegistrationBonusCard } from "@/components/ghc/registration-bonus-card"
 import { PiWithdrawSheet } from "@/components/ghc/pi-withdraw-sheet"
 import { FilterSummary } from "@/components/ghc/filtering/filter-summary"
 import { FilterPanel } from "@/components/ghc/filtering/filter-panel"
@@ -75,6 +76,8 @@ import { matchesFilterQuery } from "@/lib/filtering/filter-utils"
 import { WalletWithdrawalPinCard } from "@/components/ghc/wallet-withdrawal-pin-card"
 import { normalizePiTransactionIntent, paymentPurposeLabel, type PiTransactionProjection } from "@/lib/domains/pi-transaction-normalizer"
 import { EconomyOutcomeCentre } from "@/components/ghc/economy-outcome-centre"
+import { EconomicOverviewPanel } from "@/components/ghc/economic-overview-panel"
+import { FinancialActivityCenter } from "@/components/ghc/financial-activity-center"
 
 const formatGhc = formatGhcShared
 
@@ -101,6 +104,19 @@ function formatDay(ts: number) {
     })
   } catch {
     return ""
+  }
+}
+
+function formatPiAtomicDisplay(value: string): string {
+  if (!/^\d{1,38}$/.test(value)) return "—"
+  try {
+    const atomic = BigInt(value)
+    const scale = 10_000_000n
+    const whole = (atomic / scale).toLocaleString()
+    const fraction = (atomic % scale).toString().padStart(7, "0").replace(/0+$/, "")
+    return fraction ? `${whole}.${fraction}` : whole
+  } catch {
+    return "—"
   }
 }
 
@@ -377,6 +393,17 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
     paymentId?: string
   }
   const [piIntents, setPiIntents] = useState<PiIntentRow[]>([])
+  type PiPayoutHistoryRow = {
+    id: string; status: "reserved" | "processing" | "uncertain" | "paid" | "failed" | "released";
+    grossAtomic: string; feeAtomic: string; netAtomic: string; network: string; providerTxid: string | null;
+    createdAt: string | null; updatedAt: string | null; settledAt: string | null;
+  }
+  const [piPayoutHistory, setPiPayoutHistory] = useState<PiPayoutHistoryRow[]>([])
+  const [piPayoutHistoryLoading, setPiPayoutHistoryLoading] = useState(false)
+  const [piPayoutHistoryError, setPiPayoutHistoryError] = useState<string | null>(null)
+  /** Last successful Pi withdrawal history so transient 503s do not blank the list. */
+  const lastKnownPiPayoutHistoryRef = useRef<PiPayoutHistoryRow[]>([])
+  const lastKnownPiIntentsRef = useRef<PiIntentRow[]>([])
   const [piStatusFilter, setPiStatusFilter] = useState<"all" | "pending" | "completed" | "failed">("all")
   const [selectedPiIntent, setSelectedPiIntent] = useState<PiIntentRow | null>(null)
   const [piIntentsLoading, setPiIntentsLoading] = useState(false)
@@ -387,6 +414,8 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
   const [showPendingSheet, setShowPendingSheet] = useState(false)
   const [showUtilityHelp, setShowUtilityHelp] = useState(false)
   const [claimingHoldId, setClaimingHoldId] = useState<string | null>(null)
+  // Synchronous single-flight guard: `claimingHoldId` only updates after a render.
+  const claimHoldInFlightRef = useRef(false)
   const [walletOnline, setWalletOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine)
   const [claimFeedback, setClaimFeedback] = useState<string | null>(null)
   const [claimReceipt, setClaimReceipt] = useState<{ amount: number; ref?: string } | null>(null)
@@ -522,12 +551,24 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
         })
         if (cancelled || controller.signal.aborted) return
         if (!res.ok) {
-          setPiIntentsError(res.status === 401 ? "Sign in again to view your π payment history." : "Payment history could not be loaded from the server. Your records have not been changed.")
+          if (lastKnownPiIntentsRef.current.length > 0) {
+            setPiIntents(lastKnownPiIntentsRef.current)
+            setPiIntentsError(res.status === 401
+              ? "Sign in again to refresh π payment history. Showing last loaded records."
+              : "Payment history could not be refreshed. Showing last loaded records — nothing was changed.")
+          } else {
+            setPiIntentsError(res.status === 401 ? "Sign in again to view your π payment history." : "Payment history could not be loaded from the server. Your records have not been changed.")
+          }
           return
         }
         const data = await res.json().catch(() => ({}))
         if (data?.ok === false) {
-          setPiIntentsError("Payment history is temporarily unavailable. Please retry shortly.")
+          if (lastKnownPiIntentsRef.current.length > 0) {
+            setPiIntents(lastKnownPiIntentsRef.current)
+            setPiIntentsError("Payment history is temporarily unavailable. Showing last loaded records.")
+          } else {
+            setPiIntentsError("Payment history is temporarily unavailable. Please retry shortly.")
+          }
           return
         }
         const list: unknown[] | null = Array.isArray(data?.intents)
@@ -536,18 +577,26 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
             ? data.items as unknown[]
             : null
         if (!list) {
-          if (!cancelled) setPiIntentsError("Payment history response was invalid. Your records have not been changed; retry to reload authoritative history.")
+          if (!cancelled) {
+            if (lastKnownPiIntentsRef.current.length > 0) {
+              setPiIntents(lastKnownPiIntentsRef.current)
+              setPiIntentsError("Payment history response was invalid. Showing last loaded records.")
+            } else {
+              setPiIntentsError("Payment history response was invalid. Your records have not been changed; retry to reload authoritative history.")
+            }
+          }
           return
         }
         if (!cancelled) {
-          setPiIntents(
-            list
-              .filter((raw: unknown) => Boolean(raw) && typeof raw === "object" && !Array.isArray(raw))
-              .map((raw: unknown) => normalizePiTransactionIntent(raw))
-              .filter((x): x is PiTransactionProjection => x !== null)
-              // This endpoint is Pi history: never coerce unknown/mixed rails into π.
-              .filter((x: PiIntentRow) => Boolean(x.id) && x.currency === "PI")
-          )
+          const normalized = list
+            .filter((raw: unknown) => Boolean(raw) && typeof raw === "object" && !Array.isArray(raw))
+            .map((raw: unknown) => normalizePiTransactionIntent(raw))
+            .filter((x): x is PiTransactionProjection => x !== null)
+            // This endpoint is Pi history: never coerce unknown/mixed rails into π.
+            .filter((x: PiIntentRow) => Boolean(x.id) && x.currency === "PI")
+          lastKnownPiIntentsRef.current = normalized
+          setPiIntents(normalized)
+          setPiIntentsError(null)
         }
         // The server performs user-scoped read-only checks against feature stores.
         // Keep this separate from the client-side intent-field warnings below.
@@ -638,6 +687,74 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
   const [showRequestsPanel, setShowRequestsPanel] = useState(false)
   const [showFullHistory, setShowFullHistory] = useState(false)
   const [historyRail, setHistoryRail] = useState<"ghc" | "pi">("ghc")
+
+  useEffect(() => {
+    // Load the Pi payout projection when its rail is selected so the balance-attached
+    // activity preview can include withdrawals before the full history page is opened.
+    if (assetRail !== "pi") return
+    const controller = new AbortController()
+    let cancelled = false
+    const timeout = window.setTimeout(() => controller.abort(), 10_000)
+    setPiPayoutHistoryLoading(true)
+    setPiPayoutHistoryError(null)
+    void (async () => {
+      try {
+        const res = await fetch("/api/economy/earnings/withdrawals", {
+          method: "GET", credentials: "include", cache: "no-store",
+          headers: { Accept: "application/json" }, signal: controller.signal,
+        })
+        const body = await res.json().catch(() => null) as { ok?: boolean; error?: string; items?: unknown } | null
+        if (cancelled) return
+        if (!res.ok || body?.ok !== true || !Array.isArray(body.items)) {
+          // Soft degrade: keep last successful rows instead of blanking history.
+          if (lastKnownPiPayoutHistoryRef.current.length > 0) {
+            setPiPayoutHistory(lastKnownPiPayoutHistoryRef.current)
+            setPiPayoutHistoryError(res.status === 401
+              ? "Sign in again to refresh your Pi withdrawal history. Showing last loaded requests."
+              : "Pi withdrawal history is temporarily unavailable. Showing last loaded requests — your balance is unchanged.")
+          } else {
+            setPiPayoutHistoryError(res.status === 401
+              ? "Sign in again to view your Pi withdrawal history."
+              : "Pi withdrawal history is temporarily unavailable. Your requests and balance have not been changed.")
+          }
+          return
+        }
+        const rows = body.items.flatMap((raw: unknown) => {
+          if (!raw || typeof raw !== "object" || Array.isArray(raw)) return []
+          const row = raw as Record<string, unknown>
+          const statuses = ["reserved", "processing", "uncertain", "paid", "failed", "released"]
+          const validAtomic = (v: unknown) => typeof v === "string" && /^\d{1,38}$/.test(v)
+          if (typeof row.id !== "string" || !statuses.includes(String(row.status)) ||
+              !validAtomic(row.grossAtomic) || !validAtomic(row.feeAtomic) || !validAtomic(row.netAtomic)) return []
+          return [{
+            id: row.id, status: row.status as PiPayoutHistoryRow["status"],
+            grossAtomic: row.grossAtomic as string, feeAtomic: row.feeAtomic as string, netAtomic: row.netAtomic as string,
+            network: typeof row.network === "string" ? row.network : "Unknown network",
+            providerTxid: typeof row.providerTxid === "string" ? row.providerTxid : null,
+            createdAt: typeof row.createdAt === "string" ? row.createdAt : null,
+            updatedAt: typeof row.updatedAt === "string" ? row.updatedAt : null,
+            settledAt: typeof row.settledAt === "string" ? row.settledAt : null,
+          }]
+        })
+        lastKnownPiPayoutHistoryRef.current = rows
+        setPiPayoutHistory(rows)
+        setPiPayoutHistoryError(null)
+      } catch {
+        if (!cancelled) {
+          if (lastKnownPiPayoutHistoryRef.current.length > 0) {
+            setPiPayoutHistory(lastKnownPiPayoutHistoryRef.current)
+            setPiPayoutHistoryError("Could not refresh Pi withdrawal history. Showing last loaded requests.")
+          } else {
+            setPiPayoutHistoryError("Could not connect to Pi withdrawal history. Check your connection and retry.")
+          }
+        }
+      } finally {
+        window.clearTimeout(timeout)
+        if (!cancelled) setPiPayoutHistoryLoading(false)
+      }
+    })()
+    return () => { cancelled = true; window.clearTimeout(timeout); controller.abort() }
+  }, [assetRail, tick])
   useEffect(() => {
     const applyWalletTarget = (detail: Record<string, unknown>) => {
       const paymentIntentId = String(detail.paymentIntentId || "").trim()
@@ -744,9 +861,13 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
   }, [tick])
 
   const wallet = data?.wallet
-  const balance = authoritativeWallet.availableGhc ?? wallet?.balance ?? 0
-  const pending = authoritativeWallet.pendingGhc ?? wallet?.pending ?? 0
-  const locked = authoritativeWallet.lockedGhc ?? wallet?.locked ?? 0
+  // Financial balances are never bootstrapped from a local/domain cache. Until
+  // the account-bound server snapshot is confirmed, show an unavailable value
+  // state rather than a plausible but unverified balance.
+  const balance = authoritativeWallet.availableGhc ?? 0
+  const pending = authoritativeWallet.pendingGhc ?? 0
+  const locked = authoritativeWallet.lockedGhc ?? 0
+  const walletConfirmed = authoritativeWallet.status === "ready" && authoritativeWallet.source === "server"
   const escrowLocked = authoritativeWallet.escrowLocked ?? 0
   const earned = wallet?.lifetimeEarned ?? (wallet as { earned?: number })?.earned ?? 0
   const spent = wallet?.lifetimeSpent ?? (wallet as { spent?: number })?.spent ?? 0
@@ -837,12 +958,11 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
     return stacked
   }, [txs, rewards])
 
-  const pendingSum = pendingHolds.reduce((s, h) => s + h.amount, 0)
 
 
 
   const claimPendingHold = async (holdId: string) => {
-    if (claimingHoldId) return
+    if (claimingHoldId || claimHoldInFlightRef.current) return
     if (!walletOnline) {
       setClaimFeedback?.("You are offline — claim when reconnected")
       return
@@ -851,6 +971,7 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
       setClaimFeedback("You are offline. Claims need a connection so the ledger can confirm.")
       return
     }
+    claimHoldInFlightRef.current = true
     setClaimingHoldId(holdId)
     // Keep the action locked for the lifetime of the request. Each request is
     // bounded below; a detached timer must never re-enable a still-running claim.
@@ -947,6 +1068,7 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
     } catch (e) {
       setClaimFeedback(e instanceof Error ? e.message : "Claim failed")
     } finally {
+      claimHoldInFlightRef.current = false
       setClaimingHoldId(null)
     }
   }
@@ -977,7 +1099,9 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
   }, [walletOnline, pendingHolds.length, pendingHolds.map((h) => h.id + ":" + h.claimState).join("|"), tick])
 
 
-  const displayPending = pending > 0 ? pending : pendingSum
+  // Pending GHC is server-authoritative too; local hold caches never bootstrap
+  // the financial amount shown in the wallet hero.
+  const displayPending = pending
 
   const monthInsight = useMemo(() => {
     const movement = summarizeGhcMonthlyMovement(txs)
@@ -1341,7 +1465,7 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
     events: ["ghc:daily-reward-claimed", "ghc:wallet-synced", "ghc:wallet-updated", "ghc:payment-updated"],
   })
 
-const lowBalance = balance === 0 && displayPending === 0
+const lowBalance = walletConfirmed && balance === 0 && displayPending === 0
   const walletSnapshotStale = authoritativeWallet.status === "error" || authoritativeWallet.status === "unavailable"
   const showAuthorityBanner = offline || refreshFailed || walletSnapshotStale
   const socialFunding = socialEconomy?.curation
@@ -1394,7 +1518,7 @@ const lowBalance = balance === 0 && displayPending === 0
                   ? "You're offline. Showing your last available wallet information. Refresh when you're back online."
                   : walletSnapshotStale
                     ? (authoritativeWallet.message || "Authoritative wallet refresh failed. Any displayed previous values may be stale; server checks still govern financial actions.")
-                    : "Couldn’t refresh your wallet. Showing the last available information."}
+                    : "Couldn’t refresh your wallet right now. Showing the last confirmed balances — server checks still govern withdrawals and transfers."}
               </p>
               {!offline && (
                 <button
@@ -1426,7 +1550,7 @@ const lowBalance = balance === 0 && displayPending === 0
             onOpenPending={() => setShowPendingSheet(true)}
             selectedRail={assetRail}
             onSelectRail={(rail) => setAssetRail(rail)}
-            ghcVerified={authoritativeWallet.status === "ready" && authoritativeWallet.source === "server"}
+            ghcVerified={walletConfirmed}
             primaryActions={
               <WalletPrimaryActions
                 embedded
@@ -1494,6 +1618,46 @@ const lowBalance = balance === 0 && displayPending === 0
           </div>
           <PaymentRecoveryBanner />
 
+          {/* Bank-style activity preview stays attached to the balance surface. */}
+          <section className="mx-3 mt-3 overflow-hidden rounded-[1.35rem] border border-border/70 bg-card shadow-sm" aria-label="Recent wallet activity">
+            <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
+              <div className="min-w-0">
+                <h2 className="text-[13px] font-extrabold tracking-tight text-foreground">Recent activity</h2>
+                <p className="mt-0.5 text-[10px] text-muted-foreground">{assetRail === "ghc" ? "Your latest GHC transfers and credits" : "Your latest payment activity"}</p>
+              </div>
+              <button type="button" onClick={() => { setHistoryRail(assetRail); setShowFullHistory(true); setTab("activity"); requestAnimationFrame(() => document.getElementById("ghc-wallet-activity")?.scrollIntoView({ behavior: "smooth", block: "start" })) }} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-border/70 px-3 text-[11px] font-bold text-foreground transition hover:bg-muted">
+                View all <ChevronRight size={13} aria-hidden />
+              </button>
+            </div>
+            {assetRail === "ghc" ? (
+              filteredTxs.length ? (
+                <div className="divide-y divide-border/50">
+                  {filteredTxs.slice(0, 4).map((tx) => <TxRow key={`preview-${tx.id}`} tx={tx} onOpen={() => setSelectedTx(tx)} />)}
+                </div>
+              ) : <div className="px-4 py-6 text-center"><p className="text-[12px] font-semibold text-foreground">No activity yet</p><p className="mt-1 text-[10px] text-muted-foreground">Your sends, received transfers and rewards will appear here.</p></div>
+            ) : (
+              piPayoutHistory.length || piIntents.length ? (
+                <div className="divide-y divide-border/50">
+                  {piPayoutHistory.slice(0, 2).map((item) => (
+                    <div key={`payout-preview-${item.id}`} className="flex min-h-[4.5rem] items-center gap-3 px-4 py-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-700 dark:text-violet-300"><ArrowUpRight size={18} /></span>
+                      <span className="min-w-0 flex-1"><span className="block text-[12px] font-bold text-foreground">Withdrawal</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{item.status} · {item.createdAt ? formatWhen(new Date(item.createdAt).getTime()) : "Date unavailable"}</span></span>
+                      <span className="shrink-0 text-[12px] font-extrabold tabular-nums text-foreground">−{formatPiAtomicDisplay(item.grossAtomic)} π</span>
+                    </div>
+                  ))}
+                  {piIntents.slice(0, Math.max(0, 4 - Math.min(2, piPayoutHistory.length))).map((item) => (
+                    <button key={`intent-preview-${item.id}`} type="button" onClick={() => setSelectedPiIntent(item)} className="flex min-h-[4.5rem] w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-muted/30">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-700 dark:text-sky-300"><ArrowDownLeft size={18} /></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-[12px] font-bold text-foreground">{item.productLabel || paymentPurposeLabel(item.purpose || "Payment")}</span><span className="mt-0.5 block text-[10px] text-muted-foreground">{item.status || "Recorded"} · {item.createdAt ? formatWhen(item.createdAt) : "Date unavailable"}</span></span>
+                      <span className="shrink-0 text-[12px] font-extrabold tabular-nums text-foreground">{typeof item.amountPi === "number" ? `−${item.amountPi.toLocaleString(undefined, { maximumFractionDigits: 7 })} π` : "—"}</span>
+                      <ChevronRight size={14} className="text-muted-foreground/50" />
+                    </button>
+                  ))}
+                </div>
+              ) : <div className="px-4 py-5 text-center"><p className="text-[12px] font-semibold text-foreground">No payment activity yet</p><p className="mt-1 text-[10px] text-muted-foreground">Confirmed payments and withdrawals will appear here.</p></div>
+            )}
+          </section>
+
           {/* Declutter: secondary insights stay one tap away instead of crowding the balance. */}
           <button
             type="button"
@@ -1506,6 +1670,8 @@ const lowBalance = balance === 0 && displayPending === 0
           </button>
           {showMoreInsights ? (
             <>
+          <EconomicOverviewPanel />
+          <FinancialActivityCenter />
           <EconomyOutcomeCentre
             availableGhc={balance}
             pendingGhc={displayPending}
@@ -1525,7 +1691,7 @@ const lowBalance = balance === 0 && displayPending === 0
                 <p className="text-[13px] font-black tracking-tight text-foreground">Money & benefits</p>
                 <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">Wallet holds balances and History. Claims open in Rewards; VIP plans open in Membership. GHC and Pi remain separate rails.</p>
               </div>
-              <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-1 text-[9px] font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Protected</span>
+              <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Protected</span>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button type="button" onClick={() => navigateSettingsSection("rewards")} className="rounded-2xl border border-border/60 bg-muted/30 p-3 text-left transition hover:bg-muted/60 active:scale-[.99]">
@@ -1547,6 +1713,7 @@ const lowBalance = balance === 0 && displayPending === 0
           {assetRail === "pi" ? (
             <div id="gh-pi-earnings-tools" className="mx-3 mt-3 scroll-mt-20 space-y-3">
               {/* Consent + PIN + submit live in the single Withdraw sheet — no duplicate auth card here. */}
+              <RegistrationBonusCard compact={false} />
               <UnifiedEarningsDashboard compact />
               <PiCashbackSummary />
             </div>
@@ -1581,30 +1748,13 @@ const lowBalance = balance === 0 && displayPending === 0
           </details>
         </div>
 
-        {/* Quick tools under balance card */}
-        <div className="mx-3 mt-3 flex flex-wrap gap-2" role="group" aria-label="Wallet quick tools">
-          {assetRail === "ghc" ? (
-            <QuickChip
-              icon={<Share2 size={14} />}
-              label="Spend GHC"
-              onClick={() => {
-                setShowUtilityPanel(true)
-                setSendEducate(null)
-              }}
-            />
-          ) : (
-            <QuickChip
-              icon={<Share2 size={14} />}
-              label="PI tools"
-              onClick={() => {
-                document.getElementById("gh-pi-earnings-tools")?.scrollIntoView({ behavior: "smooth", block: "start" })
-              }}
-            />
-          )}
-        </div>
-
-        {/* Month insight + daily cap — restrained cards */}
-        <div className="mx-3 mt-4 grid grid-cols-2 gap-2.5">
+        <details className="mx-3 mt-3 overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[12px] font-bold text-foreground [&::-webkit-details-marker]:hidden">
+            <span>Wallet insights & information</span><ChevronRight size={15} className="text-muted-foreground transition-transform details-chevron" aria-hidden />
+          </summary>
+          <div className="border-t border-border/50 px-3 pb-3 pt-2">
+        {/* Month insight + daily cap — secondary details, not competing with the balance. */}
+        <div className="grid grid-cols-2 gap-2.5">
           <div className="rounded-2xl border border-border/60 bg-card px-3.5 py-3 shadow-[var(--gh-card-shadow)]">
             <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
               This month
@@ -1621,7 +1771,7 @@ const lowBalance = balance === 0 && displayPending === 0
             <p className="mt-1 text-[10px] text-muted-foreground">
               {monthInsight.settledCount} settled entries · {formatGhc(monthInsight.monthPending)} pending, separate
             </p>
-            <p className="mt-0.5 text-[9px] text-muted-foreground">Based on currently loaded GHC ledger records, not a lifetime statement</p>
+            <p className="mt-0.5 text-[10px] text-muted-foreground">Based on currently loaded GHC ledger records, not a lifetime statement</p>
           </div>
           <div className="rounded-2xl border border-border/60 bg-card px-3.5 py-3 shadow-[var(--gh-card-shadow)]">
             <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
@@ -1696,6 +1846,8 @@ const lowBalance = balance === 0 && displayPending === 0
           </button>
         </p>
         </div>
+          </div>
+        </details>
 
         {/* ZONE: ACTIVITY — full PI+GHC history only via History action (showFullHistory) */}
         <div id="ghc-wallet-activity" className="scroll-mt-3">
@@ -1848,20 +2000,20 @@ const lowBalance = balance === 0 && displayPending === 0
                 activeCount={Number(txFilter !== "all") + Number(txDateRange !== "all") + Number(Boolean(query.trim()))}
                 persistentContent={<label className="relative block">
                   <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                  <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search description, reference or transaction ID…" className="min-h-10 w-full rounded-xl border border-border bg-card py-2 pl-9 pr-3 text-sm outline-none ring-emerald-500/30 focus-visible:ring-2" aria-label="Search GHC transactions by description or reference" />
+                  <input type="search" enterKeyHint="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search description, reference or transaction ID…" className="min-h-10 w-full rounded-xl border border-border bg-card py-2 pl-9 pr-3 text-sm outline-none ring-emerald-500/30 focus-visible:ring-2" aria-label="Search GHC transactions by description or reference" />
                 </label>}
               >
               <section className="grid grid-cols-3 gap-2 rounded-2xl border border-border/70 bg-card p-3 shadow-sm" aria-label="Filtered GHC statement summary">
                 <div className="min-w-0">
-                  <p className="text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Money in</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Money in</p>
                   <p className="mt-1 truncate text-sm font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">+{formatGhc(filteredStatementSummary.incoming)}</p>
                 </div>
                 <div className="min-w-0 border-l border-border pl-2">
-                  <p className="text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Money out</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Money out</p>
                   <p className="mt-1 truncate text-sm font-extrabold tabular-nums text-foreground">−{formatGhc(filteredStatementSummary.outgoing)}</p>
                 </div>
                 <div className="min-w-0 border-l border-border pl-2">
-                  <p className="text-[9px] font-bold uppercase tracking-wide text-muted-foreground">Pending</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Pending</p>
                   <p className="mt-1 truncate text-sm font-extrabold tabular-nums text-amber-700 dark:text-amber-300">{formatGhc(filteredStatementSummary.pending)}</p>
                 </div>
                 <p className="col-span-3 border-t border-border/70 pt-2 text-[10px] text-muted-foreground">
@@ -1980,7 +2132,7 @@ const lowBalance = balance === 0 && displayPending === 0
                     activeCount={Number(piStatusFilter !== "all") + Number(txDateRange !== "all") + Number(Boolean(query.trim()))}
                     persistentContent={<label className="relative block">
                       <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                      <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search purpose, product or provider reference…" aria-label="Search Pi payment records" className="min-h-10 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-violet-500/40" />
+                      <input type="search" enterKeyHint="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search purpose, product or provider reference…" aria-label="Search Pi payment records" className="min-h-10 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-violet-500/40" />
                     </label>}
                   >
                     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Pi payment status filter">
@@ -2152,14 +2304,24 @@ const lowBalance = balance === 0 && displayPending === 0
 
         {/* Settlement & tools — below primary activity, not mixed into the hero */}
         <div className="mx-3 mt-5 space-y-3">
-          <div className="rounded-2xl border border-border bg-card p-1 shadow-sm">
-            <p className="px-3 pt-2.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-              GHC settlement
-            </p>
-            <p className="px-3 pb-2 text-[11px] leading-relaxed text-muted-foreground">
-              Request Pi settlement of eligible GHC. Not an instant transfer · rate 100 GHC per 1 π.
-            </p>
-            <WithdrawGhcPanel />
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+            <div className="border-b border-border/50 bg-gradient-to-r from-emerald-50/90 to-violet-50/60 px-3.5 py-3 dark:from-emerald-950/40 dark:to-violet-950/30">
+              <p className="text-[11px] font-black uppercase tracking-[0.12em] text-emerald-900 dark:text-emerald-200">
+                GHC → Pi settlement
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                Operator-reviewed conversion of eligible GHC into Pi. Not instant, not 1:1, and may be gated on Testnet.
+                Reference rate <strong className="text-foreground">100 GHC = 1 π</strong>.
+              </p>
+              <ul className="mt-2 space-y-0.5 text-[10px] text-muted-foreground">
+                <li>· Locked / pending GHC cannot be settled until it becomes Available</li>
+                <li>· A request reserves funds until settlement or safe release</li>
+                <li>· If settlement is closed on this deployment, your balance is unchanged</li>
+              </ul>
+            </div>
+            <div className="p-2">
+              <WithdrawGhcPanel />
+            </div>
           </div>
 
           <WalletToolsGrid
@@ -2426,7 +2588,7 @@ const lowBalance = balance === 0 && displayPending === 0
             onClick={() => setShowPendingSheet(false)}
           />
           <div
-            className="relative z-[181] flex max-h-[75vh] w-full max-w-md flex-col rounded-t-[1.25rem] border border-border/50 bg-card shadow-2xl sm:mb-8 sm:rounded-[1.25rem]"
+            className="relative z-[181] flex max-h-[75dvh] w-full max-w-md flex-col rounded-t-[1.25rem] border border-border/50 bg-card shadow-2xl sm:mb-8 sm:rounded-[1.25rem]"
             style={{
               marginBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))",
             }}
@@ -2444,7 +2606,7 @@ const lowBalance = balance === 0 && displayPending === 0
               <button
                 type="button"
                 onClick={() => setShowPendingSheet(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-muted"
+                className="gh-hit-44 flex h-8 w-8 items-center justify-center rounded-full bg-muted"
                 aria-label="Close pending sheet"
               >
                 <X size={16} />
@@ -2656,7 +2818,7 @@ const lowBalance = balance === 0 && displayPending === 0
           <div className="border-b border-border px-3 py-2">
             <label className="relative block">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search both histories by ID or reference…" aria-label="Search transaction histories across GHC and Pi" className="min-h-11 w-full rounded-xl border border-border bg-card py-2 pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary" />
+              <input type="search" enterKeyHint="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search both histories by ID or reference…" aria-label="Search transaction histories across GHC and Pi" className="min-h-11 w-full rounded-xl border border-border bg-card py-2 pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary" />
             </label>
             <p className="mt-1 text-[10px] text-muted-foreground">The same search term is applied independently to whichever asset rail you select. Amounts are never combined.</p>
             <div className="mt-2 flex w-full rounded-full bg-muted p-1" role="tablist" aria-label="Transaction asset">
@@ -2676,25 +2838,47 @@ const lowBalance = balance === 0 && displayPending === 0
                 )}
               </div>
             ) : (
-              <div className="space-y-2">
-                {(piIntents || []).length === 0 ? (
-                  <p className="py-10 text-center text-sm text-muted-foreground">No π payment intents for this account.</p>
-                ) : (
-                  (piIntents || []).filter((intent: any) => !query.trim() || `${intent.id || ""} ${intent.referenceId || ""} ${intent.paymentId || ""} ${intent.purpose || ""} ${intent.status || ""}`.toLowerCase().includes(query.trim().toLowerCase())).map((intent: any) => (
-                    <button
-                      key={intent.id}
-                      type="button"
-                      onClick={() => setSelectedPiIntent?.(intent)}
-                      className="flex w-full items-center justify-between rounded-2xl border border-border bg-card px-3 py-3 text-left"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">{intent.memo || intent.purpose || intent.id}</p>
-                        <p className="text-[11px] text-muted-foreground">{intent.status} · {intent.amountPi != null ? `${intent.amountPi} π` : ""}</p>
+              <div className="space-y-5">
+                <section aria-labelledby="pi-withdrawal-history-title" className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 id="pi-withdrawal-history-title" className="text-sm font-bold">Pi withdrawals</h3>
+                      <p className="text-[11px] text-muted-foreground">Requests, fees, settlement status and verified transaction IDs.</p>
+                    </div>
+                    <button type="button" onClick={() => setTick((n) => n + 1)} disabled={piPayoutHistoryLoading} className="min-h-9 shrink-0 rounded-xl border border-border px-3 text-xs font-bold disabled:opacity-50">{piPayoutHistoryLoading ? "Refreshing…" : "Refresh"}</button>
+                  </div>
+                  {piPayoutHistoryLoading && piPayoutHistory.length === 0 ? <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground" role="status">Loading authoritative withdrawal requests…</p> : null}
+                  {piPayoutHistoryError ? <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100" role="alert">{piPayoutHistoryError}<button type="button" onClick={() => setTick((n) => n + 1)} className="ml-2 font-bold underline">Retry</button></div> : null}
+                  {!piPayoutHistoryLoading && !piPayoutHistoryError && piPayoutHistory.length === 0 ? <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">No Pi withdrawal requests found for this account.</p> : null}
+                  {piPayoutHistory.filter((item) => !query.trim() || `${item.id} ${item.status} ${item.network} ${item.providerTxid || ""}`.toLowerCase().includes(query.trim().toLowerCase())).map((item) => {
+                    const statusTone = item.status === "paid" ? "text-emerald-700 dark:text-emerald-300" : ["failed", "released"].includes(item.status) ? "text-muted-foreground" : item.status === "uncertain" ? "text-amber-700 dark:text-amber-300" : "text-violet-700 dark:text-violet-300"
+                    return <article key={item.id} className="rounded-2xl border border-border bg-card p-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0"><p className="text-sm font-bold">{item.status === "paid" ? "Withdrawal completed" : item.status === "released" ? "Reservation released" : item.status === "failed" ? "Withdrawal failed" : item.status === "uncertain" ? "Confirmation pending review" : item.status === "processing" ? "Processing withdrawal" : "Withdrawal requested"}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{item.network} · {item.createdAt ? new Date(item.createdAt).toLocaleString() : "Date unavailable"}</p></div>
+                        <span className={`shrink-0 text-xs font-extrabold uppercase ${statusTone}`}>{item.status}</span>
                       </div>
+                      <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-muted/50 p-2">
+                        <div><p className="text-[10px] text-muted-foreground">Gross</p><p className="text-xs font-bold tabular-nums">{formatPiAtomicDisplay(item.grossAtomic)} π</p></div>
+                        <div><p className="text-[10px] text-muted-foreground">Fee</p><p className="text-xs font-bold tabular-nums">{formatPiAtomicDisplay(item.feeAtomic)} π</p></div>
+                        <div><p className="text-[10px] text-muted-foreground">Net</p><p className="text-xs font-bold tabular-nums">{formatPiAtomicDisplay(item.netAtomic)} π</p></div>
+                      </div>
+                      {item.status === "uncertain" ? <p className="mt-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200">Do not submit another withdrawal. The provider result must be reconciled before funds can be released or marked paid.</p> : null}
+                      {item.status !== "paid" && item.status !== "released" && item.status !== "failed" ? <p className="mt-2 text-[11px] text-muted-foreground">Reserved funds remain protected until an authoritative settlement or release is recorded.</p> : null}
+                      {item.providerTxid ? <p className="mt-2 break-all text-[11px] text-muted-foreground">Verified transaction ID: {item.providerTxid}</p> : null}
+                    </article>
+                  })}
+                </section>
+                <section aria-labelledby="pi-payment-history-title" className="space-y-2">
+                  <div><h3 id="pi-payment-history-title" className="text-sm font-bold">Pi payments & purchases</h3><p className="text-[11px] text-muted-foreground">Payment intents are shown separately from withdrawals.</p></div>
+                  {(piIntents || []).filter((intent: any) => !query.trim() || `${intent.id || ""} ${intent.referenceId || ""} ${intent.paymentId || ""} ${intent.purpose || ""} ${intent.status || ""}`.toLowerCase().includes(query.trim().toLowerCase())).length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">No Pi payment intents for this account.</p>
+                  ) : (piIntents || []).filter((intent: any) => !query.trim() || `${intent.id || ""} ${intent.referenceId || ""} ${intent.paymentId || ""} ${intent.purpose || ""} ${intent.status || ""}`.toLowerCase().includes(query.trim().toLowerCase())).map((intent: any) => (
+                    <button key={intent.id} type="button" onClick={() => setSelectedPiIntent?.(intent)} className="flex w-full items-center justify-between rounded-2xl border border-border bg-card px-3 py-3 text-left">
+                      <div className="min-w-0"><p className="truncate text-sm font-semibold">{intent.memo || intent.purpose || intent.id}</p><p className="text-[11px] text-muted-foreground">{intent.status} · {intent.amountPi != null ? `${intent.amountPi} π` : ""}</p></div>
                       <ChevronRight size={16} className="text-muted-foreground" />
                     </button>
-                  ))
-                )}
+                  ))}
+                </section>
               </div>
             )}
           </div>
@@ -2724,11 +2908,9 @@ const lowBalance = balance === 0 && displayPending === 0
           }, 50)
         }}
         onCompleted={() => {
-          setPiWithdrawOpen(false)
-          try {
-            window.dispatchEvent(new CustomEvent("ghc:earnings-refresh"))
-            window.dispatchEvent(new CustomEvent("ghc:wallet-refresh"))
-          } catch { /* */ }
+          // Keep the sheet open so a terminal success/release message remains visible.
+          // Wallet/earnings refresh events were already emitted by the sheet.
+          setTick((n) => n + 1)
         }}
       />
     </div>

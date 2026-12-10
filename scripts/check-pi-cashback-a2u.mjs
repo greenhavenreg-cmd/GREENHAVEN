@@ -13,7 +13,7 @@ const pkg = JSON.parse(read('package.json'))
 const checks = []
 const test = (name, ok) => { checks.push(Boolean(ok)); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`) }
 test('Dedicated authenticated user cashback A2U endpoint exists', existsSync(join(root, routePath)) && /resolveAuthenticatedUser\(request\.headers\)/.test(route))
-test('A2U payout is hard-gated to explicit Pi Testnet configuration', /PI_A2U_ENABLED !== "true"/.test(route) && /PI_A2U_TESTNET_ONLY !== "true"/.test(route) && /!resolvePiSandbox\(\)/.test(route) && /PI_ENV !== "production"/.test(route) && /network: "Pi Testnet"/.test(route))
+test('A2U payout is hard-gated to explicit Pi Testnet configuration', /a2uTestnetGate\(resolvePiSandbox\(\), \["PI_A2U_ENABLED", "PI_A2U_TESTNET_ONLY"\]\)/.test(route) && /network: "Pi Testnet"/.test(route))
 test('Amount and recipient are derived server-side, not trusted from request body', /gh_pi_identities/.test(route) && /gh_pi_cashback_a2u_begin/.test(route) && !/request\.json\(\)/.test(route))
 test('Separate payout ledger has unique entitlement and provider transaction bindings', /entitlement_id uuid NOT NULL UNIQUE/.test(migration) && /provider_payment_id text UNIQUE/.test(migration) && /txid text UNIQUE/.test(migration))
 test('Cashback A2U shares the global Pi wallet sequence lease', /gh_pi_a2u_sequence_lease/.test(migration) && /gh_pi_a2u_release_sequence_lease/.test(route))
@@ -21,7 +21,7 @@ test('Paid state requires completed execution, provider payment and txid', /stat
 test('Provider recipient, amount, network, metadata, verified txid and developer completion are checked', /providerMatches\(payment/.test(route) && /transaction_verified === true/.test(route) && /developer_completed !== true/.test(route))
 test('Provider timeout/interruption remains retryable without inventing a paid result', /PI_CASHBACK_PAYOUT_INTERRUPTED/.test(route) && /retryable: true/.test(route) && /payoutSettled: false/.test(route))
 test('No direct client access to cashback payout table or privileged RPCs', /ENABLE ROW LEVEL SECURITY/.test(migration) && /REVOKE ALL ON TABLE public\.gh_pi_cashback_a2u_payouts FROM PUBLIC, anon, authenticated, service_role/.test(migration) && /GRANT EXECUTE ON FUNCTION public\.gh_pi_cashback_a2u_begin.*TO service_role/s.test(migration))
-test('Rewards UI exposes claim only when server flags and positive finalized balance allow it', /payload\?\.withdrawalEnabled/.test(ui) && /Withdraw finalized cashback to Pi wallet/.test(ui) && /withdrawalEnabled/.test(api))
+test('Rewards UI exposes claim only when server flags and positive finalized balance allow it', /payload\?\.withdrawalEnabled/.test(ui) && /payload\.calculatedAtomic/.test(ui) && /BigInt\(payload\.calculatedAtomic\) > BigInt\(0\)/.test(ui) && /Withdraw cashback/.test(ui) && /withdrawalEnabled/.test(api))
 test('Payout status reduces available calculated amount and appears in statement rows', /reservedAtomic/.test(api) && /payoutsByEntitlement/.test(api) && /payout_processing/.test(api))
 test('Build and static verification include this A2U contract', pkg.scripts?.['prebuild:checks']?.includes('check-pi-cashback-a2u.mjs') && read('scripts/verify-phase14-static.mjs').includes('check-pi-cashback-a2u.mjs'))
 

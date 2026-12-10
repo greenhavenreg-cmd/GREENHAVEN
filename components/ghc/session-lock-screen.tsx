@@ -7,12 +7,12 @@
  */
 
 import { useState, useCallback, useEffect, useRef } from "react"
+import { useDialogA11y } from "@/hooks/use-dialog-a11y"
 import { BrandLogo } from "./brand-logo"
 import { useSessionLock } from "@/contexts/session-lock-context"
-import { IdentityService } from "@/lib/identity/identity-service"
-import { PIN_MAX_LEN, PIN_MIN_LEN } from "@/lib/session-security"
+import { PIN_MAX_LEN } from "@/lib/session-security"
 import { usePiAuth } from "@/contexts/pi-auth-context"
-import { Delete, Lock, ShieldCheck } from "lucide-react"
+import { Eye, EyeOff, Lock, ShieldCheck } from "lucide-react"
 
 type Mode = "unlock" | "setup" | "confirm"
 
@@ -24,7 +24,6 @@ export function SessionLockGate({ children }: { children: React.ReactNode }) {
     unlockWithPin,
     configurePin,
     skipPinSetupForNow,
-    idleLockMs,
   } = useSessionLock()
   const { reinitialize } = usePiAuth()
 
@@ -54,7 +53,7 @@ export function SessionLockGate({ children }: { children: React.ReactNode }) {
         <PinSheet
           mode="setup"
           title="Protect this device"
-          subtitle={`Create a ${PIN_MIN_LEN}–${PIN_MAX_LEN} digit PIN. After ${Math.round(idleLockMs / 60000)} min idle we’ll ask for it to unlock this device — not to log you out of Pi. Your Pi account remains the real identity.`}
+          subtitle="Set a PIN to protect access to this device."
           primaryLabel="Save PIN"
           onSubmit={async (pin) => {
             const r = await configurePin(pin)
@@ -69,16 +68,13 @@ export function SessionLockGate({ children }: { children: React.ReactNode }) {
         <PinSheet
           mode="unlock"
           title="Unlock this device"
-          subtitle={
-            pinConfigured
-              ? "Enter your GreenHaven PIN to continue on this phone. You are not logged out — this only unlocks the app, like a banking app lock."
-              : "This device was locked for safety. Confirm with Pi Network to continue. Your profile and onboarding stay saved."
-          }
+          subtitle={pinConfigured ? "Enter your device PIN to continue." : "Verify with Pi Network to continue."}
           primaryLabel={pinConfigured ? "Unlock device" : "Continue with Pi"}
+          requiresPin={pinConfigured}
           onSubmit={async (pin) => {
             if (!pinConfigured) {
               // Re-auth with Pi without wiping identity / onboarding flags
-              void reinitialize()
+              await reinitialize()
               return { ok: true }
             }
             return unlockWithPin(pin)
@@ -86,7 +82,7 @@ export function SessionLockGate({ children }: { children: React.ReactNode }) {
           secondaryLabel="Use Pi instead"
           onSecondary={() => {
             // Do not IdentityService.clear() — preserves onboarded profile after PIN unlock path
-            void reinitialize()
+            void reinitialize().catch(() => {})
           }}
         />
       ) : null}
@@ -100,6 +96,7 @@ function PinSheet({
   subtitle,
   primaryLabel,
   onSubmit,
+  requiresPin = true,
   secondaryLabel,
   onSecondary,
 }: {
@@ -108,6 +105,7 @@ function PinSheet({
   subtitle: string
   primaryLabel: string
   onSubmit: (pin: string) => Promise<{ ok: boolean; error?: string }>
+  requiresPin?: boolean
   secondaryLabel?: string
   onSecondary?: () => void
 }) {
@@ -118,6 +116,9 @@ function PinSheet({
   )
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [pinVisible, setPinVisible] = useState(false)
+  const autoSubmitValueRef = useRef("")
+  const submitLockRef = useRef(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -127,24 +128,11 @@ function PinSheet({
   const activePin = phase === "confirm" ? confirmPin : pin
   const setActivePin = phase === "confirm" ? setConfirmPin : setPin
 
-  const pushDigit = useCallback(
-    (d: string) => {
-      setError(null)
-      setActivePin((p) => (p.length >= PIN_MAX_LEN ? p : p + d))
-    },
-    [setActivePin]
-  )
-
-  const backspace = useCallback(() => {
-    setError(null)
-    setActivePin((p) => p.slice(0, -1))
-  }, [setActivePin])
-
   const submit = useCallback(async () => {
-    if (busy) return
+    if (busy || submitLockRef.current) return
     if (mode === "setup" && phase === "enter") {
-      if (pin.length < PIN_MIN_LEN) {
-        setError(`Use at least ${PIN_MIN_LEN} digits`)
+      if (pin.length !== PIN_MAX_LEN) {
+        setError(`Enter exactly ${PIN_MAX_LEN} digits`)
         return
       }
       setPhase("confirm")
@@ -152,6 +140,10 @@ function PinSheet({
       return
     }
     if (mode === "setup" && phase === "confirm") {
+      if (confirmPin.length !== PIN_MAX_LEN) {
+        setError(`Confirm all ${PIN_MAX_LEN} digits`)
+        return
+      }
       if (confirmPin !== pin) {
         setError("PINs do not match. Try again.")
         setPhase("enter")
@@ -161,12 +153,12 @@ function PinSheet({
       }
     }
     const value = mode === "setup" ? pin : activePin
-    if (mode === "unlock" && pinConfiguredLengthGuard(value)) {
-      /* continue */
-    } else if (mode === "unlock" && value.length < PIN_MIN_LEN) {
-      setError("Enter your PIN")
+    if (mode === "unlock" && requiresPin && value.length !== PIN_MAX_LEN) {
+      setError(`Enter exactly ${PIN_MAX_LEN} digits`)
       return
     }
+    submitLockRef.current = true
+    setPinVisible(false)
     setBusy(true)
     try {
       const result = await onSubmit(value)
@@ -175,113 +167,111 @@ function PinSheet({
         setPin("")
         setConfirmPin("")
         setPhase("enter")
+        setPinVisible(false)
       }
+    } catch {
+      setError("We could not complete verification. Check your connection and try again.")
+      setPin("")
+      setConfirmPin("")
+      setPhase("enter")
+      setPinVisible(false)
     } finally {
       setBusy(false)
+      submitLockRef.current = false
     }
-  }, [busy, mode, phase, pin, confirmPin, activePin, onSubmit])
+  }, [busy, mode, phase, pin, confirmPin, activePin, onSubmit, requiresPin])
 
   // Auto-submit unlock when max length reached
   useEffect(() => {
-    if (mode === "unlock" && pin.length >= PIN_MIN_LEN && pin.length === PIN_MAX_LEN) {
-      void submit()
+    if (mode !== "unlock" || !requiresPin) return
+    if (pin.length !== PIN_MAX_LEN) {
+      autoSubmitValueRef.current = ""
+      return
     }
-  }, [pin, mode]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (autoSubmitValueRef.current === pin) return
+    autoSubmitValueRef.current = pin
+    void submit()
+  }, [pin, mode, requiresPin, submit])
+
+  const dialogRef = useDialogA11y<HTMLDivElement>(true)
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[#050a08] px-6">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.14)_0%,transparent_60%)]" />
-      <div className="relative z-10 flex w-full max-w-sm flex-col items-center text-center">
-        <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30">
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="gh-pin-sheet-title" className="relative flex min-h-dvh flex-col items-center justify-center overflow-y-auto overscroll-contain bg-[#050a08] px-5 py-5 sm:px-6 sm:py-7">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(16,185,129,0.12)_0%,transparent_58%)]" />
+      <div className="relative z-10 my-auto flex w-full max-w-[22rem] flex-col items-center text-center">
+        <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-300 ring-1 ring-emerald-400/25">
           {mode === "setup" ? <ShieldCheck size={28} /> : <Lock size={28} />}
         </div>
-        <BrandLogo onDark size="bar" className="mb-4 opacity-90" />
-        <h1 className="text-xl font-bold tracking-tight text-white">{title}</h1>
-        <p className="mt-2 max-w-xs text-[13px] leading-relaxed text-white/50">{subtitle}</p>
+        <BrandLogo onDark size="compact" className="mb-3 opacity-90" />
+        <h1 id="gh-pin-sheet-title" className="text-xl font-bold tracking-tight text-white">{title}</h1>
+        <p className="mt-1.5 max-w-xs text-[12px] leading-relaxed text-white/55">{subtitle}</p>
         {mode === "setup" && phase === "confirm" ? (
           <p className="mt-2 text-[12px] font-semibold text-emerald-300/90">Confirm your PIN</p>
         ) : null}
 
-        {/* Dots */}
-        <div className="mt-8 flex items-center gap-2.5" aria-hidden>
-          {Array.from({ length: Math.max(PIN_MIN_LEN, activePin.length || PIN_MIN_LEN) }).map(
-            (_, i) => (
-              <span
-                key={i}
-                className={`h-3 w-3 rounded-full transition ${
-                  i < activePin.length
-                    ? "bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.5)]"
-                    : "bg-white/15"
-                }`}
-              />
-            )
-          )}
-        </div>
-
-        {/* Hidden input for accessibility / hardware keyboards */}
-        <input
-          ref={inputRef}
-          type="password"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9]*"
-          maxLength={PIN_MAX_LEN}
-          value={activePin}
-          onChange={(e) => {
-            const v = e.target.value.replace(/\D/g, "").slice(0, PIN_MAX_LEN)
-            setError(null)
-            setActivePin(v)
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void submit()
-          }}
-          className="sr-only"
-          aria-label="PIN"
-        />
+        {/* Native device input: the operating system supplies the only keyboard. */}
+        {requiresPin ? <label htmlFor="gh-device-pin" className="mt-6 block w-full text-left text-[11px] font-semibold tracking-wide text-white/65">
+          {mode === "setup" && phase === "confirm" ? "Confirm device PIN" : mode === "setup" ? "Create device PIN" : "Device PIN"}
+        </label> : null}
+        {requiresPin ? <div className="relative mt-2 w-full">
+          <input
+            id="gh-device-pin"
+            ref={inputRef}
+            type={pinVisible ? "text" : "password"}
+            inputMode="numeric"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            enterKeyHint="done"
+            pattern="[0-9]*"
+            minLength={PIN_MAX_LEN}
+            maxLength={PIN_MAX_LEN}
+            value={activePin}
+            onChange={(e) => {
+              const v = e.target.value.replace(/[^0-9]/g, "").slice(0, PIN_MAX_LEN)
+              setError(null)
+              setActivePin(v)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault()
+                void submit()
+              }
+            }}
+            className="h-[3.35rem] w-full rounded-xl border border-white/15 bg-white/[0.06] pl-4 pr-14 text-left text-lg font-semibold tracking-[0.38em] text-white outline-none transition placeholder:tracking-normal placeholder:text-sm placeholder:font-normal placeholder:text-white/30 focus:border-emerald-400/80 focus:ring-2 focus:ring-emerald-400/15"
+            placeholder="Enter PIN"
+            aria-describedby={error ? "gh-device-pin-error" : undefined}
+            aria-invalid={Boolean(error)}
+            required
+            disabled={busy}
+            autoCorrect="off"
+            aria-label={mode === "setup" && phase === "confirm" ? "Confirm four-digit device PIN" : "Four-digit device PIN"}
+          />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setPinVisible((visible) => !visible)}
+            aria-label={pinVisible ? "Hide PIN" : "Show PIN"}
+            aria-pressed={pinVisible}
+            aria-controls="gh-device-pin"
+            className="absolute inset-y-0 right-1 inline-flex w-11 items-center justify-center rounded-lg text-white/55 transition hover:bg-white/5 hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-40"
+          >
+            {pinVisible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+          </button>
+        </div> : <p className="mt-5 text-sm text-white/65">Continue securely with Pi Network.</p>}
 
         {error ? (
-          <p className="mt-4 text-[13px] font-medium text-rose-300" role="alert">
+          <p id="gh-device-pin-error" className="mt-3 w-full text-left text-[12px] font-medium text-rose-300" role="alert">
             {error}
           </p>
-        ) : (
-          <p className="mt-4 text-[11px] text-white/30">Digits only · stays on this device</p>
-        )}
-
-        {/* Keypad */}
-        <div className="mt-6 grid w-full max-w-[240px] grid-cols-3 gap-3">
-          {["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"].map((key) => {
-            if (key === "") return <div key="empty" />
-            if (key === "del") {
-              return (
-                <button
-                  key="del"
-                  type="button"
-                  onClick={backspace}
-                  className="flex h-14 items-center justify-center rounded-2xl text-white/70 transition hover:bg-white/10 active:scale-95"
-                  aria-label="Delete"
-                >
-                  <Delete size={22} />
-                </button>
-              )
-            }
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => pushDigit(key)}
-                className="flex h-14 items-center justify-center rounded-2xl bg-white/[0.06] text-lg font-bold text-white ring-1 ring-white/10 transition hover:bg-white/10 active:scale-95"
-              >
-                {key}
-              </button>
-            )
-          })}
-        </div>
+        ) : null}
 
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || (requiresPin && activePin.length !== PIN_MAX_LEN)}
+          aria-busy={busy}
           onClick={() => void submit()}
-          className="mt-6 w-full rounded-full bg-emerald-500 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-900/30 transition hover:bg-emerald-400 disabled:opacity-60"
+          className="mt-5 min-h-12 w-full rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-950/25 transition hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050a08] disabled:opacity-55"
         >
           {busy ? "Please wait…" : primaryLabel}
         </button>
@@ -290,7 +280,8 @@ function PinSheet({
           <button
             type="button"
             onClick={onSecondary}
-            className="mt-3 text-[12px] font-semibold text-white/45 hover:text-white/70"
+            disabled={busy}
+            className="mt-3 min-h-10 px-3 text-[12px] font-medium text-white/50 transition hover:text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:opacity-40"
           >
             {secondaryLabel}
           </button>
@@ -300,6 +291,3 @@ function PinSheet({
   )
 }
 
-function pinConfiguredLengthGuard(_pin: string) {
-  return true
-}

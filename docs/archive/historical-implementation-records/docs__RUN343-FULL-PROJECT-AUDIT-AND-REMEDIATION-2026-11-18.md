@@ -46,7 +46,7 @@ The source includes performance/accessibility checks, but real-device performanc
 3. Verified the baseline package version, canonical migration file count, and presence of repository CI/ignore metadata.
 4. Added a bounded timeout and safe diagnostic for a Pi SDK authentication call that otherwise could remain pending indefinitely; manual Retry taps during a busy attempt are now queued and drained after the attempt settles. Mandatory server-side access-token verification and least-privilege username scope are preserved.
 5. Added `scripts/check-run343-pi-auth-timeout.mjs` and wired it into both the static verification and prebuild check lists.
-6. Passed the new timeout/retry regression check (8/8), RUN342 Pi scope-isolation check (6/6), RUN302 Pi withdrawal hardening check (35/35), and RUN247 build diagnostics check (15/15).
+6. Passed the new timeout/retry regression check (8/8), RUN342 Pi scope-isolation check (6/6), RUN302 Pi withdrawal hardening check (37/37), and RUN247 build diagnostics check (15/15).
 
 No database schema, secrets, environment variables, dependency versions, or deployment settings were changed. The timeout change is narrowly scoped; without a supported dependency-backed build, live database state, and a live Pi trace, broader rewrites would risk breaking authentication, financial controls, or data access without proving a fix.
 

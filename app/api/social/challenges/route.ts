@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { randomUUID } from "node:crypto"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
-import { supabaseRest, getServiceSupabaseConfig } from "@/lib/server/supabase/rest-client"
+import {supabaseRest, getServiceSupabaseConfig, isRestSuccess} from "@/lib/server/supabase/rest-client"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 
@@ -53,9 +53,9 @@ export async function POST(request: Request) {
       method: "POST", headers: { "Content-Type": "application/json", Prefer: "return=representation" },
       body: JSON.stringify({ id, author_user_id: auth.userId, title, description, metric, target, duration_days: durationDays, visibility, status: "open", starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() }), timeoutMs: 10_000,
     })
-    if (!saved.ok || !saved.data?.[0]) return NextResponse.json({ ok: false, error: "CHALLENGE_CREATE_FAILED" }, { status: 503, headers: NO_STORE })
+    if (!isRestSuccess(saved) || !saved.data?.[0]) return NextResponse.json({ ok: false, error: "CHALLENGE_CREATE_FAILED" }, { status: 503, headers: NO_STORE })
     const joined = await supabaseRest<{ ok?: boolean }>("rpc/gh_social_challenge_participate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ p_challenge_id: id, p_user_id: auth.userId, p_action: "join" }) })
-    if (!joined.ok || joined.data?.ok !== true) {
+    if (!isRestSuccess(joined) || joined.data?.ok !== true) {
       await supabaseRest(`gh_social_challenges?id=eq.${id}&author_user_id=eq.${encodeURIComponent(auth.userId)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "cancelled", updated_at: new Date().toISOString() }) })
       return NextResponse.json({ ok: false, error: "CHALLENGE_PARTICIPATION_INIT_FAILED" }, { status: 503, headers: NO_STORE })
     }
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
   const challengeId = String(body.challengeId || "")
   if (!SAFE_ID.test(challengeId)) return NextResponse.json({ ok: false, error: "CHALLENGE_NOT_FOUND" }, { status: 404, headers: NO_STORE })
   const challenge = await supabaseRest<Array<{ id: string; status: string; ends_at: string; visibility: string; author_user_id: string }>>(`gh_social_challenges?id=eq.${challengeId}&select=id,status,ends_at,visibility,author_user_id&limit=1`)
-  if (!challenge.ok || !challenge.data?.[0]) return NextResponse.json({ ok: false, error: "CHALLENGE_NOT_FOUND" }, { status: 404, headers: NO_STORE })
+  if (!isRestSuccess(challenge) || !challenge.data?.[0]) return NextResponse.json({ ok: false, error: "CHALLENGE_NOT_FOUND" }, { status: 404, headers: NO_STORE })
   const row = challenge.data[0]
   if (action === "join") {
     if (row.visibility !== "public" && row.author_user_id !== auth.userId) return NextResponse.json({ ok: false, error: "CHALLENGE_NOT_OPEN_TO_USER" }, { status: 403, headers: NO_STORE })
@@ -77,12 +77,12 @@ export async function POST(request: Request) {
   }
   if (action === "leave") {
     const left = await supabaseRest<{ ok?: boolean }>("rpc/gh_social_challenge_participate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ p_challenge_id: challengeId, p_user_id: auth.userId, p_action: "leave" }) })
-    if (!left.ok || left.data?.ok !== true) return NextResponse.json({ ok: false, error: "CHALLENGE_LEAVE_FAILED" }, { status: 503, headers: NO_STORE })
+    if (!isRestSuccess(left) || left.data?.ok !== true) return NextResponse.json({ ok: false, error: "CHALLENGE_LEAVE_FAILED" }, { status: 503, headers: NO_STORE })
     return NextResponse.json({ ok: true, joined: false }, { headers: NO_STORE })
   }
   if (action === "cancel") {
     const cancelled = await supabaseRest<{ ok?: boolean; error?: string }>("rpc/gh_social_challenge_participate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ p_challenge_id: challengeId, p_user_id: auth.userId, p_action: "cancel" }) })
-    if (!cancelled.ok || cancelled.data?.ok !== true) return NextResponse.json({ ok: false, error: "CHALLENGE_NOT_FOUND" }, { status: 404, headers: NO_STORE })
+    if (!isRestSuccess(cancelled) || cancelled.data?.ok !== true) return NextResponse.json({ ok: false, error: "CHALLENGE_NOT_FOUND" }, { status: 404, headers: NO_STORE })
     return NextResponse.json({ ok: true }, { headers: NO_STORE })
   }
   return NextResponse.json({ ok: false, error: "UNSUPPORTED_ACTION" }, { status: 400, headers: NO_STORE })

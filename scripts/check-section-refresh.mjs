@@ -29,7 +29,7 @@ test('Soft refresh min interval defaults are bounded', /12_000/.test(core) || /m
 test('Async refresh handlers remain in-flight until their promise settles', /Promise\.resolve\(result\)\.finally/.test(core))
 test('Feed foreground refresh uses the shared coordinator', /useSectionRefresh\(\"feed\"/.test(feed) && /window\.addEventListener\(\"focus\", onFocus\)/.test(feed) && /ghc:section-refresh/.test(feed) && !/window\.addEventListener\(\"focus\"[^\n]*refreshFeed/.test(feed))
 test('Wallet foreground refresh uses the shared coordinator', /useSectionRefresh\(\"wallet\"/.test(wallet) && !/window\.addEventListener\(\"focus\"/.test(wallet))
-test('Notification foreground refresh uses the shared coordinator', /useSectionRefresh\(\"notifications\", refresh/.test(notifications) && !/window\.addEventListener\(\"focus\"/.test(notifications))
+test('Notification foreground refresh uses the shared coordinator', /useSectionRefresh\("notifications", refresh/.test(notifications) && !/window\.addEventListener\("focus",\s*refresh/.test(notifications))
 
 const failed = checks.filter((x) => !x).length
 console.log(`\nSection refresh hardening: ${checks.length - failed}/${checks.length} passed`)

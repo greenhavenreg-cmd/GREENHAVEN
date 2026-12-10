@@ -51,7 +51,7 @@ async function rpc(name: string, body: Record<string, unknown>): Promise<{
   }
 }
 
-/** Fire-and-forget safe: never throws into social mutation success path. */
+/** Returns durable notification RPC success so critical callers can reconcile retries. */
 export async function emitSocialNotification(input: {
   recipientUserId: string
   actorUserId: string
@@ -62,10 +62,10 @@ export async function emitSocialNotification(input: {
   body: string
   dedupeKey: string
   metadata?: Record<string, unknown>
-}): Promise<void> {
-  if (!input.recipientUserId || !input.dedupeKey) return
-  if (input.recipientUserId === input.actorUserId) return
-  await rpc("gh_social_notification_create", {
+}): Promise<boolean> {
+  if (!input.recipientUserId || !input.dedupeKey) return false
+  if (input.recipientUserId === input.actorUserId) return true
+  const result = await rpc("gh_social_notification_create", {
     p_recipient_id: input.recipientUserId,
     p_actor_id: input.actorUserId,
     p_type: input.type,
@@ -85,17 +85,19 @@ export async function emitSocialNotification(input: {
         counterpartyId: input.actorUserId,
       }),
     },
-  }).catch(() => null)
+  })
+  return result.ok
 }
 
 export async function listSocialNotifications(
   recipientUserId: string,
-  opts?: { limit?: number; beforeMs?: number | null; unreadOnly?: boolean }
+  opts?: { limit?: number; beforeMs?: number | null; beforeCreatedAt?: string | null; beforeId?: string | null; unreadOnly?: boolean }
 ) {
-  return rpc("gh_social_notifications_list", {
+  return rpc("gh_social_notifications_list_v2", {
     p_recipient_id: recipientUserId,
     p_limit: opts?.limit ?? 40,
-    p_before_ms: opts?.beforeMs ?? null,
+    p_before_created_at: opts?.beforeCreatedAt ?? (opts?.beforeMs ? new Date(opts.beforeMs).toISOString() : null),
+    p_before_id: opts?.beforeId ?? null,
     p_unread_only: Boolean(opts?.unreadOnly),
   })
 }
@@ -117,12 +119,17 @@ export async function markSocialNotificationsRead(
   })
 }
 
+/** Base URL of the project's PostgREST endpoint (server-only, service role). */
+function restBase(supabaseUrl: string | undefined): string {
+  return `${String(supabaseUrl || "").replace(/\/$/, "")}/rest/v1`
+}
+
 /** Resolve post author for like/comment notifications — session actor must not supply author. */
 export async function lookupPostAuthor(postId: string): Promise<string | null> {
   const env = readGhcServerEnv()
   if (!env.supabaseUrl || !env.supabaseServiceRoleKey || !postId) return null
   try {
-    const url = new URL("https://rest.local/gh_posts"); const restTable = "gh_posts"
+    const url = new URL(`${restBase(env.supabaseUrl)}/gh_posts`)
     url.searchParams.set("id", `eq.${postId}`)
     url.searchParams.set("select", "author_id,deleted_at")
     url.searchParams.set("limit", "1")
@@ -132,6 +139,7 @@ export async function lookupPostAuthor(postId: string): Promise<string | null> {
         Authorization: `Bearer ${env.supabaseServiceRoleKey}`,
       },
       cache: "no-store",
+      signal: AbortSignal.timeout(5_000),
     })
     const rows = (await res.json().catch(() => [])) as Array<{
       author_id?: string
@@ -164,7 +172,7 @@ export async function lookupCommentThreadParticipants(
     const visited = new Set<string>()
     for (let depth = 0; cursor && depth < 8 && !visited.has(cursor); depth += 1) {
       visited.add(cursor)
-      const parentUrl = new URL("https://rest.local/gh_post_comments"); const parentTable = "gh_post_comments"
+      const parentUrl = new URL(`${restBase(env.supabaseUrl)}/gh_post_comments`)
       parentUrl.searchParams.set("id", `eq.${cursor}`)
       parentUrl.searchParams.set("post_id", `eq.${post}`)
       parentUrl.searchParams.set("deleted_at", "is.null")
@@ -182,7 +190,7 @@ export async function lookupCommentThreadParticipants(
       cursor = String(parent.parent_id || "").trim()
     }
 
-    const url = new URL("https://rest.local/gh_post_comments"); const restTable = "gh_post_comments"
+    const url = new URL(`${restBase(env.supabaseUrl)}/gh_post_comments`)
     url.searchParams.set("post_id", `eq.${post}`)
     url.searchParams.set("deleted_at", "is.null")
     url.searchParams.set("select", "id,parent_id,author_id")
@@ -231,7 +239,7 @@ export async function lookupPostListingId(postId: string): Promise<string | null
   const env = readGhcServerEnv()
   if (!/^[a-zA-Z0-9_-]{1,180}$/.test(id) || !env.supabaseUrl || !env.supabaseServiceRoleKey) return null
   try {
-    const url = new URL("https://rest.local/gh_posts"); const restTable = "gh_posts"
+    const url = new URL(`${restBase(env.supabaseUrl)}/gh_posts`)
     url.searchParams.set("id", `eq.${id}`)
     url.searchParams.set("deleted_at", "is.null")
     url.searchParams.set("select", "listing_id")

@@ -8,8 +8,8 @@ const lock = JSON.parse(read('package-lock.json'))
 const version = pkg.version
 const truth = read('docs/PROJECT_TRUTH.md')
 const readme = read('README.md')
-const acceptance = readProjectDoc('docs/PHASE-1-12-SYSTEM-WIDE-ACCEPTANCE.md')
-const phase12 = readProjectDoc('docs/PHASE-12-FINAL-INTEGRATION-RELEASE-READINESS.md')
+const acceptance = read('docs/CURRENT_BUILD_CONTEXT.md')
+const phase12 = read('docs/SOURCE_OF_TRUTH.md')
 const phase24 = read('scripts/check-phase24-release-review.mjs')
 const worklogPath = `docs/UPGRADE-WORKLOG-${version}.md`
 const worklog = readProjectDoc(worklogPath)
@@ -21,15 +21,15 @@ const checks = [
   ['lockfile root version matches package', lock.packages?.['']?.version === version],
   ['README identifies current baseline', readme.includes(`Current source version:** \`${version}\``)],
   ['project truth identifies current baseline', truth.includes(`Current source version:** \`${version}\``)],
-  ['archived acceptance fixture is explicitly frozen as historical', acceptance.includes('HISTORICAL SNAPSHOT — FROZEN AT 0.338.101') && !acceptance.includes(`Current source baseline for this consolidated report: \`${version}\``)],
-  ['archived acceptance fixture retains its original RUN372 audit snapshot', acceptance.includes('Current audit status (v0.338.101)')],
-  ['Phase 12 release fixture remains explicitly marked legacy', phase12.includes('LEGACY VERIFICATION FIXTURE — NOT CURRENT PRODUCT AUTHORITY')],
-  ['Phase 12 legacy release snapshot remains NOT APPROVED and is not relabeled', phase12.includes('Release: `0.338.99`') && /NOT APPROVED for production/.test(phase12) && !phase12.includes(`Release: \`${version}\``)],
-  ['Phase 12 production release remains blocked', /NOT APPROVED for production/.test(phase12)],
+  ['current build context identifies current baseline and current migration closeout', acceptance.includes(`Current source version:** \`${version}\``) && acceptance.includes('RUN657') && acceptance.includes('RUN656') && acceptance.includes('RUN547')],
+  ['current build context records inherited RUN642 social integrity work', acceptance.includes('docs/RUN642-COMMUNITY-AND-SOCIAL-INTEGRITY-2026-12-07.md')],
+  ['source-of-truth identifies current baseline', phase12.includes(`Current source version:** \`${version}\``) && phase12.includes('RUN547')],
+  ['source-of-truth documents current RUN645 economic increment', phase12.includes('RUN645') && phase12.includes('docs/UPGRADE-WORKLOG-0.338.258.md')],
+  ['production release remains blocked', /NOT APPROVED/i.test(phase12)],
   ['current versioned worklog exists', worklog.length > 0],
-  ['worklog records the coordinated release implementation steps', (worklog.match(/^\d+\. /gm) || []).length >= 10],
-  ['worklog records source-only verification limits', /source-only verification scope|source-level/i.test(worklog)],
-  ['worklog records required Node runtime', /Node(?:\.js)? 24\.15\.0/.test(worklog)],
+  ['worklog records the implementation scope and economic safeguards', worklog.includes('## Scope implemented') && worklog.includes('pair advisory lock') && worklog.includes('locationDiscoveryEnabled') && worklog.includes('transactional outbox')],
+  ['worklog records source-only verification limits', /source-only review candidate|source-only/i.test(worklog)],
+  ['worklog records required Node runtime', /Node(?:\.js)? 24\.15\.(?:0|x)/.test(worklog)],
   ['Phase 24 checks current acceptance metadata', phase24.includes('Phase 1–12 acceptance')],
   ['Phase 24 checks current versioned worklog', phase24.includes('current worklog')],
   ['verified migration manifest matches current package', manifest.includes(`project_version=${version}`)],

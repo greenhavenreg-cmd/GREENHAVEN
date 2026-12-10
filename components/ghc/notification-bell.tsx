@@ -13,6 +13,7 @@ import { useGHC } from "@/contexts/ghc-context"
 import { IdentityService } from "@/lib/identity/identity-service"
 import { useSectionRefresh } from "@/hooks/use-section-refresh"
 import { onCloseTransientUI, dispatchCloseTransientUI } from "@/lib/transient-ui"
+import { useDialogA11y } from "@/hooks/use-dialog-a11y"
 import {
   Bell,
   X,
@@ -58,8 +59,20 @@ import {
 import { buildAttentionSignals, resolvePrimaryAttention, type AttentionSignal } from "@/lib/unified-attention"
 import { AttentionCommandCard } from "@/components/ghc/attention-command-card"
 import { FilterSummary } from "@/components/ghc/filtering/filter-summary"
+import { onTablistKeyDown } from "@/lib/ui/tablist-keys"
+import { DATE_BUCKET_LABEL, dateBucketOf } from "@/lib/ui/date-buckets"
+import { plural } from "@/lib/ui/plural"
+import { summarizeNotificationSources, type NotificationSourceHealth } from "@/lib/notification-source-health"
+import { getRemotePushDeviceStatus } from "@/lib/notification-push-client"
+import { makeNotificationHistoryCursor as makeHistoryCursor, type NotificationHistoryCursor as HistoryCursor } from "@/lib/notification-history"
+
 import { isPriorityNotification, sortNotificationsByPriority, assessNotificationPriority } from "@/lib/notification-priority"
 import { resolveNotificationActions } from "@/lib/notification-actions"
+
+/** Notification threads mounted per page in the bell list. */
+const THREAD_PAGE_SIZE = 30
+
+type HistorySource = "unified" | "social" | "economy" | "announcements"
 
 const ICON: Partial<Record<NotificationType, React.ReactNode>> = {
   like: <Heart size={15} className="text-rose-500" />,
@@ -140,7 +153,13 @@ export function NotificationBell({
   const [open, setOpen] = useState(false)
   const [identityUserId, setIdentityUserId] = useState(() => IdentityService.getCurrentUserId())
   const [items, setItems] = useState<Notification[]>([])
+  const itemsRef = useRef<Notification[]>([])
+  useEffect(() => {
+    itemsRef.current = items
+  }, [items])
   const [unread, setUnread] = useState<number>(0)
+  const [markingAll, setMarkingAll] = useState(false)
+  const markAllInFlightRef = useRef(false)
   const [bucket, setBucket] = useState<NotificationCenterBucket>("all")
   const [readFilter, setReadFilter] = useState<"all" | "unread" | "priority">(() => {
     if (typeof window === "undefined") return "priority"
@@ -155,14 +174,25 @@ export function NotificationBell({
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
   const [failedActionId, setFailedActionId] = useState<string | null>(null)
   const [durableOk, setDurableOk] = useState<boolean | null>(null)
+  const [sourceHealth, setSourceHealth] = useState<NotificationSourceHealth | null>(null)
+  const [historyHasMore, setHistoryHasMore] = useState(false)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyLoadError, setHistoryLoadError] = useState(false)
+  const historyLoadingRef = useRef(false)
+  const historyCursorRef = useRef<Record<HistorySource, HistoryCursor>>({ unified: null, social: null, economy: null, announcements: null })
+  const historyDepthRef = useRef<Record<HistorySource, number>>({ unified: 0, social: 0, economy: 0, announcements: 0 })
+  const historyHasMoreRef = useRef<Record<HistorySource, boolean>>({ unified: false, social: false, economy: false, announcements: false })
+  const historyLoadedRowsRef = useRef<Map<string, Notification>>(new Map())
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [threadKey, setThreadKey] = useState<string | null>(null)
   const refreshInFlightRef = useRef(false)
   const refreshQueuedRef = useRef(false)
   const refreshGenerationRef = useRef(0)
   const activeRefreshControllerRef = useRef<AbortController | null>(null)
-  const dialogRef = useRef<HTMLDivElement | null>(null)
-  const previousFocusRef = useRef<HTMLElement | null>(null)
+  const dialogRef = useDialogA11y<HTMLDivElement>(open, () => {
+    setOpen(false)
+    try { dispatchCloseTransientUI({ reason: "notification-escape" }) } catch { /* */ }
+  })
   const ghc = useGHC() as { blockedUsers?: string[]; mutedUsers?: string[] }
   const blockedKey = Array.isArray(ghc.blockedUsers) ? ghc.blockedUsers.join("|") : ""
   const mutedKey = Array.isArray(ghc.mutedUsers) ? ghc.mutedUsers.join("|") : ""
@@ -176,6 +206,12 @@ export function NotificationBell({
   )
 
   const refresh = useCallback(() => {
+    // Durable rows known before this refresh; also consulted by the async store
+    // merge below, so it must live outside the synchronous try block.
+    const priorDurableItems = itemsRef.current.filter((item) => {
+      const data = item.data as { durable?: boolean; durableEconomy?: boolean; durableAnnouncement?: boolean } | undefined
+      return Boolean(data?.durable || data?.durableEconomy || data?.durableAnnouncement)
+    })
     try {
       const visible =
         typeof notificationSystem.getVisibleNotifications === "function"
@@ -189,8 +225,13 @@ export function NotificationBell({
         seen.add(k)
         return true
       })
-      setItems(unique)
-      setUnread(unique.filter((n) => !n.read).length)
+      const initialRows = new Map<string, Notification>()
+      for (const item of [...priorDurableItems, ...unique]) {
+        if (item.id && !initialRows.has(item.id)) initialRows.set(item.id, item)
+      }
+      const initialItems = Array.from(initialRows.values())
+      setItems(initialItems)
+      setUnread(initialItems.filter((n) => !n.read).length)
     } catch {
       setItems([])
       setUnread(0)
@@ -210,7 +251,7 @@ export function NotificationBell({
     void (async () => {
       setListLoading(true)
       try {
-        const [unifiedRes, economyRes, socialRes, announcementsRes] = await Promise.all([
+        const [unifiedRes, economyRes, socialRes, announcementsRes, unifiedCountRes] = await Promise.all([
           fetch("/api/notifications?limit=80", {
             credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal,
           }).catch(() => null),
@@ -223,17 +264,22 @@ export function NotificationBell({
           fetch("/api/system/announcements?limit=25", {
             credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal,
           }).catch(() => null),
+          fetch("/api/notifications?countOnly=1", {
+            credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal,
+          }).catch(() => null),
         ])
-        const [unifiedData, economyData, socialData, announcementsData] = await Promise.all([
+        const [unifiedData, economyData, socialData, announcementsData, unifiedCountData] = await Promise.all([
           unifiedRes?.json().catch(() => ({})) || {},
           economyRes?.json().catch(() => ({})) || {},
           socialRes?.json().catch(() => ({})) || {},
           announcementsRes?.json().catch(() => ({})) || {},
+          unifiedCountRes?.json().catch(() => ({})) || {},
         ]) as [
-          { ok?: boolean; durable?: boolean; notifications?: Array<{ id?: string; type?: string; title?: string; body?: string; createdAt?: string; readAt?: string | null; actorUserId?: string; sourceId?: string; sourceType?: string; metadata?: Record<string, unknown>; correlationId?: string | null; requestId?: string | null }> },
-          { ok?: boolean; items?: Array<{ id?: string; eventType?: string; title?: string; body?: string; createdAt?: number; readAt?: number | string | null; referenceId?: string; requestId?: string; metadata?: Record<string, unknown> }> },
-          { ok?: boolean; durable?: boolean; notifications?: Array<{ id?: string; type?: string; title?: string; body?: string; createdAt?: string | number; readAt?: string | null; actorUserId?: string; sourceId?: string; sourceType?: string; metadata?: Record<string, unknown>; correlationId?: string | null; entityType?: string; entityId?: string; requestId?: string }> },
-          { ok?: boolean; announcements?: Array<{ id?: string; title?: string; body?: string; severity?: string; actionPath?: string | null; publishedAt?: number; read?: boolean }>; unreadCount?: number },
+          { ok?: boolean; durable?: boolean; hasMore?: boolean; notifications?: Array<{ id?: string; type?: string; title?: string; body?: string; createdAt?: string; readAt?: string | null; actorUserId?: string; sourceId?: string; sourceType?: string; metadata?: Record<string, unknown>; correlationId?: string | null; requestId?: string | null }> },
+          { ok?: boolean; hasMore?: boolean; items?: Array<{ id?: string; eventType?: string; title?: string; body?: string; createdAt?: number; readAt?: number | string | null; referenceId?: string; requestId?: string; metadata?: Record<string, unknown> }> },
+          { ok?: boolean; durable?: boolean; hasMore?: boolean; notifications?: Array<{ id?: string; type?: string; title?: string; body?: string; createdAt?: string | number; readAt?: string | null; actorUserId?: string; sourceId?: string; sourceType?: string; metadata?: Record<string, unknown>; correlationId?: string | null; entityType?: string; entityId?: string; requestId?: string }> },
+          { ok?: boolean; hasMore?: boolean; announcements?: Array<{ id?: string; title?: string; body?: string; severity?: string; actionPath?: string | null; publishedAt?: number; read?: boolean }>; unreadCount?: number },
+          { ok?: boolean; durable?: boolean; unreadCount?: number },
         ]
 
         // A response belongs only to the identity that initiated it. Account switches
@@ -246,7 +292,40 @@ export function NotificationBell({
           ? socialData.notifications : []
         const economyRows = economyRes?.ok && economyData.ok && Array.isArray(economyData.items)
           ? economyData.items : []
-        setDurableOk(Boolean((unifiedRes?.ok && unifiedData.ok) || (socialRes?.ok && socialData.ok) || (economyRes?.ok && economyData.ok)))
+        // Declared before first use: reading these ahead of declaration is a TDZ crash.
+        const unifiedAvailable = Boolean(unifiedRes?.ok && unifiedData.ok && Array.isArray(unifiedData.notifications))
+        const socialAvailable = Boolean(socialRes?.ok && socialData.ok && Array.isArray(socialData.notifications))
+        const economyAvailable = Boolean(economyRes?.ok && economyData.ok && Array.isArray(economyData.items))
+        const announcementsAvailable = Boolean(announcementsRes?.ok && announcementsData.ok && Array.isArray(announcementsData.announcements))
+        const initialHistoryRows: Record<HistorySource, Array<Record<string, unknown>>> = {
+          unified: unifiedRows as Array<Record<string, unknown>>,
+          social: socialRows as Array<Record<string, unknown>>,
+          economy: economyRows as Array<Record<string, unknown>>,
+          announcements: (announcementsData.announcements || []) as Array<Record<string, unknown>>,
+        }
+        const initialHistoryMore: Record<HistorySource, boolean> = {
+          unified: Boolean(unifiedData.hasMore), social: !unifiedAvailable && Boolean(socialData.hasMore),
+          economy: !unifiedAvailable && Boolean(economyData.hasMore), announcements: Boolean(announcementsData.hasMore),
+        }
+        const historyTimestampKeys: Record<HistorySource, string> = {
+          unified: "createdAt", social: "createdAt", economy: "createdAt", announcements: "publishedAt",
+        }
+        for (const source of ["unified", "social", "economy", "announcements"] as const) {
+          if (historyDepthRef.current[source] === 0) {
+            historyCursorRef.current[source] = makeHistoryCursor(initialHistoryRows[source].at(-1), historyTimestampKeys[source])
+            historyHasMoreRef.current[source] = initialHistoryMore[source] && Boolean(historyCursorRef.current[source])
+          }
+        }
+        setHistoryHasMore(Object.values(historyHasMoreRef.current).some(Boolean))
+        // Surface partial outages explicitly. A successful unified projection does
+        // not imply every legacy producer (economy/social/announcements) is healthy.
+        setSourceHealth({
+          unified: unifiedAvailable,
+          social: socialAvailable,
+          economy: economyAvailable,
+          announcements: announcementsAvailable,
+        })
+        setDurableOk(unifiedAvailable || socialAvailable || economyAvailable || announcementsAvailable)
 
         const mappedUnified: Notification[] = unifiedRows.map((n) => {
           const eventType = String(n.type || "system")
@@ -398,7 +477,6 @@ export function NotificationBell({
         })
 
         const suppress = new Set([...blockedUsers, ...mutedUsers].map(String))
-        const unifiedAvailable = Boolean(unifiedRes?.ok && unifiedData.ok && Array.isArray(unifiedData.notifications))
         // gh_notification_inbox is the canonical projection of social + economy rows.
         // Fetch legacy feeds only as recovery lanes; merging all three duplicates every
         // social/economy event because database projection triggers already mirror them.
@@ -421,13 +499,25 @@ export function NotificationBell({
             })).filter((n) => Boolean((n.data as { announcementId?: string }).announcementId))
           : []
         const durableEconomyVisible = mappedEconomy.filter((n) => !unifiedAvailable || !unifiedIds.has(`economy_${n.id}`))
+        const staleStoreRows = priorDurableItems.filter((item) => {
+          const data = item.data as { sourceStore?: string; sourceType?: string; durable?: boolean; durableEconomy?: boolean; durableAnnouncement?: boolean } | undefined
+          if (data?.durableAnnouncement) return !announcementsAvailable
+          if (data?.sourceStore === "social") return !unifiedAvailable && !socialAvailable
+          if (data?.sourceStore === "economy" || data?.durableEconomy) return !unifiedAvailable && !economyAvailable
+          if (data?.sourceStore === "unified" || data?.durable) {
+            if (data.sourceType === "social") return !unifiedAvailable && !socialAvailable
+            if (data.sourceType === "economy") return !unifiedAvailable && !economyAvailable
+            return !unifiedAvailable && !socialAvailable && !economyAvailable
+          }
+          return false
+        })
         setItems((prev) => {
           const localOnly = prev.filter((x) => {
-            const d = x.data as { durable?: boolean; durableEconomy?: boolean } | undefined
-            return !d?.durable && !d?.durableEconomy
+            const d = x.data as { durable?: boolean; durableEconomy?: boolean; durableAnnouncement?: boolean } | undefined
+            return !d?.durable && !d?.durableEconomy && !d?.durableAnnouncement
           })
           const byId = new Map<string, Notification>()
-          for (const x of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...localOnly]) {
+          for (const x of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...staleStoreRows, ...historyLoadedRowsRef.current.values(), ...localOnly]) {
             if (x.id && !byId.has(x.id)) byId.set(x.id, x)
           }
           return Array.from(byId.values())
@@ -445,19 +535,33 @@ export function NotificationBell({
         // behind a just-completed mark-read operation. Count the same deduplicated
         // rows the user can actually see instead of summing independent counters.
         const durableById = new Map<string, Notification>()
-        for (const item of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements]) {
+        for (const item of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...staleStoreRows, ...historyLoadedRowsRef.current.values()]) {
           if (!item.id || durableById.has(item.id)) continue
           let deleted = false
           try { deleted = Boolean(notificationSystem.isDeleted?.(item.id)) } catch { /* */ }
           if (!deleted) durableById.set(item.id, item)
         }
-        const durableUnread = Array.from(durableById.values()).filter((item) => !item.read).length
+        const loadedDurableUnread = Array.from(durableById.values()).filter((item) => !item.read).length
+        const exactUnifiedUnread = unifiedCountRes?.ok && unifiedCountData.ok === true
+          && Number.isSafeInteger(unifiedCountData.unreadCount) && Number(unifiedCountData.unreadCount) >= 0
+          ? Number(unifiedCountData.unreadCount) : null
+        const announcementUnread = Array.from(durableById.values()).filter((item) => {
+          const data = item.data as { durableAnnouncement?: boolean } | undefined
+          return Boolean(data?.durableAnnouncement) && !item.read
+        }).length
+        // The unified projection is canonical for social + economy and its count
+        // endpoint is exact; use it instead of undercounting at the visible page cap.
+        // Independent announcements and local-only alerts are added separately.
+        const durableUnread = unifiedAvailable && exactUnifiedUnread !== null
+          ? exactUnifiedUnread + announcementUnread
+          : loadedDurableUnread
         const durableIds = new Set(durableById.keys())
         const localUnreadOnly = notificationSystem.getVisibleNotifications(blockedUsers, mutedUsers)
           .filter((item) => !item.read && !durableIds.has(item.id)).length
         setUnread(durableUnread + localUnreadOnly)
       } catch {
         setDurableOk(false)
+        setSourceHealth({ unified: false, social: false, economy: false, announcements: false })
         /* Local-only notifications remain visible if a server store is unavailable. */
       } finally {
         // A superseded request must not unlock or clear the loading state of a
@@ -475,11 +579,126 @@ export function NotificationBell({
     })()
   }, [blockedUsers, mutedUsers, identityUserId])
 
+  const loadOlder = useCallback(async () => {
+    if (historyLoadingRef.current || !Object.values(historyHasMoreRef.current).some(Boolean) || !sourceHealth) return
+    historyLoadingRef.current = true
+    setHistoryLoading(true)
+    setHistoryLoadError(false)
+    const requestIdentity = identityUserId
+    const useUnified = sourceHealth.unified
+    const requests: Array<{ source: HistorySource; promise: Promise<Response | null> }> = []
+    const cursor = historyCursorRef.current
+    const fetchPage = (path: string) => fetch(path, { credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15_000) }).catch(() => null)
+    if (useUnified && cursor.unified) requests.push({ source: "unified", promise: fetchPage(`/api/notifications?limit=80&beforeCreatedAt=${encodeURIComponent(cursor.unified.beforeCreatedAt)}&beforeId=${encodeURIComponent(cursor.unified.beforeId)}`) })
+    if (!useUnified && sourceHealth.social && cursor.social) requests.push({ source: "social", promise: fetchPage(`/api/social/notifications?limit=80&beforeCreatedAt=${encodeURIComponent(cursor.social.beforeCreatedAt)}&beforeId=${encodeURIComponent(cursor.social.beforeId)}`) })
+    if (!useUnified && sourceHealth.economy && cursor.economy) requests.push({ source: "economy", promise: fetchPage(`/api/economy/notifications?limit=60&beforeCreatedAt=${encodeURIComponent(cursor.economy.beforeCreatedAt)}&beforeId=${encodeURIComponent(cursor.economy.beforeId)}`) })
+    if (sourceHealth.announcements && cursor.announcements) requests.push({ source: "announcements", promise: fetchPage(`/api/system/announcements?limit=25&beforePublishedAt=${encodeURIComponent(cursor.announcements.beforeCreatedAt)}&beforeId=${encodeURIComponent(cursor.announcements.beforeId)}`) })
+    try {
+      const responses = await Promise.all(requests.map(async (entry) => ({ source: entry.source, response: await entry.promise })))
+      if (requestIdentity !== IdentityService.getCurrentUserId()) return
+      let failed = responses.length === 0
+      const added: Notification[] = []
+      for (const { source, response } of responses) {
+        if (!response?.ok) { failed = true; continue }
+        const data = await response.json().catch(() => null) as Record<string, any> | null
+        if (!data || data.ok !== true) { failed = true; continue }
+        const rows: Array<Record<string, any>> = source === "unified" ? (Array.isArray(data.notifications) ? data.notifications : [])
+          : source === "social" ? (Array.isArray(data.notifications) ? data.notifications : [])
+          : source === "economy" ? (Array.isArray(data.items) ? data.items : [])
+          : (Array.isArray(data.announcements) ? data.announcements : [])
+        const timestampKey = source === "announcements" ? "cursorPublishedAt" : source === "unified" ? "createdAt" : "cursorCreatedAt"
+        const nextCursor = makeHistoryCursor(rows.at(-1), timestampKey)
+        historyCursorRef.current[source] = data.hasMore && nextCursor ? nextCursor : null
+        historyHasMoreRef.current[source] = Boolean(data.hasMore && nextCursor)
+        if (rows.length) historyDepthRef.current[source] += 1
+
+        for (const row of rows) {
+          const id = String(row.id || "")
+          if (!id) continue
+          let mapped: Notification | null = null
+          if (source === "unified") {
+            const eventType = String(row.type || "system")
+            const meta = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {}
+            const open = typeof meta.open === "string" ? meta.open : undefined
+            const type: NotificationType = /message|chat/i.test(eventType) || open === "messages" ? "message"
+              : /payment|^pi_/i.test(eventType) ? "payment"
+              : /reward|claim|streak/i.test(eventType) ? "reward"
+              : /follow|connection|friend/i.test(eventType) ? "friend_request"
+              : /like|curation|upvote|downvote/i.test(eventType) ? "like"
+              : /comment|reply|mention/i.test(eventType) ? "comment" : "system"
+            mapped = { id, type, title: String(row.title || "Activity"), message: String(row.body || ""), icon: type === "message" ? "✉️" : type === "like" ? "❤️" : type === "comment" ? "💬" : type === "reward" ? "🎁" : "🔔", timestamp: Date.parse(String(row.createdAt || "")) || Date.now(), read: Boolean(row.readAt), data: { ...meta, durable: true, sourceStore: "unified", source: row.sourceType, actorUserId: row.actorUserId, sourceId: row.sourceId, sourceType: row.sourceType, requestId: row.requestId, referenceId: meta.referenceId || row.sourceId, fromUserId: row.actorUserId, userId: meta.userId || row.actorUserId, open, eventType, correlationId: row.correlationId } }
+          } else if (source === "social") {
+            const actor = String(row.actorUserId || "")
+            if (actor && (blockedUsers.includes(actor) || mutedUsers.includes(actor))) continue
+            const socialType = String(row.type || "")
+            const type: NotificationType = socialType === "message" || socialType === "new_message" || socialType === "dm" || socialType === "chat" ? "message"
+              : socialType === "follow" ? "follow"
+              : socialType === "friend_request" || socialType.startsWith("connection") ? "friend_request"
+              : socialType.includes("like") || socialType.includes("curation") || socialType.includes("vote") ? "like"
+              : socialType.includes("comment") || socialType === "mention" ? "comment"
+              : socialType === "share" ? "share" : "system"
+            const meta = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {}
+            mapped = { id, type, title: String(row.title || "Activity"), message: String(row.body || ""), icon: type === "message" ? "✉️" : type === "like" ? "❤️" : type === "comment" ? "💬" : "🔔", timestamp: Number(row.createdAt) || Date.now(), read: Boolean(row.readAt), data: { ...meta, durable: true, sourceStore: "social", actorUserId: actor, entityType: row.entityType, entityId: row.entityId, sourceType: row.entityType, sourceId: row.entityId, eventType: socialType } }
+          } else if (source === "economy") {
+            const eventType = String(row.eventType || "")
+            const type: NotificationType = eventType === "GHC_RECEIVED" ? "ghc_received" : eventType === "GHC_SENT" ? "ghc_sent" : eventType.includes("REWARD") ? "reward" : "system"
+            const meta = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {}
+            mapped = { id, type, title: String(row.title || "GreenHaven update"), message: String(row.body || ""), icon: eventType.includes("REWARD") ? "🎁" : eventType.startsWith("GHC_") ? "🪙" : "🔔", timestamp: Number(row.createdAt) || Date.now(), read: Boolean(row.readAt), data: { ...meta, durableEconomy: true, sourceStore: "economy", eventType, referenceId: row.referenceId, requestId: row.requestId } }
+          } else {
+            mapped = { id: `announcement:${id}`, type: "system", title: String(row.title || "GreenHaven update"), message: String(row.body || ""), icon: row.severity === "critical" || row.severity === "warning" ? "⚠️" : "📢", timestamp: Number(row.publishedAt) || Date.now(), read: Boolean(row.read), data: { durableAnnouncement: true, announcementId: id, actionPath: row.actionPath || undefined } }
+          }
+          if (mapped) added.push(mapped)
+        }
+      }
+      if (requestIdentity !== IdentityService.getCurrentUserId()) return
+      if (added.length) {
+        const newlyLoadedUnread = added.filter((item) => {
+          if (item.read || historyLoadedRowsRef.current.has(item.id)) return false
+          return item.data?.durableAnnouncement === true || item.data?.sourceStore === "social" || item.data?.sourceStore === "economy"
+        }).length
+        for (const item of added) historyLoadedRowsRef.current.set(item.id, item)
+        if (newlyLoadedUnread > 0) setUnread((count) => count + newlyLoadedUnread)
+        setItems((previous) => {
+          const byId = new Map<string, Notification>()
+          for (const item of [...previous, ...added]) if (item.id && !byId.has(item.id)) byId.set(item.id, item)
+          return Array.from(byId.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+        })
+      }
+      setHistoryHasMore(Object.values(historyHasMoreRef.current).some(Boolean))
+      setHistoryLoadError(failed)
+      if (failed) setStatusMsg("Some older notifications could not be loaded. Retry to continue.")
+      else setStatusMsg(null)
+    } catch {
+      if (requestIdentity === IdentityService.getCurrentUserId()) setHistoryLoadError(true)
+    } finally {
+      if (requestIdentity === IdentityService.getCurrentUserId()) {
+        historyLoadingRef.current = false
+        setHistoryLoading(false)
+      }
+    }
+  }, [identityUserId, sourceHealth, blockedUsers, mutedUsers])
+
   useEffect(() => {
     return IdentityService.subscribe((identity) => {
       setIdentityUserId(identity.userId)
     })
   }, [])
+
+  useEffect(() => {
+    const owner = identityUserId
+    if (!owner || owner === "current-user") return
+    const reconcile = () => {
+      if (IdentityService.getCurrentUserId() !== owner) return
+      void getRemotePushDeviceStatus(IdentityService.getAuthHeaders(), owner).catch(() => null)
+    }
+    reconcile()
+    window.addEventListener("online", reconcile)
+    window.addEventListener("focus", reconcile)
+    return () => {
+      window.removeEventListener("online", reconcile)
+      window.removeEventListener("focus", reconcile)
+    }
+  }, [identityUserId])
 
   useEffect(() => {
     try {
@@ -494,9 +713,19 @@ export function NotificationBell({
     activeRefreshControllerRef.current = null
     refreshInFlightRef.current = false
     refreshQueuedRef.current = false
+    itemsRef.current = []
     setItems([])
     setUnread(0)
     setDurableOk(null)
+    setSourceHealth(null)
+    historyCursorRef.current = { unified: null, social: null, economy: null, announcements: null }
+    historyDepthRef.current = { unified: 0, social: 0, economy: 0, announcements: 0 }
+    historyHasMoreRef.current = { unified: false, social: false, economy: false, announcements: false }
+    historyLoadedRowsRef.current.clear()
+    historyLoadingRef.current = false
+    setHistoryHasMore(false)
+    setHistoryLoading(false)
+    setHistoryLoadError(false)
     setListLoading(false)
     setFailedActionId(null)
     setStatusMsg(null)
@@ -554,44 +783,7 @@ export function NotificationBell({
     }
   }, [])
 
-  useEffect(() => {
-    if (open) {
-      previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      const frame = window.requestAnimationFrame(() => {
-        const first = dialogRef.current?.querySelector<HTMLElement>(
-          '[data-dialog-initial-focus], button:not([disabled]):not([data-dialog-dismiss]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        )
-        first?.focus()
-      })
-      return () => window.cancelAnimationFrame(frame)
-    }
-    previousFocusRef.current?.focus?.()
-    return
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault()
-        setOpen(false)
-        try { dispatchCloseTransientUI({ reason: "notification-escape" }) } catch { /* */ }
-        return
-      }
-      if (e.key !== "Tab" || !dialogRef.current) return
-      const focusable = (Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]):not([data-dialog-dismiss]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      )) as HTMLElement[]).filter((element) => element.offsetParent !== null)
-      if (!focusable.length) { e.preventDefault(); return }
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [open])
-
+  const sourceSummary = sourceHealth ? summarizeNotificationSources(sourceHealth) : null
   const attentionSignals = useMemo(() => buildAttentionSignals(items), [items])
   const primaryAttention = useMemo(() => resolvePrimaryAttention(attentionSignals), [attentionSignals])
   const openAttention = useCallback((signal: AttentionSignal) => {
@@ -622,6 +814,13 @@ export function NotificationBell({
     return counts
   }, [items])
   const threads = useMemo(() => groupNotificationsIntoThreads(filtered), [filtered])
+  // Render the list progressively so a long history does not mount hundreds of rows at once.
+  const [visibleThreadCount, setVisibleThreadCount] = useState(THREAD_PAGE_SIZE)
+  useEffect(() => {
+    setVisibleThreadCount(THREAD_PAGE_SIZE)
+  }, [bucket, readFilter])
+  const visibleThreads = useMemo(() => threads.slice(0, visibleThreadCount), [threads, visibleThreadCount])
+  const hiddenThreadCount = Math.max(0, threads.length - visibleThreads.length)
   const expanded = useMemo(
     () => (expandedId ? filtered.find((x) => x.id === expandedId) || null : null),
     [expandedId, filtered],
@@ -634,18 +833,12 @@ export function NotificationBell({
   const openPanel = () => {
     setOpen(true)
     refresh()
-    try {
-      window.dispatchEvent(new CustomEvent("ghc:message-typing", { detail: { active: true } }))
-    } catch { /* hide bottom chrome while panel open */ }
   }
 
   const closePanel = () => {
     setOpen(false)
     setExpandedId(null)
     setThreadKey(null)
-    try {
-      window.dispatchEvent(new CustomEvent("ghc:message-typing", { detail: { active: false } }))
-    } catch { /* */ }
     dispatchCloseTransientUI({ reason: "notification-close" })
   }
 
@@ -677,7 +870,7 @@ export function NotificationBell({
         setItems((prev) => prev.map((item) => item.id === n.id ? { ...item, read: false } : item))
         if (!n.read) setUnread((count) => count + 1)
         setFailedActionId(n.id)
-        setStatusMsg("Could not save this read state. Please retry.")
+        setStatusMsg(t("readStateSaveFailed"))
       })
       return
     }
@@ -721,9 +914,9 @@ export function NotificationBell({
           setItems((prev) => prev.map((item) => item.id === n.id ? { ...item, read: false } : item))
           if (!n.read) setUnread((count) => count + 1)
           setFailedActionId(n.id)
-          setStatusMsg("Could not save this read state. Please retry.")
+          setStatusMsg(t("readStateSaveFailed"))
         } else if (responses.slice(1).some((response) => !response?.ok)) {
-          setStatusMsg("Read state saved. Legacy notification sync will retry on refresh.")
+          setStatusMsg(t("readStateSavedLegacy"))
         }
         window.dispatchEvent(new CustomEvent("ghc:notifications-read"))
       })
@@ -766,23 +959,20 @@ export function NotificationBell({
       setExpandedId(null)
       setThreadKey(null)
     }
-    setStatusMsg("Notification hidden on this device")
+    setStatusMsg(t("hiddenOnDevice"))
     window.setTimeout(() => setStatusMsg(null), 2000)
     window.setTimeout(() => refresh(), 300)
   }
 
   const markAll = async () => {
+    // Single-flight: a second tap while the four stores are being written must not fire duplicate writes.
+    if (markAllInFlightRef.current) return
+    markAllInFlightRef.current = true
+    setMarkingAll(true)
+    try {
     try { notificationSystem.markAllAsRead?.() } catch { /* */ }
     setItems((prev) => prev.map((x) => ({ ...x, read: true })))
     setUnread(0)
-    try {
-      window.dispatchEvent(new CustomEvent("ghc:notifications-changed", { detail: { unread: 0 } }))
-    } catch { /* */ }
-    const legacyEconomyIds: string[] = Array.from(new Set<string>(items.flatMap((item): string[] => {
-      const data = (item.data || {}) as { sourceStore?: string; sourceType?: string }
-      if (data.sourceStore !== "economy" && !(data.sourceStore === "unified" && data.sourceType === "economy")) return []
-      return [String(item.id).replace(/^economy_/, "")]
-    })))
     const results = await Promise.all([
       fetch("/api/social/notifications", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
@@ -792,27 +982,36 @@ export function NotificationBell({
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ markAll: true }),
       }).catch(() => null),
-      ...legacyEconomyIds.map((id) => fetch(`/api/economy/notifications/${encodeURIComponent(id)}/read`, {
+      fetch("/api/economy/notifications/read-all", {
         method: "POST", credentials: "include", headers: { Accept: "application/json" },
         signal: AbortSignal.timeout(10_000),
-      }).catch(() => null)),
+      }).catch(() => null),
       fetch("/api/system/announcements", {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ markAll: true }),
       }).catch(() => null),
     ])
     const failed = results.some((response) => !response || !response.ok)
-    window.dispatchEvent(new CustomEvent("ghc:notifications-read"))
-    setStatusMsg(failed ? "Some alerts could not be marked read. Please retry." : "Marked all as read")
     if (!failed) {
-      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "All notifications marked read", type: "success" } }))
+      // Only a confirmed server write clears the app-level attention badge. After a failure the
+      // badge must keep counting, so signal a change (re-poll) instead of "read".
+      window.dispatchEvent(new CustomEvent("ghc:notifications-read"))
     } else {
-      // Reconcile optimistic local state with durable stores after partial failure.
-      refresh()
+      window.dispatchEvent(new CustomEvent("ghc:notifications-changed", { detail: { reason: "mark-all-failed" } }))
+    }
+    setStatusMsg(failed ? t("markAllReadFailed") : t("markedAllRead"))
+    if (!failed) {
+      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: t("allNotificationsMarkedRead"), type: "success" } }))
+    } else {
+      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: t("markAllReadFailed"), type: "error" } }))
     }
     window.setTimeout(() => setStatusMsg(null), 2500)
-    // refresh() queues behind an active poll and runs again after that poll settles.
+    // Reconcile optimistic local state with the durable stores (queues behind an active poll).
     refresh()
+    } finally {
+      markAllInFlightRef.current = false
+      setMarkingAll(false)
+    }
   }
 
 
@@ -829,7 +1028,7 @@ export function NotificationBell({
       >
         <Bell size={20} strokeWidth={2.1} className="text-amber-500 dark:text-amber-300" />
         {unread > 0 ? (
-          <span aria-hidden="true" className="absolute right-0 top-0 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-extrabold text-white ring-2 ring-background">
+          <span aria-hidden="true" className="absolute right-0 top-0 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-extrabold text-white ring-2 ring-background">
             {unread > 99 ? "99+" : unread}
           </span>
         ) : null}
@@ -837,7 +1036,7 @@ export function NotificationBell({
 
       {open && typeof document !== "undefined"
         ? createPortal(
-        <div ref={dialogRef} className="gh-world-notifications fixed inset-0 z-[200] isolate" data-gh-module="notifications" role="dialog" aria-modal="true" aria-label={t("notifications")}>
+        <div ref={dialogRef} tabIndex={-1} className="gh-world-notifications fixed inset-0 z-[200] isolate" data-gh-module="notifications" role="dialog" aria-modal="true" aria-label={t("notifications")}>
           <button type="button" data-dialog-dismiss="true" className="absolute inset-0 bg-black/55 backdrop-blur-[2px]" aria-label={t("closeNotifications")} onClick={closePanel} />
           <div className="absolute inset-0 flex flex-col bg-background sm:inset-x-auto sm:left-1/2 sm:top-0 sm:h-full sm:w-full sm:max-w-[28rem] sm:-translate-x-1/2 sm:border-x sm:border-border sm:shadow-2xl">
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border/50 bg-background/95 px-4 py-3.5 backdrop-blur-xl">
@@ -862,7 +1061,9 @@ export function NotificationBell({
                   <button
                     type="button"
                     onClick={markAll}
-                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300"
+                    disabled={markingAll}
+                    aria-busy={markingAll}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 dark:text-emerald-300"
                   >
                     <CheckCheck size={14} /> {t("markAllRead")}
                   </button>
@@ -870,7 +1071,7 @@ export function NotificationBell({
                 <button
                   type="button"
                   onClick={closePanel}
-                  className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
+                  className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
                   aria-label={t("closeNotifications")}
                   data-dialog-initial-focus="true"
                 >
@@ -889,7 +1090,11 @@ export function NotificationBell({
             ) : null}
             {durableOk === false && !isOffline ? (
               <div className="mx-3 mt-2 rounded-[1.25rem] border border-border/60 bg-muted/40 px-3.5 py-2 text-[11px] leading-snug text-muted-foreground" role="status">
-                {t("notificationUnavailable")}
+                {t("notificationUnavailable")} Your last available notifications remain visible; retry when service returns.
+              </div>
+            ) : durableOk === true && sourceSummary?.state === "partial" && !isOffline ? (
+              <div className="mx-3 mt-2 rounded-[1.25rem] border border-amber-200/80 bg-amber-50/80 px-3.5 py-2 text-[11px] leading-snug text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100" role="status">
+                Some notification sources are temporarily unavailable. Available sources are shown; missing activity may appear after recovery.
               </div>
             ) : null}
             {/* Focus first: All · Unread · Priority (simple segment control) */}
@@ -898,13 +1103,14 @@ export function NotificationBell({
                 className="flex rounded-2xl bg-muted/70 p-1"
                 role="tablist"
                 aria-label={t("notificationFocus")}
+                onKeyDown={onTablistKeyDown}
               >
                 {([
                   { id: "all" as const, label: t("all") },
                   {
                     id: "unread" as const,
                     label:
-                      unread > 0 ? `Unread · ${unread > 99 ? "99+" : unread}` : "Unread",
+                      unread > 0 ? t("unreadWithCount", { count: unread > 99 ? "99+" : unread }) : t("unread"),
                   },
                   { id: "priority" as const, label: t("priority") },
                 ]).map((mode) => {
@@ -915,6 +1121,7 @@ export function NotificationBell({
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      tabIndex={active ? 0 : -1}
                       onClick={() => {
                         setReadFilter(mode.id)
                         try { window.sessionStorage.setItem(`ghc.notif.focus:${encodeURIComponent(identityUserId)}`, mode.id) } catch { /* */ }
@@ -947,24 +1154,7 @@ export function NotificationBell({
               className="flex gap-1.5 overflow-x-auto border-b border-border/50 px-3 py-2.5 scrollbar-hide"
               role="tablist"
               aria-label={t("notificationCategories")}
-              onKeyDown={(e) => {
-                const ids = NOTIFICATION_CENTER_BUCKETS.map((b) => b.id as NotificationCenterBucket)
-                const idx = ids.indexOf(bucket)
-                if (idx < 0) return
-                if (e.key === "ArrowRight") {
-                  e.preventDefault()
-                  setBucket(ids[(idx + 1) % ids.length])
-                } else if (e.key === "ArrowLeft") {
-                  e.preventDefault()
-                  setBucket(ids[(idx - 1 + ids.length) % ids.length])
-                } else if (e.key === "Home") {
-                  e.preventDefault()
-                  setBucket(ids[0])
-                } else if (e.key === "End") {
-                  e.preventDefault()
-                  setBucket(ids[ids.length - 1])
-                }
-              }}
+              onKeyDown={onTablistKeyDown}
             >
               {NOTIFICATION_CENTER_BUCKETS.map((b) => {
                 const active = bucket === b.id
@@ -996,8 +1186,18 @@ export function NotificationBell({
                   </button>
                 )
               })}
-              <span className="ml-auto shrink-0 self-center pl-2 text-[10px] font-medium text-muted-foreground">
-                {listLoading ? "Syncing…" : "Up to date"}
+              <span className="ml-auto shrink-0 self-center pl-2 text-[10px] font-medium text-muted-foreground" role="status" aria-live="polite">
+                {listLoading
+                  ? "Syncing…"
+                  : isOffline
+                    ? "Offline · showing saved activity"
+                    : durableOk === false
+                      ? "Sync unavailable"
+                      : sourceSummary?.state === "partial"
+                        ? `Partial sync · ${sourceSummary.available}/${sourceSummary.total} sources`
+                        : durableOk === true
+                          ? "Synced"
+                          : "Checking…"}
               </span>
             </div>
 
@@ -1010,7 +1210,21 @@ export function NotificationBell({
                   {listLoading ? ` · ${t("refreshing")}` : ""}
                 </p>
               ) : null}
-              {filtered.length === 0 ? (
+              {filtered.length === 0 && listLoading && items.length === 0 ? (
+                <div className="space-y-3 px-4 py-5" role="status" aria-busy="true" aria-label="Loading notifications">
+                  <span className="sr-only">{t("refreshing")}</span>
+                  {Array.from({ length: 5 }, (_, index) => (
+                    <div key={`notification-skeleton-${index}`} className="flex items-start gap-3 rounded-2xl border border-border/40 px-3 py-3">
+                      <span className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-muted" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 space-y-2">
+                        <span className="block h-3 w-2/5 animate-pulse rounded bg-muted" aria-hidden="true" />
+                        <span className="block h-3 w-4/5 animate-pulse rounded bg-muted" aria-hidden="true" />
+                        <span className="block h-2.5 w-1/4 animate-pulse rounded bg-muted" aria-hidden="true" />
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : filtered.length === 0 ? (
                 <div className="flex flex-col items-center px-6 py-14 text-center">
                   <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-300">
                     <Bell size={26} />
@@ -1084,7 +1298,7 @@ export function NotificationBell({
                               </p>
                             ) : null
                           })()}
-                          <div className="mt-3 flex flex-wrap gap-2" aria-label="Notification actions">
+                          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t("notificationActions")}>
                             {resolveNotificationActions(expanded, { retryAvailable: failedActionId === expanded.id }).map((action) => (
                               <button
                                 key={action.id}
@@ -1144,11 +1358,22 @@ export function NotificationBell({
                     </ul>
                   </div>
                 ) : (
-                <ul className="divide-y divide-border" role="list" aria-label="Notification list">
-                  {threads.map((th) => {
+                <ul className="divide-y divide-border" role="list" aria-label={t("notificationList")}>
+                  {visibleThreads.map((th, threadIndex) => {
                     const n = th.latest
+                    // Date headers only when the list is chronological (Priority mode is ranked by signal).
+                    const threadBucket = readFilter === "priority" ? null : dateBucketOf(n.timestamp, liveNow)
+                    const previousThread = threadIndex > 0 ? visibleThreads[threadIndex - 1] : null
+                    const previousBucket =
+                      previousThread && readFilter !== "priority" ? dateBucketOf(previousThread.latest.timestamp, liveNow) : null
+                    const showDateHeader = threadBucket !== null && threadBucket !== previousBucket
                     return (
                     <li key={th.channelKey}>
+                      {showDateHeader && threadBucket ? (
+                        <p className="sticky top-0 z-[1] border-b border-border/60 bg-card/95 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground backdrop-blur">
+                          {DATE_BUCKET_LABEL[threadBucket]}
+                        </p>
+                      ) : null}
                       <div className="group flex w-full items-stretch gap-1 transition hover:bg-muted/45">
                       <button
                         type="button"
@@ -1193,7 +1418,7 @@ export function NotificationBell({
                         onClick={() => onTap(n)}
                         aria-label={`Notification details and history for ${n.title}`}
                         title="Details and history"
-                        className="mr-2 mt-3 flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full text-muted-foreground opacity-70 transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-primary/40 sm:opacity-0 sm:group-hover:opacity-100"
+                        className="gh-hit-44 mr-2 mt-3 flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full text-muted-foreground opacity-70 transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-primary/40 sm:opacity-0 sm:group-hover:opacity-100"
                       >
                         <MoreHorizontal size={17} />
                       </button>
@@ -1201,6 +1426,30 @@ export function NotificationBell({
                     </li>
                     )
                   })}
+                  {hiddenThreadCount > 0 ? (
+                    <li className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleThreadCount((count) => count + THREAD_PAGE_SIZE)}
+                        className="min-h-11 w-full rounded-2xl border border-border bg-card px-4 text-[13px] font-semibold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                      >
+                        Show {Math.min(THREAD_PAGE_SIZE, hiddenThreadCount)} more · {plural(hiddenThreadCount, "conversation")} hidden
+                      </button>
+                    </li>
+                  ) : null}
+                  {historyHasMore ? (
+                    <li className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={() => void loadOlder()}
+                        disabled={historyLoading || listLoading}
+                        aria-busy={historyLoading}
+                        className="min-h-11 w-full rounded-2xl border border-border bg-card px-4 text-[13px] font-semibold text-foreground transition hover:bg-muted disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                      >
+                        {historyLoading ? "Loading older notifications…" : historyLoadError ? "Retry loading older notifications" : "Load older notifications"}
+                      </button>
+                    </li>
+                  ) : null}
                 </ul>
               )}
             </div>

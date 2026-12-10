@@ -20,10 +20,10 @@ export type NotificationDeliveryCapabilities = {
   }
   remoteWebPush: {
     configured: false
-    status: "not_configured"
+    status: "activation_required"
     receiverPresent: true
-    subscriptionManagementPresent: false
-    providerSenderPresent: false
+    subscriptionManagementPresent: true
+    providerSenderPresent: true
   }
 }
 
@@ -45,10 +45,10 @@ export function getNotificationDeliveryCapabilities(): NotificationDeliveryCapab
     },
     remoteWebPush: {
       configured: false,
-      status: "not_configured",
+      status: "activation_required",
       receiverPresent: true,
-      subscriptionManagementPresent: false,
-      providerSenderPresent: false,
+      subscriptionManagementPresent: true,
+      providerSenderPresent: true,
     },
   }
 }

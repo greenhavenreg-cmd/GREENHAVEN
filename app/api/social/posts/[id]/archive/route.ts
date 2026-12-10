@@ -24,7 +24,7 @@ export async function POST(request: Request, ctx: Ctx) {
   if (__rateLimited) return __rateLimited
   const { id } = await ctx.params
   const postId = String(id || "").trim()
-  if (!postId) {
+  if (!/^[a-zA-Z0-9_-]{1,180}$/.test(postId)) {
     return NextResponse.json({ ok: false, error: "INVALID_ID" }, { status: 400 })
   }
   const parsedBody = await readBoundedJson(request, 64 * 1024)
@@ -62,7 +62,7 @@ export async function POST(request: Request, ctx: Ctx) {
           p_archived: archived,
         }),
         cache: "no-store",
-      signal: AbortSignal.timeout(10_000)}
+      signal: AbortSignal.timeout(15_000), }
     )
     const rpcData = (await rpcRes.json().catch(() => null)) as {
       ok?: boolean
@@ -103,7 +103,7 @@ export async function POST(request: Request, ctx: Ctx) {
           Authorization: `Bearer ${env.supabaseServiceRoleKey}`,
         },
         cache: "no-store",
-      signal: AbortSignal.timeout(10_000)}
+      signal: AbortSignal.timeout(15_000), }
     )
     const rows = (await getRes.json().catch(() => [])) as Array<{
       author_id?: string
@@ -117,7 +117,7 @@ export async function POST(request: Request, ctx: Ctx) {
     }
 
     const patchRes = await fetch(
-      `${env.supabaseUrl.replace(/\/$/, "")}/rest/v1/gh_posts?id=eq.${encodeURIComponent(postId)}`,
+      `${env.supabaseUrl.replace(/\/$/, "")}/rest/v1/gh_posts?id=eq.${encodeURIComponent(postId)}&author_id=eq.${encodeURIComponent(auth.userId)}&deleted_at=is.null`,
       {
         method: "PATCH",
         headers: {
@@ -131,7 +131,7 @@ export async function POST(request: Request, ctx: Ctx) {
           updated_at: new Date().toISOString(),
         }),
         cache: "no-store",
-      signal: AbortSignal.timeout(10_000)}
+      signal: AbortSignal.timeout(15_000), }
     )
     if (!patchRes.ok) {
       // Column may not exist until migration 56
@@ -154,6 +154,6 @@ export async function POST(request: Request, ctx: Ctx) {
       "[posts/archive]",
       err instanceof Error ? err.message : "unknown"
     )
-    return NextResponse.json({ ok: false, error: "ARCHIVE_UNAVAILABLE", retryable: true }, { status: 503, headers: { "Cache-Control": "no-store" } })
+    return NextResponse.json({ ok: false, error: "ARCHIVE_FAILED" }, { status: 500 })
   }
 }

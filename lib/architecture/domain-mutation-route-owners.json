@@ -1,6 +1,22 @@
 {
-  "description": "Single accountable domain owner for each mutating HTTP route. Longest prefix wins. This is a route ownership registry, not proof of a single underlying SQL writer.",
+  "description": "Single accountable domain owner for each mutating HTTP route. Longest prefix wins. Productivity has its own server-owned domain. This is a route ownership registry, not proof of a single underlying SQL writer.",
   "rules": [
+    {
+      "prefix": "/api/internal/messaging/worker",
+      "owner": "messaging"
+    },
+    {
+      "prefix": "/api/internal/creator-publishing",
+      "owner": "feed"
+    },
+    {
+      "prefix": "/api/premium/curation",
+      "owner": "feed"
+    },
+    {
+      "prefix": "/api/productivity",
+      "owner": "productivity"
+    },
     {
       "prefix": "/api/operator/operational/payout-corrections",
       "owner": "walletPiEarnings"

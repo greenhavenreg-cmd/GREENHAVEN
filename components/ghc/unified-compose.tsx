@@ -1,6 +1,7 @@
 "use client"
 
 import { DurableImage } from "./durable-image"
+import { secureUUID } from "@/lib/secure-id"
 import { confirmDialog } from "@/lib/ui/global-interactions"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useRegionalContext } from "@/contexts/regional-context"
@@ -23,6 +24,9 @@ import { prefersReducedMotion } from "@/lib/ui/prefers-reduced-motion"
 import { ComposeMediaStrip, ComposeUploadProgress, ComposeDraftBanner } from "./compose-media-strip"
 import { MediaLightbox } from "./media-lightbox"
 import { DurableVideo } from "./durable-video"
+import { useDialogA11y } from "@/hooks/use-dialog-a11y"
+import { urlToBlob } from "@/lib/media/data-url"
+import { isCommunityMemberDomain } from "@/lib/domains/adapters/community-ui-authority"
 
 export type ComposeMode = "post" | "story"
 export type Audience = "public" | "followers" | "mutuals" | "private"
@@ -94,7 +98,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null)
   const [savedDrafts, setSavedDrafts] = useState<PostDraft[]>([])
   const [showSavedDrafts, setShowSavedDrafts] = useState(false)
-  const [isOffline, setIsOffline] = useState(false)
+  const [isOffline, setIsOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false)
   const [failedAttachments, setFailedAttachments] = useState<Array<{ id: string; kind: "photo" | "video" | "file"; file: File; message: string }>>([])
 
 
@@ -118,7 +122,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
   }
 
   const retryFailedAttachment = (attachment: { id: string; kind: "photo" | "video" | "file"; file: File }) => {
-    setFailedAttachments((previous) => previous.filter((item) => item.id !== attachment.id))
+    // Keep the recovery entry until the upload handler confirms durable success.
     if (attachment.kind === "photo") {
       const transfer = new DataTransfer()
       transfer.items.add(attachment.file)
@@ -151,6 +155,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
     postRequestRef.current = null
     storyRequestRef.current = null
     activeDraftIdRef.current = null
+    wasDirtyRef.current = false
     pendingComposeRef.current = null
     setText("")
     setSelectedImages([])
@@ -185,42 +190,34 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
     }
   }, [])
 
-
-  useEffect(() => {
-    if (!open) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = "hidden"
-    return () => {
-      document.body.style.overflow = prev
-    }
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return
-    const root = document.querySelector(".gh-world-compose") as HTMLElement | null
-    if (!root) return
-    const release = a11y.createFocusTrap(root)
-    return () => release()
-  }, [open])
+  // useDialogA11y owns the dialog focus trap and reference-counted body scroll lock.
+  // Do not install a second trap or an independent overflow restore here: stacked
+  // dialogs otherwise compete for Tab handling and can unlock the page too early.
 
   const activeDraftIdRef = useRef<string | null>(null)
+  const wasDirtyRef = useRef(false)
   const postRequestRef = useRef<{ id: string; signature: string } | null>(null)
   const storyRequestRef = useRef<{ id: string; signature: string } | null>(null)
   const closeRef = useRef<() => void>(() => undefined)
+  const composeDialogRef = useDialogA11y<HTMLDivElement>(open, uploadProgress || isPublishing ? undefined : () => closeRef.current())
   const pendingComposeRef = useRef<{ text?: string; draftId?: string } | null>(null)
 
-  const communityOptions = useMemo(
-    () => (conversations || [])
-      .filter((c) => {
-        const community = c as typeof c & { isCommunity?: boolean; kind?: string; communityId?: string }
-        return community.isCommunity === true || community.kind === "community" || Boolean(community.communityId)
-      })
-      .map((c) => ({
-        id: c.id,
-        name: c.groupName || c.participantName || "Community",
-      })),
-    [conversations],
-  )
+  const composeViewerId = IdentityService.getCurrentUserId() || "current-user"
+  const communityOptions = useMemo(() => {
+    const byId = new Map<string, { id: string; name: string }>()
+    for (const conversation of conversations || []) {
+      const community = conversation as typeof conversation & { isCommunity?: boolean; kind?: string; communityId?: string }
+      if (community.isCommunity !== true && community.kind !== "community" && !community.communityId) continue
+      // A board destination is offered only to confirmed Community members.
+      // Community Chat participation is deliberately not used as the membership authority.
+      if (!isCommunityMemberDomain(community, composeViewerId)) continue
+      const id = String(community.communityId || conversation.id || "").trim()
+      if (!id || id.length > 180 || byId.has(id)) continue
+      const name = String(conversation.groupName || conversation.participantName || "Community").trim().slice(0, 100) || "Community"
+      byId.set(id, { id, name })
+    }
+    return Array.from(byId.values())
+  }, [conversations, composeViewerId])
 
   const imageInputRef = useRef<HTMLInputElement>(null)
   const videoInputRef = useRef<HTMLInputElement>(null)
@@ -259,10 +256,6 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
     setMode("post")
     const closeComposer = () => closeRef.current()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !uploadProgress && !isPublishing) {
-        closeComposer()
-        return
-      }
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !uploadProgress && !isPublishing) {
         e.preventDefault()
         void handlePublishRef.current?.()
@@ -337,7 +330,19 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
   useEffect(() => {
     if (!open || mode !== "post") return
     const dirty = Boolean(text.trim() || selectedImages.length || selectedVideo || selectedDoc)
-    if (!dirty) return
+    if (!dirty) {
+      // Do not delete a restored draft during the same commit that hydrates it.
+      // Only remove it after this editing session had content and the user empties it.
+      if (wasDirtyRef.current && activeDraftIdRef.current) {
+        removePostDraft(activeDraftIdRef.current)
+        activeDraftIdRef.current = null
+        setSavedDrafts(listPostDrafts())
+        setLastSavedAt(null)
+      }
+      wasDirtyRef.current = false
+      return
+    }
+    wasDirtyRef.current = true
     const tId = window.setTimeout(() => {
       const saved = upsertPostDraft({
         id: activeDraftIdRef.current || undefined,
@@ -352,6 +357,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
         publishRequestId: postRequestRef.current?.id || null,
         publishRequestSignature: postRequestRef.current?.signature || null,
       })
+      if (!getPostDraft(saved.id)) return
       activeDraftIdRef.current = saved.id
       setLastSavedAt(saved.lastEditedAt)
       setSavedDrafts(listPostDrafts())
@@ -365,6 +371,12 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
     activeUploadControllerRef.current?.abort()
     activeUploadControllerRef.current = null
     composeGenerationRef.current += 1
+    setUploadProgress(null)
+    // Successful post/story paths close while their submit handler is still
+    // active. Reset the lock here because the generation fence intentionally
+    // prevents that handler's finally block from mutating the closed session.
+    publishingRef.current = false
+    setIsPublishing(false)
     const dirty = Boolean(text.trim() || selectedImages.length || selectedVideo || selectedDoc)
     if (options.saveDraft !== false && dirty) {
       const saved = upsertPostDraft({
@@ -397,21 +409,31 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
     setShowAudience(false)
     setMode("post")
     activeDraftIdRef.current = null
+    wasDirtyRef.current = false
     postRequestRef.current = null
   }
-  closeRef.current = () => close()
+  closeRef.current = () => {
+    if (uploadProgress || isPublishing) return
+    close()
+  }
 
 
 
   const handleImages = async (files: FileList | null) => {
     if (!files?.length) return
-    const generation = composeGenerationRef.current
-    const controller = beginUpload()
-    const expectedUserId = composeOwnerRef.current
-    if (mode === "post" && selectedImages.length >= COMPOSE_LIMITS.maxImagesPerPost) {
+    const remaining = mode === "post"
+      ? Math.max(0, COMPOSE_LIMITS.maxImagesPerPost - selectedImages.length)
+      : 1
+    if (mode === "post" && remaining === 0) {
       addToast(`You can attach up to ${COMPOSE_LIMITS.maxImagesPerPost} photos per post`, "info")
       return
     }
+    if (mode === "post" && files.length > remaining) {
+      addToast(`Only ${remaining} more photo${remaining === 1 ? "" : "s"} can be attached. The extra files were not added.`, "info")
+    }
+    const generation = composeGenerationRef.current
+    const controller = beginUpload()
+    const expectedUserId = composeOwnerRef.current
     setUploadProgress(MEDIA_PROGRESS.preparingPhoto)
     try {
       if (mode === "story") {
@@ -423,7 +445,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
         if (generation !== composeGenerationRef.current || controller.signal.aborted || IdentityService.getCurrentUserId() !== expectedUserId) return
         setUploadProgress(MEDIA_PROGRESS.uploading)
         try {
-          const blob = await (await fetch(dataUrl)).blob()
+          const blob = await urlToBlob(dataUrl)
           const up = await uploadDurableMedia(blob, {
             fileName: file.name,
             onProgress: (label) => { if (generation === composeGenerationRef.current) setUploadProgress(label) },
@@ -472,7 +494,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
         setUploadProgress(MEDIA_PROGRESS.ready)
         addToast("✓ Photo ready", "success")
       } else {
-        const selectedFiles = Array.from(files).slice(0, Math.max(0, COMPOSE_LIMITS.maxImagesPerPost - selectedImages.length))
+        const selectedFiles = Array.from(files).slice(0, remaining)
         const validationError = validateImageFiles(selectedFiles)
         if (validationError) {
           addToast(validationError, "error")
@@ -493,7 +515,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
           if (generation !== composeGenerationRef.current || controller.signal.aborted || IdentityService.getCurrentUserId() !== expectedUserId) return
           setUploadProgress(MEDIA_PROGRESS.uploading)
           try {
-            const blob = await (await fetch(dataUrl)).blob()
+            const blob = await urlToBlob(dataUrl)
             const up = await uploadDurableMedia(blob, {
               fileName: file.name,
               onProgress: (label) => { if (generation === composeGenerationRef.current) setUploadProgress(label) },
@@ -592,11 +614,11 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
   }
 
   const handleVideo = async (file: File | undefined) => {
-    if (!file) return
+    if (!file || (mode !== "post" && mode !== "story")) return
     const generation = composeGenerationRef.current
-    const controller = beginUpload()
     const expectedUserId = composeOwnerRef.current
     const sizeMb = file.size / (1024 * 1024)
+    // Reject invalid input before claiming the single active upload slot.
     try {
       validateMediaFile(file, "video")
     } catch (error) {
@@ -610,7 +632,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
     let videoMeta: { durationMs: number; width: number; height: number }
     try {
       videoMeta = await validatePulseVideo(file)
-      if (generation !== composeGenerationRef.current || controller.signal.aborted || IdentityService.getCurrentUserId() !== expectedUserId) return
+      if (generation !== composeGenerationRef.current || IdentityService.getCurrentUserId() !== expectedUserId) return
     } catch (error) {
       const code = error instanceof Error ? error.message : "VIDEO_METADATA_INVALID"
       const message = code === "PULSE_VIDEO_TOO_LONG"
@@ -624,6 +646,8 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
       addToast(message, "error")
       return
     }
+    if (generation !== composeGenerationRef.current || IdentityService.getCurrentUserId() !== expectedUserId) return
+    const controller = beginUpload()
     setUploadProgress(
       sizeMb > 8
         ? `${MEDIA_PROGRESS.preparingVideo} (${sizeMb.toFixed(0)} MB)`
@@ -706,13 +730,25 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
     return people.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 6)
   })()
 
+  const selectedCommunityIsAvailable = !selectedCommunityId || communityOptions.some((community) => community.id === selectedCommunityId)
   const canPublish =
     mode === "post"
-      ? Boolean(text.trim() || selectedImages.length > 0 || selectedVideo || selectedDoc)
+      ? Boolean(text.trim() || selectedImages.length > 0 || selectedVideo || selectedDoc) && selectedCommunityIsAvailable
       : Boolean(text.trim() || storyMedia)
 
   const handlePublish = async () => {
     if (publishingRef.current || isPublishing || !canPublish) return
+    // Publishing is online-only until a durable server-backed outbox exists.
+    // Never imply that this composer queues a post for later delivery.
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setIsOffline(true)
+      addToast("You're offline. Your draft stays on this device; reconnect before publishing.", "error")
+      return
+    }
+    if (mode === "post" && selectedCommunityId && !communityOptions.some((community) => community.id === selectedCommunityId)) {
+      addToast("That community is no longer available in your active memberships. Refresh Communities and choose it again.", "error")
+      return
+    }
     if (uploadProgress) {
       addToast("Wait for the media upload to finish before publishing", "info")
       return
@@ -759,15 +795,10 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
         postRequestRef.current = null
       }
       const requestId = postRequestRef.current?.id || (() => {
-        const randomPart = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID().replace(/-/g, "")
-          : `${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`
+        const randomPart = secureUUID().replace(/-/g, "")
         return `post_${Date.now().toString(36)}_${randomPart}`
       })()
       postRequestRef.current = { id: requestId, signature: requestSignature }
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
-          addToast("You are offline — we will post when you are back online", "info")
-        }
       if (mode === "post") {
         const community =
           selectedCommunityId
@@ -797,9 +828,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
         const storySignature = stableComposeSignature({ text: text.trim(), media: storyMedia, audience: storyAudience, storyMode })
         if (storyRequestRef.current && storyRequestRef.current.signature !== storySignature) storyRequestRef.current = null
         if (!storyRequestRef.current) {
-          const randomPart = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-            ? crypto.randomUUID().replace(/-/g, "")
-            : `${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`
+          const randomPart = secureUUID().replace(/-/g, "")
           storyRequestRef.current = { id: `story_${randomPart}`, signature: storySignature }
         }
         const next: StoryItem = {
@@ -865,6 +894,8 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
 
   return (
     <div
+      ref={composeDialogRef}
+      tabIndex={-1}
       className={`gh-world-compose fixed inset-0 z-[70] flex flex-col bg-background text-foreground ${prefersReducedMotion() ? "" : "animate-in fade-in duration-200"}`}
       role="dialog"
       aria-modal="true"
@@ -891,7 +922,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
         <button
           type="button"
           onClick={() => void handlePublish()}
-          disabled={!canPublish || isPublishing || Boolean(uploadProgress)}
+          disabled={!canPublish || isPublishing || Boolean(uploadProgress) || isOffline}
           aria-busy={isPublishing || Boolean(uploadProgress)}
           className="min-h-9 rounded-full bg-[var(--gh-green)] px-4 text-sm font-bold text-white shadow-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
         >
@@ -913,27 +944,35 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
 
         {/* Optional community board target */}
-        {mode === "post" && communityOptions.length > 0 && (
+        {mode === "post" && (communityOptions.length > 0 || Boolean(selectedCommunityId)) && (
           <div className="px-3 pb-2">
             <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               {t("communityBoard")}
             </label>
             <select
               value={selectedCommunityId}
+              disabled={isPublishing}
               onChange={(e) => setSelectedCommunityId(e.target.value)}
               className="w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground"
               aria-label="Post to community"
             >
               <option value="">{t("personalFeed")}</option>
+              {selectedCommunityId && !selectedCommunityIsAvailable ? (
+                <option value={selectedCommunityId} disabled>Unavailable community — membership needs refreshing</option>
+              ) : null}
               {communityOptions.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
             </select>
-            {selectedCommunityId ? (
+            {selectedCommunityId && !selectedCommunityIsAvailable ? (
+              <p className="mt-1 text-[11px] font-medium text-rose-700 dark:text-rose-300" role="alert">
+                Your membership is no longer confirmed for this community. Choose Personal feed or another community before publishing.
+              </p>
+            ) : selectedCommunityId ? (
               <p className="mt-1 text-[11px] text-muted-foreground">
-                {t("alsoCommunity")}
+                {t("alsoCommunity")} Community membership controls Board access; joining its Chat is a separate action.
               </p>
             ) : null}
           </div>
@@ -952,6 +991,9 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
                 <button
                   type="button"
                   onClick={() => setShowAudience((v) => !v)}
+                  disabled={isPublishing}
+                  aria-expanded={showAudience}
+                  aria-controls="compose-audience-options"
                   className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-foreground/90 transition hover:bg-muted/80"
                 >
                   <AudienceIcon size={12} />
@@ -964,7 +1006,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
           </div>
 
           {showAudience && mode === "post" && (
-            <div className="mb-3 overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
+            <div id="compose-audience-options" className="mb-3 overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
               {(
                 [
                   { id: "public" as const, label: "Public", desc: "Anyone on GreenHaven", Icon: Globe },
@@ -976,6 +1018,8 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
                 <button
                   key={opt.id}
                   type="button"
+                  disabled={isPublishing}
+                  aria-pressed={audience === opt.id}
                   onClick={() => {
                     setAudience(opt.id)
                     setShowAudience(false)
@@ -1017,6 +1061,10 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
                     publishRequestId: postRequestRef.current?.id || null,
                     publishRequestSignature: postRequestRef.current?.signature || null,
                   })
+                  if (!getPostDraft(saved.id)) {
+                    addToast("This device could not save the draft. Check available browser storage and try again.", "error")
+                    return
+                  }
                   activeDraftIdRef.current = saved.id
                   setSavedDrafts(listPostDrafts())
                   setLastSavedAt(saved.lastEditedAt)
@@ -1088,9 +1136,11 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
             aria-label="Post text"
             aria-describedby="post-character-count"
             value={text}
+            disabled={isPublishing}
+            maxLength={textMaxForMode(mode)}
             onChange={(e) => setText(e.target.value.slice(0, textMaxForMode(mode)))}
             placeholder={mode === "post" ? "What's on your mind?" : "Share a moment…"}
-            className="min-h-[110px] max-h-[45vh] w-full resize-y bg-transparent text-[17px] leading-relaxed text-foreground placeholder-gray-400 focus:outline-none"
+            className="min-h-[110px] max-h-[45dvh] w-full resize-y bg-transparent text-[17px] leading-relaxed text-foreground placeholder-gray-400 focus:outline-none"
             onPaste={(e) => {
               if (mode !== "post" || isPublishing) return
               const items = e.clipboardData?.items
@@ -1104,15 +1154,20 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
                 }
               }
               if (files.length) {
+                const remaining = Math.max(0, COMPOSE_LIMITS.maxImagesPerPost - selectedImages.length)
+                if (remaining === 0) {
+                  addToast(`You can attach up to ${COMPOSE_LIMITS.maxImagesPerPost} photos per post`, "info")
+                  return
+                }
                 e.preventDefault()
                 const dt = new DataTransfer()
-                files.slice(0, COMPOSE_LIMITS.maxImagesPerPost - selectedImages.length).forEach((f) => dt.items.add(f))
+                files.slice(0, remaining).forEach((f) => dt.items.add(f))
                 if (dt.files.length) void handleImages(dt.files)
               }
             }}
             rows={5}
           />
-          <p id="post-character-count" className="text-right text-[11px] text-muted-foreground">
+          <p id="post-character-count" className="text-right text-[11px] text-muted-foreground" aria-live="polite" aria-atomic="true">
             {text.length}/{textMaxForMode(mode)}{textMaxForMode(mode) - text.length <= COMPOSE_LIMITS.textWarnRemaining && text.length > 0 ? (
               <span className="ml-2 font-semibold text-amber-600">· almost at limit</span>
             ) : null}
@@ -1296,12 +1351,12 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
           {mode === "story" && storyMedia?.type === "image" && (
             <div className="relative mt-3 overflow-hidden rounded-2xl bg-black/5">
               <button type="button" onClick={() => setStoryPreviewOpen(true)} className="block w-full cursor-zoom-in" aria-label="Preview story photo full screen">
-                                <DurableImage src={storyMedia.url} alt="Story photo preview" className="max-h-[min(62vh,34rem)] w-full object-contain" />
+                                <DurableImage src={storyMedia.url} alt="Story photo preview" className="max-h-[min(62dvh,34rem)] w-full object-contain" />
                 <span className="absolute bottom-3 left-3 rounded-full bg-black/65 px-3 py-1.5 text-xs font-semibold text-white">Tap to preview</span>
               </button>
               <button
                 type="button"
-                className="absolute right-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white"
+                className="gh-hit-44 absolute right-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white"
                 onClick={() => setStoryMedia(null)}
                 aria-label="Remove story media"
               >
@@ -1315,7 +1370,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
                 <span>Story video preview</span>
                 <button type="button" onClick={() => setStoryMedia(null)} className="min-h-9 rounded-lg px-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Remove</button>
               </div>
-              <DurableVideo src={storyMedia.url} controls playsInline muted={false} preload="none" className="max-h-[min(62vh,34rem)] w-full rounded-xl bg-black object-contain" />
+              <DurableVideo src={storyMedia.url} controls playsInline muted={false} preload="none" className="max-h-[min(62dvh,34rem)] w-full rounded-xl bg-black object-contain" />
             </div>
           )}
           <MediaLightbox
@@ -1364,14 +1419,18 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
           <button
             type="button"
             onClick={() => imageInputRef.current?.click()}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-50 text-sm font-bold text-emerald-700 transition hover:bg-emerald-100 active:scale-[0.98]"
+            disabled={isPublishing || Boolean(uploadProgress) || (mode === "post" && selectedImages.length >= COMPOSE_LIMITS.maxImagesPerPost)}
+            aria-label="Add photos"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-50 text-sm font-bold text-emerald-700 transition hover:bg-emerald-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ImageIcon size={18} aria-hidden /> Photo
           </button>
           <button
             type="button"
             onClick={() => videoInputRef.current?.click()}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-50 text-sm font-bold text-rose-700 transition hover:bg-rose-100 active:scale-[0.98]"
+            disabled={isPublishing || Boolean(uploadProgress) || Boolean(selectedVideo)}
+            aria-label="Add video"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-50 text-sm font-bold text-rose-700 transition hover:bg-rose-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Video size={18} aria-hidden /> Video
           </button>
@@ -1379,7 +1438,9 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
             <button
               type="button"
               onClick={() => docInputRef.current?.click()}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-50 text-sm font-bold text-sky-700 transition hover:bg-sky-100 active:scale-[0.98]"
+              disabled={isPublishing || Boolean(uploadProgress) || Boolean(selectedDoc)}
+              aria-label="Add document"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-50 text-sm font-bold text-sky-700 transition hover:bg-sky-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <FileText size={18} aria-hidden /> File
             </button>
@@ -1388,6 +1449,9 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
             <button
               type="button"
               onClick={() => setShowAudience((v) => !v)}
+              disabled={isPublishing}
+              aria-expanded={showAudience}
+              aria-controls="compose-audience-options"
               className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-muted px-3 text-xs font-bold text-foreground/90 transition hover:bg-muted/80"
               aria-label="Choose post audience"
               title="Choose who can see this post"
@@ -1403,6 +1467,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
                   close()
                   window.dispatchEvent(new CustomEvent("ghc:open-poll"))
                 }}
+                disabled={isPublishing || Boolean(uploadProgress)}
                 className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-violet-50 px-3 text-xs font-bold text-violet-700 transition hover:bg-violet-100 dark:bg-violet-950/40 dark:text-violet-300"
                 aria-label="Create a poll"
                 title="Create a poll"
@@ -1415,6 +1480,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
                   close()
                   window.dispatchEvent(new CustomEvent("ghc:open-challenge"))
                 }}
+                disabled={isPublishing || Boolean(uploadProgress)}
                 className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-orange-50 px-3 text-xs font-bold text-orange-700 transition hover:bg-orange-100 dark:bg-orange-950/40 dark:text-orange-300"
                 aria-label="Create a challenge"
                 title="Create a challenge"

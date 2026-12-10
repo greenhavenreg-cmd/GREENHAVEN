@@ -12,7 +12,7 @@ const test = (n, ok) => { checks.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'
 test('Discovery helper exists', existsSync(join(root, 'lib/community/discovery.ts')))
 test('Privacy filter helpers', /matchesPrivacyFilter/.test(disc) && /privacyFilterLabel/.test(disc))
 test('Hub has dedicated mod tab', /\| "mod"/.test(hub) && /Moderation console/.test(hub))
-test('Mod tab only for moderators in tab list', /t\.id !== "mod"/.test(hub))
+test('Mod tab only for moderators in tab list', /\b\w+\.id !== "mod" \|\| isMod\b/.test(hub) && /tab === "mod" && isMod/.test(hub))
 test('Moderation console opens from About CTA', /setTab\("mod"\)/.test(hub) && /Open moderation console/.test(hub))
 test('Join queue in mod console', /Join queue/.test(hub) && /pendingJoinRequests/.test(hub))
 test('Communities screen privacy filter chips', /privacyFilter/.test(screen) && /Access filter/.test(screen))

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
+import { humanizeRelationshipError, sanitizeTargetUserId } from "@/lib/server/social/relationship-integrity"
 import { readGhcServerEnv } from "@/lib/server/economy/env"
-import { nonDurableWriteResponse, nonDurableReadResponse } from "@/lib/server/production-guard"
-import { emitSocialNotification } from "@/lib/server/social/notifications"
+import { nonDurableWriteResponse } from "@/lib/server/production-guard"
+import { readConnectionOutboxDeliveryState } from "@/lib/server/social/connection-outbox-status"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
 
@@ -15,17 +16,18 @@ export async function POST(req: Request) {
     if (!auth?.userId) {
       return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401 })
     }
-    const __rateLimited = await enforceUserMutationRateLimit(auth.userId, "connections/accept:POST", 60, 60_000, { failClosed: false })
+    const __rateLimited = await enforceUserMutationRateLimit(auth.userId, "connections/accept:POST", 60, 60_000, { failClosed: true })
     if (__rateLimited) return __rateLimited
     const parsedBody = await readBoundedJson(req, 4_096)
     if (!parsedBody.ok) {
       return NextResponse.json({ ok: false, error: parsedBody.error }, { status: parsedBody.error === "REQUEST_TOO_LARGE" ? 413 : 400 })
     }
     const body = parsedBody.value as { fromUserId?: string }
-    const fromUserId = String(body.fromUserId || "").trim()
-    if (!fromUserId) {
-      return NextResponse.json({ ok: false, error: "INVALID_PAIR" }, { status: 400 })
+    const targetCheck = sanitizeTargetUserId(body.fromUserId, auth.userId)
+    if (!targetCheck.ok) {
+      return NextResponse.json({ ok: false, error: targetCheck.error, message: humanizeRelationshipError(targetCheck.error) }, { status: 400, headers: { "Cache-Control": "private, no-store" } })
     }
+    const fromUserId = targetCheck.targetUserId
     const env = readGhcServerEnv()
     if (!env.supabaseUrl || !env.supabaseServiceRoleKey) {
       const nd = nonDurableWriteResponse("Connection accept")
@@ -42,29 +44,24 @@ export async function POST(req: Request) {
         p_actor_user_id: auth.userId,
         p_from_user_id: fromUserId,
       }),
-    signal: AbortSignal.timeout(10_000)})
+    signal: AbortSignal.timeout(15_000), })
     if (!res.ok) {
-      const nd = nonDurableWriteResponse("Connection accept")
+      const detail = await res.text().catch(() => "")
+      if (/RELATIONSHIP_BLOCKED/.test(detail)) return NextResponse.json({ ok: false, durable: false, error: "BLOCKED", message: humanizeRelationshipError("BLOCKED") }, { status: 403, headers: { "Cache-Control": "private, no-store" } })
+      if (/REQUEST_NOT_FOUND/.test(detail)) return NextResponse.json({ ok: false, durable: true, error: "REQUEST_NOT_FOUND" }, { status: 404, headers: { "Cache-Control": "private, no-store" } })
+      const nd = nonDurableWriteResponse("Connection accept", { extra: { detail: detail.slice(0, 160) } })
       return NextResponse.json(nd.body, { status: nd.status })
     }
     const row = await res.json().catch(() => null)
-    // Phase 8: notify original requester that request was accepted
-    void emitSocialNotification({
-      recipientUserId: fromUserId,
-      actorUserId: auth.userId,
-      type: "connection",
-      entityType: "user",
-      entityId: auth.userId,
-      title: "Connected",
-      body: "Your connection request was accepted — you are now connected",
-      dedupeKey: `connection_accept:${fromUserId}:${auth.userId}`,
-      metadata: { kind: "connection_accept" },
-    })
-    return NextResponse.json({ ok: true, durable: true, request: row })
-  } catch {
+    const requestId = String(row?.id || "")
+    const notificationStatus = requestId
+      ? await readConnectionOutboxDeliveryState("connection.request.accepted", requestId)
+      : "unavailable"
+    return NextResponse.json({ ok: true, durable: true, request: row, notification: { status: notificationStatus } }, { headers: { "Cache-Control": "private, no-store" } })
+  } catch (e) {
     return NextResponse.json(
-      { ok: false, error: "CONNECTION_ACCEPT_UNAVAILABLE", retryable: true },
-      { status: 503, headers: { "Cache-Control": "no-store" } }
+      { ok: false, error: e instanceof Error ? e.message : "accept_failed" },
+      { status: 500 }
     )
   }
 }

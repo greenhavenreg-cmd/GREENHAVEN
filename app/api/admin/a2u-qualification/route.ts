@@ -6,7 +6,8 @@ import { operatorKeyAuthorized, SHARED_WORKER_KEY_MIN_BYTES } from "@/lib/server
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import type { PiBackendPayment } from "pi-backend"
 import { getWalletAuthorization } from "@/lib/server/identity/wallet-authorization"
-import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
+import { a2uTestnetGate, testnetOperatorFlag } from "@/lib/server/economy/testnet-unlock"
+import { enforceOperatorMutationRateLimit } from "@/lib/server/security/operator-rate-limit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -16,7 +17,7 @@ function authorized(request: Request) {
   return operatorKeyAuthorized(request, { headers: ["x-ghc-a2u-admin-key"], envNames: ["GHC_A2U_ADMIN_KEY"], minBytes: SHARED_WORKER_KEY_MIN_BYTES })
 }
 function testnetQualificationEnabled() {
-  return process.env.PI_NETWORK === "testnet" && process.env.PI_A2U_TESTNET_ONLY === "true" && process.env.PI_ENV === "production" && resolvePiSandbox()
+  return a2uTestnetGate(resolvePiSandbox(), ["PI_A2U_TESTNET_ONLY"]).open
 }
 async function rpc<T>(name: string, body: Record<string, unknown>): Promise<T | null> {
   const env = readGhcServerEnv()
@@ -33,8 +34,6 @@ export async function GET(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return reply({ ok: false, error: "AUTH_REQUIRED" }, 401)
   if (!authorized(request)) return reply({ ok: false, error: "FORBIDDEN" }, 403)
-  const limit = await checkDurableRateLimit("a2u-qualification-read:operator", 30, 60_000, { onUnavailable: "deny" })
-  if (!limit.ok) return reply({ ok: false, error: durableRateLimitCode(limit), retryAfterSec: limit.retryAfterSec }, durableRateLimitStatus(limit))
   if (!testnetQualificationEnabled()) return reply({ ok: false, error: "TESTNET_A2U_QUALIFICATION_GATE_CLOSED" }, 503)
   try {
     const result = await rpc<Record<string, unknown>>("gh_pi_a2u_qualification_summary", {})
@@ -47,8 +46,8 @@ export async function POST(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return reply({ ok: false, error: "AUTH_REQUIRED" }, 401)
   if (!authorized(request)) return reply({ ok: false, error: "FORBIDDEN" }, 403)
-  const limit = await checkDurableRateLimit("a2u-qualification-write:operator", 8, 60_000, { onUnavailable: "deny" })
-  if (!limit.ok) return reply({ ok: false, error: durableRateLimitCode(limit), retryAfterSec: limit.retryAfterSec }, durableRateLimitStatus(limit))
+  const limited = await enforceOperatorMutationRateLimit("admin-a2u-qualification", 12, 60_000)
+  if (limited) return limited
   if (!testnetQualificationEnabled()) return reply({ ok: false, error: "TESTNET_A2U_QUALIFICATION_GATE_CLOSED" }, 503)
   const parsed = await readBoundedJson(request, 16 * 1024)
   if (!parsed.ok) return reply({ ok: false, error: parsed.error }, parsed.error === "REQUEST_TOO_LARGE" ? 413 : 400)
@@ -73,7 +72,7 @@ export async function POST(request: Request) {
   }
 
   if (action === "record_verified_payment") {
-    if (process.env.PI_A2U_ENABLED !== "true") return reply({ ok: false, error: "PI_A2U_DISABLED" }, 503)
+    if (!testnetOperatorFlag("PI_A2U_ENABLED")) return reply({ ok: false, error: "PI_A2U_DISABLED" }, 503)
     const paymentId = String(body.providerPaymentId || "").trim()
     const txid = String(body.txid || "").trim()
     const piAppUid = String(body.piAppUid || "").trim()

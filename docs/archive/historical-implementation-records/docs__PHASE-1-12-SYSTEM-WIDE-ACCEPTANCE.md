@@ -1,10 +1,5 @@
-> **HISTORICAL SNAPSHOT — FROZEN AT 0.338.101.** This archived acceptance fixture records the RUN372 audit state and is intentionally not rewritten when the canonical source advances. Current source identity and release gates are maintained in `docs/SOURCE_OF_TRUTH.md`, `docs/PROJECT_TRUTH.md`, and the current versioned upgrade worklog.
-
-Current source baseline for this consolidated report: `0.338.101`
-- Current audit status (v0.338.101): RUN372 Field Research hard disconnection; edge blocks `/field/**`, `/r/**`, `/api/research/**` and `/api/field/**`; targeted isolation checks pass 8/8; full Node 24.15.0 build and browser/device acceptance remain outstanding. Production NOT APPROVED.
-
-Current source baseline for this consolidated report: `0.338.99`
-- Current audit status (v0.338.99): Run 317 browser-safe crypto boundary 9/9; push contract runtime 19/19; Run #299 build-contract 20/20; Run #301 release gate remains explicit; production typecheck/lint passed on the previous 0.338.98 GitHub run, but Next.js build failed on `node:crypto`; 0.338.99 requires a fresh Node 24.15.0 CI build. Production NOT APPROVED.
+Current source baseline for this consolidated report: `0.338.105`
+- Current audit status (v0.338.105): RUN380 Pi-only Research and Field access controls are source-only; route policy 12/12, RUN380 boundary 16/16, Field foundation 22/22, Field intake 7/7, scoped evidence 26/26, Research integrity 12/12, timed examination/election workflow 22/22 and RUN300 release integrity 22/22. Full static verification is being re-run. Node 24.15.0 dependency-backed typecheck/lint/build, live Pi Browser Testnet sign-in and direct API bypass tests remain required. Production NOT APPROVED.
 - The historical phase snapshots below are preserved for audit context and are not evidence of current deployment or production acceptance.
 
 ---
@@ -75,7 +70,7 @@ Before deployment, use Node.js 24.15.0, install strictly from the lockfile, run 
 - Bounded navigation destinations and externally sourced navigation event payloads.
 - Rejected malformed supplied Pi transaction amounts rather than silently omitting invalid values.
 - Expanded Phase 3, Phase 6, and Phase 9 regression checks.
-- The network/DB-independent static suite was rerun on this source tree: 35/35 checks passed.
+- The network/DB-independent static suite was rerun on this source tree: 37/37 checks passed.
 - Runtime TypeScript/lint/build, browser journeys, and operational database/Testnet checks remain separate acceptance requirements.
 
 
@@ -325,7 +320,7 @@ The current source baseline includes a shared accessible active-filter summary a
 The shared application header is slimmer; hidden duplicate header controls are inert; Marketplace and Community content use improved responsive spacing; active-tab scroll reset resolves the actual scroll owner; and global keyboard shortcuts avoid editable controls, modal workflows and IME composition. The dedicated UI/navigation audit passes 31/31. The independent Marketplace/Community security contract passes 42/42. These source checks do not replace Node 24.15.0 typecheck/build or browser/device, database and provider acceptance. No financial authority or production state changed.
 
 
-## Current source baseline metadata — RUN339
+## Current source baseline metadata — RUN373
 
-Current source baseline for this consolidated report: `0.338.100`
-Current audit status (v0.338.100): RUN339 optional ecosystem provider isolation source-only candidate; production remains NOT APPROVED. Full Node.js 24.15.0 dependency-backed typecheck, lint, production build and browser/device acceptance remain required.
+Current source baseline for this consolidated report: `0.338.102`
+Current audit status (v0.338.102): RUN373 Pi Sandbox frame-classification correction on the RUN372 canonical identity-principal source-only candidate; production remains NOT APPROVED. Full Node.js 24.15.0 dependency-backed typecheck, lint, production build and browser/device acceptance remain required.

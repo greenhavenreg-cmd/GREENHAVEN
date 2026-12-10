@@ -1,6 +1,10 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
+import { DurableSellerReviews } from "./marketplace/durable-seller-reviews"
+import { MarketplaceOperationsPanel } from "./marketplace-operations-panel"
 import { DurableImage } from "./durable-image"
+import { secureUUID } from "@/lib/secure-id"
 import { isPiOnlyCommerceClient } from "@/lib/client/pi-only-commerce"
 import { useRegionalContext } from "@/contexts/regional-context"
 import { getProductMessage } from "@/lib/i18n/product"
@@ -71,7 +75,6 @@ import {
   DELIVERY_MODE_LABELS,
   encodeShippingInfo,
   formatDeliveryLine,
-  formatRating,
   parseDeliveryMode,
   type DeliveryMode,
   type ListingReportReason,
@@ -85,7 +88,6 @@ import { SurfaceIntro } from "./ui/product-surface"
 import { LazyImage } from "./lazy-image"
 import { MarketplaceAddressesPanel } from "./marketplace-addresses"
 import { ListingGridSkeleton } from "./marketplace-skeleton"
-import { featuredReviews, summarizeVerifiedRatings } from "@/lib/marketplace/review-quality"
 import { sellerTrustBadges, stockBadge } from "@/lib/marketplace/listing-badges"
 import { computeLandedCost, formatLandedCostLine } from "@/lib/marketplace/landed-cost"
 import { checklistProgress, sellerChecklist } from "@/lib/marketplace/seller-checklist"
@@ -94,20 +96,24 @@ import { normalizeListingSearch } from "@/lib/active-upgrades/marketplace"
 import { isPromotedNow, limitPromotedShare, promotionLabel } from "@/lib/marketplace/boost-disclosure"
 import { averageHoursToComplete, completedRevenueByCurrency, restockCandidates, staleListings, topSellingListings } from "@/lib/marketplace/seller-insights"
 import { returnGuideFor } from "@/lib/marketplace/returns"
+import { SellerFollowButton } from "./marketplace/seller-follow-button"
+import { ListingQuestionsPanel } from "./marketplace/listing-questions-panel"
 import { readRecentlyViewed, recordRecentlyViewed } from "@/lib/marketplace/recently-viewed"
 import { downloadMedia } from "@/lib/media/download-media"
 import { socialFetchMarketplaceSaved, socialToggleMarketplaceSaved } from "@/lib/social/client"
 import { IdentityService } from "@/lib/identity/identity-service"
 import { isOwnedByCurrentUser } from "@/lib/identity/identity-match"
 import { startUserToAppPayment } from "@/lib/pi-u2a-payment"
+import { celebrate } from "@/lib/success-moment"
 import { uploadDurableMedia } from "@/lib/media/upload-client"
 import { toRelativeMediaFacadeUrl } from "@/lib/media/resolve-display-url"
 import {
   addMarketplaceCartItem,
   clearMarketplaceCart,
   getMarketplaceCart,
+  getMarketplaceCartNamespace,
   removeMarketplaceCartItem,
-  removeMarketplaceCartItemsByIds,
+  removeMarketplaceCartItemsBySnapshots,
   removeMarketplaceCartItemsBySeller,
   updateMarketplaceCartQuantity,
   type MarketplaceCartItem,
@@ -119,7 +125,12 @@ import {
   quoteListingEditFee,
   type ListingFeeRail,
 } from "@/lib/marketplace/listing-fee-client"
+import { sanitizeAmountInput } from "@/lib/wallet/amount-input"
 import { getMarketplaceOrderCurrency, type MarketplaceCurrency } from "@/lib/marketplace/checkout-contract"
+import { MarketplaceProTools } from "@/components/ghc/premium/marketplace-pro-tools"
+
+/** Mirrors MAX_PRICE_DECIMALS in app/api/marketplace/listings/route.ts; the server stays the authority. */
+const MARKETPLACE_PRICE_MAX_DECIMALS = 8
 
 function ListingCard({
   listing,
@@ -219,7 +230,7 @@ function CheckoutPanel({ listing }: { listing: MarketplaceListing }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  const idempotencyKeyRef = useRef<string | null>(null)
+  const idempotencyKeyRef = useRef<{ namespace: string; key: string } | null>(null)
   const listingCur = (listing.currency || "GHC").toUpperCase()
   // Orders are settled in the listing's server-authoritative currency. Do not offer
   // a second rail unless a verified conversion/dual-currency quote exists.
@@ -229,6 +240,7 @@ function CheckoutPanel({ listing }: { listing: MarketplaceListing }) {
 
   const runCheckout = async () => {
     if (busy || isOwn) return
+    const checkoutNamespace = getMarketplaceCartNamespace()
     setBusy(true)
     setErr(null)
     setMsg(null)
@@ -236,16 +248,24 @@ function CheckoutPanel({ listing }: { listing: MarketplaceListing }) {
       const { socialCreateMarketplaceOrder, socialPayMarketplaceOrder } = await import(
         "@/lib/social/client"
       )
-      const nonce = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `${Date.now()}_${Math.random().toString(36).slice(2, 12)}`
-      const idempotencyKey = idempotencyKeyRef.current || `buy_${nonce}`
-      idempotencyKeyRef.current = idempotencyKey
+      if (getMarketplaceCartNamespace() !== checkoutNamespace) {
+        setErr("Your account changed. Reopen this listing before checking out.")
+        return
+      }
+      const nonce = secureUUID()
+      const idempotencyKey = idempotencyKeyRef.current?.namespace === checkoutNamespace
+        ? idempotencyKeyRef.current.key
+        : `buy_${nonce}`
+      idempotencyKeyRef.current = { namespace: checkoutNamespace, key: idempotencyKey }
       const created = await socialCreateMarketplaceOrder({
         listingId: listing.id,
         quantity: 1,
         idempotencyKey,
       })
+      if (getMarketplaceCartNamespace() !== checkoutNamespace) {
+        setErr("Your account changed while the order was being reserved. Check Orders before retrying.")
+        return
+      }
       if (!created.ok || !created.order) {
         const errCode = !created.ok ? String(created.error || "") : ""
         setErr(humanizeClientErrorCode(errCode, "Could not create order"))
@@ -289,6 +309,10 @@ function CheckoutPanel({ listing }: { listing: MarketplaceListing }) {
       }
 
       const paid = await socialPayMarketplaceOrder(orderId, "ghc")
+      if (getMarketplaceCartNamespace() !== checkoutNamespace) {
+        setErr("Your account changed during payment. Check Orders before retrying.")
+        return
+      }
       if (!paid.ok) {
         setErr(paid.message || paid.error || "GHC payment failed — check available balance")
         try {
@@ -302,7 +326,7 @@ function CheckoutPanel({ listing }: { listing: MarketplaceListing }) {
         }
         return
       }
-      idempotencyKeyRef.current = null
+      if (idempotencyKeyRef.current?.namespace === checkoutNamespace) idempotencyKeyRef.current = null
       setMsg(authoritativeCurrency === "GHC"
         ? "Paid with GHC. Order confirmed — track it under Orders."
         : "Order payment confirmed — track it under Orders.")
@@ -418,6 +442,21 @@ function ListingDetail({
   const [mediaIndex, setMediaIndex] = useState(0)
   const [selectedVariantId, setSelectedVariantId] = useState(listing.variants?.find((variant) => variant.active && (variant.available ?? variant.stockOnHand) > 0)?.id || "")
   useEffect(() => {
+    const controller = new AbortController()
+    setSellerStorefrontState("loading")
+    fetch(`/api/marketplace/storefront?sellerId=${encodeURIComponent(listing.sellerId)}`, { credentials: "include", cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok || data.ok !== true) throw new Error("STOREFRONT_UNAVAILABLE")
+        const row = data.storefront && typeof data.storefront === "object" ? data.storefront as { displayName?: unknown; bio?: unknown } : null
+        setSellerStorefront(row ? { displayName: typeof row.displayName === "string" ? row.displayName : undefined, bio: typeof row.bio === "string" ? row.bio : undefined } : null)
+        setSellerStorefrontState("ready")
+      })
+      .catch(() => { if (!controller.signal.aborted) setSellerStorefrontState("unavailable") })
+    return () => controller.abort()
+  }, [listing.sellerId])
+
+  useEffect(() => {
     const selectedStillAvailable = listing.variants?.some((variant) =>
       variant.id === selectedVariantId && variant.active && (variant.available ?? variant.stockOnHand) > 0
     )
@@ -426,6 +465,14 @@ function ListingDetail({
   }, [listing.id, listing.variants, selectedVariantId])
   const [saved, setSaved] = useState(false)
   const [saveBusy, setSaveBusy] = useState(false)
+  const [offerOpen, setOfferOpen] = useState(false)
+  const [offerPrice, setOfferPrice] = useState("")
+  const [offerMessage, setOfferMessage] = useState("")
+  const [offerBusy, setOfferBusy] = useState(false)
+  const [offerFeedback, setOfferFeedback] = useState("")
+  const [offerError, setOfferError] = useState(false)
+  const [sellerStorefront, setSellerStorefront] = useState<{ displayName?: string; bio?: string } | null>(null)
+  const [sellerStorefrontState, setSellerStorefrontState] = useState<"loading" | "ready" | "unavailable">("loading")
   const media = mediaItems[mediaIndex] || mediaItems[0]
   const activeVariants = listing.variants?.filter((variant) => variant.active) || []
   const selectedVariant = activeVariants.find((variant) => variant.id === selectedVariantId)
@@ -445,6 +492,37 @@ function ListingDetail({
   const communitySuggestions = useMemo(() => suggestedCommunitiesFor(listing, 5), [listing])
   const when = listedWhen(listing.createdAt)
   const locationLine = [listing.location, when].filter(Boolean).join(" · ")
+  const submitMarketplaceOffer = async () => {
+    const amount = Number(offerPrice)
+    const referencePrice = selectedVariant?.price ?? listing.price
+    if (!Number.isFinite(amount) || amount <= 0 || amount > referencePrice) {
+      setOfferError(true)
+      setOfferFeedback("Enter a valid offer no higher than the selected listing or variant price.")
+      return
+    }
+    setOfferBusy(true)
+    setOfferFeedback("")
+    setOfferError(false)
+    const idempotencyKey = `offer-${crypto.randomUUID()}`
+    try {
+      const response = await fetch("/api/marketplace/offers", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify({ listingId: listing.id, variantId: selectedVariant?.id || undefined, offerPrice: amount, message: offerMessage.trim(), idempotencyKey }),
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok || result.ok !== true) throw new Error(String(result.error || "OFFER_UNAVAILABLE"))
+      setOfferFeedback("Offer sent to the seller. You can track its status in your marketplace offers.")
+      setOfferMessage("")
+      setOfferOpen(false)
+    } catch (error) {
+      setOfferError(true)
+      setOfferFeedback(error instanceof Error && error.message === "AUTH_REQUIRED" ? "Sign in to make an offer." : "Could not send your offer. Please retry.")
+    } finally {
+      setOfferBusy(false)
+    }
+  }
   const domainTrust = getMarketplaceDomain()
   const sellerTrust = useMemo(() => {
     try {
@@ -453,13 +531,7 @@ function ListingDetail({
       return null
     }
   }, [domainTrust, listing.sellerId])
-  const sellerReviews = useMemo(() => {
-    try {
-      return domainTrust?.getReviewsForSeller?.(listing.sellerId)?.slice(0, 5) || []
-    } catch {
-      return []
-    }
-  }, [domainTrust, listing.sellerId])
+
   const [reportOpen, setReportOpen] = useState(false)
   const [reportReason, setReportReason] = useState<ListingReportReason>("misleading")
   const [reportNote, setReportNote] = useState("")
@@ -530,7 +602,7 @@ function ListingDetail({
         <button
           type="button"
           onClick={onBack}
-          className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           aria-label="Back to listings"
         >
           <ArrowLeft size={18} />
@@ -541,7 +613,7 @@ function ListingDetail({
         <button
           type="button"
           onClick={() => void shareListing()}
-          className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
+          className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted"
           aria-label="Search marketplace"
         >
           <Search size={18} className="text-muted-foreground" />
@@ -625,6 +697,14 @@ function ListingDetail({
           ) : null}
         </div>
 
+        {sellerStorefrontState === "ready" && sellerStorefront ? (
+          <section className="mx-4 mt-2 rounded-2xl border border-border/60 bg-card p-3" aria-label="Seller storefront profile">
+            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Seller storefront</p>
+            <p className="mt-1 text-sm font-bold text-foreground">{sellerStorefront.displayName || "GreenHaven seller"}</p>
+            {sellerStorefront.bio ? <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{sellerStorefront.bio}</p> : null}
+          </section>
+        ) : null}
+
         {/* Message seller card */}
         <div className="mx-4 mt-2 rounded-2xl border border-border/60 bg-card p-3 shadow-sm">
           <p className="mb-2 flex items-center gap-2 text-[13px] font-bold text-foreground">
@@ -650,7 +730,13 @@ function ListingDetail({
           >
             Send message
           </button>
+          {!isOwner ? <div className="mt-2 flex items-center justify-between gap-3">
+            <p className="text-[11px] leading-relaxed text-muted-foreground">Follow this storefront to keep up with new listings.</p>
+            <SellerFollowButton sellerId={listing.sellerId} />
+          </div> : null}
         </div>
+
+        <ListingQuestionsPanel listingId={listing.id} isSeller={isOwner} />
 
         {/* Action row */}
         <div className="mt-3 flex items-start justify-around border-b border-border/50 px-2 py-3">
@@ -808,8 +894,7 @@ function ListingDetail({
                 {sellerTrust?.displayName || "Seller on GreenHaven"}
               </p>
               <p className="truncate text-[12px] text-muted-foreground">
-                {formatRating(Number(sellerTrust?.averageRating) || 0, Number(sellerTrust?.reviewCount) || 0)}
-                {sellerTrust?.completedOrders ? ` · ${sellerTrust.completedOrders} completed` : ""}
+                {sellerTrust?.completedOrders ? `${sellerTrust.completedOrders} completed orders` : "Order history not available"}
               </p>
               {sellerTrust?.identityVerified ? (
                 <p className="mt-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">Identity signals present</p>
@@ -832,27 +917,11 @@ function ListingDetail({
               Message
             </button>
           </div>
-          {sellerReviews.length > 0 ? (
-            <ul className="mt-3 space-y-2">
-              {summarizeVerifiedRatings(sellerReviews).count > 0 ? (
-                <li className="text-[11px] font-semibold text-muted-foreground">
-                  {summarizeVerifiedRatings(sellerReviews).average.toFixed(1)}★ from {summarizeVerifiedRatings(sellerReviews).count} verified purchase{summarizeVerifiedRatings(sellerReviews).count === 1 ? "" : "s"}
-                </li>
-              ) : null}
-              {featuredReviews(sellerReviews, 3).map((r) => (
-                <li key={r.id} className="rounded-xl border border-border/50 bg-muted/20 px-3 py-2">
-                  <p className="text-[11px] font-bold text-foreground">{r.rating}/5</p>
-                  <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{r.text}</p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-[11px] text-muted-foreground">No completed-order reviews yet.</p>
-          )}
+          <DurableSellerReviews sellerId={listing.sellerId} isSeller={isOwner} />
           {reportOpen ? (
             <div className="mt-3 space-y-2 rounded-xl border border-amber-500/30 bg-amber-50/50 p-3 dark:bg-amber-950/20">
               <p className="text-[11px] font-semibold text-foreground">Report this listing</p>
-              <select
+              <select aria-label="Report reason"
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value as ListingReportReason)}
                 className="w-full rounded-lg border border-border bg-card px-2 py-1.5 text-[12px]"
@@ -863,7 +932,7 @@ function ListingDetail({
                 <option value="counterfeit">Counterfeit</option>
                 <option value="other">Other</option>
               </select>
-              <textarea
+              <textarea aria-label="Optional details"
                 value={reportNote}
                 onChange={(e) => setReportNote(e.target.value)}
                 placeholder="Optional details"
@@ -1048,7 +1117,7 @@ function ListingDetail({
             {hasVariants ? (
               <div className="mt-3 space-y-1.5">
                 <label htmlFor={`variant-${listing.id}`} className="text-[11px] font-semibold text-foreground">Choose a SKU variant</label>
-                <select id={`variant-${listing.id}`} value={selectedVariantId} onChange={(event) => setSelectedVariantId(event.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm">
+                <select id={`variant-${listing.id}`} value={selectedVariantId} onChange={(event) => { setSelectedVariantId(event.target.value); const nextVariant = activeVariants.find((variant) => variant.id === event.target.value); if (offerOpen && nextVariant) setOfferPrice(String(nextVariant.price)) }} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm">
                   <option value="">Select variant</option>
                   {activeVariants.map((variant) => <option key={variant.id} value={variant.id} disabled={(variant.available ?? variant.stockOnHand) < 1}>{variant.label} · {variant.sku} · {variant.price} {variant.currency} · {variant.available ?? variant.stockOnHand} available</option>)}
                 </select>
@@ -1058,6 +1127,23 @@ function ListingDetail({
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               Price and availability are provided by the seller. Review payment details before confirming.
             </p>
+            {!isOwner && listing.status === "active" ? (
+              <div className="mt-3 rounded-xl border border-border/70 bg-muted/20 p-3">
+                {!offerOpen ? (
+                  <button type="button" disabled={hasVariants && !selectedVariant} onClick={() => { setOfferPrice(String(selectedVariant?.price ?? listing.price)); setOfferFeedback(""); setOfferOpen(true) }} className="min-h-10 w-full rounded-full border border-emerald-700/40 px-3 text-xs font-bold text-emerald-800 disabled:opacity-50 dark:text-emerald-200">{hasVariants && !selectedVariant ? "Choose a variant to make an offer" : "Make an offer"}</button>
+                ) : (
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold text-foreground" htmlFor={`offer-price-${listing.id}`}>Your offer ({selectedVariant?.currency || listing.currency})</label>
+                    <input id={`offer-price-${listing.id}`} type="number" min="0.00000001" max={selectedVariant?.price ?? listing.price} step="0.00000001" value={offerPrice} onChange={(event) => setOfferPrice(event.target.value)} className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" />
+                    <label className="block text-xs font-semibold text-foreground" htmlFor={`offer-message-${listing.id}`}>Message (optional)</label>
+                    <textarea id={`offer-message-${listing.id}`} value={offerMessage} onChange={(event) => setOfferMessage(event.target.value.slice(0, 500))} rows={2} maxLength={500} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" placeholder="Add a short note for the seller" />
+                    <div className="flex gap-2"><button type="button" disabled={offerBusy} onClick={() => void submitMarketplaceOffer()} className="min-h-10 flex-1 rounded-full bg-emerald-700 px-3 text-xs font-bold text-white disabled:opacity-50">{offerBusy ? "Sending…" : "Send offer"}</button><button type="button" disabled={offerBusy} onClick={() => setOfferOpen(false)} className="min-h-10 rounded-full border border-border px-3 text-xs font-semibold">Cancel</button></div>
+                    <p className="text-[10px] text-muted-foreground">The seller must accept or counter your offer. An accepted offer expires and inventory is reserved only when you check out.</p>
+                  </div>
+                )}
+                {offerFeedback ? <p role="status" className={`mt-2 text-xs ${offerError ? "text-red-600" : "text-emerald-700 dark:text-emerald-300"}`}>{offerFeedback}</p> : null}
+              </div>
+            ) : null}
             {canBuy ? (
               <>
                 <div className="mt-3 grid grid-cols-2 gap-2">
@@ -1234,7 +1320,7 @@ function SellListingForm({
               <LazyImage src={src} alt="" className="h-full w-full object-cover" />
               <button
                 type="button"
-                className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white"
+                className="gh-hit-44 absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 before:absolute before:-inset-2.5 before:content-[''] text-white"
                 aria-label="Remove photo"
                 onClick={() => setMediaUrls(mediaUrls.filter((u) => u !== src))}
               >
@@ -1277,7 +1363,7 @@ function SellListingForm({
         <span className="text-[12px] font-bold text-muted-foreground">Base listing price · {wt("price")}</span>
         <input
           value={price}
-          onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ""))}
+          onChange={(e) => setPrice(sanitizeAmountInput(e.target.value, MARKETPLACE_PRICE_MAX_DECIMALS))}
           inputMode="decimal"
           className="mt-1 w-full rounded-xl border border-border/70 bg-card px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
           placeholder="0.00"
@@ -1379,7 +1465,7 @@ function SellListingForm({
             </button>
           ))}
         </div>
-        <input
+        <input aria-label="Optional notes (e.g. ships in 2 days, meetup at park)"
           value={deliveryNotes}
           onChange={(e) => setDeliveryNotes(e.target.value.slice(0, 200))}
           className="mt-2 w-full rounded-xl border border-border/70 bg-card px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
@@ -1469,7 +1555,7 @@ function CartPanel({
 }: {
   items: MarketplaceCartItem[]
   onChange: (listingId: string, quantity: number, variantId?: string) => void
-  onRemove: (listingId: string) => void
+  onRemove: (listingId: string, variantId?: string) => void
   onClear: () => void
   onContinueShopping: () => void
 }) {
@@ -1507,10 +1593,16 @@ function CartPanel({
       setError("You can't buy your own listing. Remove it from the cart to continue.")
       return
     }
+    const checkoutNamespace = getMarketplaceCartNamespace()
     setBusy(true)
     setError(null)
     setMessage(null)
     setCheckoutProgress(null)
+    const assertCheckoutAccount = () => {
+      if (getMarketplaceCartNamespace() !== checkoutNamespace) {
+        throw new Error("Your account changed during checkout. Open Orders to review any reserved items before retrying.")
+      }
+    }
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null
     const hardTimeout = typeof window !== "undefined"
       ? window.setTimeout(() => {
@@ -1521,18 +1613,18 @@ function CartPanel({
     const paidGhcIds: string[] = []
     try {
       const { socialCreateMarketplaceOrder, socialPayMarketplaceOrder } = await import("@/lib/social/client")
+      assertCheckoutAccount()
       // Phase 3: reserve every purchasable line with stable idempotency; never invent payment success.
       const total = purchasableItems.length
       for (let i = 0; i < purchasableItems.length; i++) {
         if (controller?.signal?.aborted) throw new Error("Checkout timed out")
         const item = purchasableItems[i]
         setCheckoutProgress(`Reserving ${i + 1} of ${total}: ${item.title}`)
-        const lineKey = `${item.listingId}:${item.variantId || "legacy"}:${item.quantity}:${item.sellerId}`
+        assertCheckoutAccount()
+        const lineKey = `${checkoutNamespace}:${item.listingId}:${item.variantId || "legacy"}:${item.quantity}:${item.sellerId}`
         let idempotencyKey = checkoutKeysRef.current.get(lineKey)
         if (!idempotencyKey) {
-          const nonce = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-            ? crypto.randomUUID()
-            : `${Date.now()}_${Math.random().toString(36).slice(2, 12)}`
+          const nonce = secureUUID()
           idempotencyKey = `cart_${nonce}`
           checkoutKeysRef.current.set(lineKey, idempotencyKey)
         }
@@ -1542,6 +1634,7 @@ function CartPanel({
           quantity: item.quantity,
           idempotencyKey,
         })
+        assertCheckoutAccount()
         if (!result.ok || !result.order) {
           const code = String(result.error || "")
           throw new Error(humanizeClientErrorCode(code, `Could not reserve ${item.title}`))
@@ -1566,7 +1659,9 @@ function CartPanel({
         if (controller?.signal?.aborted) throw new Error("Checkout timed out")
         const { id, item } = ghcOrders[i]
         setCheckoutProgress(`Paying GHC ${i + 1} of ${ghcOrders.length}: ${item.title}`)
+        assertCheckoutAccount()
         const paid = await socialPayMarketplaceOrder(id, "ghc")
+        assertCheckoutAccount()
         if (!paid.ok) {
           throw new Error(
             humanizeClientErrorCode(paid.error, paid.message || "GHC payment failed — check available balance"),
@@ -1577,10 +1672,11 @@ function CartPanel({
 
       // Remove only successfully reserved lines. Preserve own listings and any
       // unrelated cart edits made while the asynchronous checkout was running.
-      const completedLineIds = created.map(({ item }) => item.listingId)
-      removeMarketplaceCartItemsByIds(completedLineIds)
+      assertCheckoutAccount()
+      const completedLineSnapshots = created.map(({ item }) => item)
+      removeMarketplaceCartItemsBySnapshots(completedLineSnapshots)
       for (const { item } of created) {
-        checkoutKeysRef.current.delete(`${item.listingId}:${item.variantId || "legacy"}:${item.quantity}:${item.sellerId}`)
+        checkoutKeysRef.current.delete(`${checkoutNamespace}:${item.listingId}:${item.variantId || "legacy"}:${item.quantity}:${item.sellerId}`)
       }
 
       if (piOrders.length === 1) {
@@ -1621,6 +1717,16 @@ function CartPanel({
       emitMarketplaceEconomyRefresh("marketplace-cart-checkout")
       window.dispatchEvent(new CustomEvent("ghc:marketplace-order-changed"))
     } catch (e) {
+      // If one or more GHC orders settled before a later line failed, remove only
+      // those paid purchase-intent snapshots. Keep unpaid/reserved lines available
+      // for recovery and preserve any cart edits made while checkout was running.
+      if (paidGhcIds.length && getMarketplaceCartNamespace() === checkoutNamespace) {
+        const paidLines = created.filter(({ id }) => paidGhcIds.includes(id))
+        removeMarketplaceCartItemsBySnapshots(paidLines.map(({ item }) => item))
+        for (const { item } of paidLines) {
+          checkoutKeysRef.current.delete(`${checkoutNamespace}:${item.listingId}:${item.variantId || "legacy"}:${item.quantity}:${item.sellerId}`)
+        }
+      }
       const aborted = controller?.signal?.aborted
       const reservedNote =
         created.length > 0
@@ -1641,7 +1747,7 @@ function CartPanel({
 
   if (!items.length) {
     return (
-      <div className="mx-auto max-w-2xl px-1 py-8">
+      <div data-gh-module="cart" className="mx-auto max-w-2xl px-1 py-8">
         <div className="rounded-[1.5rem] border border-border/60 bg-card p-7 text-center shadow-[var(--gh-card-shadow)]">
           <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
             <ShoppingCart size={28} aria-hidden />
@@ -1659,7 +1765,7 @@ function CartPanel({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 px-1 pb-8">
+    <div data-gh-module="cart" className="mx-auto max-w-3xl space-y-4 px-1 pb-8">
       <div className="rounded-[1.4rem] border border-border/60 bg-card p-4 shadow-sm">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -1717,13 +1823,13 @@ function CartPanel({
                           : "Seller details unavailable"}
                     </p>
                   </div>
-                  <button type="button" onClick={() => onRemove(item.listingId)} disabled={busy} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full hover:bg-muted disabled:opacity-40" aria-label={`Remove ${item.title}`}><X size={15} /></button>
+                  <button type="button" onClick={() => onRemove(item.listingId, item.variantId ?? "")} disabled={busy} className="gh-hit-44 flex h-8 w-8 shrink-0 items-center justify-center rounded-full hover:bg-muted disabled:opacity-40" aria-label={`Remove ${item.title}`}><X size={15} /></button>
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <div className="inline-flex items-center rounded-full border border-border/70 bg-background">
-                    <button type="button" onClick={() => onChange(item.listingId, item.quantity - 1, item.variantId)} disabled={busy || item.quantity <= 1} className="flex h-8 w-8 items-center justify-center disabled:opacity-30" aria-label="Decrease quantity"><Minus size={13} /></button>
+                    <button type="button" onClick={() => onChange(item.listingId, item.quantity - 1, item.variantId)} disabled={busy || item.quantity <= 1} className="gh-hit-44 flex h-8 w-8 items-center justify-center disabled:opacity-30" aria-label="Decrease quantity"><Minus size={13} /></button>
                     <span className="min-w-7 text-center text-xs font-bold">{item.quantity}</span>
-                    <button type="button" onClick={() => onChange(item.listingId, item.quantity + 1, item.variantId)} disabled={busy || (Boolean(item.availability) && item.quantity >= Number(item.availability))} className="flex h-8 w-8 items-center justify-center disabled:opacity-30" aria-label="Increase quantity"><Plus size={13} /></button>
+                    <button type="button" onClick={() => onChange(item.listingId, item.quantity + 1, item.variantId)} disabled={busy || (Boolean(item.availability) && item.quantity >= Number(item.availability))} className="gh-hit-44 flex h-8 w-8 items-center justify-center disabled:opacity-30" aria-label="Increase quantity"><Plus size={13} /></button>
                   </div>
                   <p className="text-sm font-extrabold">{currency === "GHC" ? "₲ " : ""}{lineTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}{currency === "GHC" ? "" : currency === "PI" ? " π" : ` ${currency}`}</p>
                 </div>
@@ -1736,9 +1842,9 @@ function CartPanel({
       <div className="rounded-[1.4rem] border border-emerald-600/20 bg-emerald-50/50 p-4 dark:bg-emerald-950/15">
         <div className="flex items-center gap-2 text-[12px] font-bold"><ShieldCheck size={16} className="text-emerald-700 dark:text-emerald-300" /> Protected marketplace checkout</div>
         <div className="mt-3 grid grid-cols-3 gap-2" aria-label="Checkout journey">
-          <div className="rounded-xl bg-background/70 p-2"><CheckCircle2 size={14} className="text-emerald-700" /><p className="mt-1 text-[10px] font-bold">1. Revalidate</p><p className="text-[9px] text-muted-foreground">Price & stock</p></div>
-          <div className="rounded-xl bg-background/70 p-2"><ShieldCheck size={14} className="text-emerald-700" /><p className="mt-1 text-[10px] font-bold">2. Secure order</p><p className="text-[9px] text-muted-foreground">Server record</p></div>
-          <div className="rounded-xl bg-background/70 p-2"><Clock3 size={14} className="text-emerald-700" /><p className="mt-1 text-[10px] font-bold">3. Track</p><p className="text-[9px] text-muted-foreground">Until complete</p></div>
+          <div className="rounded-xl bg-background/70 p-2"><CheckCircle2 size={14} className="text-emerald-700" /><p className="mt-1 text-[10px] font-bold">1. Revalidate</p><p className="text-[10px] text-muted-foreground">Price & stock</p></div>
+          <div className="rounded-xl bg-background/70 p-2"><ShieldCheck size={14} className="text-emerald-700" /><p className="mt-1 text-[10px] font-bold">2. Secure order</p><p className="text-[10px] text-muted-foreground">Server record</p></div>
+          <div className="rounded-xl bg-background/70 p-2"><Clock3 size={14} className="text-emerald-700" /><p className="mt-1 text-[10px] font-bold">3. Track</p><p className="text-[10px] text-muted-foreground">Until complete</p></div>
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <div className="flex gap-2"><Truck size={15} className="mt-0.5 shrink-0 text-muted-foreground" /><p className="text-[11px] leading-relaxed text-muted-foreground">Delivery terms stay with each seller and order.</p></div>
@@ -1783,14 +1889,20 @@ function SellerCommandCenter({
   listings,
   orders,
   loading,
+  listingsAvailable,
+  ordersAvailable,
   onNewListing,
   onOpenOrders,
+  onRefresh,
 }: {
   listings: MarketplaceListing[]
   orders: MarketplaceOrder[]
   loading: boolean
+  listingsAvailable: boolean
+  ordersAvailable: boolean
   onNewListing: () => void
   onOpenOrders: () => void
+  onRefresh: () => void
 }) {
   const sellerOrders = useMemo(() => orders.filter((order) => isOwnedByCurrentUser(order.sellerId)), [orders])
   const isSoldOut = (listing: MarketplaceListing) => listing.status === "sold_out" || (listing.kind === "product" && listing.availability <= 0)
@@ -1815,16 +1927,30 @@ function SellerCommandCenter({
           </div>
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"><BarChart3 size={18} /></span>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8" aria-live="polite">
-          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Active</p><p className="mt-1 text-lg font-extrabold">{loading ? "—" : activeListings}</p></div>
-          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Paused</p><p className="mt-1 text-lg font-extrabold">{loading ? "—" : pausedListings}</p></div>
-          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Sold out</p><p className="mt-1 text-lg font-extrabold">{loading ? "—" : soldOutListings}</p></div>
-          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Drafts</p><p className="mt-1 text-lg font-extrabold">{loading ? "—" : draftListings}</p></div>
-          <div className="rounded-2xl border border-amber-300/50 bg-amber-50/70 p-3 dark:bg-amber-950/20"><p className="text-[10px] text-muted-foreground">Low stock</p><p className="mt-1 text-lg font-extrabold">{loading ? "—" : lowStockListings}</p></div>
-          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Needs polish</p><p className="mt-1 text-lg font-extrabold">{loading ? "—" : incompleteListings}</p></div>
-          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Open orders</p><p className="mt-1 text-lg font-extrabold">{loading ? "—" : openOrders}</p></div>
-          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Needs attention</p><p className="mt-1 text-lg font-extrabold">{loading ? "—" : needsAttention}</p></div>
-          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Completed</p><p className="mt-1 text-lg font-extrabold">{loading ? "—" : completedOrders}</p></div>
+        {(!listingsAvailable || !ordersAvailable) && !loading ? (
+          <div className="mt-4 flex flex-col gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 sm:flex-row sm:items-center sm:justify-between" role="status" data-testid="seller-data-unavailable">
+            <p className="text-xs leading-relaxed text-foreground">
+              {!listingsAvailable && !ordersAvailable
+                ? "Seller listings and orders could not be verified right now. Counts are withheld rather than shown as zero."
+                : !listingsAvailable
+                  ? "Seller listings could not be refreshed. Listing counts are withheld until the server confirms your inventory."
+                  : "Seller orders could not be refreshed. Order counts are withheld until the server confirms your orders."}
+            </p>
+            <button type="button" onClick={onRefresh} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 text-xs font-bold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <Loader2 size={13} className={loading ? "animate-spin" : "hidden"} aria-hidden /> Retry data
+            </button>
+          </div>
+        ) : null}
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9" aria-live="polite">
+          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Active</p><p className="mt-1 text-lg font-extrabold">{loading || !listingsAvailable ? "—" : activeListings}</p></div>
+          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Paused</p><p className="mt-1 text-lg font-extrabold">{loading || !listingsAvailable ? "—" : pausedListings}</p></div>
+          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Sold out</p><p className="mt-1 text-lg font-extrabold">{loading || !listingsAvailable ? "—" : soldOutListings}</p></div>
+          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Drafts</p><p className="mt-1 text-lg font-extrabold">{loading || !listingsAvailable ? "—" : draftListings}</p></div>
+          <div className="rounded-2xl border border-amber-300/50 bg-amber-50/70 p-3 dark:bg-amber-950/20"><p className="text-[10px] text-muted-foreground">Low stock</p><p className="mt-1 text-lg font-extrabold">{loading || !listingsAvailable ? "—" : lowStockListings}</p></div>
+          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Needs polish</p><p className="mt-1 text-lg font-extrabold">{loading || !listingsAvailable ? "—" : incompleteListings}</p></div>
+          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Open orders</p><p className="mt-1 text-lg font-extrabold">{loading || !ordersAvailable ? "—" : openOrders}</p></div>
+          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Needs attention</p><p className="mt-1 text-lg font-extrabold">{loading || !ordersAvailable ? "—" : needsAttention}</p></div>
+          <div className="rounded-2xl border border-border/50 bg-background/80 p-3"><p className="text-[10px] text-muted-foreground">Completed</p><p className="mt-1 text-lg font-extrabold">{loading || !ordersAvailable ? "—" : completedOrders}</p></div>
         </div>
       </div>
       {(() => {
@@ -1834,6 +1960,7 @@ function SellerCommandCenter({
         const topListing = top ? listings.find((l) => l.id === top.listingId) : null
         const stale = staleListings(listings).length
         const restock = restockCandidates(listings).length
+        if (!listingsAvailable || !ordersAvailable) return null
         if (!revenue.length && hours === null && !stale && !restock) return null
         return (
           <div className="border-t border-border/50 p-3 text-[11px] text-muted-foreground" data-testid="seller-insights">
@@ -1848,6 +1975,7 @@ function SellerCommandCenter({
           </div>
         )
       })()}
+      <div className="px-3"><MarketplaceProTools listings={listings} available={listingsAvailable && !loading} /></div>
       <div className="grid gap-2 p-3 sm:grid-cols-2">
         <button type="button" onClick={onNewListing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--gh-green)] px-4 text-sm font-bold text-white"><Plus size={15} /> Create listing</button>
         <button type="button" onClick={onOpenOrders} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-bold"><Package size={15} /> Manage seller orders{needsAttention ? ` · ${needsAttention}` : ""}</button>
@@ -2127,6 +2255,7 @@ export function MarketplaceScreen({
   const [mineListings, setMineListings] = useState<MarketplaceListing[]>([])
   const [mineStatusFilter, setMineStatusFilter] = useState<"all" | "active" | "paused" | "sold_out" | "draft">("all")
   const [mineLoading, setMineLoading] = useState(false)
+  const [mineLoadState, setMineLoadState] = useState<"loading" | "ready" | "unavailable">("loading")
   const [showCategories, setShowCategories] = useState(true)
   const [searchFocused, setSearchFocused] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -2158,9 +2287,13 @@ export function MarketplaceScreen({
   const [sellError, setSellError] = useState<string | null>(null)
   const [savedListings, setSavedListings] = useState<MarketplaceListing[]>([])
   const [savedLoading, setSavedLoading] = useState(false)
+  const [savedLoadState, setSavedLoadState] = useState<"loading" | "ready" | "unavailable">("loading")
   const [durableOrders, setDurableOrders] = useState<MarketplaceOrder[]>([])
   const [ordersLoading, setOrdersLoading] = useState(false)
+  const [ordersLoadState, setOrdersLoadState] = useState<"loading" | "ready" | "unavailable">("loading")
   const [orderBusy, setOrderBusy] = useState<string | null>(null)
+  const [disputeDraftOrderId, setDisputeDraftOrderId] = useState<string | null>(null)
+  const [disputeReason, setDisputeReason] = useState("")
   const [orderRoleFilter, setOrderRoleFilter] = useState<"all" | "buying" | "selling">("all")
   const [focusedOrderId, setFocusedOrderId] = useState<string | null>(initialOrderId || null)
   const [focusedResponseAt, setFocusedResponseAt] = useState<number | null>(initialResponseAt || null)
@@ -2193,9 +2326,12 @@ export function MarketplaceScreen({
     window.addEventListener("ghc:marketplace-cart-changed", handler)
     // Keep multiple tabs/devices in the same browser profile coherent.
     window.addEventListener("storage", handler)
+    // Identity changes switch the active local cart namespace immediately.
+    const unsubscribeIdentity = IdentityService.subscribe(handler)
     return () => {
       window.removeEventListener("ghc:marketplace-cart-changed", handler)
       window.removeEventListener("storage", handler)
+      unsubscribeIdentity()
     }
   }, [syncCart])
 
@@ -2244,17 +2380,19 @@ export function MarketplaceScreen({
   const loadSavedListings = useCallback(async () => {
     const requestId = ++savedRequestRef.current
     setSavedLoading(true)
+    setSavedLoadState("loading")
     try {
       const remote = await socialFetchMarketplaceSaved(100)
       if (requestId !== savedRequestRef.current) return
       // A failed or malformed response must not erase the last known saved list.
-      if (!remote.ok || !remote.durable || !Array.isArray(remote.saved)) return
+      if (!remote.ok || !remote.durable || !Array.isArray(remote.saved)) { setSavedLoadState("unavailable"); return }
       const mapped = remote.saved
         .map((row) => mapSavedMarketplaceListingRecord(row))
         .filter((row): row is MarketplaceListing => Boolean(row))
-      if (requestId === savedRequestRef.current) setSavedListings(mapped)
+      if (requestId === savedRequestRef.current) { setSavedListings(mapped); setSavedLoadState("ready") }
     } catch {
       // Keep the last known list; transient failures are retried on the next visit/refresh.
+      if (requestId === savedRequestRef.current) setSavedLoadState("unavailable")
     } finally {
       if (requestId === savedRequestRef.current) setSavedLoading(false)
     }
@@ -2271,18 +2409,26 @@ export function MarketplaceScreen({
   const loadMineListings = useCallback(async () => {
     const requestId = ++mineRequestRef.current
     setMineLoading(true)
+    setMineLoadState("loading")
     try {
       const { socialFetchMarketplaceListings } = await import("@/lib/social/client")
       const remote = await socialFetchMarketplaceListings({ scope: "mine", limit: 100 })
       if (requestId !== mineRequestRef.current) return
       // Only a successful, well-formed response may replace the current view.
-      if (!remote.ok || !Array.isArray(remote.listings)) return
+      if (!remote.ok || !Array.isArray(remote.listings)) {
+        setMineLoadState("unavailable")
+        return
+      }
       const mapped = remote.listings
         .map((row) => mapMarketplaceListingRecord(row))
         .filter((row): row is MarketplaceListing => Boolean(row))
-      if (requestId === mineRequestRef.current) setMineListings(mapped)
+      if (requestId === mineRequestRef.current) {
+        setMineListings(mapped)
+        setMineLoadState("ready")
+      }
     } catch {
       // Preserve the previous seller inventory on transient transport failures.
+      if (requestId === mineRequestRef.current) setMineLoadState("unavailable")
     } finally {
       if (requestId === mineRequestRef.current) setMineLoading(false)
     }
@@ -2313,6 +2459,7 @@ export function MarketplaceScreen({
   const loadDurableOrders = useCallback(async () => {
     const requestId = ++ordersRequestRef.current
     setOrdersLoading(true)
+    setOrdersLoadState("loading")
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null
     const hardTimeout =
       typeof window !== "undefined"
@@ -2331,13 +2478,20 @@ export function MarketplaceScreen({
       const data = await res.json().catch(() => ({}))
       if (requestId !== ordersRequestRef.current) return
       // An authoritative empty array clears orders; transport/API failures do not.
-      if (!res.ok || !Array.isArray(data.orders)) return
+      if (!res.ok || !Array.isArray(data.orders)) {
+        setOrdersLoadState("unavailable")
+        return
+      }
       const mapped = data.orders
         .map((order: unknown) => mapMarketplaceOrderRecord(order))
         .filter((order: MarketplaceOrder | null): order is MarketplaceOrder => Boolean(order))
-      if (requestId === ordersRequestRef.current) setDurableOrders(mapped)
+      if (requestId === ordersRequestRef.current) {
+        setDurableOrders(mapped)
+        setOrdersLoadState("ready")
+      }
     } catch {
       // Retain last known durable orders; never turn a network failure into an empty order history.
+      if (requestId === ordersRequestRef.current) setOrdersLoadState("unavailable")
     } finally {
       if (hardTimeout != null) window.clearTimeout(hardTimeout)
       if (requestId === ordersRequestRef.current) setOrdersLoading(false)
@@ -2389,16 +2543,18 @@ export function MarketplaceScreen({
   }, [])
 
   const runOrderAction = useCallback(async (orderId: string, action: string, payload: Record<string, unknown> = {}) => {
-    if (orderBusy) return
+    if (orderBusy) return false
     setOrderBusy(orderId + ":" + action)
     try {
       const res = await fetch(`/api/marketplace/orders/${encodeURIComponent(orderId)}/commerce`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ action, ...payload }) })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.ok) throw new Error(String(data.error || "Order action failed"))
+      if (!res.ok || !data.ok) throw new Error(String(data.message || data.error || "Order action failed"))
       await loadDurableOrders()
       window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Order updated", type: "success" } }))
+      return true
     } catch (e) {
       window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: e instanceof Error ? e.message : "Order action failed", type: "error" } }))
+      return false
     } finally { setOrderBusy(null) }
   }, [loadDurableOrders, orderBusy])
 
@@ -2501,11 +2657,9 @@ export function MarketplaceScreen({
 
     const orders = useMemo(() => {
     void tick
-    let list: MarketplaceOrder[] = []
-    if (durableOrders.length) list = durableOrders
-    else if (domain?.getOrders) {
-      try { list = domain.getOrders?.() || [] } catch { list = [] }
-    }
+    // Orders are financial records: never substitute a local/demo cache when the
+    // durable server returns an authoritative empty list or is unavailable.
+    let list: MarketplaceOrder[] = durableOrders
     const viewerId = IdentityService.getCurrentUserId() || ""
     if (orderRoleFilter === "buying") {
       list = list.filter((o) => o.buyerId === viewerId)
@@ -2513,7 +2667,7 @@ export function MarketplaceScreen({
       list = list.filter((o) => isOwnedByCurrentUser(o.sellerId))
     }
     return [...list].sort((a, b) => (Number(b.updatedAt || b.createdAt) || 0) - (Number(a.updatedAt || a.createdAt) || 0))
-  }, [domain, tick, durableOrders, orderRoleFilter])
+  }, [tick, durableOrders, orderRoleFilter])
 
   useEffect(() => {
     if (bucket !== "orders" || !focusedOrderId || !orders.some((order) => order.id === focusedOrderId)) return
@@ -2524,11 +2678,7 @@ export function MarketplaceScreen({
     return () => window.clearTimeout(timer)
   }, [bucket, focusedOrderId, orders])
 
-  const outcomeOrders = useMemo(() => {
-    if (durableOrders.length) return durableOrders
-    if (!domain?.getOrders) return [] as MarketplaceOrder[]
-    try { return domain.getOrders?.() || [] } catch { return [] as MarketplaceOrder[] }
-  }, [domain, durableOrders])
+  const outcomeOrders = useMemo(() => durableOrders, [durableOrders])
 
   const [remoteSelected, setRemoteSelected] = useState<MarketplaceListing | null>(null)
 
@@ -2780,7 +2930,7 @@ export function MarketplaceScreen({
           <button
             type="button"
             onClick={onBack}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="gh-hit-44 flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             aria-label="Back"
           >
             <ArrowLeft size={18} />
@@ -2813,7 +2963,8 @@ export function MarketplaceScreen({
                 setBucket(chip.id)
                 if (chip.id === "browse") setShowCategories(true)
               }}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+              aria-pressed={bucket === chip.id}
+              className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
                 bucket === chip.id
                   ? "bg-[var(--gh-green)] text-white shadow-sm"
                   : "bg-muted text-foreground hover:bg-muted/80"
@@ -2829,7 +2980,8 @@ export function MarketplaceScreen({
               setBucket("browse")
               setShowCategories((v) => !v)
             }}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+            aria-pressed={showCategories && bucket === "browse"}
+            className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
               showCategories && bucket === "browse"
                 ? "bg-card text-foreground ring-1 ring-border shadow-sm"
                 : "bg-muted text-foreground hover:bg-muted/80"
@@ -2845,7 +2997,8 @@ export function MarketplaceScreen({
               setSearchFocused(true)
               requestAnimationFrame(() => searchRef.current?.focus())
             }}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-[11px] font-bold text-foreground hover:bg-muted/80"
+            aria-label={msg("searchListings")}
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-2 text-[11px] font-bold text-foreground hover:bg-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
           >
             <Search size={14} aria-hidden />
             {msg("searchListings")}
@@ -2866,11 +3019,12 @@ export function MarketplaceScreen({
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                 aria-hidden
               />
-              <input
+              <GHCSearchField
                 ref={searchRef}
-                type="search"
+                 enterKeyHint="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); e.stopPropagation(); setQuery("") } }}
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => setSearchFocused(false)}
                 placeholder={msg("searchListings")}
@@ -2882,7 +3036,7 @@ export function MarketplaceScreen({
                 <button
                   type="button"
                   onClick={() => setQuery("")}
-                  className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+                  className="gh-hit-44 absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
                   aria-label="Clear search"
                 >
                   <X size={15} />
@@ -2951,8 +3105,8 @@ export function MarketplaceScreen({
               </select>
             </label>
             <div className="grid grid-cols-2 gap-2">
-              <label className="text-[10px] font-semibold text-muted-foreground">Minimum price<input inputMode="decimal" value={minPrice} onChange={(event) => setMinPrice(event.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1").slice(0,19))} placeholder="No minimum" className="mt-1 min-h-9 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground" /></label>
-              <label className="text-[10px] font-semibold text-muted-foreground">Maximum price<input inputMode="decimal" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1").slice(0,19))} placeholder="No maximum" className="mt-1 min-h-9 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground" /></label>
+              <label className="text-[10px] font-semibold text-muted-foreground">Minimum price<input inputMode="decimal" value={minPrice} onChange={(event) => setMinPrice(sanitizeAmountInput(event.target.value, MARKETPLACE_PRICE_MAX_DECIMALS).slice(0,19))} placeholder="No minimum" className="mt-1 min-h-9 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground" /></label>
+              <label className="text-[10px] font-semibold text-muted-foreground">Maximum price<input inputMode="decimal" value={maxPrice} onChange={(event) => setMaxPrice(sanitizeAmountInput(event.target.value, MARKETPLACE_PRICE_MAX_DECIMALS).slice(0,19))} placeholder="No maximum" className="mt-1 min-h-9 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground" /></label>
               <label className="text-[10px] font-semibold text-muted-foreground">Listed from<input type="date" value={browseFrom} max={browseTo || undefined} onChange={(event) => setBrowseFrom(event.target.value)} className="mt-1 min-h-9 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground" /></label>
               <label className="text-[10px] font-semibold text-muted-foreground">Listed to<input type="date" value={browseTo} min={browseFrom || undefined} onChange={(event) => setBrowseTo(event.target.value)} className="mt-1 min-h-9 w-full rounded-lg border border-border bg-background px-2 text-xs text-foreground" /></label>
             </div>
@@ -2979,7 +3133,7 @@ export function MarketplaceScreen({
 
       <div className="gh-marketplace-content min-h-0 flex-1 overflow-y-auto px-3 pb-8 pt-3">
         {bucket === "browse" ? (
-          <div className="mx-auto w-full max-w-[var(--gh-content-max,42rem)]">
+          <div className="mx-auto w-full max-w-[var(--gh-marketplace-max,84rem)]">
             <MarketplaceOutcomeCenter
               orders={outcomeOrders}
               cartCount={cartItems.length}
@@ -3002,8 +3156,8 @@ export function MarketplaceScreen({
                 window.dispatchEvent(new CustomEvent("ghc:marketplace-cart-changed", { detail: { count: next.reduce((n, i) => n + (i.quantity || 0), 0) } }))
               } catch { /* */ }
             }}
-            onRemove={(id) => {
-              const next = removeMarketplaceCartItem(id)
+            onRemove={(id, variantId) => {
+              const next = removeMarketplaceCartItem(id, variantId)
               setCartItems(next)
               try {
                 window.dispatchEvent(new CustomEvent("ghc:marketplace-cart-changed", { detail: { count: next.reduce((n, i) => n + (Number(i.quantity) || 0), 0) } }))
@@ -3021,13 +3175,17 @@ export function MarketplaceScreen({
         ) : null}
         {bucket === "mine" ? (
           <div className="p-1">
-            <div className="mx-auto w-full max-w-[var(--gh-content-max,42rem)]">
+            <div className="mx-auto w-full max-w-[var(--gh-marketplace-max,84rem)] space-y-4">
+              <MarketplaceOperationsPanel onOpenOrders={() => { setOrderRoleFilter("buying"); setBucket("orders") }} />
               <SellerCommandCenter
                 listings={mineListings}
                 orders={durableOrders}
                 loading={mineLoading || ordersLoading}
+                listingsAvailable={mineLoadState === "ready"}
+                ordersAvailable={ordersLoadState === "ready"}
                 onNewListing={() => { setSellEditId(null); setSellMedia([]); setSellProductOptionsText(""); setSellProductVariantsText(""); setSellAvailability("1"); setBucket("sell") }}
                 onOpenOrders={() => { setOrderRoleFilter("selling"); setBucket("orders") }}
+                onRefresh={() => { void loadMineListings(); void loadDurableOrders() }}
               />
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div>
@@ -3067,18 +3225,25 @@ export function MarketplaceScreen({
               {mineLoading ? (
                 <LoadingState title="Loading your listings" description="Checking your current storefront from the latest available data." />
               ) : filteredMineListings.length ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {filteredMineListings.map((listing) => (
                     <ListingCard key={listing.id} listing={listing} onOpen={(id) => setSelectedId(id)} />
                   ))}
                 </div>
               ) : mineListings.length > 0 ? (
                 <EmptyState title={`No ${mineStatusFilter.replace("_", " ")} listings`} description="Choose another listing status or clear this filter." action={{ label: "Show all listings", onClick: () => setMineStatusFilter("all") }} />
+              ) : mineLoadState === "unavailable" ? (
+                <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5 text-center" data-testid="seller-listings-unavailable" role="status">
+                  <Package size={24} className="mx-auto text-amber-700 dark:text-amber-300" aria-hidden />
+                  <h3 className="mt-2 text-sm font-bold text-foreground">Your listings could not be verified</h3>
+                  <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">This is not the same as an empty storefront. Retry the server request before assuming you have no listings.</p>
+                  <button type="button" onClick={() => void loadMineListings()} className="mt-3 inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-[var(--gh-green)] px-4 text-xs font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Retry listings</button>
+                </div>
               ) : (
                 <EmptyState
-                  title="No listings yet"
-                  description="Publish a product or service priced in ₲ or π. Listing fees are non-refundable."
-                  action={{ label: "Sell something", onClick: () => setBucket("sell") }}
+                  title="Your storefront is ready for its first listing"
+                  description="Add a clear title, accurate price, product photos, stock and delivery details. Your listing appears here after the server confirms it was saved. Listing fees are non-refundable."
+                  action={{ label: "Create your first listing", onClick: () => setBucket("sell") }}
                 />
               )}
             </div>
@@ -3087,14 +3252,21 @@ export function MarketplaceScreen({
 
         {bucket === "saved" ? (
         <div className="p-1">
-          <div className="mx-auto w-full max-w-[var(--gh-content-max,42rem)]">
+          <div className="mx-auto w-full max-w-[var(--gh-marketplace-max,84rem)]">
             <div className="mb-3 flex items-center justify-between">
               <div><h2 className="text-base font-bold">Saved listings</h2><p className="text-xs text-muted-foreground">Your marketplace shortlist stays synced to your account.</p></div>
               <Bookmark size={18} className="text-emerald-700" aria-hidden />
             </div>
-            {savedLoading ? <LoadingState title="Loading saved listings" description="Checking your marketplace shortlist." />
-              : savedListings.length ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{savedListings.map((listing) => <ListingCard key={listing.id} listing={listing} onOpen={(id) => setSelectedId(id)} />)}</div>
-              : <EmptyState title="Nothing saved yet" description="Save a listing from its detail page and it will appear here." action={{ label: "Browse marketplace", onClick: () => setBucket("browse") }} />}
+            {savedLoading && savedListings.length === 0 ? <LoadingState title="Loading saved listings" description="Checking your marketplace shortlist." /> : null}
+            {savedLoadState === "unavailable" ? (
+              <div className="mb-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4" role="status" data-testid="marketplace-saved-unavailable">
+                <p className="text-sm font-semibold">Saved listings could not be verified</p>
+                <p className="mt-1 text-xs text-muted-foreground">Your saved list has not been cleared. Retry before assuming there are no saved listings.</p>
+                <button type="button" onClick={() => void loadSavedListings()} className="mt-3 min-h-10 rounded-full bg-[var(--gh-green)] px-4 text-xs font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Retry saved listings</button>
+              </div>
+            ) : null}
+            {savedListings.length ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{savedListings.map((listing) => <ListingCard key={listing.id} listing={listing} onOpen={(id) => setSelectedId(id)} />)}</div>
+              : savedLoadState === "ready" ? <EmptyState title="Nothing saved yet" description="Save a listing from its detail page and it will appear here." action={{ label: "Browse marketplace", onClick: () => setBucket("browse") }} /> : null}
           </div>
         </div>
       ) : null}
@@ -3141,13 +3313,14 @@ export function MarketplaceScreen({
             }}
             onSubmit={async () => {
               setSellError(null)
-              const priceNum = Number(sellPrice)
+              // Number("") is 0; an empty price must never publish as a free product.
+              const priceNum = sellPrice.trim() === "" ? Number.NaN : Number(sellPrice)
               if (!sellTitle.trim()) {
                 setSellError("Add a title")
                 return
               }
-              if (!Number.isFinite(priceNum) || priceNum < 0) {
-                setSellError("Enter a valid price")
+              if (!Number.isFinite(priceNum) || priceNum <= 0) {
+                setSellError("Enter a price greater than zero")
                 return
               }
               const availabilityNum = sellAvailability.trim() === "" ? Number.NaN : Number(sellAvailability)
@@ -3326,6 +3499,16 @@ export function MarketplaceScreen({
                   }
                   serverPublished = true
                   emitMarketplaceEconomyRefresh("marketplace-listing-create")
+                  // RUN524: the server confirmed the listing; if a fee was paid, mark the payment moment.
+                  if (listingFeePaymentId) {
+                    celebrate({
+                      kind: "payment",
+                      key: `listing-fee:${listingFeePaymentId}`,
+                      eyebrow: "Listing published",
+                      title: "Your listing is live.",
+                      message: "Your listing fee was confirmed and your product is now on the marketplace.",
+                    })
+                  }
                 } catch (error) {
                   // Preserve an offline draft queue, but never call it published or charge a fee locally.
                   if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -3484,6 +3667,7 @@ export function MarketplaceScreen({
           />
         ) : bucket === "orders" ? (
           <div className="space-y-3">
+            <MarketplaceOperationsPanel onOpenOrders={() => setOrderRoleFilter("buying")} />
             <MarketplaceAddressesPanel />
             <FilterPanel
               title="Filter your orders"
@@ -3521,6 +3705,7 @@ export function MarketplaceScreen({
             <p className="text-[11px] text-muted-foreground">
               Track pay → fulfill → deliver → complete. Message opens the order thread when available.
             </p>
+            {ordersLoadState === "unavailable" && orders.length > 0 ? <p className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground" role="status" data-testid="marketplace-orders-stale">Showing the last verified orders. Refresh failed, so these statuses may be out of date.</p> : null}
             <FilterSummary
               items={orderRoleFilter !== "all" ? [{ id: "role", label: `Role: ${orderRoleFilter}`, onRemove: () => setOrderRoleFilter("all") }] : []}
               onClearAll={() => setOrderRoleFilter("all")}
@@ -3529,7 +3714,14 @@ export function MarketplaceScreen({
             </FilterPanel>
           {ordersLoading && orders.length === 0 ? (
             <LoadingState title="Loading orders" description="Checking the latest durable order status." />
-          ) : orders.length === 0 ? (
+          ) : ordersLoadState === "unavailable" && orders.length === 0 ? (
+            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5 text-center" role="status" data-testid="marketplace-orders-unavailable">
+              <Package size={24} className="mx-auto text-amber-700 dark:text-amber-300" aria-hidden />
+              <h3 className="mt-2 text-sm font-bold">Orders could not be verified</h3>
+              <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">This does not mean you have no orders. The durable order service did not return a verified list.</p>
+              <button type="button" onClick={() => void loadDurableOrders()} className="mt-3 min-h-10 rounded-full bg-[var(--gh-green)] px-4 text-xs font-bold text-white">Retry orders</button>
+            </div>
+          ) : orders.length === 0 && ordersLoadState === "ready" ? (
             <EmptyState
               variant="transactions"
               title={
@@ -3591,7 +3783,7 @@ export function MarketplaceScreen({
                               className={`h-1.5 w-full rounded-full ${done ? "bg-emerald-600" : "bg-muted"}`}
                               aria-hidden
                             />
-                            <span className={`text-[9px] font-semibold ${done ? "text-emerald-800 dark:text-emerald-300" : "text-muted-foreground"}`}>
+                            <span className={`text-[10px] font-semibold ${done ? "text-emerald-800 dark:text-emerald-300" : "text-muted-foreground"}`}>
                               {step.label}
                             </span>
                           </li>
@@ -3612,6 +3804,7 @@ export function MarketplaceScreen({
                       {o.trackingUrl ? <a href={o.trackingUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-8 items-center gap-1 font-bold text-emerald-700 underline dark:text-emerald-300">Track shipment <Truck className="h-3 w-3" /></a> : null}
                       {o.estimatedDeliveryAt ? <p className="mt-1 text-muted-foreground">Estimated delivery: {new Date(o.estimatedDeliveryAt).toLocaleDateString()}</p> : null}
                       {o.dispatchedAt ? <p className="text-muted-foreground">Dispatched: {new Date(o.dispatchedAt).toLocaleString()}</p> : null}
+                      {o.deliveredAt ? <p className="text-muted-foreground">Delivered: {new Date(o.deliveredAt).toLocaleString()}</p> : null}
                     </div> : null}
                     {nextHint ? (
                       <p className="mt-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">{nextHint}</p>
@@ -3679,17 +3872,39 @@ export function MarketplaceScreen({
                           Leave review
                         </button>
                       ) : null}
-                      {!['completed','cancelled','disputed','refunded'].includes(status) && o.paymentStatus === "verified" ? <button type="button" disabled={busy} onClick={() => void runOrderAction(o.id,"dispute")} className="min-h-9 rounded-full border border-amber-500/50 px-3 text-xs font-bold text-amber-700 dark:text-amber-300">Open dispute</button> : null}
+                      {!['completed','cancelled','disputed','refunded'].includes(status) && o.paymentStatus === "verified" && returnGuideFor({ status, paymentStatus: o.paymentStatus, deliveryStatus: o.deliveryStatus, deliveredAt: o.deliveredAt }).canOpenDispute ? <button type="button" disabled={busy} onClick={() => { setDisputeDraftOrderId(o.id); setDisputeReason("") }} className="min-h-9 rounded-full border border-amber-500/50 px-3 text-xs font-bold text-amber-700 dark:text-amber-300">Open dispute</button> : null}
                     </div>
+                    {disputeDraftOrderId === o.id ? (
+                      <form className="mt-3 space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3" onSubmit={(event) => {
+                        event.preventDefault()
+                        if (disputeReason.trim().length < 8 || busy) return
+                        void (async () => {
+                          const submitted = await runOrderAction(o.id, "dispute", { note: disputeReason.trim() })
+                          if (submitted) { setDisputeDraftOrderId(null); setDisputeReason("") }
+                        })()
+                      }}>
+                        <label className="block text-[11px] font-bold text-foreground" htmlFor={`marketplace-dispute-${o.id}`}>Describe the problem (at least 8 characters)</label>
+                        <textarea id={`marketplace-dispute-${o.id}`} value={disputeReason} onChange={(event) => setDisputeReason(event.target.value.slice(0, 500))} maxLength={500} minLength={8} rows={3} required placeholder="Explain what happened and what evidence you have…" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs" />
+                        <div className="flex flex-wrap gap-2">
+                          <button type="submit" disabled={busy || disputeReason.trim().length < 8} className="min-h-9 rounded-full bg-amber-600 px-3 text-xs font-bold text-white disabled:opacity-50">Submit dispute</button>
+                          <button type="button" onClick={() => { setDisputeDraftOrderId(null); setDisputeReason("") }} className="min-h-9 rounded-full border border-border px-3 text-xs font-bold">Keep order open</button>
+                        </div>
+                      </form>
+                    ) : null}
                     {!isSeller ? (() => {
-                      const guide = returnGuideFor({ status, paymentStatus: o.paymentStatus, deliveryStatus: o.deliveryStatus, deliveredAt: o.fulfilledAt, completedAt: o.completedAt, updatedAt: o.updatedAt })
+                      const guide = returnGuideFor({ status, paymentStatus: o.paymentStatus, deliveryStatus: o.deliveryStatus, deliveredAt: o.deliveredAt })
                       return guide.stage === "not_eligible" ? null : (
                         <details className="mt-2 rounded-xl border border-border/50 bg-muted/20 px-3 py-2" data-testid="return-guide">
-                          <summary className="cursor-pointer text-[12px] font-bold text-foreground">Returns &amp; problems · {guide.headline}</summary>
+                          <summary className="cursor-pointer text-[12px] font-bold text-foreground">Delivery &amp; issue resolution · {guide.headline}</summary>
                           {guide.steps.length ? <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-[11px] text-muted-foreground">{guide.steps.map((step) => <li key={step}>{step}</li>)}</ol> : null}
                         </details>
                       )
                     })() : null}
+                    {status === "disputed" && o.disputeReason ? <p className="mt-2 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-[11px] text-muted-foreground"><strong className="text-foreground">Dispute reason:</strong> {o.disputeReason}</p> : null}
+                    {status === "cancelled" && o.cancellationReason ? <p className="mt-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground"><strong className="text-foreground">Cancellation reason:</strong> {o.cancellationReason}</p> : null}
+                    {o.sellerNote ? <p className="mt-2 rounded-lg bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground"><strong className="text-foreground">Seller update:</strong> {o.sellerNote}</p> : null}
+                    {isSeller && o.buyerNote ? <p className="mt-2 rounded-lg bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground"><strong className="text-foreground">Buyer update:</strong> {o.buyerNote}</p> : null}
+                    {o.buyerConfirmedAt ? <p className="mt-1 text-[10px] text-muted-foreground">Buyer confirmed receipt: {new Date(o.buyerConfirmedAt).toLocaleString()}</p> : null}
                     <OrderTimelinePanel orderId={o.id} initialOpen={focusedOrderId === o.id} focusAt={focusedResponseAt} focusAction={focusedResponseAction} />
                     <p className="mt-2 text-[11px] text-muted-foreground">Updated {new Date(o.updatedAt || o.createdAt).toLocaleString()}</p>
                     {reviewDraftOrderId === o.id ? (
@@ -3701,7 +3916,7 @@ export function MarketplaceScreen({
                               key={n}
                               type="button"
                               onClick={() => setReviewRating(n)}
-                              className={`h-8 w-8 rounded-full text-[12px] font-bold ${
+                              className={`gh-hit-44 h-8 w-8 rounded-full text-[12px] font-bold ${
                                 reviewRating === n
                                   ? "bg-emerald-700 text-white"
                                   : "border border-border bg-card text-muted-foreground"
@@ -3711,7 +3926,7 @@ export function MarketplaceScreen({
                             </button>
                           ))}
                         </div>
-                        <textarea
+                        <textarea aria-label="What went well? (min 3 characters)"
                           value={reviewText}
                           onChange={(e) => setReviewText(e.target.value.slice(0, 2000))}
                           rows={3}
@@ -3730,14 +3945,16 @@ export function MarketplaceScreen({
                                 }
                                 setReviewBusy(true)
                                 try {
-                                  const domain = getMarketplaceDomain()
-                                  const res = await domain?.submitReview?.({
-                                    orderId: o.id,
-                                    rating: reviewRating,
-                                    text: reviewText.trim(),
+                                  const idempotencyKey = `review:${o.id}:${crypto.randomUUID()}`
+                                  const response = await fetch("/api/marketplace/reviews", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+                                    cache: "no-store",
+                                    body: JSON.stringify({ orderId: o.id, rating: reviewRating, text: reviewText.trim() }),
                                   })
-                                  if (!res || res.ok === false) {
-                                    throw new Error((res as { error?: string } | null)?.error || "Review failed")
+                                  const result = await response.json().catch(() => null) as { ok?: boolean; error?: string; durable?: boolean } | null
+                                  if (!response.ok || result?.ok !== true || result.durable !== true) {
+                                    throw new Error(result?.error || "Review could not be saved. Check the order and try again.")
                                   }
                                   setReviewDraftOrderId(null)
                                   setReviewText("")
@@ -3775,7 +3992,7 @@ export function MarketplaceScreen({
         ) : listings.length === 0 && serverBrowseState === "loading" ? (
           <FilterResultState state="loading" description="Searching the server catalog with your selected filters…" />
         ) : listings.length === 0 && serverBrowseState === "unavailable" ? (
-          <FilterResultState state="error" title="Server catalog unavailable" description="The server-filtered catalog could not be loaded. Try again or review the locally available catalog." onRetry={refresh} />
+          <FilterResultState state="error" title="Server catalog unavailable" description="The authoritative marketplace catalog could not be read from the server. Retry after the Testnet server-read permissions are restored; checkout remains server-validated." onRetry={refresh} />
         ) : listings.length === 0 ? (
           <div className="flex flex-col items-center px-2 pt-6">
             <EmptyState

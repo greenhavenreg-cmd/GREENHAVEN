@@ -78,6 +78,35 @@ export interface GhcTransferError {
   debug?: string
 }
 
+const GHC_TRANSFER_ERROR_CODES = new Set<GhcTransferErrorCode>([
+  "INSUFFICIENT_BALANCE",
+  "INVALID_AMOUNT",
+  "INVALID_RECIPIENT",
+  "GREENHAVEN_ID_REQUIRED",
+  "SELF_TRANSFER",
+  "BLOCKED_USER",
+  "ACCOUNT_RESTRICTED",
+  "TRANSFER_LIMIT_EXCEEDED",
+  "REQUEST_LIMIT_EXCEEDED",
+  "DUPLICATE_TRANSACTION",
+  "AUTH_REQUIRED",
+  "SERVER_UNAVAILABLE",
+  "TRANSFER_FAILED",
+  "REQUEST_NOT_FOUND",
+  "REQUEST_CLOSED",
+  "NETWORK_TIMEOUT",
+  "HYDRATION_FAILED",
+])
+
+/** Normalize untrusted API/database error codes to the public transfer contract. */
+export function normalizeTransferErrorCode(value: unknown): GhcTransferErrorCode {
+  const code = typeof value === "string" ? value.trim().toUpperCase() : ""
+  if (code === "REQUEST_NOT_AUTHORIZED" || code === "NOT_AUTHORIZED") return "AUTH_REQUIRED"
+  return GHC_TRANSFER_ERROR_CODES.has(code as GhcTransferErrorCode)
+    ? (code as GhcTransferErrorCode)
+    : "TRANSFER_FAILED"
+}
+
 export interface GhcTransferSuccess {
   ok: true
   /** true when server returned an existing transfer for this referenceId */

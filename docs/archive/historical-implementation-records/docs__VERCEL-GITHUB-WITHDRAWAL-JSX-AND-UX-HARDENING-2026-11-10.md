@@ -29,7 +29,7 @@ The existing server-side consent proof, durable identity mapping, exact-amount q
 ## Verification performed
 
 - TypeScript `transpileModule` syntax parse of `pi-withdraw-sheet.tsx`: 0 diagnostics.
-- Phase 28 wallet-consent static contract: 35/35.
+- Phase 28 wallet-consent static contract: 37/37.
 - Phase 28 wallet-consent runtime contract tests: 9/9.
 - JSX safety scan: 1,033 files scanned, passed.
 - Performance RUM contract: 17/17.

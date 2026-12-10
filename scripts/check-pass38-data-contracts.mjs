@@ -21,7 +21,7 @@ const checks = [
   ["community recommendations are bounded", marketplace.includes("Math.min(10") && marketplace.includes("a.id.localeCompare(b.id)")],
   ["marketplace screen uses extracted helpers", screen.includes("@/lib/marketplace/discovery-presentation")],
   ["financial and persistence execution stay outside presentation helpers", !/payment|wallet|ledger|authorization|executeSpend|supabase/i.test(feed + marketplace)],
-  ["canonical six-item navigation remains documented", read("docs/PROJECT_TRUTH.md").includes("Home · Discover · Messages · Communities · Cart · Profile")],
+  ["canonical six-item navigation remains documented", read("docs/PROJECT_TRUTH.md").includes("Feed · Ecosystem · Marketplace · Community · Messages · Profile")],
   ["release documentation records migration preservation", readProjectDoc("docs/release-0.260.0-pass38.md").includes("170") && readProjectDoc("docs/release-0.260.0-pass38.md").includes("No Supabase migration SQL")],
 ]
 let failures = 0

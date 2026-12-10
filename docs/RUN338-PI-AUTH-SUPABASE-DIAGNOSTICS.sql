@@ -16,6 +16,11 @@ select c.relname as table_name, c.relrowsecurity as rls_enabled,
        has_table_privilege('anon', c.oid, 'select') as anon_select_granted,
        has_table_privilege('authenticated', c.oid, 'select') as authenticated_select_granted,
        has_table_privilege('service_role', c.oid, 'select') as service_role_select_granted,
+       has_table_privilege('service_role', c.oid, 'insert') as service_role_insert_granted,
+       has_table_privilege('service_role', c.oid, 'update') as service_role_update_granted,
+       has_table_privilege('service_role', c.oid, 'delete') as service_role_delete_granted,
+       has_table_privilege('anon', c.oid, 'insert') as anon_insert_granted,
+       has_table_privilege('authenticated', c.oid, 'insert') as authenticated_insert_granted,
        (select count(*) from pg_policies p
         where p.schemaname='public' and p.tablename=c.relname) as policy_count
 from pg_class c

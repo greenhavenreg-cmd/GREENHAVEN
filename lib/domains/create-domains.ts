@@ -22,8 +22,8 @@ import { createVerificationDomain } from "./verification-domain"
 import { createMarketplaceDomain } from "./marketplace-domain"
 import { createPaymentDomain } from "./payment-domain"
 import { createSearchDomain } from "./search-domain"
-import { getBoundDomainServices } from "./compat"
-export { getBoundDomainServices }
+import { getBoundDomainServices as readBoundDomainServices } from "./service-registry"
+export { getBoundDomainServices } from "./service-registry"
 import {
   createLocalReportRepository,
   createLocalMessageRepository,
@@ -77,6 +77,8 @@ export interface DomainStateSlice {
   /** Pending friend requests when available on session state */
   friendRequests?: FriendRequest[]
   likes?: Like[]
+  /** Durable outgoing match passes hydrated from the matching inbox. */
+  passedUserIds?: string[]
   friends: string[]
   outgoingFriendRequestIds?: string[]
   incomingFriendRequestIds?: string[]
@@ -86,6 +88,9 @@ export interface DomainStateSlice {
   /** Session settings when available (privacy unions stay canonical). */
   settings?: {
     whoCanMessage?: WhoCanMessageSetting
+    /** Explicit opt-in for approximate nearby discovery. */
+    locationDiscoveryEnabled?: boolean
+    locationRadius?: number
   }
 }
 
@@ -238,7 +243,7 @@ export function createDomainServices(
             } else if (t === "mute" || t === "unmute") {
               await socialMute(target, t === "mute")
             } else if (t === "restrict" || t === "unrestrict") {
-              await fetch("/api/social/restricts", {
+              const restrictRes = await fetch("/api/social/restricts", {
                 method: "POST",
                 credentials: "include",
                 headers: { "Content-Type": "application/json" },
@@ -246,7 +251,16 @@ export function createDomainServices(
                   targetUserId: target,
                   restrict: t === "restrict",
                 }),
+                signal: AbortSignal.timeout(10_000),
               })
+              // A rejected write must not look saved: the local graph was already updated, so tell the user.
+              if (!restrictRes.ok) {
+                const { emitGhcAppEvent, GHC_APP_EVENTS } = await import("@/lib/ghc-app-events")
+                emitGhcAppEvent(GHC_APP_EVENTS.TOAST, {
+                  message: t === "restrict" ? "Couldn't save the restriction. It may not apply on other devices." : "Couldn't save the change. Please try again.",
+                  type: "error",
+                })
+              }
             }
           } catch {
             /* offline / studio */
@@ -400,7 +414,11 @@ export function createDomainServices(
     getMutedUsers: () => getState().mutedUsers || [],
     getFollowingIds: () => getState().following || [],
     getFriendIds: () => getState().friends || [],
-    locationDiscoveryEnabled: () => true,
+    getMatchIds: () => (getState().matches || []).map((match) => match.userId),
+    getPendingRequestIds: () => [...(getState().outgoingFriendRequestIds || []), ...(getState().incomingFriendRequestIds || [])],
+    getPassedUserIds: () => getState().passedUserIds || [],
+    locationDiscoveryEnabled: () => getState().settings?.locationDiscoveryEnabled === true,
+    getLocationRadius: () => getState().settings?.locationRadius ?? 50,
   })
   /** Product name alias */
   const find = discovery
@@ -556,12 +574,12 @@ export function createDomainServices(
 
   const marketplace = createMarketplaceDomain({
     currentUserId: uid,
-    getServices: () => getBoundDomainServices(),
+    getServices: () => readBoundDomainServices<DomainServices>(),
   })
 
   const payment = createPaymentDomain({
     currentUserId: uid,
-    getServices: () => getBoundDomainServices(),
+    getServices: () => readBoundDomainServices<DomainServices>(),
   })
 
   const search = createSearchDomain({
@@ -572,7 +590,7 @@ export function createDomainServices(
     getConversations: () => getState().conversations || [],
     getListings: () => {
       try {
-        return getBoundDomainServices()?.marketplace?.listListings?.({ status: "active" }) || []
+        return readBoundDomainServices<DomainServices>()?.marketplace?.listListings?.({ status: "active" }) || []
       } catch {
         return []
       }

@@ -99,25 +99,15 @@ async function rpcEnsure(
   env: GhcServerEnv = readGhcServerEnv()
 ): Promise<PublicIdentity | null> {
   if (!env.supabaseUrl || !env.supabaseServiceRoleKey) return null
-  const url = "rpc/ghc_ensure_public_id"
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: env.supabaseServiceRoleKey,
-        Authorization: `Bearer ${env.supabaseServiceRoleKey}`,
-      },
-      signal: AbortSignal.timeout(5000),
-      body: JSON.stringify({
-        p_user_id: userId,
-        p_display_name: displayName ?? null,
-        p_avatar_url: avatarUrl ?? null,
-        p_preferred: preferred ? normalizeGreenHavenId(preferred) : null,
-      }),
-    })
-    if (!res.ok) return null
-    const data = (await res.json()) as Record<string, unknown>
+    const result = await supabaseRpc<Record<string, unknown>>("ghc_ensure_public_id", {
+      p_user_id: userId,
+      p_display_name: displayName ?? null,
+      p_avatar_url: avatarUrl ?? null,
+      p_preferred: preferred ? normalizeGreenHavenId(preferred) : null,
+    }, { timeoutMs: 5_000, config: { baseUrl: env.supabaseUrl.replace(/\/$/, ""), serviceRoleKey: env.supabaseServiceRoleKey } })
+    if (!result.ok) return null
+    const data = result.data
     const returnedUserId = typeof data?.userId === "string" ? data.userId : ""
     const returnedPublicId = typeof data?.publicId === "string" ? normalizeGreenHavenId(data.publicId) : ""
     if (data?.ok !== true || returnedUserId !== userId || !GH_ID_REGEX.test(returnedPublicId)) return null
@@ -139,20 +129,12 @@ async function rpcResolve(
   env: GhcServerEnv = readGhcServerEnv()
 ): Promise<PublicIdentity | null> {
   if (!env.supabaseUrl || !env.supabaseServiceRoleKey) return null
-  const url = "rpc/ghc_resolve_public_id"
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: env.supabaseServiceRoleKey,
-        Authorization: `Bearer ${env.supabaseServiceRoleKey}`,
-      },
-      signal: AbortSignal.timeout(5000),
-      body: JSON.stringify({ p_public_id: publicId }),
-    })
-    if (!res.ok) return null
-    const data = (await res.json()) as Record<string, unknown>
+    const result = await supabaseRpc<Record<string, unknown>>("ghc_resolve_public_id", {
+      p_public_id: publicId,
+    }, { timeoutMs: 5_000, config: { baseUrl: env.supabaseUrl.replace(/\/$/, ""), serviceRoleKey: env.supabaseServiceRoleKey } })
+    if (!result.ok) return null
+    const data = result.data
     const returnedUserId = typeof data?.userId === "string" ? data.userId.trim() : ""
     const returnedPublicId = typeof data?.publicId === "string" ? normalizeGreenHavenId(data.publicId) : ""
     if (data?.ok !== true || !returnedUserId || returnedUserId.length > 256 || !GH_ID_REGEX.test(returnedPublicId)) return null

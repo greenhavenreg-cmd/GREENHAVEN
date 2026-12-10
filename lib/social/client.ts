@@ -2,6 +2,7 @@
  * Client helpers for durable social APIs.
  * Optimistic UI remains in domain/context; these calls make server authoritative.
  */
+import { securePrefixedId } from "../secure-id.ts"
 import { IdentityService } from "@/lib/identity/identity-service"
 import { buildSocialRequestIdentityKey } from "@/lib/social/request-identity"
 import type { Post, PostComment, StoryItem } from "@/lib/ghc-types"
@@ -312,6 +313,24 @@ export async function socialFetchFollowStatus(targetUserId: string): Promise<{
   }
 }
 
+export async function socialFetchBlocks(): Promise<{ ok: boolean; durable: boolean; blockedIds: string[]; error?: string }> {
+  const data = await json<{ blockedIds?: unknown; error?: string }>("/api/social/blocks")
+  const blockedIds = Array.isArray(data.blockedIds) ? [...new Set(data.blockedIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0 && id.trim().length <= 160).map((id) => id.trim()))].slice(0, 1000) : []
+  return { ok: data.ok !== false, durable: Boolean(data.durable), blockedIds, error: data.error }
+}
+
+export async function socialFetchMutes(): Promise<{ ok: boolean; durable: boolean; mutedIds: string[]; error?: string }> {
+  const data = await json<{ mutedIds?: unknown; error?: string }>("/api/social/mutes/list")
+  const mutedIds = Array.isArray(data.mutedIds) ? [...new Set(data.mutedIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0 && id.trim().length <= 160).map((id) => id.trim()))].slice(0, 1000) : []
+  return { ok: data.ok !== false, durable: Boolean(data.durable), mutedIds, error: data.error }
+}
+
+export async function socialFetchRestricts(): Promise<{ ok: boolean; durable: boolean; restrictedIds: string[]; error?: string }> {
+  const data = await json<{ restrictedIds?: unknown; error?: string }>("/api/social/restricts")
+  const restrictedIds = Array.isArray(data.restrictedIds) ? [...new Set(data.restrictedIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0 && id.trim().length <= 160).map((id) => id.trim()))].slice(0, 1000) : []
+  return { ok: data.ok !== false, durable: Boolean(data.durable), restrictedIds, error: data.error }
+}
+
 export async function socialBlock(
   targetUserId: string,
   block: boolean
@@ -531,19 +550,20 @@ export async function socialDeleteComment(
   )
 }
 
-export async function socialListCommunities(opts: number | { limit?: number; q?: string; category?: string; offset?: number } = 50): Promise<{
+export async function socialListCommunities(opts: number | { limit?: number; q?: string; category?: string; offset?: number; signal?: AbortSignal } = 50): Promise<{
   ok: boolean
   durable: boolean
   communities: unknown[]
   pagination?: Record<string, unknown>
 }> {
-  const options = typeof opts === "number" ? { limit: opts } : opts
+  const options: { limit?: number; q?: string; category?: string; offset?: number; signal?: AbortSignal } = typeof opts === "number" ? { limit: opts } : opts
   const params = new URLSearchParams({ limit: String(options.limit ?? 50) })
   if (options.q) params.set("q", options.q)
   if (options.category) params.set("category", options.category)
   if (options.offset != null) params.set("offset", String(options.offset))
   const data = await json<{ communities?: unknown[]; pagination?: Record<string, unknown> }>(
-    `/api/communities?${params.toString()}`
+    `/api/communities?${params.toString()}`,
+    options.signal ? { signal: options.signal } : undefined,
   )
   return {
     ok: data.ok !== false,
@@ -584,7 +604,7 @@ export async function socialCreateCommunity(input: {
 
 export async function socialJoinCommunity(
   communityId: string
-): Promise<{ ok: boolean; durable: boolean; status?: string; error?: string }> {
+): Promise<{ ok: boolean; durable: boolean; status?: string; isMember?: boolean; pendingApproval?: boolean; error?: string }> {
   return json(`/api/communities/${encodeURIComponent(communityId)}/join`, {
     method: "POST",
     body: JSON.stringify({}),
@@ -643,7 +663,8 @@ export async function socialSetCommunityRole(
 export async function socialSetCuration(
   postId: string,
   choice: "upvote" | "downvote" | "neutral",
-  rewardPercentage = 100
+  rewardPercentage = 100,
+  contributeGhc = false
 ): Promise<{
   ok: boolean
   durable?: boolean
@@ -655,6 +676,7 @@ export async function socialSetCuration(
   reward?: { credited?: boolean; amount?: number; reason?: string; status?: string }
   redistribute?: { credited?: boolean; amount?: number; reason?: string; availableBalanceAfter?: number; requiredBalance?: number; contentRewardRecorded?: boolean }
   funding?: { enabled?: boolean; balanceFunded?: boolean; contributionRecorded?: boolean; contentRewardRecorded?: boolean; reason?: string | null }
+  curationRewardPolicy?: { directVoteCreditEnabled?: boolean; issuancePolicy?: string; balanceFundedRedistributionEnabled?: boolean; contributionConsentProvided?: boolean }
 }> {
   const id = String(postId || "").trim()
   if (!id) return { ok: false, error: "INVALID_ID" }
@@ -682,11 +704,12 @@ export async function socialSetCuration(
       contentRewardRecorded?: boolean
       reason?: string | null
     }
+    curationRewardPolicy?: { directVoteCreditEnabled?: boolean; issuancePolicy?: string; balanceFundedRedistributionEnabled?: boolean; contributionConsentProvided?: boolean }
   }
   try {
     const result = await json<CurationResult>(`/api/social/posts/${encodeURIComponent(id)}/curation`, {
       method: "POST",
-      body: JSON.stringify({ choice, rewardPercentage }),
+      body: JSON.stringify({ choice, rewardPercentage, contributeGhc }),
     })
     if (result?.ok && result.durable !== false) {
       try {
@@ -1031,7 +1054,7 @@ export async function socialCreateMarketplaceOrder(input: {
 }> {
   const key =
     input.idempotencyKey ||
-    `ord_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
+    securePrefixedId("ord")
   return json("/api/marketplace/orders", {
     method: "POST",
     headers: { "Idempotency-Key": key },
@@ -1138,9 +1161,10 @@ export async function socialDiscoverPeople(limit = 30): Promise<{
 export async function socialListPostReactions(
   postId: string,
   reaction = "like",
-  limit = 50
-): Promise<{ ok: boolean; durable: boolean; users: Array<Record<string, unknown>>; error?: string }> {
-  const q = new URLSearchParams({ reaction, limit: String(limit) })
+  limit = 50,
+  offset = 0
+): Promise<{ ok: boolean; durable: boolean; users: Array<Record<string, unknown>>; hasMore: boolean; nextOffset: number; error?: string }> {
+  const q = new URLSearchParams({ reaction, limit: String(limit), offset: String(offset) })
   const data = await json<{ users?: unknown[] }>(
     `/api/social/posts/${encodeURIComponent(postId)}/reactions/list?${q}`
   )
@@ -1148,6 +1172,8 @@ export async function socialListPostReactions(
     ok: data.ok !== false,
     durable: Boolean(data.durable),
     users: Array.isArray(data.users) ? (data.users as Array<Record<string, unknown>>) : [],
+    hasMore: Boolean((data as { hasMore?: boolean }).hasMore),
+    nextOffset: Number((data as { nextOffset?: number }).nextOffset ?? offset + limit),
     error: data.error,
   }
 }
@@ -1155,9 +1181,10 @@ export async function socialListPostReactions(
 export async function socialListPostVotes(
   postId: string,
   choice?: "upvote" | "downvote",
-  limit = 50
-): Promise<{ ok: boolean; durable: boolean; users: Array<Record<string, unknown>>; error?: string }> {
-  const q = new URLSearchParams({ limit: String(limit) })
+  limit = 50,
+  offset = 0
+): Promise<{ ok: boolean; durable: boolean; users: Array<Record<string, unknown>>; hasMore: boolean; nextOffset: number; error?: string }> {
+  const q = new URLSearchParams({ limit: String(limit), offset: String(offset) })
   if (choice) q.set("choice", choice)
   const data = await json<{ users?: unknown[] }>(
     `/api/social/posts/${encodeURIComponent(postId)}/curation/list?${q}`
@@ -1166,21 +1193,26 @@ export async function socialListPostVotes(
     ok: data.ok !== false,
     durable: Boolean(data.durable),
     users: Array.isArray(data.users) ? (data.users as Array<Record<string, unknown>>) : [],
+    hasMore: Boolean((data as { hasMore?: boolean }).hasMore),
+    nextOffset: Number((data as { nextOffset?: number }).nextOffset ?? offset + limit),
     error: data.error,
   }
 }
 
 export async function socialListPostViewers(
   postId: string,
-  limit = 50
-): Promise<{ ok: boolean; durable: boolean; users: Array<Record<string, unknown>>; error?: string }> {
-  const data = await json<{ users?: unknown[] }>(
-    `/api/social/posts/${encodeURIComponent(postId)}/viewers?limit=${limit}`
+  limit = 50,
+  offset = 0
+): Promise<{ ok: boolean; durable: boolean; users: Array<Record<string, unknown>>; hasMore: boolean; nextOffset: number; error?: string }> {
+  const data = await json<{ users?: unknown[]; hasMore?: boolean; nextOffset?: number }>(
+    `/api/social/posts/${encodeURIComponent(postId)}/viewers?limit=${limit}&offset=${offset}`
   )
   return {
     ok: data.ok !== false,
     durable: Boolean(data.durable),
     users: Array.isArray(data.users) ? (data.users as Array<Record<string, unknown>>) : [],
+    hasMore: Boolean(data.hasMore),
+    nextOffset: Number(data.nextOffset ?? offset + limit),
     error: data.error,
   }
 }

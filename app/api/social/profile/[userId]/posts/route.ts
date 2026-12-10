@@ -23,6 +23,7 @@ type ProfileCommentRow = {
 }
 type ProfileCurationRow = { post_id?: string; user_id?: string; choice?: string }
 type ProfileReactionRow = { post_id?: string; user_id?: string; reaction?: string }
+type ProfileViewCountRow = { id?: string; view_count?: number; qualified_view_count?: number }
 function profilePostIdsFilter(ids: string[]): string {
   return `in.(${ids.map((id) => `"${id.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`).join(",")})`
 }
@@ -44,11 +45,31 @@ async function hydrateProfileEngagement(posts: unknown[], viewerId: string): Pro
   const reactionsQuery = new URLSearchParams({
     post_id: filter, select: "post_id,user_id,reaction", limit: "5000",
   })
-  const [commentsResult, curationResult, reactionsResult] = await Promise.all([
+  const viewsQuery = new URLSearchParams({
+    id: filter, select: "id,view_count,qualified_view_count", limit: String(ids.length),
+  })
+  const [commentsResult, curationResult, reactionsResult, viewsResult, uniqueViewerResult] = await Promise.all([
     socialRest<ProfileCommentRow[]>(`gh_post_comments?${commentsQuery.toString()}`),
     socialRest<ProfileCurationRow[]>(`gh_post_curations?${curationQuery.toString()}`),
     socialRest<ProfileReactionRow[]>(`gh_post_reactions?${reactionsQuery.toString()}`),
+    socialRest<ProfileViewCountRow[]>(`gh_posts?${viewsQuery.toString()}`),
+    socialRpc("gh_post_unique_viewer_counts", { p_post_ids: ids }),
   ])
+  const viewCountsByPost = new Map<string, ProfileViewCountRow>()
+  if (viewsResult.ok && Array.isArray(viewsResult.data)) {
+    for (const row of viewsResult.data) {
+      const postId = String(row.id || "")
+      if (ids.includes(postId)) viewCountsByPost.set(postId, row)
+    }
+  }
+  const uniqueViewerCountsByPost = new Map<string, number>()
+  const uniqueViewerPayload = uniqueViewerResult.data as { ok?: boolean; counts?: Array<{ postId?: string; uniqueViewerCount?: number }> } | null
+  if (uniqueViewerResult.ok && uniqueViewerPayload?.ok !== false && Array.isArray(uniqueViewerPayload?.counts)) {
+    for (const row of uniqueViewerPayload.counts) {
+      const postId = String(row.postId || "")
+      if (ids.includes(postId)) uniqueViewerCountsByPost.set(postId, Math.max(0, Number(row.uniqueViewerCount) || 0))
+    }
+  }
   const commentReactionStates = commentsResult.ok && Array.isArray(commentsResult.data)
     ? await loadCommentReactionState(commentsResult.data, viewerId)
     : new Map()
@@ -122,13 +143,18 @@ async function hydrateProfileEngagement(posts: unknown[], viewerId: string): Pro
       : (rawChoice === "upvote" || rawChoice === "downvote" ? rawChoice : undefined)
     const likes = Number(post.likes ?? post.likeCount ?? post.like_count ?? 0) || 0
     const shares = Number(post.shares ?? post.shareCount ?? post.share_count ?? 0) || 0
+    const viewRow = viewCountsByPost.get(id)
+    const views = Number(post.viewCount ?? post.view_count ?? viewRow?.view_count ?? 0) || 0
+    const qualifiedViews = Number(post.qualifiedViewCount ?? post.qualified_view_count ?? viewRow?.qualified_view_count ?? 0) || 0
+    const uniqueViewerCount = uniqueViewerCountsByPost.get(id) ?? (post.uniqueViewerCount == null ? undefined : Math.max(0, Number(post.uniqueViewerCount) || 0))
     return {
       ...post, comments, commentCount, upvoteCount, downvoteCount, viewerCurationChoice,
+      viewCount: views, qualifiedViewCount: qualifiedViews, uniqueViewerCount,
       reactionCounts: reactionsByPost.get(id) || {},
       viewerReactions: viewerReactionsByPost.get(id) || [],
       engagement: {
         ...((post.engagement && typeof post.engagement === "object") ? post.engagement as Record<string, unknown> : {}),
-        likes, comments: commentCount, shares,
+        likes, comments: commentCount, shares, views,
       },
     }
   })

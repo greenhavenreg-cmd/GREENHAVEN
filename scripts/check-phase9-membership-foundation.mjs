@@ -21,7 +21,7 @@ const checks = [
   ['Comp entitlements are the only permitted non-expiring paid tier', parser.includes('source === "comp" || billingPeriod === "comp"')],
   ['Expired or inactive paid rows normalize to Free', parser.includes('EXPIRED_OR_INACTIVE') && parser.includes('normalizedTier = "free"')],
   ['Audit history is bounded and sanitized', parser.includes('slice(-40)') && parser.includes('action.slice') === false && parser.includes('slice(0, 80)')],
-  ['Authoritative entitlement database reads have an eight-second abort bound', store.includes('setTimeout(() => controller.abort(), 8_000)') && store.includes('signal: controller.signal')],
+  ['Authoritative entitlement database reads have an eight-second abort bound', (store.includes('setTimeout(() => controller.abort(), 8_000)') && store.includes('signal: controller.signal')) || (store.includes('supabaseRest<Record<string, unknown>[]>') && store.includes('timeoutMs: 8_000'))],
   ['Database read failures remain unavailable rather than Free', store.includes('MEMBERSHIP_STORE_UNAVAILABLE') && store.includes('if (!fromDb.ok) return fromDb')],
   ['Membership status endpoint disables shared caching', status.includes('Cache-Control') && status.includes('no-store, no-cache, must-revalidate')],
   ['Membership purchase rejects conflicting period aliases', activate.includes('CONFLICTING_MEMBERSHIP_PERIODS')],

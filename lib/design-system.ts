@@ -201,3 +201,6 @@ export const accessibility = {
   focusVisibleClass: "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
   reducedMotionMediaQuery: "(prefers-reduced-motion: reduce)",
 } as const
+
+/** RUN578 canonical token contract; legacy exports above remain stable. */
+export { designTokens } from "@/lib/design-system/tokens"

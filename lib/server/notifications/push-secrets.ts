@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createECDH, randomBytes, timingSafeEqual } from "node:crypto"
+import { createCipheriv, createDecipheriv, createECDH, createHash, randomBytes, timingSafeEqual } from "node:crypto"
 
 const ENCRYPTION_VERSION = "v1"
 const ENCRYPTION_AAD = Buffer.from("greenhaven:web-push-subscription:v1", "utf8")
@@ -16,6 +16,12 @@ function subscriptionEncryptionKey(): Buffer | null {
 
 export function hasPushSubscriptionEncryptionKey(): boolean {
   return subscriptionEncryptionKey() !== null
+}
+
+/** Non-secret fingerprint used only for server-to-server worker key-parity checks. */
+export function getPushSubscriptionEncryptionKeyFingerprint(): string | null {
+  const key = subscriptionEncryptionKey()
+  return key ? createHash("sha256").update(key).digest("base64url") : null
 }
 
 /** Encrypts subscription secrets before they cross the application/database boundary. */

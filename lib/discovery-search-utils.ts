@@ -235,7 +235,7 @@ export function getPersonalizedRecommendations(
   allCandidates: Candidate[],
   userInterests: string[],
   userLocation: string,
-  userAge: number
+  userAge?: number
 ): PersonalizedRecommendation[] {
   const recommendations: PersonalizedRecommendation[] = []
 
@@ -263,17 +263,16 @@ export function getPersonalizedRecommendations(
     })
   }
 
-  // Similar age
-  const ageRange = 5
-  const similarAge = allCandidates.filter(
-    (c) => c.age >= userAge - ageRange && c.age <= userAge + ageRange
-  )
-  if (similarAge.length > 0) {
-    recommendations.push({
-      candidates: similarAge,
-      reason: "Similar age",
-      weight: 6,
-    })
+  // Similar age is opt-in only. Missing/invalid profile age must never be
+  // replaced with a synthetic default or silently influence discovery ranking.
+  if (typeof userAge === "number" && Number.isFinite(userAge) && userAge >= 18 && userAge <= 120) {
+    const ageRange = 5
+    const similarAge = allCandidates.filter(
+      (candidate) => Number.isFinite(candidate.age) && candidate.age >= userAge - ageRange && candidate.age <= userAge + ageRange
+    )
+    if (similarAge.length > 0) {
+      recommendations.push({ candidates: similarAge, reason: "Similar age", weight: 6 })
+    }
   }
 
   // Verified users

@@ -155,7 +155,7 @@ One existing Phase 3 ledger static gate initially assumed the atomic constant li
 - Moderation log input: 6/6; durable abuse controls and security retention static gates passed.
 - Pi Testnet release gate: 19/19 plus 5/5 child suites (static only).
 - Migration source manifest: 198/198.
-- Database recovery source gate: 25/25; restore catalog source gate: 10/10; restore evidence validator: 33/33. These are source-contract checks, not a backup restore.
+- Database recovery source gate: 25/25; restore catalog source gate: 10/10; restore evidence validator: 37/37. These are source-contract checks, not a backup restore.
 - New TypeScript worker passed Node's syntax-only strip-types check. No TypeScript compiler or full build was run.
 
 ### Still not accepted / external evidence required

@@ -10,40 +10,40 @@ This inventory scans every canonical 'supabase/migrations/*.sql' file. It does n
 
 ## Inventory totals
 
-- Canonical migration files scanned: **231**
-- 'create_table': **179**
-- 'alter_table': **257**
-- 'create_function': **483**
+- Canonical migration files scanned: **274**
+- 'create_table': **196**
+- 'alter_table': **303**
+- 'create_function': **596**
 - 'create_procedure': **0**
 - 'create_view': **0**
 - 'create_type': **0**
-- 'create_index': **293**
-- 'create_policy': **159**
-- 'create_trigger': **25**
-- 'security_definer': **497**
-- 'enable_rls': **165**
+- 'create_index': **345**
+- 'create_policy': **171**
+- 'create_trigger': **37**
+- 'security_definer': **613**
+- 'enable_rls': **203**
 - 'force_rls': **0**
-- 'drop_statement': **184**
-- 'truncate_statement': **1**
-- 'delete_statement': **43**
-- 'update_statement': **394**
+- 'drop_statement': **208**
+- 'truncate_statement': **3**
+- 'delete_statement': **54**
+- 'update_statement': **510**
 - 'dynamic_execute': **8**
-- 'grant_statement': **588**
-- 'revoke_statement': **593**
-- 'transaction_begin': **639**
-- 'transaction_commit': **21**
+- 'grant_statement': **710**
+- 'revoke_statement': **724**
+- 'transaction_begin': **777**
+- 'transaction_commit': **31**
 - 'transaction_rollback': **0**
 
 ## Per-file review signals
 
-- 'REVIEW_DATA_MUTATION': present in **136** migration file(s).
-- 'REVIEW_DESTRUCTIVE_DDL': present in **91** migration file(s).
-- 'REVIEW_TRIGGER_ORDER_AND_SIDE_EFFECTS': present in **16** migration file(s).
-- 'REVIEW_FUNCTION_ACL_EVIDENCE': present in **14** migration file(s).
-- 'REVIEW_SECURITY_DEFINER_SEARCH_PATH': present in **6** migration file(s).
+- 'REVIEW_DATA_MUTATION': present in **160** migration file(s).
+- 'REVIEW_DESTRUCTIVE_DDL': present in **102** migration file(s).
+- 'REVIEW_TRIGGER_ORDER_AND_SIDE_EFFECTS': present in **20** migration file(s).
+- 'REVIEW_FUNCTION_ACL_EVIDENCE': present in **16** migration file(s).
+- 'REVIEW_SECURITY_DEFINER_SEARCH_PATH': present in **9** migration file(s).
 - 'REVIEW_DYNAMIC_SQL': present in **5** migration file(s).
+- 'REVIEW_STORAGE_DEPENDENCY': present in **2** migration file(s).
 - 'REVIEW_TABLE_RLS_CONTEXT': present in **1** migration file(s).
-- 'REVIEW_STORAGE_DEPENDENCY': present in **1** migration file(s).
 - 'REVIEW_EXTENSION_PREREQUISITE': present in **1** migration file(s).
 
 Full per-migration counts and flags are in 'MIGRATION-STRUCTURAL-INVENTORY-2026-11-09.csv'.

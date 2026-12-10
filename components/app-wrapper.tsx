@@ -9,6 +9,8 @@ import { IdentityProvider } from "@/contexts/identity-context";
 import { SessionLockProvider } from "@/contexts/session-lock-context"
 import { RegionalContextProvider } from "@/contexts/regional-context";
 import { SessionLockGate } from "@/components/ghc/session-lock-screen";
+import { SuccessMomentHost } from "@/components/ghc/success-moment";
+import { IncomingFundsWatcher } from "@/components/ghc/incoming-funds-watcher";
 import { AuthLoadingScreen } from "./auth-loading-screen";
 import { ErrorBoundary } from "@/lib/error-boundary";
 import { a11y } from "@/lib/accessibility";
@@ -100,8 +102,8 @@ function AppContent({ children }: { children: ReactNode }) {
 }
 
 function PublicRouteShell({ children }: { children: ReactNode }) {
-  // This shell intentionally mounts no PiAuthProvider, IdentityProvider,
-  // session-lock provider, or Pi SDK bootstrap. Public links work in any browser.
+  // Only legal/help and the Pi domain-validation resource use this shell.
+  // No ecosystem service or research/reporting route is publicly allowlisted.
   return (
     <>
       <AccessibilitySetup />
@@ -120,6 +122,8 @@ function AuthenticatedRouteShell({ children }: { children: ReactNode }) {
             <AccessibilitySetup />
             <OfflineListener />
             <AppContent>{children}</AppContent>
+            <SuccessMomentHost />
+            <IncomingFundsWatcher />
           </RegionalContextProvider>
         </SessionLockProvider>
       </IdentityProvider>

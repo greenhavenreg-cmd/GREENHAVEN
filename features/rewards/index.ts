@@ -6,3 +6,5 @@ export { DailyRewardHomeExperience, DailyRewardFeedCard, DailyRewardSheet } from
 export { RewardsCentreScreen } from "@/components/ghc/rewards-centre-screen"
 export { RewardsJourneyHero } from "@/components/ghc/rewards-journey-hero"
 export * from "@/lib/active-upgrades/rewards"
+
+export * from "@/lib/active-upgrades/workflow-integrity"

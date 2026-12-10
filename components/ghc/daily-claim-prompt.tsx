@@ -17,6 +17,7 @@ import { notifyRewardClaimed } from "@/lib/notifications"
 import { postDailyClaim } from "@/lib/rewards/claim-daily-client"
 import { markDailyClaimedForUi, ghcForCycleDay } from "@/lib/domains/reward-level-domain"
 import { useSessionLock } from "@/contexts/session-lock-context"
+import { IdentityService } from "@/lib/identity/identity-service"
 
 type DoneState = {
   amount?: number
@@ -44,7 +45,15 @@ function formatRedeemable(iso?: string) {
 export function DailyClaimPrompt() {
   const { profile } = useGHCProfile()
   const { isLocked } = useSessionLock()
-  const userId = profile?.id || ""
+  // A transient profile-store failure must not hide the daily-claim entry point
+  // after Pi identity has already been server-verified and canonically mapped.
+  const identityUserId = IdentityService.getCurrentUserId()
+  const profileUserId = String(profile?.id || "").trim()
+  const userId = identityUserId && identityUserId !== "current-user" && identityUserId !== "anonymous"
+    ? identityUserId
+    : profileUserId && profileUserId !== "current-user" && profileUserId !== "anonymous"
+      ? profileUserId
+      : ""
   const { status, refresh } = useDailyClaimStatus(userId)
   const [mounted, setMounted] = useState(false)
   const [open, setOpen] = useState(false)
@@ -53,6 +62,7 @@ export function DailyClaimPrompt() {
   const [done, setDone] = useState<DoneState | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [hint, setHint] = useState(false)
+  const [welcomeOpen, setWelcomeOpen] = useState(false)
   const sheetRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
@@ -80,9 +90,25 @@ export function DailyClaimPrompt() {
     if (claimable) setDone(null)
   }, [claimable, status?.dayKey])
 
+  // The daily welcome takes visual priority. Keep the reward entry point
+  // available underneath it, but do not show a competing claim button/sheet
+  // until the user has entered the Home experience.
+  useEffect(() => {
+    const onWelcomeVisibility = (event: Event) => {
+      const isOpen = (event as CustomEvent<{ open?: boolean }>).detail?.open === true
+      setWelcomeOpen(isOpen)
+      if (isOpen) {
+        setOpen(false)
+        setHint(false)
+      }
+    }
+    window.addEventListener("ghc:daily-welcome-visibility", onWelcomeVisibility)
+    return () => window.removeEventListener("ghc:daily-welcome-visibility", onWelcomeVisibility)
+  }, [])
+
   // Hint bubble once per session when claimable
   useEffect(() => {
-    if (!claimable || claimedToday) return
+    if (welcomeOpen || !claimable || claimedToday) return
     try {
       if (sessionStorage.getItem("ghc.dailyClaimHintShown") === "1") return
       sessionStorage.setItem("ghc.dailyClaimHintShown", "1")
@@ -92,7 +118,7 @@ export function DailyClaimPrompt() {
     } catch {
       /* private mode */
     }
-  }, [claimable, claimedToday])
+  }, [claimable, claimedToday, welcomeOpen])
 
 
   const close = useCallback(() => {
@@ -216,7 +242,7 @@ export function DailyClaimPrompt() {
     }
   }, [isLocked])
 
-  const showFab = Boolean(userId) && !claimedToday && !open && !done && !isLocked
+  const showFab = Boolean(userId) && !claimedToday && !open && !done && !isLocked && !welcomeOpen
 
   if (!mounted || typeof document === "undefined") return null
 

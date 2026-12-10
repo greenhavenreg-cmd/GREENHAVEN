@@ -7,7 +7,7 @@ const root = join(fileURLToPath(new URL("..", import.meta.url)))
 const card = readFileSync(join(root, "components/ghc/enhanced-post-card.tsx"), "utf8")
 const actionBar = readFileSync(join(root, "components/ghc/post-action-bar.tsx"), "utf8")
 const checks = [
-  ["post card delegates the selected vote to the canonical curation handler", /onVote=\{\(c\) => \{[\s\S]*?setShowReactions\(false\)[\s\S]*?void handleCuration\(c\)/.test(card)],
+  ["post card delegates the selected vote to the canonical curation handler", /onVote=\{\(c, contributeGhc\) => \{[\s\S]*?setShowReactions\(false\)[\s\S]*?void handleCuration\(c, contributeGhc\)/.test(card)],
   ["upvote and downvote controls are rendered by the shared action bar", /voteBtn\("upvote"\)/.test(actionBar) && /voteBtn\("downvote"\)/.test(actionBar)],
   ["vote interaction prevents parent-card activation", /e\.preventDefault\(\)/.test(actionBar) && /e\.stopPropagation\(\)/.test(actionBar)],
   ["votes are disabled while the server mutation is pending", /disabled=\{busy\}/.test(actionBar) && /if \(busy\) return/.test(actionBar)],

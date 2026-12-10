@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 import { isDemoDataAllowed } from "@/lib/demo-data-policy"
 
 import { IdentityService } from "@/lib/identity/identity-service"
@@ -28,6 +29,8 @@ import {
   Sparkles,
   MapPin,
   ArrowLeft,
+  Shield,
+  MailOpen,
 } from "lucide-react"
 import { useGHCMessaging } from "@/contexts/ghc-context"
 import { useRegionalContext } from "@/contexts/regional-context"
@@ -38,7 +41,7 @@ import { useScrollHeader } from "@/lib/use-scroll-header"
 import { navigateTo } from "@/lib/navigation/navigate"
 import { GroupCard } from "./group-card"
 import { CreateGroupModal, type CreateGroupFormData } from "./create-group-modal"
-import { privacyJoinHint, formatCommunityRole } from "@/lib/community/role-labels"
+import { privacyJoinHint, formatCommunityRole, normalizeCommunityRole } from "@/lib/community/role-labels"
 import {
   matchesPrivacyFilter,
   normalizeCommunityPrivacy,
@@ -68,7 +71,7 @@ import {
 } from "@/lib/domains/adapters/community-ui-authority"
 import type { CommunityJoinReasonId } from "@/lib/domains/contracts/communities"
 
-type DirectoryTab = "my" | "discover"
+type DirectoryTab = "my" | "managed" | "invitations" | "discover"
 type CommunityAttentionFilter = "all" | "board" | "chat" | "requests"
 type CommunityFilterPrefs = { searchQuery: string; sortBy: "recent" | "active" | "unread" | "name"; privacyFilter: "all" | "public" | "request" | "invite"; categoryFilter: string; communityAttentionFilter: CommunityAttentionFilter }
 const DEFAULT_COMMUNITY_FILTERS: CommunityFilterPrefs = { searchQuery: "", sortBy: "recent", privacyFilter: "all", categoryFilter: "all", communityAttentionFilter: "all" }
@@ -128,6 +131,8 @@ type CommunityRow = {
   isMuted?: boolean
   events?: unknown[]
   announcements?: unknown[]
+  invitationId?: string
+  invitationCreatedAt?: number
   polls?: unknown[]
 }
 
@@ -297,8 +302,10 @@ function isCommunityConv(c: {
   participantName?: string
 }): boolean {
   if (c.conversationType !== "group") return false
-  if (c.kind === "community" || c.communityId) return true
-  return !!(c.groupName || c.participantName)
+  // A display name is not proof that a group conversation is a Community.
+  // Require an explicit domain marker to avoid leaking ordinary group chats
+  // into the Communities directory.
+  return c.kind === "community" || Boolean(c.communityId)
 }
 
 export function CommunitiesScreen() {
@@ -313,8 +320,6 @@ export function CommunitiesScreen() {
     createGroup,
     joinCommunity,
     leaveCommunity,
-    acceptCommunityInvitation,
-    declineCommunityInvitation,
     createBoardPost,
     replyToBoardPost,
     reactToBoardPost,
@@ -374,8 +379,12 @@ export function CommunitiesScreen() {
   const [hubKey, setHubKey] = useState<number>(0)
   const [platformSnapshots, setPlatformSnapshots] = useState<Record<string, any>>({})
   const [platformLoading, setPlatformLoading] = useState(false)
+  const [communityPollsById, setCommunityPollsById] = useState<Record<string, any[]>>({})
+  const [communityPollsReady, setCommunityPollsReady] = useState<Record<string, boolean>>({})
+  const [communityPollsUnavailable, setCommunityPollsUnavailable] = useState<Record<string, boolean>>({})
   const [joinPickerRow, setJoinPickerRow] = useState<CommunityRow | null>(null)
   const [joinBusy, setJoinBusy] = useState(false)
+  const joinBusyRef = useRef(false)
   const [joinError, setJoinError] = useState<string | null>(null)
   const [localJoined, setLocalJoined] = useState<string[]>(() => {
     if (typeof window === "undefined") return []
@@ -394,15 +403,79 @@ export function CommunitiesScreen() {
 
   /** Server public directory from GET /api/communities — no fabricated rows */
   const [remoteDirectory, setRemoteDirectory] = useState<CommunityRow[]>([])
+  const [durableInvitations, setDurableInvitations] = useState<CommunityRow[]>([])
+  const [invitationsUnavailable, setInvitationsUnavailable] = useState(false)
+  const [outgoingJoinRequests, setOutgoingJoinRequests] = useState<Array<{ communityId: string; communityName: string; description?: string; category?: string; requestedAt: number }>>([])
+  const [outgoingRequestsLoading, setOutgoingRequestsLoading] = useState(false)
+  const [outgoingRequestsUnavailable, setOutgoingRequestsUnavailable] = useState(false)
+  const [cancellingRequestId, setCancellingRequestId] = useState<string | null>(null)
   const [directoryLoading, setDirectoryLoading] = useState(true)
   const [directoryDurable, setDirectoryDurable] = useState<boolean | null>(null)
   const [directoryError, setDirectoryError] = useState<string | null>(null)
+  // Query key of the last successful first-page load. A failed refresh of the same query keeps that list
+  // (marked possibly out of date) instead of wiping it; a different query never shows another query's rows.
+  const directoryGoodKeyRef = useRef<string | null>(null)
   const [directoryServerFilterAvailable, setDirectoryServerFilterAvailable] = useState(true)
   const [isOffline, setIsOffline] = useState(false)
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
   const [directoryTick, setDirectoryTick] = useState(0)
   const [directoryHasMore, setDirectoryHasMore] = useState(false)
   const [directoryLoadingMore, setDirectoryLoadingMore] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    const controller = new AbortController()
+    const requestIdentity = communityIdentityId
+    if (!requestIdentity || requestIdentity === "anonymous") {
+      setDurableInvitations([])
+      setInvitationsUnavailable(false)
+      return
+    }
+    void fetch("/api/communities/invitations", { credentials: "include", cache: "no-store", signal: controller.signal })
+      .then(async (response) => ({ ok: response.ok, payload: await response.json().catch(() => null) }))
+      .then(({ ok, payload }) => {
+        if (cancelled || controller.signal.aborted || activeCommunityIdentityRef.current !== requestIdentity) return
+        if (!ok || payload?.ok !== true || payload?.durable !== true || !Array.isArray(payload.invitations)) {
+          throw new Error("COMMUNITY_INVITATIONS_UNAVAILABLE")
+        }
+        const viewerId = IdentityService.getCurrentUserId() || ""
+        const rows: CommunityRow[] = payload.invitations.slice(0, 100).flatMap((invite: any) => {
+          const id = typeof invite?.communityId === "string" ? invite.communityId.trim().slice(0, 180) : ""
+          const invitationId = typeof invite?.id === "string" ? invite.id : ""
+          if (!/^[a-zA-Z0-9_-]{1,180}$/.test(id) || !/^ginv_[a-f0-9]{32}$/i.test(invitationId)) return []
+          const safeName = typeof invite.communityName === "string" ? invite.communityName.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100) : ""
+          const cover = typeof invite.coverImage === "string" && invite.coverImage.length <= 2048 && (invite.coverImage.startsWith("https://") || (invite.coverImage.startsWith("/") && !invite.coverImage.startsWith("//"))) ? invite.coverImage : undefined
+          return [{
+            id,
+            conversationType: "group" as const,
+            groupName: safeName || "Community",
+            participantName: safeName || "Community",
+            participantId: String(invite.createdBy || ""),
+            lastMessage: "Community invitation",
+            lastMessageTime: Number(invite.createdAt) || 0,
+            members: [],
+            createdBy: String(invite.createdBy || invite.invitedBy || ""),
+            description: typeof (invite.description || invite.purpose) === "string" ? String(invite.description || invite.purpose).replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 500) : "",
+            privacy: String(invite.privacy || "invite-only"),
+            category: String(invite.category || "general"),
+            groupPhoto: cover,
+            kind: "community",
+            communityId: id,
+            invitedMembers: viewerId ? [viewerId] : [],
+            invitationId,
+            invitationCreatedAt: Number(invite.createdAt) || 0,
+            memberCount: Number(invite.memberCount) || 0,
+          }]
+        })
+        setDurableInvitations(rows)
+        setInvitationsUnavailable(false)
+      })
+      .catch(() => {
+        if (cancelled || controller.signal.aborted || activeCommunityIdentityRef.current !== requestIdentity) return
+        setInvitationsUnavailable(true)
+      })
+    return () => { cancelled = true; controller.abort() }
+  }, [communityIdentityId, directoryTick])
 
   useEffect(() => {
     if (typeof window === "undefined") return
@@ -424,13 +497,17 @@ export function CommunitiesScreen() {
     reloadDirectory()
   }, { minIntervalMs: 15_000 })
 
+  const directoryRequestRef = useRef(0)
   useEffect(() => {
     let cancelled = false
+    const controller = new AbortController()
+    const requestId = ++directoryRequestRef.current
     if (directoryOffset === 0) { setDirectoryLoading(true); setDirectoryLoadingMore(false); setDirectoryHasMore(false) }
     else setDirectoryLoadingMore(true)
     setDirectoryError(null)
     const hardTimeout = typeof window !== "undefined" ? window.setTimeout(() => {
       if (!cancelled) {
+        controller.abort()
         if (directoryOffset === 0) setDirectoryLoading(false)
         else setDirectoryLoadingMore(false)
         setDirectoryError((prev) => prev || "Directory is taking longer than expected. Pull to retry.")
@@ -440,37 +517,45 @@ export function CommunitiesScreen() {
     const debounce = window.setTimeout(() => {
       void import("@/lib/social/client")
       .then(async ({ socialListCommunities }) => {
-        const filtered = await socialListCommunities({ limit: 100, offset: directoryOffset, q: searchQuery.trim() || undefined, category: directory === "discover" && categoryFilter !== "all" ? categoryFilter : undefined })
+        const filtered = await socialListCommunities({ limit: 100, offset: directoryOffset, q: searchQuery.trim() || undefined, category: directory === "discover" && categoryFilter !== "all" ? categoryFilter : undefined, signal: controller.signal })
+        if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError")
         if (!filterActive || filtered.ok) return { ...filtered, serverFiltered: true }
         // Older deployments without the Phase 10.2 RPC retain a bounded fallback; the UI discloses this.
-        const fallback = await socialListCommunities(100)
+        const fallback = await socialListCommunities({ limit: 100, signal: controller.signal })
         return { ...fallback, serverFiltered: false }
       })
       .then((res) => {
-        if (cancelled || activeCommunityIdentityRef.current !== communityIdentityId) return
+        if (cancelled || controller.signal.aborted || requestId !== directoryRequestRef.current || activeCommunityIdentityRef.current !== communityIdentityId) return
         if (!res.ok) throw new Error("Community directory unavailable")
         setDirectoryServerFilterAvailable(res.serverFiltered)
         const rows: CommunityRow[] = []
         for (const raw of res.communities || []) {
           if (!raw || typeof raw !== "object") continue
           const r = raw as Record<string, unknown>
-          const id = String(r.id || "").trim()
-          const name = String(r.name || "").trim()
-          if (!id || !name) continue
-          const createdBy = String(r.createdBy || r.created_by || "").trim()
-          const cover = String(r.coverImage || r.cover_image || r.photo || "").trim()
-          const memberCount = Number(r.memberCount || r.member_count || 0) || 0
+          const id = String(r.id || "").trim().slice(0, 180)
+          const name = typeof r.name === "string" ? r.name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100) : ""
+          if (!/^[a-zA-Z0-9_-]{1,180}$/.test(id) || !name) continue
+          if (rows.some((existing) => existing.id === id)) continue
+          const createdBy = String(r.createdBy || r.created_by || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 180)
+          const rawCover = String(r.coverImage || r.cover_image || r.photo || "").trim()
+          const cover = rawCover.length <= 2048 && !/[\\\u0000-\u001f\u007f\s]/.test(rawCover) && (rawCover.startsWith("https://") || (rawCover.startsWith("/") && !rawCover.startsWith("//"))) ? rawCover : ""
+          const rawMemberCount = Number(r.memberCount ?? r.member_count ?? 0)
+          const memberCount = Number.isFinite(rawMemberCount) ? Math.max(0, Math.min(100_000_000, Math.floor(rawMemberCount))) : 0
           const viewerIsMember = r.viewerIsMember === true || r.viewer_is_member === true
           const viewerRole = String(r.viewerRole || r.viewer_role || (viewerIsMember ? "member" : "")).trim()
           let membersFromRemote = Array.isArray(r.members)
-            ? (r.members as unknown[]).map(String).filter(Boolean)
+            ? Array.from(new Set((r.members as unknown[]).filter((value): value is string => typeof value === "string").map((value) => value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 180)).filter(Boolean))).slice(0, 100)
             : createdBy
               ? [createdBy]
               : []
-          const groupRoles: Record<string, string> =
-            r.groupRoles && typeof r.groupRoles === "object"
-              ? { ...(r.groupRoles as Record<string, string>) }
-              : {}
+          const rawGroupRoles = r.groupRoles && typeof r.groupRoles === "object" && !Array.isArray(r.groupRoles)
+            ? r.groupRoles as Record<string, unknown>
+            : {}
+          const groupRoles: Record<string, string> = Object.fromEntries(Object.entries(rawGroupRoles).slice(0, 100).flatMap(([key, value]) => {
+            const safeKey = key.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 180)
+            const safeRole = typeof value === "string" && ["owner", "admin", "moderator", "member"].includes(value.toLowerCase()) ? value.toLowerCase() : ""
+            return safeKey && safeRole ? [[safeKey, safeRole]] : []
+          }))
           // Phase 3: trust server viewerIsMember enrichment for My tab.
           const meHint = IdentityService.getCurrentUserId() || ""
           if (viewerIsMember && meHint) {
@@ -500,15 +585,16 @@ export function CommunitiesScreen() {
             createdBy,
             description: r.description != null ? String(r.description) : undefined,
             privacy: r.privacy != null ? String(r.privacy) : "public",
-            category: r.category != null ? String(r.category) : undefined,
-            tags: Array.isArray(r.tags) ? r.tags.map(String) : undefined,
-            rules: Array.isArray(r.rules) ? r.rules.map(String) : r.rules != null ? String(r.rules) : undefined,
-            welcomeMessage: r.welcomeMessage != null ? String(r.welcomeMessage) : r.welcome_message != null ? String(r.welcome_message) : undefined,
+            category: typeof r.category === "string" ? r.category.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 40) : undefined,
+            tags: Array.isArray(r.tags) ? Array.from(new Set(r.tags.filter((value): value is string => typeof value === "string").map((value) => value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 64)).filter(Boolean))).slice(0, 20) : undefined,
+            rules: Array.isArray(r.rules) ? r.rules.filter((value): value is string => typeof value === "string").map((value) => value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 300)).filter(Boolean).slice(0, 20) : r.rules != null ? String(r.rules).replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 2000) : undefined,
+            welcomeMessage: typeof (r.welcomeMessage ?? r.welcome_message) === "string" ? String(r.welcomeMessage ?? r.welcome_message).replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 500) : undefined,
             kind: "community",
             communityId: id,
           })
         }
         setDirectoryHasMore(res.serverFiltered && Boolean(res.pagination?.hasMore))
+        if (directoryOffset === 0) directoryGoodKeyRef.current = `${communityIdentityId}|${directory}|${categoryFilter}|${searchQuery.trim()}`
         setRemoteDirectory((current) => {
           if (directoryOffset === 0) return rows
           const byId = new Map(current.map((community) => [community.id, community]))
@@ -540,10 +626,11 @@ export function CommunitiesScreen() {
         }
       })
       .catch(() => {
-        if (!cancelled && activeCommunityIdentityRef.current === communityIdentityId) {
-          if (directoryOffset === 0) setRemoteDirectory([])
-          setDirectoryDurable(false)
-          setDirectoryError(directoryOffset > 0 ? "Could not load more communities. Try again." : "Could not load the community directory")
+        if (!cancelled && !controller.signal.aborted && requestId === directoryRequestRef.current && activeCommunityIdentityRef.current === communityIdentityId) {
+          const keepKnownList = directoryOffset === 0 && directoryGoodKeyRef.current === `${communityIdentityId}|${directory}|${categoryFilter}|${searchQuery.trim()}`
+          if (directoryOffset === 0 && !keepKnownList) { setRemoteDirectory([]); directoryGoodKeyRef.current = null }
+          if (!keepKnownList) setDirectoryDurable(false)
+          setDirectoryError(directoryOffset > 0 ? "Could not load more communities. Try again." : keepKnownList ? "Could not refresh the directory. The list below may be out of date." : "Could not load the community directory")
           setDirectoryLoading(false)
           setDirectoryLoadingMore(false)
           setDirectoryHasMore(false)
@@ -552,6 +639,7 @@ export function CommunitiesScreen() {
     }, 250)
     return () => {
       cancelled = true
+      controller.abort()
       window.clearTimeout(debounce)
       if (hardTimeout != null) window.clearTimeout(hardTimeout)
     }
@@ -589,21 +677,79 @@ export function CommunitiesScreen() {
 
 
   useEffect(() => {
+    if (directory !== "discover") return
+    const controller = new AbortController()
+    const identity = communityIdentityId
+    setOutgoingRequestsLoading(true)
+    setOutgoingRequestsUnavailable(false)
+    void fetch("/api/communities/requests", { credentials: "include", cache: "no-store", signal: controller.signal })
+      .then(async (response) => ({ response, payload: await response.json().catch(() => ({})) }))
+      .then(({ response, payload }) => {
+        if (controller.signal.aborted || activeCommunityIdentityRef.current !== identity) return
+        if (!response.ok || payload?.durable !== true) {
+          setOutgoingRequestsUnavailable(true)
+          return
+        }
+        const rows = Array.isArray(payload.requests) ? payload.requests : []
+        setOutgoingJoinRequests(rows.filter((row: any) => row && typeof row.communityId === "string").map((row: any) => ({
+          communityId: String(row.communityId), communityName: String(row.communityName || "Community"),
+          description: typeof row.description === "string" ? row.description : undefined,
+          category: typeof row.category === "string" ? row.category : undefined,
+          requestedAt: Math.max(0, Number(row.requestedAt) || 0),
+        })))
+      })
+      .catch(() => { if (!controller.signal.aborted) setOutgoingRequestsUnavailable(true) })
+      .finally(() => { if (!controller.signal.aborted) setOutgoingRequestsLoading(false) })
+    return () => controller.abort()
+  }, [directory, communityIdentityId, directoryTick])
+
+  const cancelOutgoingJoinRequest = useCallback(async (communityId: string) => {
+    if (cancellingRequestId) return
+    setCancellingRequestId(communityId)
+    try {
+      const response = await fetch("/api/communities/requests", {
+        method: "DELETE", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ communityId }),
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok || payload?.durable !== true) {
+        addToast(payload?.error === "NO_PENDING_REQUEST" ? "This request is no longer pending" : "Could not cancel the request. Refresh and try again.", "error")
+        return
+      }
+      setOutgoingJoinRequests((rows) => rows.filter((row) => row.communityId !== communityId))
+      addToast("Join request cancelled", "success")
+    } catch {
+      addToast("Could not reach the community server", "error")
+    } finally { setCancellingRequestId(null) }
+  }, [addToast, cancellingRequestId])
+
+  useEffect(() => {
     if (!selectedCommunityId) return
-    let cancelled = false
+    const controller = new AbortController()
     const requestIdentity = communityIdentityId
     setPlatformLoading(true)
-    void fetch(`/api/communities/${encodeURIComponent(selectedCommunityId)}/platform`, { credentials: "include", cache: "no-store" })
+    void fetch(`/api/communities/${encodeURIComponent(selectedCommunityId)}/platform`, { credentials: "include", cache: "no-store", signal: controller.signal })
       .then(async (r) => ({ ok: r.ok, payload: await r.json().catch(() => ({})) }))
       .then(({ ok, payload }) => {
-        if (cancelled || activeCommunityIdentityRef.current !== requestIdentity) return
+        if (controller.signal.aborted || activeCommunityIdentityRef.current !== requestIdentity) return
         if (ok && payload?.durable === true && payload?.community) {
-          setPlatformSnapshots((prev) => ({ ...prev, [selectedCommunityId]: payload.community }))
+          setPlatformSnapshots((prev) => {
+            const entries = Object.entries(prev).filter(([key]) => key !== selectedCommunityId).slice(-29)
+            return Object.fromEntries([...entries, [selectedCommunityId, { ...payload.community, cancelledEvents: prev[selectedCommunityId]?.cancelledEvents || [] }]])
+          })
         }
       })
       .catch(() => {})
-      .finally(() => { if (!cancelled && activeCommunityIdentityRef.current === requestIdentity) setPlatformLoading(false) })
-    return () => { cancelled = true }
+    void fetch(`/api/communities/${encodeURIComponent(selectedCommunityId)}/platform?view=moderation`, { credentials: "include", cache: "no-store", signal: controller.signal })
+      .then(async (r) => ({ ok: r.ok, payload: await r.json().catch(() => ({})) }))
+      .then(({ ok, payload }) => {
+        if (controller.signal.aborted || activeCommunityIdentityRef.current !== requestIdentity) return
+        if (ok && payload?.durable === true && Array.isArray(payload?.moderation?.cancelledEvents)) {
+          setPlatformSnapshots((prev) => ({ ...prev, [selectedCommunityId]: { ...(prev[selectedCommunityId] || {}), cancelledEvents: payload.moderation.cancelledEvents } }))
+        }
+      }).catch(() => {})
+      .finally(() => { if (!controller.signal.aborted && activeCommunityIdentityRef.current === requestIdentity) setPlatformLoading(false) })
+    return () => controller.abort()
   }, [selectedCommunityId, hubKey, communityIdentityId])
   useEffect(() => {
     const onRefresh = (e: Event) => {
@@ -612,6 +758,7 @@ export function CommunitiesScreen() {
       if (id && id !== selectedCommunityId) return
       if (!detail?.skipHubRemount) setHubKey((k) => k + 1)
       setDirectoryLoading(true)
+      setDirectoryTick((n) => n + 1)
       // The directory loader is intentionally mounted once; this event only
       // forces the selected hub to re-read its durable parent snapshot.
       window.setTimeout(() => setDirectoryLoading(false), 150)
@@ -676,6 +823,11 @@ export function CommunitiesScreen() {
     setPlatformSnapshots({})
     setPlatformLoading(false)
     setRemoteDirectory([])
+    directoryGoodKeyRef.current = null
+    setDurableInvitations([])
+    setInvitationsUnavailable(false)
+    setOutgoingJoinRequests([])
+    setOutgoingRequestsUnavailable(false)
     setDirectoryOffset(0)
     setDirectoryLoading(true)
     setDirectoryTick((value) => value + 1)
@@ -717,8 +869,10 @@ export function CommunitiesScreen() {
       if (isCommunityConversationRow(c as any)) map.set(c.id, c as unknown as CommunityRow)
     }
     for (const c of fromState) map.set(c.id, c)
+    // Server-authoritative invitations are included only after the inbox RPC succeeds.
+    for (const c of durableInvitations) map.set(c.id, c)
     return Array.from(map.values())
-  }, [fromState, seeds, remoteDirectory])
+  }, [fromState, seeds, remoteDirectory, durableInvitations])
 
   const isJoined = useCallback(
     (c: CommunityRow) => {
@@ -734,10 +888,29 @@ export function CommunitiesScreen() {
     [communityGroups, isJoined]
   )
 
-  const discoverCommunities = useMemo(
-    () => communityGroups.filter((c) => !isJoined(c)),
-    [communityGroups, isJoined]
+  // Invitation state comes from the authenticated, durable community invitation RPC.
+  // Notifications and client conversation caches are never treated as invitation authority.
+  const invitationCommunities = useMemo(
+    () => durableInvitations.filter((c) => Boolean(c.invitationId)),
+    [durableInvitations]
   )
+
+  const discoverCommunities = useMemo(
+    () => communityGroups.filter((c) => {
+      const state = resolveMembershipState(c, IdentityService.getCurrentUserId() || "")
+      return state === "discoverable" || state === "pending"
+    }),
+    [communityGroups]
+  )
+
+  // Management is derived only from the canonical membership role/creator identity.
+  // Client-side hints never grant permissions; every management action is re-authorized by its API.
+  const managedCommunities = useMemo(() => communityGroups.filter((community) => {
+    const roleEntry = Object.entries(community.groupRoles || {}).find(([memberId]) => isSameIdentity(memberId))
+    const role = String(roleEntry?.[1] || "").toLowerCase()
+    const isCreator = Boolean(community.createdBy && isSameIdentity(community.createdBy))
+    return isCreator || ["owner", "admin", "moderator"].includes(role)
+  }), [communityGroups])
 
   const categories = useMemo(() => {
     const set = new Set<string>()
@@ -748,7 +921,13 @@ export function CommunitiesScreen() {
   }, [communityGroups])
 
   const visibleGroups = useMemo(() => {
-    const pool = directory === "my" ? myCommunities : discoverCommunities
+    const pool = directory === "discover"
+      ? discoverCommunities
+      : directory === "managed"
+        ? managedCommunities
+        : directory === "invitations"
+          ? invitationCommunities
+          : myCommunities
     const q = searchQuery.trim().toLowerCase()
     // Phase 1 honesty: "My" lists membership truth — do not hide joined spaces behind
     // Discover-oriented privacy/category chips. Search still applies so users can find
@@ -758,12 +937,12 @@ export function CommunitiesScreen() {
         if (directory === "discover") {
           if (categoryFilter !== "all" && (c.category || "") !== categoryFilter) return false
           if (!matchesPrivacyFilter(c.privacy, privacyFilter)) return false
-        } else if (communityAttentionFilter !== "all") {
+        } else if ((directory === "my" || directory === "managed") && communityAttentionFilter !== "all") {
           if (communityAttentionFilter === "board" && Number(c.boardUnread || 0) <= 0) return false
           if (communityAttentionFilter === "chat" && Number(c.chatUnread || c.unreadCount || 0) <= 0) return false
           if (communityAttentionFilter === "requests") {
             const matchedRole = Object.entries(c.groupRoles || {}).find(([memberId]) => isSameIdentity(memberId))?.[1]
-            const role = matchedRole || (c.createdBy && isSameIdentity(c.createdBy) ? "owner" : "member")
+            const role = String(matchedRole || (c.createdBy && isSameIdentity(c.createdBy) ? "owner" : "member"))
             if (!(["owner", "admin", "moderator"].includes(role)) || !(c.pendingJoinRequests?.length)) return false
           }
         }
@@ -781,7 +960,7 @@ export function CommunitiesScreen() {
         }
         return (b.lastMessageTime || 0) - (a.lastMessageTime || 0)
       })
-  }, [directory, myCommunities, discoverCommunities, searchQuery, categoryFilter, privacyFilter, sortBy, communityAttentionFilter])
+  }, [directory, myCommunities, managedCommunities, invitationCommunities, discoverCommunities, searchQuery, categoryFilter, privacyFilter, sortBy, communityAttentionFilter])
 
   const communityPulse = useMemo(() => {
     const boardUnread = myCommunities.reduce((sum, c) => sum + communityUnreadCount({ boardUnread: c.boardUnread }), 0)
@@ -816,9 +995,99 @@ export function CommunitiesScreen() {
           announcements: Array.isArray(snapshot.announcements) ? snapshot.announcements : base.announcements,
           events: Array.isArray(snapshot.events) ? snapshot.events : base.events,
           resources: Array.isArray(snapshot.resources) ? snapshot.resources : (base as any).resources,
+          cancelledEvents: Array.isArray(snapshot.cancelledEvents) ? snapshot.cancelledEvents : [],
         } as CommunityRow
       })()
     : null
+
+  const loadCommunityPolls = useCallback(async (communityId: string, signal?: AbortSignal) => {
+    const requestIdentity = communityIdentityId
+    const cacheKey = `${requestIdentity}:${communityId}`
+    try {
+      const response = await fetch(`/api/communities/${encodeURIComponent(communityId)}/polls`, { credentials: "include", cache: "no-store", signal })
+      const payload = await response.json().catch(() => null)
+      if (signal?.aborted || activeCommunityIdentityRef.current !== requestIdentity || communityIdentityId !== requestIdentity) return false
+      if (!response.ok || payload?.durable !== true || !Array.isArray(payload.polls)) {
+        // Keep the last confirmed poll snapshot; an outage is not an empty poll list.
+        setCommunityPollsUnavailable((current) => ({ ...current, [cacheKey]: true }))
+        setCommunityPollsReady((current) => ({ ...current, [cacheKey]: true }))
+        return false
+      }
+      const safePolls = payload.polls.filter((poll: any) => poll && typeof poll === "object" && typeof poll.id === "string" && poll.id.length <= 180).slice(0, 30)
+      setCommunityPollsById((current) => {
+        const entries = Object.entries(current).filter(([key]) => key !== cacheKey).slice(-29)
+        return Object.fromEntries([...entries, [cacheKey, safePolls]])
+      })
+      setCommunityPollsUnavailable((current) => ({ ...current, [cacheKey]: false }))
+      setCommunityPollsReady((current) => ({ ...current, [cacheKey]: true }))
+      return true
+    } catch {
+      if (!signal?.aborted && activeCommunityIdentityRef.current === requestIdentity && communityIdentityId === requestIdentity) {
+        setCommunityPollsUnavailable((current) => ({ ...current, [cacheKey]: true }))
+        setCommunityPollsReady((current) => ({ ...current, [cacheKey]: true }))
+      }
+      return false
+    }
+  }, [communityIdentityId])
+
+  const selectedPollCommunityId = selected?.id || ""
+  const selectedPollCommunityJoined = selected ? isJoined(selected) : false
+  const selectedPollCacheKey = selectedPollCommunityId ? `${communityIdentityId}:${selectedPollCommunityId}` : ""
+
+  useEffect(() => {
+    setCommunityPollsById({})
+    setCommunityPollsReady({})
+    setCommunityPollsUnavailable({})
+  }, [communityIdentityId])
+
+  useEffect(() => {
+    if (!selectedPollCommunityId || !selectedPollCommunityJoined) return
+    const controller = new AbortController()
+    const cacheKey = `${communityIdentityId}:${selectedPollCommunityId}`
+    setCommunityPollsReady((current) => ({ ...current, [cacheKey]: false }))
+    setCommunityPollsUnavailable((current) => ({ ...current, [cacheKey]: false }))
+    void loadCommunityPolls(selectedPollCommunityId, controller.signal)
+    return () => controller.abort()
+  }, [selectedPollCommunityId, selectedPollCommunityJoined, communityIdentityId, loadCommunityPolls])
+
+  const publishCommunityPoll = useCallback(async (communityId: string, input: { question: string; options: string[]; closesAt: number }) => {
+    try {
+      const response = await fetch(`/api/communities/${encodeURIComponent(communityId)}/polls`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(input),
+      })
+      const payload = await response.json().catch(() => null)
+      if (!response.ok || payload?.durable !== true || !payload?.poll) {
+        addToast(payload?.error || "Poll could not be published", "error")
+        return false
+      }
+      await loadCommunityPolls(communityId)
+      addToast("Poll published", "success")
+      return true
+    } catch {
+      addToast("Poll could not be published. Check your connection and retry.", "error")
+      return false
+    }
+  }, [addToast, loadCommunityPolls])
+
+  const voteCommunityPoll = useCallback(async (communityId: string, pollId: string, optionId: string) => {
+    try {
+      const response = await fetch(`/api/communities/${encodeURIComponent(communityId)}/polls`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ action: "vote", pollId, optionId }),
+      })
+      const payload = await response.json().catch(() => null)
+      if (!response.ok || payload?.durable !== true) {
+        addToast(payload?.error === "ALREADY_VOTED" ? "You have already voted" : payload?.error === "POLL_CLOSED" ? "This poll is closed" : "Vote could not be saved", "error")
+        return false
+      }
+      await loadCommunityPolls(communityId)
+      return true
+    } catch {
+      addToast("Vote could not be saved. Check your connection and retry.", "error")
+      return false
+    }
+  }, [addToast, loadCommunityPolls])
 
   /** Open join-reason picker; membership only after authoritative join succeeds */
   const beginJoin = (row: CommunityRow) => {
@@ -849,6 +1118,8 @@ export function CommunitiesScreen() {
       addToast("Joining is temporarily unavailable", "error")
       return false
     }
+    if (joinBusyRef.current) return false
+    joinBusyRef.current = true
     setJoinBusy(true)
     setJoinError(null)
     try {
@@ -866,38 +1137,23 @@ export function CommunitiesScreen() {
       }
       const ok = await joinCommunity(row.id)
       if (ok) {
-        // Domain join / request succeeded. Toast authority is in joinCommunity
-        // (Joined vs Request sent vs device-only) — never blanket "Joined" for pending.
-        try {
-          // Prefer My so the community is visible without hunting the Discover list.
-          setDirectory("my")
-        } catch { /* */ }
-        if (communityLocalCacheAllowed()) {
-          const meId = IdentityService.getCurrentUserId()
-          const after = resolveMembershipState(
-            {
-              ...row,
-              members: Array.from(new Set([...(row.members || []), meId].filter(Boolean))),
-            },
-            meId
-          )
-          if (after === "member" || after === "owner" || after === "admin" || after === "moderator") {
-            setLocalJoined((prev) => (prev.includes(row.id) ? prev : [...prev, row.id]))
-          }
-        }
+        const requestOnly = normalizeCommunityPrivacy(row.privacy) !== "public"
         setHubKey((k) => k + 1)
         setJoinPickerRow(null)
         setJoinGate(null)
-        // Open hub so Board/Chat are one step away after membership
-        setSelectedCommunityId(row.id)
-        setDirectory("my")
-        setStatusMsg("You're in — open Board or Chat to participate")
-        window.setTimeout(() => setStatusMsg(null), 2800)
-        try {
-          addToast("Welcome to the community", "success")
-        } catch {
-          /* */
+        if (requestOnly) {
+          setDirectory("discover")
+          setDirectoryTick((value) => value + 1)
+          setStatusMsg("Your request is pending approval")
+        } else {
+          setDirectory("my")
+          if (communityLocalCacheAllowed()) {
+            setLocalJoined((previous) => previous.includes(row.id) ? previous : [...previous, row.id])
+          }
+          setSelectedCommunityId(row.id)
+          setStatusMsg("Membership confirmed — open Board or request Chat access")
         }
+        window.setTimeout(() => setStatusMsg(null), 2800)
         return true
       }
       setJoinError(userFacingJoinError("join_failed"))
@@ -909,26 +1165,39 @@ export function CommunitiesScreen() {
       addToast(msg, "error")
       return false
     } finally {
+      joinBusyRef.current = false
       setJoinBusy(false)
     }
   }
 
   const handleAcceptCommunityInvitation = async (id: string): Promise<boolean> => {
-    if (typeof acceptCommunityInvitation !== "function") return false
+    const invitation = durableInvitations.find((row) => row.id === id)
+    if (!invitation?.invitationId) {
+      addToast("This invitation is no longer available. Refresh and try again.", "error")
+      setDirectoryTick((n) => n + 1)
+      return false
+    }
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       addToast("You are offline — reconnect to accept this invitation", "info")
       return false
     }
     try {
-      const ok = await acceptCommunityInvitation(id)
-      if (ok) {
-        setDirectory("my")
-        setSelectedCommunityId(id)
-        setHubKey((k) => k + 1)
-      } else {
-        addToast("Could not accept this invitation. Please try again.", "error")
+      const response = await fetch(`/api/communities/invitations/${encodeURIComponent(invitation.invitationId)}`, {
+        method: "PATCH", credentials: "include", cache: "no-store",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accept: true }),
+      })
+      const payload = await response.json().catch(() => null)
+      if (!response.ok || payload?.ok !== true || payload?.durable !== true || payload?.accepted !== true) {
+        throw new Error(payload?.error || "INVITATION_ACCEPT_FAILED")
       }
-      return ok
+      setDurableInvitations((rows) => rows.filter((row) => row.invitationId !== invitation.invitationId))
+      setDirectory("my")
+      setSelectedCommunityId(id)
+      setDirectoryTick((n) => n + 1)
+      setHubKey((k) => k + 1)
+      window.dispatchEvent(new CustomEvent("ghc:community-refresh", { detail: { communityId: id } }))
+      addToast("Community invitation accepted", "success")
+      return true
     } catch {
       addToast("Could not accept this invitation. Please try again.", "error")
       return false
@@ -936,16 +1205,29 @@ export function CommunitiesScreen() {
   }
 
   const handleDeclineCommunityInvitation = async (id: string): Promise<boolean> => {
-    if (typeof declineCommunityInvitation !== "function") return false
+    const invitation = durableInvitations.find((row) => row.id === id)
+    if (!invitation?.invitationId) {
+      addToast("This invitation is no longer available. Refresh and try again.", "error")
+      setDirectoryTick((n) => n + 1)
+      return false
+    }
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       addToast("You are offline — reconnect to decline this invitation", "info")
       return false
     }
     try {
-      const ok = await declineCommunityInvitation(id)
-      if (ok) setDirectoryTick((n) => n + 1)
-      else addToast("Could not decline this invitation. Please try again.", "error")
-      return ok
+      const response = await fetch(`/api/communities/invitations/${encodeURIComponent(invitation.invitationId)}`, {
+        method: "PATCH", credentials: "include", cache: "no-store",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accept: false }),
+      })
+      const payload = await response.json().catch(() => null)
+      if (!response.ok || payload?.ok !== true || payload?.durable !== true || payload?.accepted !== false) {
+        throw new Error(payload?.error || "INVITATION_DECLINE_FAILED")
+      }
+      setDurableInvitations((rows) => rows.filter((row) => row.invitationId !== invitation.invitationId))
+      setDirectoryTick((n) => n + 1)
+      addToast("Invitation declined", "info")
+      return true
     } catch {
       addToast("Could not decline this invitation. Please try again.", "error")
       return false
@@ -1102,14 +1384,92 @@ export function CommunitiesScreen() {
           }}
           boardPosts={boardPostsFor(selected)}
           events={selected.events || []}
-          onRsvp={async (eventId) => {
-            if (rsvpCommunityEvent) await rsvpCommunityEvent(selected.id, eventId)
-            setHubKey((k) => k + 1)
+          cancelledEvents={(selected as any).cancelledEvents || []}
+          polls={joined ? communityPollsById[selectedPollCacheKey] || [] : []}
+          pollsLoading={joined && communityPollsReady[selectedPollCacheKey] !== true && communityPollsUnavailable[selectedPollCacheKey] !== true}
+          pollsUnavailable={joined && communityPollsUnavailable[selectedPollCacheKey] === true}
+          onCreatePoll={joined && communityPollsReady[selectedPollCacheKey] === true && communityPollsUnavailable[selectedPollCacheKey] !== true ? (input) => publishCommunityPoll(selected.id, input) : undefined}
+          onVotePoll={joined && communityPollsReady[selectedPollCacheKey] === true && communityPollsUnavailable[selectedPollCacheKey] !== true ? (pollId, optionId) => voteCommunityPoll(selected.id, pollId, optionId) : undefined}
+          onManageAnnouncement={async (announcementId, action, input) => {
+            try {
+              const response = await fetch(`/api/communities/${encodeURIComponent(selected.id)}/platform`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: `announcement_${action}`, announcementId, ...(input || {}) }) })
+              const payload = await response.json().catch(() => ({}))
+              if (!response.ok || payload?.durable !== true) { addToast(payload?.error || "Announcement change could not be saved", "error"); return false }
+              setPlatformSnapshots((previous) => { const snapshot = previous[selected.id] || {}; const rows = Array.isArray(snapshot.announcements) ? snapshot.announcements : []; return { ...previous, [selected.id]: { ...snapshot, announcements: action === "delete" ? rows.filter((item: any) => item.id !== announcementId) : rows.map((item: any) => item.id === announcementId ? (action === "update" ? { ...item, ...input } : { ...item, pinned: action === "pin" }) : item) } } })
+              addToast(action === "delete" ? "Announcement deleted" : action === "pin" ? "Announcement pinned" : "Announcement unpinned", "success")
+              setHubKey((k) => k + 1)
+              return true
+            } catch { addToast("Could not reach the Community service", "error"); return false }
+          }}
+          onManageEvent={async (eventId, action) => {
+            try {
+              const response = await fetch(`/api/communities/${encodeURIComponent(selected.id)}/platform`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: action === "cancel" ? "event_cancel" : "event_restore", eventId }) })
+              const payload = await response.json().catch(() => ({}))
+              if (!response.ok || payload?.durable !== true) { addToast(payload?.error || "Event change could not be saved", "error"); return false }
+              setPlatformSnapshots((previous) => { const snapshot = previous[selected.id] || {}; const rows = Array.isArray(snapshot.events) ? snapshot.events : []; return { ...previous, [selected.id]: { ...snapshot, events: action === "cancel" ? rows.map((item: any) => item.id === eventId ? { ...item, status: "cancelled" } : item) : rows.map((item: any) => item.id === eventId ? { ...item, status: "scheduled" } : item) } } })
+              addToast(action === "cancel" ? "Event cancelled" : "Event restored", "success")
+              setHubKey((k) => k + 1)
+              return true
+            } catch { addToast("Could not reach the Community service", "error"); return false }
+          }}
+          onManageResource={async (resourceId, action) => {
+            try {
+              const response = await fetch(`/api/communities/${encodeURIComponent(selected.id)}/platform`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ action: `resource_${action}`, resourceId }) })
+              const payload = await response.json().catch(() => ({}))
+              if (!response.ok || payload?.durable !== true) { addToast(payload?.error || "Resource change could not be saved", "error"); return false }
+              setPlatformSnapshots((previous) => { const snapshot = previous[selected.id] || {}; const rows = Array.isArray(snapshot.resources) ? snapshot.resources : []; return { ...previous, [selected.id]: { ...snapshot, resources: action === "delete" ? rows.filter((item: any) => item.id !== resourceId) : rows.map((item: any) => item.id === resourceId ? { ...item, pinned: action === "pin" } : item) } } })
+              addToast(action === "delete" ? "Resource removed" : action === "pin" ? "Resource pinned" : "Resource unpinned", "success")
+              setHubKey((k) => k + 1)
+              return true
+            } catch { addToast("Could not reach the Community service", "error"); return false }
+          }}
+          onCreateResource={async (input) => {
+            try {
+              const response = await fetch(`/api/communities/${encodeURIComponent(selected.id)}/platform`, {
+                method: "POST", credentials: "include", headers: { "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify({ action: "resource_upsert", ...input }),
+              })
+              const payload = await response.json().catch(() => ({}))
+              if (!response.ok || payload?.durable !== true || !payload?.resource) {
+                addToast(payload?.error || "Resource could not be published", "error")
+                return false
+              }
+              setPlatformSnapshots((previous) => {
+                const snapshot = previous[selected.id] || {}
+                return { ...previous, [selected.id]: { ...snapshot, resources: [payload.resource, ...(Array.isArray(snapshot.resources) ? snapshot.resources.filter((item: any) => item.id !== payload.resource.id) : [])] } }
+              })
+              addToast("Resource published", "success")
+              setHubKey((k) => k + 1)
+              return true
+            } catch {
+              addToast("Resource could not be published. Check your connection and retry.", "error")
+              return false
+            }
+          }}
+          onRsvp={async (eventId, attending) => {
+            if (!rsvpCommunityEvent) return false
+            const ok = await rsvpCommunityEvent(selected.id, eventId, attending ? "going" : "declined")
+            if (ok) setHubKey((k) => k + 1)
+            return ok
+          }}
+          onSetRsvp={async (eventId, status) => {
+            if (!rsvpCommunityEvent) return false
+            const ok = await rsvpCommunityEvent(selected.id, eventId, status)
+            if (ok) setHubKey((k) => k + 1)
+            return ok
           }}
           onCreateEvent={
             createCommunityEvent
               ? async (input) => {
-                  const ok = await createCommunityEvent(selected.id, input)
+                  const ok = await createCommunityEvent(selected.id, {
+                    title: input.title,
+                    description: input.description,
+                    startTime: input.startsAt,
+                    endTime: input.endsAt,
+                    location: input.location,
+                    virtualLink: input.virtualLink,
+                    category: input.category,
+                  })
                   if (ok) setHubKey((k) => k + 1)
                   return ok
                 }
@@ -1182,14 +1542,18 @@ export function CommunitiesScreen() {
           }
           onMute={async () => {
             const muted = !!selected.isMuted
-            if (muted && unmuteConversation) {
-              await unmuteConversation(selected.id)
-              addToast("Community unmuted", "success")
-            } else if (muteConversation) {
-              await muteConversation(selected.id, 24 * 7)
-              addToast("Community muted — you remain a member", "info")
-            } else {
-              addToast("Mute unavailable", "error")
+            try {
+              // unmuteConversation / muteConversation report their own success or failure toast and do
+              // not throw on a rejected save, so no second success toast is added here.
+              if (muted && unmuteConversation) {
+                await unmuteConversation(selected.id)
+              } else if (muteConversation) {
+                await muteConversation(selected.id, 24 * 7)
+              } else {
+                addToast("Mute unavailable", "error")
+              }
+            } catch {
+              addToast(muted ? "Could not unmute this community. Please try again." : "Could not mute this community. Please try again.", "error")
             }
             setHubKey((k) => k + 1)
           }}
@@ -1271,10 +1635,11 @@ export function CommunitiesScreen() {
           onCreateAnnouncement={async (input) => {
             if (!createCommunityAnnouncement) {
               addToast("Announcements unavailable", "error")
-              return
+              return false
             }
             const ok = await createCommunityAnnouncement(selected.id, input)
             if (ok) setHubKey((k) => k + 1)
+            return ok
           }}
           announcements={(selected.announcements || []) as never[]}
           onPost={(body: string, kind?: "text" | "question" | "resource") =>
@@ -1293,7 +1658,7 @@ export function CommunitiesScreen() {
   }
 
   return (
-    <div className="gh-communities-shell gh-world-community flex h-full min-h-0 flex-col overscroll-y-contain bg-background" data-gh-module="communities" role="region" aria-label={msg("communityTitle")}>
+    <div className="gh-communities-shell gh-world-community flex h-full min-h-0 flex-col overflow-hidden bg-background" data-gh-module="communities" role="region" aria-label={msg("communityTitle")}>
       <CollapsingAppHeader
         title={msg("communityTitle")}
         compact={headerCompact}
@@ -1305,7 +1670,7 @@ export function CommunitiesScreen() {
               // Canonical shell navigation — Home tab (no reload / no history hack)
               if (!navigateTo("home")) setTab?.("home")
             }}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-foreground transition hover:bg-muted active:scale-95"
+            className="gh-hit-44 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-foreground transition hover:bg-muted active:scale-95"
             aria-label="Back to Home"
           >
             <ArrowLeft size={18} strokeWidth={2.25} aria-hidden />
@@ -1339,28 +1704,27 @@ export function CommunitiesScreen() {
         }
         secondary={
           <FilterPanel
-            title="Explore communities"
-            description="Search your spaces or discover communities by topic, access and activity."
+            title="Community search"
             resultCount={visibleGroups.length}
-            activeCount={Number(Boolean(searchQuery.trim())) + Number(directory === "discover" && categoryFilter !== "all") + Number(directory === "discover" && privacyFilter !== "all") + Number(directory === "my" && communityAttentionFilter !== "all")}
+            activeCount={Number(Boolean(searchQuery.trim())) + Number(directory === "discover" && categoryFilter !== "all") + Number(directory === "discover" && privacyFilter !== "all") + Number((directory === "my" || directory === "managed") && communityAttentionFilter !== "all")}
             persistentContent={<div className="relative">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden
               />
-              <input
-                type="search"
+              <GHCSearchField
+                 enterKeyHint="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={msg("searchCommunity")}
                 aria-label={msg("searchCommunity")}
-                className="min-h-10 w-full rounded-xl border border-border bg-card py-2 pl-9 pr-10 text-sm text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
+                className="min-h-10 w-full rounded-xl border border-border bg-card py-1.5 pl-9 pr-10 text-[13px] text-foreground outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-primary/20"
               />
               {searchQuery ? (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="gh-hit-44 absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   aria-label="Clear search"
                 >
                   <X size={15} />
@@ -1372,43 +1736,10 @@ export function CommunitiesScreen() {
               ...(searchQuery ? [{ id: "search", label: `Search: ${searchQuery}`, onRemove: () => setSearchQuery("") }] : []),
               ...(directory === "discover" && categoryFilter !== "all" ? [{ id: "category", label: `Topic: ${categoryFilter}`, onRemove: () => setCategoryFilter("all") }] : []),
               ...(directory === "discover" && privacyFilter !== "all" ? [{ id: "privacy", label: `Access: ${privacyFilterLabel(privacyFilter)}`, onRemove: () => setPrivacyFilter("all") }] : []),
-              ...(directory === "my" && communityAttentionFilter !== "all" ? [{ id: "attention", label: `Attention: ${communityAttentionFilter}`, onRemove: () => setCommunityAttentionFilter("all") }] : []),
+              ...((directory === "my" || directory === "managed") && communityAttentionFilter !== "all" ? [{ id: "attention", label: `Attention: ${communityAttentionFilter}`, onRemove: () => setCommunityAttentionFilter("all") }] : []),
             ]} onClearAll={() => { setSearchQuery(""); setCategoryFilter("all"); setPrivacyFilter("all"); setCommunityAttentionFilter("all") }} />
 
-            <div
-              className="mt-1 flex gap-1 rounded-xl border border-border/50 bg-muted/50 p-0.5"
-              role="tablist"
-              aria-label="Community directory"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={directory === "my"}
-                onClick={() => changeDirectory("my")}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                  directory === "my"
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Users size={14} aria-hidden />
-                {msg("myCommunities")} ({myCommunities.length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={directory === "discover"}
-                onClick={() => changeDirectory("discover")}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 text-[11px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                  directory === "discover"
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Compass size={14} aria-hidden />
-                {msg("discover")} ({discoverCommunities.length})
-              </button>
-            </div>
+
 
             {directory === "discover" ? (
               <>
@@ -1461,7 +1792,16 @@ export function CommunitiesScreen() {
                 </div>
               </>
             ) : (
-              <div className="mt-2 flex items-center justify-end">
+              <div className="mt-2 flex items-center justify-between gap-2">
+                {directory === "managed" ? (
+                  <div className="flex min-w-0 gap-1 overflow-x-auto scrollbar-hide" aria-label="Managed community attention filter">
+                    {(["all", "requests", "board", "chat"] as CommunityAttentionFilter[]).map((id) => (
+                      <button key={id} type="button" aria-pressed={communityAttentionFilter === id} onClick={() => setCommunityAttentionFilter(id)} className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${communityAttentionFilter === id ? "bg-[var(--gh-green)] text-white" : "border border-border/70 bg-card text-muted-foreground"}`}>
+                        {id === "all" ? "All" : id === "requests" ? "Requests" : id === "board" ? "Board" : "Chat"}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
                 <label className="shrink-0 text-[11px] text-muted-foreground">
                   <span className="sr-only">Sort</span>
                   <select
@@ -1480,17 +1820,97 @@ export function CommunitiesScreen() {
           </FilterPanel>
         }
       />
+      <div className="mx-3 mt-1 flex min-w-0 gap-1 overflow-x-auto rounded-xl border border-border/50 bg-muted/50 p-1 scrollbar-hide" role="tablist" aria-label="Community directory" data-community-directory-tabs="true" onKeyDown={(event) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
+        event.preventDefault()
+        const tabs: DirectoryTab[] = ["my", "managed", "invitations", "discover"]
+        const current = tabs.indexOf(directory)
+        const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (current + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length
+        changeDirectory(tabs[next])
+        const target = event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]
+        target?.focus()
+      }}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={directory === "my"}
+                tabIndex={directory === "my" ? 0 : -1}
+                onClick={() => changeDirectory("my")}
+                className={`flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  directory === "my"
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Users size={14} aria-hidden />
+                {msg("myCommunities")} ({myCommunities.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={directory === "managed"}
+                tabIndex={directory === "managed" ? 0 : -1}
+                onClick={() => changeDirectory("managed")}
+                className={`flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  directory === "managed"
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Shield size={14} aria-hidden />
+                Managed ({managedCommunities.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={directory === "invitations"}
+                tabIndex={directory === "invitations" ? 0 : -1}
+                onClick={() => changeDirectory("invitations")}
+                className={`flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  directory === "invitations"
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <MailOpen size={14} aria-hidden />
+                Invitations ({invitationCommunities.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={directory === "discover"}
+                tabIndex={directory === "discover" ? 0 : -1}
+                onClick={() => changeDirectory("discover")}
+                className={`flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  directory === "discover"
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Compass size={14} aria-hidden />
+                {msg("discover")} ({discoverCommunities.length})
+              </button>
+      </div>
+
+      {directory === "discover" && (outgoingRequestsLoading || outgoingRequestsUnavailable || outgoingJoinRequests.length > 0) ? (
+        <section className="mx-3 mt-2 rounded-xl border border-border/70 bg-card p-3" aria-label="Your pending community join requests">
+          <div className="flex items-center justify-between gap-2"><h2 className="text-xs font-bold text-foreground">Your pending requests</h2><span className="text-[10px] text-muted-foreground">{outgoingJoinRequests.length}</span></div>
+          {outgoingRequestsLoading ? <p className="mt-2 text-[11px] text-muted-foreground">Checking request status…</p> : outgoingRequestsUnavailable ? <p className="mt-2 text-[11px] text-muted-foreground">Request status is temporarily unavailable. Your pending requests have not been changed.</p> : outgoingJoinRequests.length ? (
+            <ul className="mt-2 space-y-2">{outgoingJoinRequests.map((request) => <li key={request.communityId} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-muted/40 px-2.5 py-2"><div className="min-w-0"><p className="truncate text-xs font-semibold text-foreground">{request.communityName}</p><p className="text-[10px] text-muted-foreground">Waiting for a community manager</p></div><button type="button" disabled={cancellingRequestId === request.communityId} onClick={() => void cancelOutgoingJoinRequest(request.communityId)} className="min-h-9 shrink-0 rounded-lg border border-border px-2.5 text-[10px] font-bold text-foreground disabled:opacity-50">{cancellingRequestId === request.communityId ? "Cancelling…" : "Cancel"}</button></li>)}</ul>
+          ) : <p className="mt-2 text-[11px] text-muted-foreground">You have no pending join requests.</p>}
+        </section>
+      ) : null}
 
       <div className="sr-only" role="status" aria-live="polite">
         {statusMsg || (directoryLoading ? "Loading communities" : "")}
       </div>
       {directoryDurable === false && !directoryLoading ? (
         <div className="mx-3 mt-2 rounded-[1.25rem] border border-border/60 bg-muted/40 px-3.5 py-2 text-[11px] leading-snug text-muted-foreground" role="status">
-          Directory loaded without a durability signal — join/leave still call the live membership API.
+          Some community details may be out of date. Refresh to check for the latest updates.
         </div>
       ) : null}
       {!directoryLoading && (searchQuery.trim() || (directory === "discover" && categoryFilter !== "all") || directoryOffset > 0) && !directoryServerFilterAvailable ? (
-        <div className="mx-3 mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100" role="status">Server-side community search is awaiting the Phase 10.2 database migration. Showing a bounded directory fallback, so results may not cover every community.</div>
+        <div className="mx-3 mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100" role="status">Search is currently limited to communities already loaded. Try a broader search or refresh the directory.</div>
       ) : null}
       {isOffline ? (
         <div className="mx-3 mt-2 rounded-[1.25rem] border border-amber-200/80 bg-amber-50/90 px-3.5 py-2.5 text-[12px] text-amber-950 shadow-sm dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100" role="status">
@@ -1507,8 +1927,8 @@ export function CommunitiesScreen() {
         className="gh-scroll-stable min-h-0 flex-1 overflow-y-auto overscroll-y-contain scrollbar-hide" style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y" }}
         onScroll={onHeaderScroll}
       >
-        <div className="mx-auto max-w-2xl space-y-3 px-3 pb-8 pt-3 sm:px-5" role="region" aria-label="Community directory">
-          {myCommunities.length > 0 ? (
+        <div className="mx-auto max-w-2xl space-y-2.5 px-3 pb-8 pt-2 sm:px-5" role="region" aria-label="Community directory">
+          {directory === "my" && myCommunities.length > 0 ? (
             <section className="rounded-[1.35rem] border border-border/60 bg-card p-3.5 shadow-sm" aria-label="Community action center">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -1543,14 +1963,10 @@ export function CommunitiesScreen() {
             </section>
           ) : null}
 
-          <div className="rounded-2xl border border-emerald-200/60 bg-gradient-to-br from-emerald-50 to-teal-50/40 p-3.5 dark:border-emerald-900/40 dark:from-emerald-950/40 dark:to-teal-950/20">
-            <p className="flex items-center gap-1.5 text-[13px] font-bold text-emerald-900 dark:text-emerald-100">
-              <Sparkles size={14} aria-hidden />
-              {workflow("board")}
-            </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-emerald-800/80 dark:text-emerald-200/70">
-              {workflow("boardPostsEvents")}
-            </p>
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-200/60 bg-emerald-50/70 px-3 py-2 dark:border-emerald-900/40 dark:bg-emerald-950/25">
+            <Sparkles size={14} className="shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden />
+            <p className="min-w-0 truncate text-[11px] font-semibold text-emerald-900 dark:text-emerald-100">{workflow("board")}</p>
+            <span className="hidden min-w-0 truncate text-[10px] text-emerald-800/75 dark:text-emerald-200/70 sm:inline">{workflow("boardPostsEvents")}</span>
           </div>
 
           {directoryLoading ? (
@@ -1630,27 +2046,55 @@ export function CommunitiesScreen() {
           {!directoryLoading && visibleGroups.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border bg-muted/30 px-4 py-10 text-center">
               <p className="text-[14px] font-bold text-foreground">
-                {directory === "my"
+                {directory === "invitations" && invitationsUnavailable
+                  ? "Invitations could not be verified"
+                  : directory === "my"
                   ? myCommunities.length === 0
                     ? "No communities yet"
                     : "No communities match your search"
-                  : discoverCommunities.length === 0
-                    ? myCommunities.length > 0
-                      ? "You're already in every community we found"
-                      : "No communities to discover yet"
-                    : "No communities match"}
+                  : directory === "invitations"
+                    ? invitationCommunities.length === 0 ? "No pending invitations" : "No invitations match your search"
+                    : directory === "managed"
+                      ? managedCommunities.length === 0 ? "No managed communities yet" : "No managed communities match your search"
+                      : discoverCommunities.length === 0
+                        ? myCommunities.length > 0
+                          ? "You're already in every community we found"
+                          : "No communities to discover yet"
+                        : "No communities match"}
               </p>
               <p className="mt-1 text-[12px] text-muted-foreground">
-                {directory === "my"
+                {directory === "invitations" && invitationsUnavailable
+                  ? "Invitations could not be verified"
+                  : directory === "my"
                   ? myCommunities.length === 0
                     ? "Join a space from Discover, or create one for your city or interest."
                     : "Clear search to see all of your communities."
-                  : discoverCommunities.length === 0
-                    ? "Create a new space, or open My communities for spaces you already joined."
-                    : "Try another search or category."}
+                  : directory === "invitations"
+                    ? "Invitations sent to your GreenHaven identity will appear here. Check again when someone invites you."
+                    : directory === "managed"
+                      ? "Communities where you are an owner, admin or moderator will appear here."
+                      : discoverCommunities.length === 0
+                        ? "Create a new space, or open My communities for spaces you already joined."
+                        : "Try another search or category."}
               </p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
-                {directory === "my" ? (
+                {directory === "invitations" && invitationsUnavailable ? (
+                  <button
+                    type="button"
+                    onClick={() => setDirectoryTick((n) => n + 1)}
+                    className="rounded-full border border-border px-4 py-2 text-[12px] font-bold text-foreground"
+                  >
+                    Retry invitations
+                  </button>
+                ) : directory === "invitations" ? (
+                  <button
+                    type="button"
+                    onClick={() => changeDirectory("discover")}
+                    className="rounded-full bg-[var(--gh-green)] px-4 py-2 text-[12px] font-bold text-white"
+                  >
+                    Discover communities
+                  </button>
+                ) : directory === "my" ? (
                   <button
                     type="button"
                     onClick={() => changeDirectory("discover")}
@@ -1682,7 +2126,7 @@ export function CommunitiesScreen() {
             <>
             <p className="px-0.5 text-[11px] font-medium text-muted-foreground" aria-live="polite">
               {visibleGroups.length}{" "}
-              {directory === "my" ? "in My communities" : "to discover"}
+              {directory === "discover" ? "to discover" : directory === "managed" ? "managed by you" : "in My communities"}
               {searchQuery.trim() ? " matching search" : ""}
             </p>
             <div className="gh-community-directory-grid">
@@ -1692,12 +2136,10 @@ export function CommunitiesScreen() {
               const viewerId = IdentityService.getCurrentUserId() || ""
               const membershipState = resolveMembershipState(community, viewerId)
               const membershipStatus = membershipState === "pending" || membershipState === "invited" ? membershipState : undefined
-              const role =
-                community.createdBy === "current-user"
-                  ? "owner"
-                  : joined
-                    ? "member"
-                    : "guest"
+              const roleEntry = Object.entries(community.groupRoles || {}).find(([memberId]) => isSameIdentity(memberId))
+              const role = community.createdBy && isSameIdentity(community.createdBy)
+                ? "owner"
+                : normalizeCommunityRole(String(roleEntry?.[1] || ""), joined ? "member" : "guest")
               return (
                 <GroupCard
                   key={community.id}
@@ -1720,6 +2162,7 @@ export function CommunitiesScreen() {
                   onAcceptInvite={membershipStatus === "invited" ? () => handleAcceptCommunityInvitation(community.id) : undefined}
                   onDeclineInvite={membershipStatus === "invited" ? () => handleDeclineCommunityInvitation(community.id) : undefined}
                   category={community.category || "community"}
+                  privacy={community.privacy}
                   region={community.region}
                   role={role}
                   isSample={isSample}
@@ -1768,6 +2211,14 @@ export function CommunitiesScreen() {
                       onClick: () => setDirectoryTick((n) => n + 1),
                     }
               }
+            />
+          ) : directory === "managed" ? (
+            <EmptyState
+              variant="communities"
+              title="No communities to manage"
+              description="Communities you own or help moderate will appear here. Management access follows your server-confirmed community role."
+              action={{ label: "Explore communities", onClick: () => changeDirectory("discover") }}
+              secondaryAction={{ label: "Create community", onClick: openCreateCommunity }}
             />
           ) : null}
         </div>

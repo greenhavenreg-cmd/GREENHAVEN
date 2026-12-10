@@ -13,7 +13,7 @@ const checks = [
   ['topic discovery is derived only from currently ranked feed content', source.includes('rankedPosts.slice(0, 40)')],
   ['topic discovery normalizes and bounds hashtag labels', source.includes('.replace(/^#/, "").normalize("NFKC").trim().toLocaleLowerCase()') && source.includes('[\\p{L}\\p{N}\\p{M}_]{1,31}$/u.test(tag)')],
   ['topic selection filters the ranked feed in place rather than fabricating discovery results', source.includes('setSelectedTopic((current) => current === topic ? null : topic)') && source.includes('includedTopics: selectedTopic ? [selectedTopic] : []')],
-  ['topic rail is accessible and keyboard-operable', source.includes('aria-label="Topics in your feed"') && source.includes('role="group" aria-label="Explore feed topics"')],
+  ['topic rail is accessible and keyboard-operable', (source.includes('aria-label="Topics in your feed"') || source.includes('label="Topics in your feed"')) && source.includes('role="group" aria-label="Explore feed topics"')],
   ['shared composer explains the creation journey', composer.includes('Start a conversation') && composer.includes('Share an update, idea or moment')],
   ['shared composer makes audience choice explicit before publishing', composer.includes('Choose your audience in the composer before you publish')],
   ['feed transformation check is registered in prebuild', prebuild.includes('check-phase1-feed-product-transformation-20261107.mjs')],

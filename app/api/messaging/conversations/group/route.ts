@@ -5,6 +5,7 @@ import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
+import { emitSocialNotification } from "@/lib/server/social/notifications"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -53,5 +54,22 @@ export async function POST(request: Request) {
       : 503
     return NextResponse.json({ ok: false, error: code }, { status, headers: NO_STORE })
   }
-  return NextResponse.json({ ok: true, durable: true, idempotent: Boolean(data.idempotent), conversationId: data.conversation_id, invitedCount: data.invited_count }, { headers: NO_STORE })
+  // The group RPC must confirm that every unique invitee was invited before
+  // any recipient is notified. A partial/ambiguous result is not fanned out.
+  const conversationId = String(data.conversation_id || "")
+  let notification: "delivered" | "unavailable" | "not_applicable" = "not_applicable"
+  if (/^[a-zA-Z0-9_-]{12,120}$/.test(conversationId) && Number(data.invited_count) === invitees.length && invitees.length > 0) {
+    const deliveries = await Promise.allSettled(invitees.map((recipientUserId) => emitSocialNotification({
+      recipientUserId,
+      actorUserId: auth.userId,
+      type: "system",
+      entityType: "none",
+      title: "Group conversation invitation",
+      body: "You have been invited to a GreenHaven group conversation. Review your group invitations to respond.",
+      dedupeKey: `messaging-group-invite:${conversationId}:${recipientUserId}`,
+      metadata: { conversationId, kind: "messaging_group_invitation" },
+    })))
+    notification = deliveries.every((item) => item.status === "fulfilled" && item.value === true) ? "delivered" : "unavailable"
+  }
+  return NextResponse.json({ ok: true, durable: true, idempotent: Boolean(data.idempotent), conversationId: data.conversation_id, invitedCount: data.invited_count, notification }, { headers: NO_STORE })
 }

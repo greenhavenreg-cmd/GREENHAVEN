@@ -44,6 +44,13 @@ export type RawDiscoveryCandidate = Record<string, unknown> & {
   photos?: string[]
   communities?: string[]
   communityIds?: string[]
+  /** Explicit opt-in; location never contributes to ranking by default. */
+  locationDiscoveryEnabled?: boolean
+  blockedUserIds?: string[]
+  mutedUserIds?: string[]
+  matchIds?: string[]
+  pendingRequestIds?: string[]
+  passedIds?: string[]
 }
 
 export interface ViewerDiscoveryContext {
@@ -53,6 +60,13 @@ export interface ViewerDiscoveryContext {
   city?: string
   country?: string
   communityIds?: string[]
+  /** Explicit opt-in; location never contributes to ranking by default. */
+  locationDiscoveryEnabled?: boolean
+  blockedUserIds?: string[]
+  mutedUserIds?: string[]
+  matchIds?: string[]
+  pendingRequestIds?: string[]
+  passedIds?: string[]
 }
 
 const CATEGORY_INTENT_HINT: Partial<Record<DiscoveryCategory, ConnectionIntentId[]>> = {
@@ -84,6 +98,8 @@ export function normalizeDiscoveryCandidate(
 ): DiscoveryCandidate | null {
   const id = String(raw?.id || raw?.userId || "").trim()
   if (!id || id === viewer.userId) return null
+  const suppressed = new Set([...(viewer.blockedUserIds || []), ...(viewer.mutedUserIds || []), ...(viewer.matchIds || []), ...(viewer.pendingRequestIds || []), ...(viewer.passedIds || [])])
+  if (suppressed.has(id)) return null
   if (!isDemoDataAllowed() && isSeedCandidateId(id)) return null
 
   const baseInterests = Array.isArray(raw.interests) ? raw.interests.map(String) : []
@@ -113,7 +129,8 @@ export function normalizeDiscoveryCandidate(
     [raw.city, raw.country].filter(Boolean).join(", ") ||
     null
   const sameLocation = Boolean(
-    viewer.city &&
+    viewer.locationDiscoveryEnabled === true &&
+      viewer.city &&
       (String(raw.city || "").toLowerCase() === String(viewer.city).toLowerCase() ||
         String(locationLabel || "")
           .toLowerCase()
@@ -142,7 +159,7 @@ export function normalizeDiscoveryCandidate(
             ? "You may learn from this professional connection"
             : "You may be a useful professional connection",
       })
-    } else if (locationLabel) {
+    } else if (viewer.locationDiscoveryEnabled === true && locationLabel) {
       reasons.push({
         code: "location_context",
         label: "Nearby",

@@ -5,9 +5,10 @@
  * Durable poll via /api/social/polls + feed post for distribution.
  */
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { X, Plus, Trash2, BarChart3, Clock, Users } from "lucide-react"
 import { useGHC } from "@/contexts/ghc-context"
+import { useDialogA11y } from "@/hooks/use-dialog-a11y"
 
 const DURATIONS = [
   { id: "1d", label: "1 day", hours: 24 },
@@ -40,13 +41,36 @@ export function PollComposer({
   const [duration, setDuration] = useState<(typeof DURATIONS)[number]["id"]>("3d")
   const [audience, setAudience] = useState<"public" | "followers">("public")
   const [busy, setBusy] = useState(false)
+  const [isOffline, setIsOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false)
+  const busyRef = useRef(false)
+  useEffect(() => {
+    const sync = () => setIsOffline(typeof navigator !== "undefined" && navigator.onLine === false)
+    window.addEventListener("online", sync)
+    window.addEventListener("offline", sync)
+    return () => {
+      window.removeEventListener("online", sync)
+      window.removeEventListener("offline", sync)
+    }
+  }, [])
+
+  const duplicateOptions = useMemo(() => {
+    const seen = new Set<string>()
+    return options.some((option) => {
+      const normalized = option.trim().toLocaleLowerCase()
+      if (!normalized) return false
+      if (seen.has(normalized)) return true
+      seen.add(normalized)
+      return false
+    })
+  }, [options])
 
   const canPublish = useMemo(() => {
     const q = question.trim().length >= 8
     const opts = options.map((o) => o.trim()).filter(Boolean)
-    return q && opts.length >= 2 && !busy
-  }, [question, options, busy])
+    return q && opts.length >= 2 && !duplicateOptions && !busy && !isOffline
+  }, [question, options, duplicateOptions, busy, isOffline])
 
+  const dialogRef = useDialogA11y<HTMLDivElement>(open, () => onOpenChange(false))
   if (!open) return null
 
   const setOption = (i: number, v: string) => {
@@ -64,14 +88,19 @@ export function PollComposer({
   }
 
   const publish = async () => {
-    if (!canPublish || !createPost) return
-    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    if (!canPublish || !createPost || busyRef.current) return
+    if (isOffline || (typeof navigator !== "undefined" && navigator.onLine === false)) {
       addToast?.("You are offline — polls need a connection to record votes fairly", "info")
       return
     }
+    busyRef.current = true
     setBusy(true)
     try {
       const opts = options.map((o) => o.trim()).filter(Boolean)
+      if (new Set(opts.map((option) => option.toLocaleLowerCase())).size !== opts.length) {
+        addToast?.("Poll options must be unique. Edit the repeated option before publishing.", "error")
+        return
+      }
       const dur = DURATIONS.find((d) => d.id === duration) || DURATIONS[1]
       const endsAt = Date.now() + dur.hours * 3600_000
       const optionRows = opts.map((text, i) => ({ id: `opt_${i}`, text }))
@@ -101,7 +130,11 @@ export function PollComposer({
           return
         }
         pollId = String(data.poll?.id || "")
-        durable = Boolean(data.durable)
+        durable = data.durable === true
+        if (!durable) {
+          addToast?.("Poll storage did not confirm a durable save. No feed announcement was published; reconnect and try again.", "error")
+          return
+        }
       } catch {
         addToast?.("Could not reach the poll service", "error")
         return
@@ -125,7 +158,7 @@ export function PollComposer({
 
       const ok = await createPost(body, [], null, null, null, audience)
       if (!ok) {
-        addToast?.("Poll was created but the feed post failed — try posting again from drafts", "error")
+        addToast?.("The poll was created, but its feed announcement could not be published. Check your feed before creating it again.", "error")
         return
       }
 
@@ -165,15 +198,18 @@ export function PollComposer({
       setQuestion("")
       setOptions(["", ""])
       onOpenChange(false)
+    } catch {
+      addToast?.("Poll publishing was interrupted. Check your polls before retrying to avoid duplicates.", "error")
     } finally {
+      busyRef.current = false
       setBusy(false)
     }
   }
 
   return (
-    <div className="fixed inset-0 z-[90] flex flex-col bg-background" role="dialog" aria-modal="true" aria-label="Create poll">
+    <div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[90] flex flex-col bg-background" role="dialog" aria-modal="true" aria-label="Create poll">
       <header className="flex items-center justify-between border-b border-border px-3 py-2.5">
-        <button type="button" onClick={() => onOpenChange(false)} className="rounded-full p-2 hover:bg-muted" aria-label="Close">
+        <button type="button" onClick={() => onOpenChange(false)} disabled={busy} className="rounded-full p-2 hover:bg-muted disabled:opacity-40" aria-label="Close">
           <X size={20} />
         </button>
         <h2 className="flex items-center gap-1.5 text-[15px] font-bold">
@@ -181,7 +217,8 @@ export function PollComposer({
         </h2>
         <button
           type="button"
-          disabled={!canPublish}
+          disabled={!canPublish || busy}
+          aria-busy={busy}
           onClick={() => void publish()}
           className="rounded-full bg-amber-600 px-4 py-1.5 text-[13px] font-bold text-white disabled:opacity-40"
         >
@@ -193,6 +230,8 @@ export function PollComposer({
           <span className="mb-1 block text-[12px] font-semibold text-muted-foreground">Question</span>
           <textarea
             value={question}
+            disabled={busy}
+            maxLength={280}
             onChange={(e) => setQuestion(e.target.value.slice(0, 280))}
             rows={3}
             placeholder="What should we decide together?"
@@ -204,22 +243,25 @@ export function PollComposer({
           <ul className="space-y-2">
             {options.map((o, i) => (
               <li key={i} className="flex gap-2">
-                <input
+                <input aria-label={`Option ${i + 1}`}
                   value={o}
+                  disabled={busy}
+                  maxLength={80}
                   onChange={(e) => setOption(i, e.target.value.slice(0, 80))}
                   placeholder={`Option ${i + 1}`}
                   className="min-h-11 flex-1 rounded-xl border border-border bg-card px-3 text-sm"
                 />
                 {options.length > 2 ? (
-                  <button type="button" onClick={() => removeOption(i)} className="rounded-xl p-2 text-muted-foreground hover:bg-muted" aria-label="Remove option">
+                  <button type="button" disabled={busy} onClick={() => removeOption(i)} className="rounded-xl p-2 text-muted-foreground hover:bg-muted" aria-label="Remove option">
                     <Trash2 size={16} />
                   </button>
                 ) : null}
               </li>
             ))}
           </ul>
+          {duplicateOptions ? <p className="mt-2 text-[11px] font-medium text-rose-600" role="alert">Each poll option must be unique.</p> : null}
           {options.length < 6 ? (
-            <button type="button" onClick={addOption} className="mt-2 inline-flex items-center gap-1 text-[13px] font-semibold text-amber-700">
+            <button type="button" disabled={busy} onClick={addOption} className="mt-2 inline-flex items-center gap-1 text-[13px] font-semibold text-amber-700">
               <Plus size={16} /> Add option
             </button>
           ) : null}
@@ -234,6 +276,8 @@ export function PollComposer({
                 key={d.id}
                 type="button"
                 onClick={() => setDuration(d.id)}
+                disabled={busy}
+                aria-pressed={duration === d.id}
                 className={`rounded-full px-3 py-1.5 text-[12px] font-semibold ${
                   duration === d.id ? "bg-amber-600 text-white" : "bg-muted text-foreground"
                 }`}
@@ -253,6 +297,8 @@ export function PollComposer({
                 key={a}
                 type="button"
                 onClick={() => setAudience(a)}
+                disabled={busy}
+                aria-pressed={audience === a}
                 className={`rounded-full px-3 py-1.5 text-[12px] font-semibold capitalize ${
                   audience === a ? "bg-amber-600 text-white" : "bg-muted text-foreground"
                 }`}

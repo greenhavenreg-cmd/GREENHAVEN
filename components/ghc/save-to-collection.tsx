@@ -8,11 +8,12 @@
 import { useEffect, useState } from "react"
 import { Bookmark, Plus, X } from "lucide-react"
 import {
-  createCollection,
+  createCollectionWithStatus,
   loadCollections,
-  savePostToCollection,
+  savePostToCollectionWithStatus,
   type SavedCollection,
 } from "@/lib/feed-profile-experience"
+import { useDialogA11y } from "@/hooks/use-dialog-a11y"
 
 export function SaveToCollectionSheet({
   open,
@@ -30,19 +31,28 @@ export function SaveToCollectionSheet({
   const [cols, setCols] = useState<SavedCollection[]>([])
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState("")
+  const [storageError, setStorageError] = useState<string | null>(null)
 
   useEffect(() => {
     if (open) {
       setCols(loadCollections(scopeId))
       setCreating(false)
       setNewName("")
+      setStorageError(null)
     }
   }, [open, scopeId])
 
+  const dialogRef = useDialogA11y<HTMLDivElement>(Boolean(open && postId), onClose)
   if (!open || !postId) return null
 
   const pick = (c: SavedCollection) => {
-    savePostToCollection(c.id, postId, scopeId)
+    const result = savePostToCollectionWithStatus(c.id, postId, scopeId)
+    setCols(result.collections)
+    if (!result.persisted) {
+      setStorageError("Your bookmark is saved to your account, but this device could not save the collection. Check browser storage and try again.")
+      return
+    }
+    setStorageError(null)
     onSaved?.(c.name)
     onClose()
   }
@@ -50,16 +60,25 @@ export function SaveToCollectionSheet({
   const createAndSave = () => {
     const name = newName.trim()
     if (!name) return
-    const col = createCollection(name, scopeId)
-    savePostToCollection(col.id, postId, scopeId)
-    setCols(loadCollections(scopeId))
-    onSaved?.(col.name)
+    const created = createCollectionWithStatus(name, scopeId)
+    if (!created.persisted) {
+      setStorageError("Collections could not be saved on this device. Check browser storage and try again.")
+      return
+    }
+    const saved = savePostToCollectionWithStatus(created.collection.id, postId, scopeId)
+    setCols(saved.collections)
+    if (!saved.persisted) {
+      setStorageError("The collection was created, but this bookmark could not be added to it. Check browser storage and try again.")
+      return
+    }
+    setStorageError(null)
+    onSaved?.(created.collection.name)
     onClose()
   }
 
   return (
     <div className="fixed inset-0 z-[75] flex items-end bg-black/40 sm:items-center sm:justify-center" onClick={onClose}>
-      <div
+      <div ref={dialogRef} tabIndex={-1}
         className="w-full max-w-sm rounded-t-2xl bg-white p-4 shadow-2xl sm:rounded-2xl dark:bg-card"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
@@ -70,13 +89,14 @@ export function SaveToCollectionSheet({
           <h3 className="flex items-center gap-2 text-base font-bold text-foreground">
             <Bookmark size={18} className="text-purple-600" /> Save to collection
           </h3>
-          <button type="button" onClick={onClose} className="rounded-full p-2 hover:bg-muted" aria-label="Close">
+          <button type="button" onClick={onClose} className="-m-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-muted" aria-label="Close">
             <X size={18} />
           </button>
         </div>
         <p className="mb-2 text-[11px] text-muted-foreground">
           Collections are stored on this device and separated by account. The bookmark itself is saved to your account separately.
         </p>
+        {storageError ? <p role="alert" className="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">{storageError}</p> : null}
         <div role="list" aria-label="Saved collections" className="max-h-56 space-y-1 overflow-y-auto">
           {cols.map((c) => (
             <button
@@ -93,7 +113,7 @@ export function SaveToCollectionSheet({
         </div>
         {creating ? (
           <div className="mt-3 flex gap-2">
-            <input
+            <input aria-label="Collection name"
               value={newName}
               onChange={(e) => setNewName(e.target.value.slice(0, 40))}
               placeholder="Collection name"

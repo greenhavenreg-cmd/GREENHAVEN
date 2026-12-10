@@ -18,7 +18,7 @@ import { shouldSendAttention } from "@/lib/social/attention-client"
 import { usePermissions } from "@/hooks/usePermissions"
 import { ShareSheet } from "./share-sheet"
 import type { ShareResult } from "@/lib/share-service"
-import { Bookmark, Plus, Search, Filter, Zap, Clock, TrendingUp, Users, MapPin, RefreshCw, MessageCircle, Send, X, UsersRound, Hash, Compass, Store } from "lucide-react"
+import { Bookmark, Plus, Search, Filter, Zap, Clock, TrendingUp, Users, MapPin, RefreshCw, MessageCircle, Send, X, UsersRound, Hash, Compass, Store, ArrowUp } from "lucide-react"
 import { MOBILE_PAGE_SIZES, getAdaptiveFeedPageSize, prefetchMediaFacades, preferReducedData, setPreferReducedData } from "@/lib/mobile-performance"
 import { getBoundDomainServices } from "@/lib/domains/compat"
 import { GlobalSearchModal } from "./global-search"
@@ -51,6 +51,7 @@ import { RelationshipActions } from "./relationship-actions"
 import { FeedInterstitial, interstitialKindAt } from "./feed-interstitial"
 import { FilterSummary } from "./filtering/filter-summary"
 import { matchesFilterQuery } from "@/lib/filtering/filter-utils"
+import { FoundationCard, FoundationPageHeader, FoundationSectionHeading } from "./design-system/primitives"
 
 const FEED_FILTERS: {
   value: FeedFilter
@@ -138,15 +139,48 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
   const [locationLane, setLocationLane] = useState<FeedLocationLane>("worldwide")
   const [intentionBias, setIntentionBias] = useState<FeedIntentionBias>("balanced")
   const [focusMode, setFocusMode] = useState(false)
+  // Back-to-top appears once the reader is well past the first screens.
+  const [showBackToTop, setShowBackToTop] = useState(false)
+  const feedTabsRef = useRef<HTMLDivElement>(null)
+  const feedTabsMountedRef = useRef(false)
   const [showFeedControls, setShowFeedControls] = useState(false)
   // Device-local data saver; browser/network constrained-data signals always take precedence.
   const [reducedData, setReducedData] = useState(() => preferReducedData())
 
   const handleFeedFilterChange = useCallback((next: FeedFilter) => {
+    // A page requested for the previous filter must never advance the new
+    // filter's visible window or leave its load-more lock held.
+    loadMoreGenerationRef.current += 1
+    loadMoreLockRef.current = false
+    setIsLoadingMore(false)
+    setHasMorePosts(true)
     setActiveFilter(next)
     setDisplayedPostsCount(getAdaptiveFeedPageSize())
     if (containerRef.current) containerRef.current.scrollTo({ top: 0, behavior: "smooth" })
   }, [])
+
+  // Keep the selected filter tab visible when the strip overflows.
+  useEffect(() => {
+    if (!feedTabsMountedRef.current) {
+      feedTabsMountedRef.current = true
+      return
+    }
+    const el = feedTabsRef.current?.querySelector<HTMLElement>(`[data-feed-filter="${activeFilter}"]`)
+    if (!el || typeof el.scrollIntoView !== "function") return
+    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    el.scrollIntoView({ block: "nearest", inline: "center", behavior: reduce ? "auto" : "smooth" })
+  }, [activeFilter])
+
+  // Owner-only Create → Others → Saved posts shortcut. The feed owns the saved filter
+  // and applies the same account-scoped saved-post query as the visible filter tabs.
+  useEffect(() => {
+    const openSaved = () => {
+      if (!hasFeedPreferenceOwner || IdentityService.getCurrentUserId() !== feedPreferenceOwnerId) return
+      handleFeedFilterChange("saved")
+    }
+    window.addEventListener("ghc:open-saved-posts", openSaved)
+    return () => window.removeEventListener("ghc:open-saved-posts", openSaved)
+  }, [feedPreferenceOwnerId, handleFeedFilterChange, hasFeedPreferenceOwner])
   useEffect(() => {
     if (!hasFeedPreferenceOwner) {
       setActiveFilter("for-you")
@@ -482,7 +516,7 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
   useEffect(() => {
     const onSearch = (e: Event) => {
       try {
-        const q = String((e as CustomEvent).detail?.query || "").trim()
+        const q = String((e as CustomEvent).detail?.query || "").trim().slice(0, 120)
         if (!q) return
         setIsSearchOpen(true)
         setSearchQuery(q)
@@ -522,10 +556,11 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
       // A short final page can still contain useful posts. Reveal them even when
       // the server correctly returns no next cursor.
       if (fetchedCount > 0) setDisplayedPostsCount((prev) => prev + fetchedCount)
-      setHasMorePosts(Boolean(page.nextCursor))
+      setHasMorePosts(Boolean(page.nextCursor && Number.isSafeInteger(page.nextCursor.before) && page.nextCursor.before > 0 && typeof page.nextCursor.beforeId === "string" && page.nextCursor.beforeId.trim().length > 0))
     } catch (error) {
       const err = error instanceof Error ? error : new Error("Failed to load more posts")
       console.error("[Load More Error]", err)
+      setFeedError(err)
       addToast("Failed to load more posts. Please try again.", "error")
     } finally {
       if (requestGeneration === loadMoreGenerationRef.current) {
@@ -596,7 +631,13 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
         excludedTopics: mutedTopics,
       }
 
-      const realPosts = posts.filter((post) => !seedPostIds.has(post.id) && !(post as any).deletedAt && !(post as any).isArchived && !hiddenPostIds.includes(post.id))
+      const seenPostIds = new Set<string>()
+      const realPosts = posts.filter((post) => {
+        const id = typeof post?.id === "string" ? post.id.trim() : ""
+        if (!id || seenPostIds.has(id) || seedPostIds.has(id)) return false
+        seenPostIds.add(id)
+        return !(post as any).deletedAt && !(post as any).isArchived && !hiddenPostIds.includes(id)
+      })
       // Production: empty feed when no real posts (honest empty state). Demo: optional seed filler.
       const feedPosts =
         realPosts.length > 0
@@ -1023,16 +1064,32 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
         leading={<BrandLogo size="header" className="object-left" />}
         compactLeading={<BrandLogo size="compact" className="object-left" />}
         actions={
-          <>
-            <PremiumSurfaceActions />
-          </>
+          <PremiumSurfaceActions showNotifications />
         }
       />
 
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="gh-premium-feed-toolbar sticky top-0 z-20 border-b border-border/50 bg-background/95 px-3 py-2 backdrop-blur-md">
           <div className="flex items-center gap-2">
-            <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto scrollbar-hide" role="tablist" aria-label={t("feedFilters")}>
+            <div
+              ref={feedTabsRef}
+              className="flex min-w-0 flex-1 snap-x snap-proximity items-center gap-1 overflow-x-auto scrollbar-hide"
+              role="tablist"
+              aria-label={t("feedFilters")}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowRight" && event.key !== "ArrowLeft" && event.key !== "Home" && event.key !== "End") return
+                const current = Math.max(0, FEED_FILTERS.findIndex((item) => item.value === activeFilter))
+                const next =
+                  event.key === "Home" ? 0
+                  : event.key === "End" ? FEED_FILTERS.length - 1
+                  : event.key === "ArrowRight" ? (current + 1) % FEED_FILTERS.length
+                  : (current - 1 + FEED_FILTERS.length) % FEED_FILTERS.length
+                event.preventDefault()
+                const target = FEED_FILTERS[next]
+                handleFeedFilterChange(target.value)
+                window.requestAnimationFrame(() => feedTabsRef.current?.querySelector<HTMLButtonElement>(`[data-feed-filter="${target.value}"]`)?.focus())
+              }}
+            >
               {FEED_FILTERS.map((filter) => {
                 const active = activeFilter === filter.value
                 return (
@@ -1041,9 +1098,11 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  data-feed-filter={filter.value}
+                  tabIndex={active || (!FEED_FILTERS.some((item) => item.value === activeFilter) && filter.value === FEED_FILTERS[0].value) ? 0 : -1}
                   title={t(filter.label)}
                   onClick={() => handleFeedFilterChange(filter.value)}
-                  className={`relative inline-flex min-h-10 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  className={`relative inline-flex min-h-10 shrink-0 snap-center items-center gap-1.5 border-b-2 px-2.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                     active
                       ? "border-[var(--gh-green)] text-foreground"
                       : "border-transparent text-muted-foreground hover:text-foreground"
@@ -1069,7 +1128,7 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
             <section className="mt-2 rounded-2xl border border-border/70 bg-card p-3 shadow-sm" aria-label={t("feedPersonalization")}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0"><p className="text-xs font-bold text-foreground">{t("yourFeedPriorities")}</p><p className="mt-0.5 text-[10px] leading-4 text-muted-foreground">Tune relevance without changing who you follow. Hidden posts, topic mutes and ranking preferences are saved to your account when sync is available.</p><p className="mt-1 text-[10px] tabular-nums text-muted-foreground">{hiddenPostIds.length} hidden · {notInterestedIds.length} less relevant · {mutedTopics.length} muted topics · {preferenceSyncStatus === "synced" ? "Synced across devices" : preferenceSyncStatus === "loading" ? "Syncing preferences…" : "Saved on this device only"}</p></div>
-                <button type="button" onClick={() => { setActiveFilter("for-you"); setLocationLane("worldwide"); setIntentionBias("balanced"); setFocusMode(false); setHiddenPostIds([]); setNotInterestedIds([]); setMutedTopics([]); setSelectedTopic(null); setDisplayedPostsCount(getAdaptiveFeedPageSize()); containerRef.current?.scrollTo({ top: 0, behavior: "smooth" }) }} className="min-h-9 shrink-0 rounded-full border border-border/70 px-3 text-[10px] font-bold text-emerald-700 transition hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Reset all</button>
+                <button type="button" onClick={() => { handleFeedFilterChange("for-you"); setLocationLane("worldwide"); setIntentionBias("balanced"); setFocusMode(false); setHiddenPostIds([]); setNotInterestedIds([]); setMutedTopics([]); setSelectedTopic(null); setSearchQuery(""); setDisplayedPostsCount(getAdaptiveFeedPageSize()); containerRef.current?.scrollTo({ top: 0, behavior: "smooth" }) }} className="min-h-9 shrink-0 rounded-full border border-border/70 px-3 text-[10px] font-bold text-emerald-700 transition hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Reset all</button>
               </div>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{t("locationRelevance")}</p><div className="flex flex-wrap gap-1">{([ ["city",t("nearby")], ["country",t("country")], ["worldwide",t("worldwide")] ] as const).map(([id,label]) => <button key={id} type="button" onClick={() => setLocationLane(id)} className={`rounded-full px-2.5 py-1.5 text-[11px] font-bold ${locationLane === id ? "bg-emerald-700 text-white" : "bg-muted text-muted-foreground"}`}>{label}</button>)}</div></div>
@@ -1083,7 +1142,8 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
             <input
               autoFocus
               value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
+              maxLength={120}
+              onChange={(event) => setSearchQuery(event.target.value.slice(0, 120))}
               placeholder={t("searchPosts")}
               aria-label={t("searchPosts")}
               className="mt-2 min-h-10 w-full rounded-xl border border-border/70 bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
@@ -1156,17 +1216,39 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
         ) : null}
         {feedError ? <div className="mx-3 mt-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-[11px] text-destructive" role="alert">{feedError.message}</div> : null}
 
+        {showBackToTop ? (
+          <button
+            type="button"
+            onClick={() => {
+              const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+              containerRef.current?.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" })
+            }}
+            aria-label="Back to top"
+            className="fixed bottom-[calc(var(--gh-screen-bottom-inset,5rem)+0.75rem)] right-4 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/60 bg-card/95 text-foreground shadow-lg backdrop-blur transition hover:bg-muted active:scale-95 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <ArrowUp size={18} aria-hidden />
+          </button>
+        ) : null}
         <div
           ref={containerRef}
           className="gh-premium-feed-scroll min-h-0 flex-1 overflow-y-auto [touch-action:pan-y] pb-[var(--gh-screen-bottom-inset)] scrollbar-hide [-webkit-overflow-scrolling:touch]"
-          onScroll={onHeaderScroll}
+          onScroll={(event) => {
+            onHeaderScroll(event)
+            const past = event.currentTarget.scrollTop > 900
+            setShowBackToTop((previous) => (previous === past ? previous : past))
+          }}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={() => void handleTouchEnd()}
         >
           {pullDistance > 0 ? <div className="px-4 py-1 text-center text-[10px] text-muted-foreground">{isRefreshing ? "Refreshing…" : pullDistance > 80 ? "Release to refresh" : "Pull to refresh"}</div> : null}
-          <div className="px-2 pt-2">
-
+          <div className="mx-auto w-full max-w-3xl px-2 pt-2 sm:px-3">
+            <FoundationPageHeader
+              className="mb-3 px-1 pt-1"
+              eyebrow="YOUR GREENHAVEN"
+              title="Your world, in one place"
+              description="Catch up with people, communities and ideas that matter to you."
+            />
             <ProfileStorySection scope="feed" />
 
             <div className="mx-1 mt-2.5 sm:mx-2">
@@ -1200,14 +1282,14 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
               />
             </div>
             {discoveryTopics.length > 0 ? (
-              <section className="gh-card-padding mx-1 mt-3 rounded-2xl border border-border/60 bg-card/80 sm:mx-2" aria-label="Topics in your feed">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-bold tracking-wide text-foreground">Explore conversations</p>
-                    <p className="mt-0.5 text-[10px] text-muted-foreground">Topics appearing in posts you can currently see</p>
-                  </div>
-                  <Compass size={16} className="shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                </div>
+              <div data-gh-foundation="home-feed-discovery">
+              <FoundationCard as="section" className="mx-1 mt-3 sm:mx-2" label="Topics in your feed">
+                <FoundationSectionHeading
+                  className="mb-2"
+                  title="Explore conversations"
+                  description="Topics appearing in posts you can currently see"
+                  action={<Compass size={16} className="shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}
+                />
                 <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-hide" role="group" aria-label="Explore feed topics">
                   {discoveryTopics.map((topic) => (
                     <span key={topic} className="inline-flex shrink-0 items-center overflow-hidden rounded-full border border-border/70 bg-muted/40">
@@ -1236,16 +1318,19 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
                     ))}
                   </div>
                 ) : null}
-              </section>
+              </FoundationCard>
+              </div>
             ) : null}
             {(discoveryCreators.length > 0 || discoveryCommunities.length > 0) ? (
-              <section className="mx-1 mt-3 grid gap-2 sm:mx-2 sm:grid-cols-2" aria-label="People and communities in your feed">
+              <section data-gh-foundation="home-feed-discovery" className="mx-1 mt-3 grid gap-2 sm:mx-2 sm:grid-cols-2" aria-label="People and communities in your feed">
                 {discoveryCreators.length > 0 ? (
-                  <div className="min-w-0 rounded-2xl border border-border/60 bg-card/80 p-3">
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <div><p className="text-[11px] font-bold text-foreground">People to explore</p><p className="text-[10px] text-muted-foreground">Creators already appearing in your feed</p></div>
-                      <Users size={15} className="text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                    </div>
+                  <FoundationCard as="section" className="min-w-0 p-3" label="People to explore">
+                    <FoundationSectionHeading
+                      className="mb-2"
+                      title="People to explore"
+                      description="Creators already appearing in your feed"
+                      action={<Users size={15} className="text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}
+                    />
                     <div className="flex flex-wrap gap-2">
                       {discoveryCreators.map((creator) => (
                         <button key={creator.id} type="button" onClick={() => { try { window.dispatchEvent(new CustomEvent("ghc:open-profile", { detail: { userId: creator.id } })) } catch { onProfile?.(); setTab("discover") } }} aria-label={`Explore ${creator.name}`} className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 py-1 pl-1 pr-3 text-[11px] font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -1254,14 +1339,16 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </FoundationCard>
                 ) : null}
                 {discoveryCommunities.length > 0 ? (
-                  <div className="min-w-0 rounded-2xl border border-border/60 bg-card/80 p-3">
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <div><p className="text-[11px] font-bold text-foreground">Communities in your feed</p><p className="text-[10px] text-muted-foreground">Spaces represented by visible posts</p></div>
-                      <UsersRound size={15} className="text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                    </div>
+                  <FoundationCard as="section" className="min-w-0 p-3" label="Communities in your feed">
+                    <FoundationSectionHeading
+                      className="mb-2"
+                      title="Communities in your feed"
+                      description="Spaces represented by visible posts"
+                      action={<UsersRound size={15} className="text-emerald-700 dark:text-emerald-400" aria-hidden="true" />}
+                    />
                     <div className="flex flex-wrap gap-2">
                       {discoveryCommunities.map((community) => (
                         <button key={community.id} type="button" onClick={() => setTab("communities")} className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-3 text-[11px] font-semibold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -1269,7 +1356,7 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </FoundationCard>
                 ) : null}
               </section>
             ) : null}
@@ -1305,7 +1392,7 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
               }
             />
           ) : (
-            <div className="gh-premium-feed-list gh-feed-column gh-section-stack space-y-3 px-0 py-2 sm:space-y-4 sm:px-3 sm:py-3">
+            <div className="gh-premium-feed-list gh-feed-column gh-section-stack mx-auto w-full max-w-3xl space-y-3 px-2 py-2 sm:space-y-4 sm:px-3 sm:py-3">
               {displayPosts.map(({ post, reason }, index) => (
                 <div key={post.id}>
                   {index > 0 && !focusMode && activeFilter === "for-you" && interstitialKindAt(index) ? (
@@ -1429,6 +1516,11 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
         onShare={(postId) => setSharePostId(postId)}
         onOpenMedia={(url, caption) => setLightbox({ url, caption })}
         loadComments={loadPostComments}
+        isLiked={Boolean(selectedPostId && likedPosts.includes(selectedPostId))}
+        isSaved={Boolean(selectedPostId && bookmarkedPostIds.includes(selectedPostId))}
+        onLike={handleLike}
+        onSave={handleSave}
+        onReport={(postId, reason, details) => reportContent?.("post", postId, reason, details)}
       />
       <MediaLightbox
         open={Boolean(lightbox)}

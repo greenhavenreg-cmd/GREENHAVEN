@@ -24,7 +24,7 @@ const checks = [
   ['notification preferences are excluded from public profile projections', profileStore.includes('delete safePayload.notificationPreferences')],
   ['generic profile edits cannot overwrite dedicated notification preferences', profileRoute.includes('delete profilePayload.notificationPreferences')],
   ['notification producers read account and device channels separately', notifications.includes('ghc_notification_account_preferences') && notifications.includes('ghc_notification_device_preferences')],
-  ['remote push remains explicitly unconfigured in this phase', fs.readFileSync('lib/notification-delivery.ts', 'utf8').includes('status: "not_configured"')],
+  ['remote push sender is source-present but activation-gated', fs.readFileSync('lib/notification-delivery.ts', 'utf8').includes('status: "activation_required"') && fs.readFileSync('lib/notification-delivery.ts', 'utf8').includes('providerSenderPresent: true')],
 ]
 for (const [name, ok] of checks) { assert.ok(ok, name); console.log(`PASS ${name}`) }
 console.log(`Phase 11.2.3 notification preference contracts: ${checks.length}/${checks.length} passed`)

@@ -101,6 +101,34 @@ async function rpc<T extends Record<string, unknown>>(
   }
 }
 
+/**
+ * RUN522: system-upgrade re-consent. When an operator sets GH_PAYOUT_CONSENT_EPOCH (ISO-8601) in Vercel, every payout
+ * authorization whose wallet-scope proof is older than that instant stops counting as active, so each user must
+ * authorize payments again once. Re-authorizing stamps a fresh proof (the grant RPC supersedes the old row), so the
+ * requirement clears per user. Unset = no forced re-consent. An unparsable value is ignored and logged, never silently
+ * treated as a new epoch.
+ */
+export const PAYOUT_CONSENT_REFRESH_REQUIRED = "PAYOUT_CONSENT_REFRESH_REQUIRED"
+let warnedBadConsentEpoch = false
+export function payoutConsentEpochMs(raw: string | undefined = process.env.GH_PAYOUT_CONSENT_EPOCH): number | null {
+  const value = String(raw ?? "").trim()
+  if (!value) return null
+  const parsed = Date.parse(value)
+  if (!Number.isFinite(parsed)) {
+    if (!warnedBadConsentEpoch) {
+      warnedBadConsentEpoch = true
+      console.error("[pi-wallet-authorization] GH_PAYOUT_CONSENT_EPOCH is not a valid ISO-8601 date; re-consent is NOT being enforced")
+    }
+    return null
+  }
+  return parsed
+}
+export function isPayoutConsentCurrent(scopeVerifiedAt: string | null | undefined, epochMs: number | null = payoutConsentEpochMs()): boolean {
+  if (epochMs === null) return true
+  const proven = Date.parse(String(scopeVerifiedAt || ""))
+  return Number.isFinite(proven) && proven >= epochMs
+}
+
 export async function getWalletAuthorization(ghUserId: string): Promise<WalletAuthorizationStatus> {
   const userId = String(ghUserId || "").trim()
   if (!userId) return { ok: false, error: "INVALID_INPUT" }
@@ -118,11 +146,15 @@ export async function getWalletAuthorization(ghUserId: string): Promise<WalletAu
   // Active = server-verified wallet_address scope grant for the mapped Pi UID.
   // The address may be provisional (SDK-reported) or still pending; Pi's A2U
   // PaymentDTO.to_address is checked/adopted before any transfer is submitted.
-  const active = value.authorizationActive === true && uidMatches && Boolean(scopeVerifiedAt) && (!address || (validAddress && Boolean(source)))
+  const baseActive = value.authorizationActive === true && uidMatches && Boolean(scopeVerifiedAt) && (!address || (validAddress && Boolean(source)))
+  const consentCurrent = isPayoutConsentCurrent(scopeVerifiedAt)
+  const active = baseActive && consentCurrent
   const scopeSchemaReady = Object.prototype.hasOwnProperty.call(value, "walletScopeVerifiedAt")
   const authorizationReason = active
     ? null
-    : !scopeSchemaReady
+    : baseActive && !consentCurrent
+      ? PAYOUT_CONSENT_REFRESH_REQUIRED
+      : !scopeSchemaReady
       ? "WALLET_SCOPE_MIGRATION_REQUIRED"
       : !value.hasMapping
       ? "IDENTITY_MAPPING_REQUIRED"
@@ -240,6 +272,7 @@ export async function assertPayoutWalletAuthorization(input: {
   if (typeof result.value.walletScopeVerifiedAt !== "string" || !result.value.walletScopeVerifiedAt) {
     return { ok: false, error: "PI_WALLET_ADDRESS_VERIFICATION_REQUIRED" }
   }
+  if (!isPayoutConsentCurrent(result.value.walletScopeVerifiedAt)) return { ok: false, error: PAYOUT_CONSENT_REFRESH_REQUIRED }
   const address = String(result.value.piWalletAddress || "").trim().toUpperCase()
   const source = typeof result.value.walletAddressSource === "string" ? result.value.walletAddressSource : ""
   const verifiedAt = typeof result.value.walletAddressVerifiedAt === "string" ? result.value.walletAddressVerifiedAt : null

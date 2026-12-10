@@ -4,6 +4,7 @@ import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
 import { nonDurableReadResponse, nonDurableWriteResponse } from "@/lib/server/production-guard"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
 import { sanitizeCommunityId } from "@/lib/server/community/community-integrity"
+import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 
@@ -59,17 +60,33 @@ const ALLOWED = new Set([
   "report_resolve",
   "member_remove",
   "member_ban",
+  "announcement_update", "announcement_delete", "announcement_pin", "announcement_unpin",
+  "event_cancel", "event_restore",
+  "resource_delete", "resource_pin", "resource_unpin",
 ])
 
 export async function GET(request: Request, ctx: Ctx) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401, headers: NO_STORE })
+  const rate = await checkDurableRateLimit(`community-platform:${auth.userId}`, 90, 60_000, { onUnavailable: "deny" })
+  if (!rate.ok) return NextResponse.json({ ok: false, error: durableRateLimitCode(rate), retryAfterSec: rate.retryAfterSec }, { status: durableRateLimitStatus(rate), headers: { ...NO_STORE, "Retry-After": String(rate.retryAfterSec) } })
   const { id } = await ctx.params
   const communityId = sanitizeCommunityId(id)
   if (!communityId || !/^[a-zA-Z0-9_-]{1,160}$/.test(communityId)) return NextResponse.json({ ok: false, error: "INVALID_ID" }, { status: 400, headers: NO_STORE })
   if (!socialDbConfigured()) {
     const nd = nonDurableReadResponse("Community platform", { community: null })
     return NextResponse.json(nd.body, { status: nd.status, headers: NO_STORE })
+  }
+  if (new URL(request.url).searchParams.get("view") === "moderation") {
+    const inbox = await socialRpc("gh_community_moderation_inbox", {
+      p_community_id: communityId, p_actor_id: auth.userId, p_limit: 50,
+    })
+    const inboxData = inbox.data as { ok?: boolean; error?: string } | null
+    if (!inbox.ok || inboxData?.ok === false) {
+      const code = inboxData?.error || inbox.error || "MODERATION_INBOX_UNAVAILABLE"
+      return NextResponse.json({ ok: false, durable: false, error: code }, { status: code === "FORBIDDEN" ? 403 : 503, headers: NO_STORE })
+    }
+    return NextResponse.json({ ok: true, durable: true, moderation: inboxData }, { headers: NO_STORE })
   }
   const result = await socialRpc("gh_community_platform_get", {
     p_community_id: communityId,
@@ -121,7 +138,7 @@ export async function POST(request: Request, ctx: Ctx) {
       const location = boundedText(body.location, 300)
       const virtualLink = body.virtualLink == null || body.virtualLink === "" ? "" : safeHttpsUrl(body.virtualLink)
       const category = String(body.category || "meeting")
-      if (!title || description == null || location == null || virtualLink == null || !Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt || !["meeting", "social", "workshop", "discussion", "celebration"].includes(category)) {
+      if (!title || description == null || location == null || virtualLink == null || !Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || startsAt.getTime() <= Date.now() || endsAt <= startsAt || !["meeting", "social", "workshop", "discussion", "celebration"].includes(category)) {
         return NextResponse.json({ ok: false, error: "INVALID_EVENT" }, { status: 400, headers: NO_STORE })
       }
       fn = "gh_community_event_create"
@@ -166,6 +183,37 @@ export async function POST(request: Request, ctx: Ctx) {
       if (!reportId || resolutionNote == null || !["reviewing", "resolved", "dismissed"].includes(status)) return NextResponse.json({ ok: false, error: "INVALID_RESOLUTION" }, { status: 400, headers: NO_STORE })
       fn = "gh_community_report_resolve"
       rpcBody = { p_community_id: communityId, p_actor_id: auth.userId, p_report_id: reportId, p_status: status, p_resolution_note: resolutionNote }
+      break
+    }
+    case "announcement_update":
+    case "announcement_delete":
+    case "announcement_pin":
+    case "announcement_unpin": {
+      const announcementId = boundedText(body.announcementId, 180, true)
+      if (!announcementId) return NextResponse.json({ ok: false, error: "INVALID_ANNOUNCEMENT_ID" }, { status: 400, headers: NO_STORE })
+      const title = body.title == null ? null : boundedText(body.title, 160, true)
+      const content = body.content == null ? null : boundedText(body.content, 10000, true)
+      const type = body.type == null ? null : String(body.type)
+      if ((body.title != null && !title) || (body.content != null && !content) || (type != null && !["info", "important", "celebration", "maintenance"].includes(type))) return NextResponse.json({ ok: false, error: "INVALID_ANNOUNCEMENT" }, { status: 400, headers: NO_STORE })
+      fn = "gh_community_announcement_mutate"
+      rpcBody = { p_community_id: communityId, p_actor_id: auth.userId, p_announcement_id: announcementId, p_action: action.replace("announcement_", ""), p_title: title, p_content: content, p_type: type, p_pinned: body.pinned === true ? true : null }
+      break
+    }
+    case "event_cancel":
+    case "event_restore": {
+      const eventId = boundedText(body.eventId, 180, true)
+      if (!eventId) return NextResponse.json({ ok: false, error: "INVALID_EVENT_ID" }, { status: 400, headers: NO_STORE })
+      fn = "gh_community_event_mutate"
+      rpcBody = { p_community_id: communityId, p_actor_id: auth.userId, p_event_id: eventId, p_action: action === "event_cancel" ? "delete" : "restore" }
+      break
+    }
+    case "resource_delete":
+    case "resource_pin":
+    case "resource_unpin": {
+      const resourceId = boundedText(body.resourceId, 180, true)
+      if (!resourceId) return NextResponse.json({ ok: false, error: "INVALID_RESOURCE_ID" }, { status: 400, headers: NO_STORE })
+      fn = "gh_community_resource_mutate"
+      rpcBody = { p_community_id: communityId, p_actor_id: auth.userId, p_resource_id: resourceId, p_action: action.replace("resource_", "") }
       break
     }
     case "member_remove":

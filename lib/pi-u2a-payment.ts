@@ -203,6 +203,16 @@ export async function startUserToAppPayment(options?: {
     }
   }
 
+  // RUN523: payments need the "payments" scope on this page's latest Pi.authenticate. The wallet-consent step
+  // authenticates with wallet_address only, so re-authorize payments first instead of failing at createPayment.
+  try {
+    const { ensurePiPaymentsScope } = await import("@/lib/pi-runtime")
+    const scoped = await ensurePiPaymentsScope()
+    if (!scoped.ok) return { ok: false, error: scoped.error }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error && error.message ? error.message : "Pi payment permission could not be confirmed. Please try again." }
+  }
+
   const amount = options?.amount ?? 0.01
   const memo = (options?.memo ?? "GreenHaven payment").trim()
   if (!Number.isFinite(amount) || amount <= 0 || Math.abs(amount * 10_000_000 - Math.round(amount * 10_000_000)) > 0.00001) {
@@ -348,17 +358,23 @@ export async function startUserToAppPayment(options?: {
             finish({ ok: false, error: "Payment cancelled", cancelled: true })
           },
           onError: (error: Error) => {
+            const raw = error?.message || "Pi payment error"
             finish({
               ok: false,
-              error: error?.message || "Pi payment error",
+              error: /payments.{0,12}scope/i.test(raw)
+                ? "Pi needs your permission to pay. Nothing was charged. Tap Pay again and tap Allow on the Pi prompt."
+                : raw,
             })
           },
         }
       )
     } catch (err) {
+      const raw = err instanceof Error ? err.message : "Could not start payment"
       finish({
         ok: false,
-        error: err instanceof Error ? err.message : "Could not start payment",
+        error: /payments.{0,12}scope/i.test(raw)
+          ? "Pi needs your permission to pay. Nothing was charged. Tap Pay again and tap Allow on the Pi prompt."
+          : raw,
       })
     }
   })

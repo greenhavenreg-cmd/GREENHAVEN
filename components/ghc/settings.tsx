@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 import { promptDialog } from "@/lib/ui/global-interactions"
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense, type ReactNode } from "react"
 import { useGHC } from "@/contexts/ghc-context"
@@ -38,7 +39,9 @@ import { useRegionalContext } from "@/contexts/regional-context"
 import { getProductMessage } from "@/lib/i18n/product"
 import { hasPinConfigured, clearPin } from "@/lib/session-security"
 import { IdentityService } from "@/lib/identity/identity-service"
-import { loadNotificationPreferences, saveNotificationPreferences, serializeAccountNotificationPreferences, type NotificationPreferences, type NotificationCategory } from "@/lib/domains/notification-domain"
+import { loadNotificationPreferences, saveNotificationPreferences, serializeAccountNotificationPreferences, NOTIFICATION_CATEGORIES, type NotificationPreferences, type NotificationCategory } from "@/lib/domains/notification-domain"
+import { getRemotePushDeviceStatus, registerRemotePushForCurrentDevice, revokeRemotePushForCurrentDevice } from "@/lib/notification-push-client"
+import type { PushCategoryPreferences } from "@/lib/notification-push-contract"
 import { THEME_PRESETS, type ThemeMode } from "@/lib/theme/themes"
 // Settings subsections are separate chunks so the initial Settings route does
 // not download security, compliance, Pi capability and passkey panels eagerly.
@@ -87,6 +90,50 @@ async function ensureBrowserNotificationPermission(): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+/**
+ * Age bound field with a local draft. The stored value is clamped on every change by the settings
+ * handler, so a controlled number input made it impossible to type a number whose first digit is
+ * below the minimum (typing "3" jumped to 18). The draft is committed on blur or Enter and resyncs
+ * with the stored value afterwards.
+ */
+function AgeBoundInput({ label, value, onCommit }: { label: string; value: number; onCommit: (next: number) => void }) {
+  const [draft, setDraft] = useState(String(value))
+  useEffect(() => {
+    setDraft(String(value))
+  }, [value])
+  const commit = () => {
+    const parsed = parseInt(draft, 10)
+    if (!Number.isFinite(parsed)) {
+      setDraft(String(value))
+      return
+    }
+    onCommit(parsed)
+  }
+  return (
+    <label className="flex-1 text-[11px] font-semibold text-muted-foreground">
+      {label}
+      <input
+        type="number"
+        inputMode="numeric"
+        enterKeyHint="done"
+        min={18}
+        max={80}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault()
+            commit()
+            e.currentTarget.blur()
+          }
+        }}
+        className="mt-1 w-full min-h-11 rounded-xl border border-border bg-background px-3 text-sm font-semibold"
+      />
+    </label>
+  )
 }
 
 function SectionFallback({ label }: { label: string }) {
@@ -202,6 +249,9 @@ export function SettingsScreen({
   const [browserPermission, setBrowserPermission] = useState<NotificationPermission | "unsupported">(() =>
     typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported"
   )
+  const [remotePushEnabled, setRemotePushEnabled] = useState(false)
+  const [remotePushBusy, setRemotePushBusy] = useState(false)
+  const [remotePushMessage, setRemotePushMessage] = useState<string | null>(null)
   const sessionLock = useSessionLock()
   const regional = useRegionalContext()
   const msg = (key: Parameters<typeof getProductMessage>[0]) => getProductMessage(key, regional.locale)
@@ -210,6 +260,9 @@ export function SettingsScreen({
   useEffect(() => IdentityService.subscribe((identity) => setNotificationIdentityId(identity.userId)), [])
   useEffect(() => {
     setNotificationPrefs(loadNotificationPreferences(notificationIdentityId))
+    setRemotePushEnabled(false)
+    setRemotePushBusy(false)
+    setRemotePushMessage(null)
     const refreshPermission = () => setBrowserPermission(
       typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported"
     )
@@ -226,6 +279,25 @@ export function SettingsScreen({
     initialSection && initialSection !== "main" ? ["main", initialSection] : ["main"],
   )
   const section = navStack[navStack.length - 1] ?? "main"
+  useEffect(() => {
+    if (section !== "notifications") return
+    const owner = notificationIdentityId
+    let active = true
+    void getRemotePushDeviceStatus(IdentityService.getAuthHeaders(), owner).then((status) => {
+      if (!active || IdentityService.getCurrentUserId() !== owner) return
+      setRemotePushEnabled(status.ok && status.enabled)
+    })
+    const onWorkerMessage = (event: MessageEvent) => {
+      if (event.data?.type !== "GHC_PUSH_SUBSCRIPTION_CHANGED" || IdentityService.getCurrentUserId() !== owner) return
+      setRemotePushEnabled(false)
+      setRemotePushMessage("This browser push subscription changed or expired. Re-enable remote push on this device.")
+    }
+    navigator.serviceWorker?.addEventListener("message", onWorkerMessage)
+    return () => {
+      active = false
+      navigator.serviceWorker?.removeEventListener("message", onWorkerMessage)
+    }
+  }, [section, notificationIdentityId])
   const setSection = useCallback((next: SettingsSection) => {
     setNavStack((prev) => {
       if (next === "main") return ["main"]
@@ -741,7 +813,7 @@ export function SettingsScreen({
           })()}
           <div>
             <p className="text-[14px] font-bold mb-3">Online Status</p>
-            <select
+            <select aria-label="Online status"
               value={settings.onlineStatus}
               onChange={(e) => handleSelect("onlineStatus", e.target.value)}
               className="w-full px-4 py-2 rounded-lg border border-border bg-input"
@@ -754,7 +826,7 @@ export function SettingsScreen({
           <div>
             <p className="text-[15px] font-semibold mb-1">Who can message you</p>
             <p className="mb-2 text-[12px] text-muted-foreground">Example: Matches only blocks cold messages from strangers.</p>
-            <select
+            <select aria-label="Who can message you"
               value={settings.whoCanMessage}
               onChange={(e) => handleSelect("whoCanMessage", e.target.value)}
               className="min-h-12 w-full rounded-xl border border-border bg-input px-4 py-2.5 text-[15px]"
@@ -766,7 +838,7 @@ export function SettingsScreen({
           </div>
           <div>
             <p className="text-[14px] font-bold mb-3">Profile Visibility</p>
-            <select
+            <select aria-label="Profile visibility"
               value={settings.profileVisibility}
               onChange={(e) => handleSelect("profileVisibility", e.target.value)}
               className="w-full px-4 py-2 rounded-lg border border-border bg-input"
@@ -779,7 +851,7 @@ export function SettingsScreen({
           </div>
           <div>
             <p className="text-[14px] font-bold mb-3">Who Can Discover Me</p>
-            <select
+            <select aria-label="Who can discover me"
               value={(settings as any).whoCanDiscover || "everyone"}
               onChange={(e) => handleSelect("whoCanDiscover" as any, e.target.value)}
               className="w-full px-4 py-2 rounded-lg border border-border bg-input"
@@ -791,7 +863,7 @@ export function SettingsScreen({
           </div>
           <div>
             <p className="text-[14px] font-bold mb-3">Who Can Follow Me</p>
-            <select
+            <select aria-label="Who can follow me"
               value={(settings as any).whoCanFollow || "everyone"}
               onChange={(e) => handleSelect("whoCanFollow" as any, e.target.value)}
               className="w-full px-4 py-2 rounded-lg border border-border bg-input"
@@ -803,7 +875,7 @@ export function SettingsScreen({
           </div>
           <div>
             <p className="text-[14px] font-bold mb-3">Who Can Connect With Me</p>
-            <select
+            <select aria-label="Who can connect with me"
               value={(settings as any).whoCanConnect || "everyone"}
               onChange={(e) => handleSelect("whoCanConnect" as any, e.target.value)}
               className="w-full px-4 py-2 rounded-lg border border-border bg-input"
@@ -837,7 +909,7 @@ export function SettingsScreen({
           </div>
           <div>
             <p className="text-[14px] font-bold mb-3">Who Can View My Stories</p>
-            <select value={settings.storyVisibility} onChange={(e) => handleSelect("storyVisibility", e.target.value)} className="w-full px-4 py-2 rounded-lg border border-border bg-input">
+            <select aria-label="Who can view my stories" value={settings.storyVisibility} onChange={(e) => handleSelect("storyVisibility", e.target.value)} className="w-full px-4 py-2 rounded-lg border border-border bg-input">
               <option value="everyone">Everyone</option>
               <option value="matches-only">Matches Only</option>
               <option value="no-one">No One</option>
@@ -886,6 +958,22 @@ export function SettingsScreen({
                 )
               })}
             </div>
+            <label className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border p-3 text-[13px]">
+              <span className="min-w-0">
+                <span className="block font-semibold">Use location for Nearby discovery</span>
+                <span className="block text-xs text-muted-foreground">Optional. Allows approximate location to rank nearby people, events and communities. This is separate from showing your location on your profile.</span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-label="Use location for Nearby discovery"
+                aria-checked={settings.locationDiscoveryEnabled === true}
+                onClick={() => handleToggle("locationDiscoveryEnabled", settings.locationDiscoveryEnabled !== true)}
+                className={`relative min-h-11 min-w-12 shrink-0 rounded-full transition ${settings.locationDiscoveryEnabled === true ? "bg-emerald-600" : "bg-muted-foreground/30"}`}
+              >
+                <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition ${settings.locationDiscoveryEnabled === true ? "left-5" : "left-0.5"}`} />
+              </button>
+            </label>
           </div>
 
           <Suspense fallback={<SectionFallback label="Account data controls" />}><AccountDataControls /></Suspense>
@@ -912,10 +1000,9 @@ export function SettingsScreen({
                         onClick={() => {
                           void (async () => {
                             try {
+                              // unblockUser reports its own success or failure toast and never throws on a
+                              // rejected write, so a second success toast here would contradict a failure.
                               await unblockUser?.(id)
-                              try {
-                                window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "User unblocked", type: "success" } }))
-                              } catch { /* */ }
                             } catch {
                               try {
                                 window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Could not unblock", type: "error" } }))
@@ -1025,28 +1112,8 @@ export function SettingsScreen({
             <div>
               <p className="mb-2 text-[14px] font-bold">Age range</p>
               <div className="flex gap-3">
-                <label className="flex-1 text-[11px] font-semibold text-muted-foreground">
-                  Min
-                  <input
-                    type="number"
-                    min={18}
-                    max={80}
-                    value={settings.ageMin}
-                    onChange={(e) => handleSelect("ageMin", parseInt(e.target.value, 10) || 18)}
-                    className="mt-1 w-full min-h-11 rounded-xl border border-border bg-background px-3 text-sm font-semibold"
-                  />
-                </label>
-                <label className="flex-1 text-[11px] font-semibold text-muted-foreground">
-                  Max
-                  <input
-                    type="number"
-                    min={18}
-                    max={80}
-                    value={settings.ageMax}
-                    onChange={(e) => handleSelect("ageMax", parseInt(e.target.value, 10) || 45)}
-                    className="mt-1 w-full min-h-11 rounded-xl border border-border bg-background px-3 text-sm font-semibold"
-                  />
-                </label>
+                <AgeBoundInput label="Min" value={Number(settings.ageMin) || 18} onCommit={(next) => handleSelect("ageMin", next)} />
+                <AgeBoundInput label="Max" value={Number(settings.ageMax) || 45} onCommit={(next) => handleSelect("ageMax", next)} />
               </div>
             </div>
             <div>
@@ -1096,6 +1163,55 @@ export function SettingsScreen({
   }
 
   if (section === "notifications") {
+    const enableRemotePush = async () => {
+      const owner = notificationIdentityId
+      if (!owner || owner !== IdentityService.getCurrentUserId() || remotePushBusy) return
+      setRemotePushBusy(true)
+      setRemotePushMessage(null)
+      try {
+        const permitted = await ensureBrowserNotificationPermission()
+        setBrowserPermission(typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported")
+        if (!permitted || IdentityService.getCurrentUserId() !== owner) {
+          setRemotePushMessage("Browser notification permission is required to enable this device.")
+          return
+        }
+        const preferences = Object.fromEntries(NOTIFICATION_CATEGORIES.map((category) => [category, Boolean(notificationPrefs[category]?.push)])) as PushCategoryPreferences
+        if (!Object.values(preferences).some(Boolean)) {
+          setRemotePushMessage("Choose at least one notification category for this device first.")
+          return
+        }
+        const result = await registerRemotePushForCurrentDevice(IdentityService.getAuthHeaders(), owner, preferences)
+        if (IdentityService.getCurrentUserId() !== owner) return
+        if (!result.ok) {
+          setRemotePushMessage(result.error === "REMOTE_PUSH_NOT_ENABLED" ? "Remote push sender is not active on this deployment yet." : "This device could not be registered for remote push. Please retry.")
+          return
+        }
+        setRemotePushEnabled(true)
+        setRemotePushMessage("Remote push is enabled for this device.")
+      } catch {
+        if (IdentityService.getCurrentUserId() === owner) setRemotePushMessage("This device could not be registered for remote push. Please retry.")
+      } finally {
+        if (IdentityService.getCurrentUserId() === owner) setRemotePushBusy(false)
+      }
+    }
+    const disableRemotePush = async () => {
+      const owner = notificationIdentityId
+      if (!owner || owner !== IdentityService.getCurrentUserId() || remotePushBusy) return
+      setRemotePushBusy(true)
+      setRemotePushMessage(null)
+      try {
+        const result = await revokeRemotePushForCurrentDevice(IdentityService.getAuthHeaders(), owner)
+        if (IdentityService.getCurrentUserId() !== owner) return
+        if (!result.ok) {
+          setRemotePushMessage("Remote push could not be disabled on this device. Please retry.")
+          return
+        }
+        setRemotePushEnabled(false)
+        setRemotePushMessage("Remote push is disabled for this device.")
+      } finally {
+        if (IdentityService.getCurrentUserId() === owner) setRemotePushBusy(false)
+      }
+    }
     const toggles: {
       key: keyof typeof settings
       title: string
@@ -1162,7 +1278,7 @@ export function SettingsScreen({
         <div className="min-h-0 flex-1 overflow-y-auto p-5 pb-[var(--gh-screen-bottom-inset)] space-y-3">
           <section className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
             <p className="text-[12px] leading-relaxed text-muted-foreground">
-              These control your in-app inbox and local browser alerts. Browser alerts require permission and an active app session. Remote push to offline devices is not yet configured.
+              These control your in-app inbox and this device. Remote push is delivered only when the sender is deployed, configured and healthy; category choices are stored with this device's subscription.
             </p>
             <button
               type="button"
@@ -1186,7 +1302,16 @@ export function SettingsScreen({
             >
               {browserPermission === "granted" ? "Browser permission granted" : browserPermission === "denied" ? "Permission blocked — change it in browser site settings" : browserPermission === "unsupported" ? "Browser alerts unsupported here" : "Enable browser alerts"}
             </button>
-            <p className="mt-2 text-[11px] text-muted-foreground">In-app choices sync with your account when the server profile store is available. “This device” choices stay in this browser and do not change your other devices.</p>
+            <button
+              type="button"
+              onClick={() => void (remotePushEnabled ? disableRemotePush() : enableRemotePush())}
+              disabled={remotePushBusy}
+              className="mt-2 min-h-10 w-full rounded-xl border border-primary/40 bg-primary/5 text-xs font-bold text-foreground disabled:opacity-50"
+            >
+              {remotePushBusy ? "Updating this device…" : remotePushEnabled ? "Disable remote push on this device" : "Enable remote push on this device"}
+            </button>
+            <p className="mt-2 text-[11px] text-muted-foreground" role="status" aria-live="polite">{remotePushMessage || (remotePushEnabled ? "This device is registered for remote push." : "Remote push is not registered on this device.")}</p>
+            <p className="mt-2 text-[11px] text-muted-foreground">In-app choices sync with your account when the server profile store is available. “This device” category choices stay local and are sent with this device's remote subscription when enabled.</p>
           </section>
           <section className="rounded-[1.25rem] border border-border/50 bg-card divide-y divide-border/50 overflow-hidden shadow-[var(--gh-card-shadow)]">
             {toggles.map((t) => {
@@ -1200,22 +1325,39 @@ export function SettingsScreen({
                 // the newly active account's Settings state.
                 const owner = notificationIdentityId
                 if (!owner || owner !== IdentityService.getCurrentUserId()) return
-                if (channel === "push" && enabled && browserPermission !== "granted") {
-                  void ensureBrowserNotificationPermission().then((ok) => {
-                    setBrowserPermission(typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported")
-                    if (!ok || IdentityService.getCurrentUserId() !== owner) return
-                    const next = { ...loadNotificationPreferences(owner) }
-                    for (const category of t.categories) next[category] = { ...next[category], push: true }
-                    setNotificationPrefs(next)
-                    saveNotificationPreferences(next, owner)
-                  })
-                  return
-                }
+                if (channel === "push" && remotePushEnabled && remotePushBusy) return
                 const next = { ...notificationPrefs }
                 for (const category of t.categories) next[category] = { ...next[category], [channel]: enabled }
                 if (IdentityService.getCurrentUserId() !== owner) return
                 setNotificationPrefs(next)
                 saveNotificationPreferences(next, owner)
+                if (channel === "push" && remotePushEnabled) {
+                  const categoryPreferences = Object.fromEntries(NOTIFICATION_CATEGORIES.map((category) => [category, Boolean(next[category]?.push)])) as PushCategoryPreferences
+                  setRemotePushBusy(true)
+                  void (async () => {
+                    try {
+                      const hasEnabledCategory = Object.values(categoryPreferences).some(Boolean)
+                      const result = hasEnabledCategory
+                        ? await registerRemotePushForCurrentDevice(IdentityService.getAuthHeaders(), owner, categoryPreferences)
+                        : await revokeRemotePushForCurrentDevice(IdentityService.getAuthHeaders(), owner)
+                      if (IdentityService.getCurrentUserId() !== owner) return
+                      if (!result.ok) {
+                        setNotificationPrefs(notificationPrefs)
+                        saveNotificationPreferences(notificationPrefs, owner)
+                        window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Push preference could not be synchronized. Your previous device settings were restored.", type: "error" } }))
+                      } else if (!hasEnabledCategory) {
+                        setRemotePushEnabled(false)
+                      }
+                    } catch {
+                      if (IdentityService.getCurrentUserId() === owner) {
+                        setNotificationPrefs(notificationPrefs)
+                        saveNotificationPreferences(notificationPrefs, owner)
+                      }
+                    } finally {
+                      if (IdentityService.getCurrentUserId() === owner) setRemotePushBusy(false)
+                    }
+                  })()
+                }
                 if (channel === "inApp") {
                   void handleSelect(t.key as never, enabled as never)
                   const authHeaders = IdentityService.getAuthHeaders()
@@ -1245,7 +1387,7 @@ export function SettingsScreen({
                     <button type="button" role="switch" aria-checked={inAppOn} aria-label={`${t.title} in-app inbox`} onClick={() => updateChannel("inApp", !inAppOn)} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border/60 px-2.5 text-[11px] font-semibold">
                       <span>In-app</span><span className={`relative h-6 w-10 rounded-full ${inAppOn ? "bg-emerald-600" : "bg-muted"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow ${inAppOn ? "left-[18px]" : "left-0.5"}`} /></span>
                     </button>
-                    <button type="button" role="switch" aria-checked={browserOn} aria-label={`${t.title} on this device`} onClick={() => updateChannel("push", !browserOn)} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border/60 px-2.5 text-[11px] font-semibold">
+                    <button type="button" role="switch" aria-checked={browserOn} aria-label={`${t.title} on this device`} onClick={() => updateChannel("push", !browserOn)} disabled={remotePushBusy} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border/60 px-2.5 text-[11px] font-semibold">
                       <span>This device</span><span className={`relative h-6 w-10 rounded-full ${browserOn ? "bg-emerald-600" : "bg-muted"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow ${browserOn ? "left-[18px]" : "left-0.5"}`} /></span>
                     </button>
                   </div>
@@ -1610,8 +1752,8 @@ export function SettingsScreen({
       <div className="shrink-0 border-b border-border/50 px-4 py-2.5">
         <div className="relative">
           <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <input
-            type="search"
+          <GHCSearchField
+             enterKeyHint="search"
             value={settingsQuery}
             onChange={(e) => setSettingsQuery(e.target.value)}
             placeholder={msg("searchSettings")}
@@ -1620,7 +1762,7 @@ export function SettingsScreen({
             aria-describedby="settings-search-hint"
           />
           {settingsQuery ? (
-            <button type="button" onClick={() => setSettingsQuery("")} className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label="Clear settings search">
+            <button type="button" onClick={() => setSettingsQuery("")} className="gh-hit-44 absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label="Clear settings search">
               <span aria-hidden="true">×</span>
             </button>
           ) : null}

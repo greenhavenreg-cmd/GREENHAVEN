@@ -1,2 +1,6 @@
-export const APP_RELEASE_VERSION = "0.338.109"
-export const APP_RELEASE_SUMMARY = "Vercel source packaging repair and Pi SDK CSP audit after configuration, package metadata and component security review; preserve .env.example while excluding local secrets, allow configured Pi SDKLite CDN/backend origins, and add regression gates. Membership session integrity retained. No Pi identity, payment, wallet, or database authority changes."
+/** Release identity; session integrity and release gates are versioned with this source. */
+export const APP_RELEASE_VERSION = "0.338.269"
+
+/** Concise, privacy-safe release note shown in the authenticated in-app update notice. */
+export const APP_RELEASE_SUMMARY =
+  "Hardens Testnet payout execution defaults so requests, execution and automatic processing require explicit approval, while preserving the RUN656 Discovery, Connect and Match integrity upgrades."

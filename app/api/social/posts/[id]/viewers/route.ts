@@ -23,10 +23,12 @@ export async function GET(
   }
   const { id } = await ctx.params
   const postId = String(id || "").trim()
-  if (!postId) {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(postId)) {
     return NextResponse.json({ ok: false, error: "INVALID_ID" }, { status: 400 })
   }
-  const limit = Math.min(100, Math.max(1, Number(new URL(request.url).searchParams.get("limit") || 50) || 50))
+  const params = new URL(request.url).searchParams
+  const limit = Math.min(50, Math.max(1, Math.trunc(Number(params.get("limit") || 50) || 50)))
+  const offset = Math.min(100000, Math.max(0, Math.trunc(Number(params.get("offset") || 0) || 0)))
 
   if (!socialDbConfigured()) {
     return NextResponse.json({ ok: true, durable: false, users: [], postId })
@@ -35,7 +37,8 @@ export async function GET(
   const result = await socialRpc("gh_list_post_viewers", {
     p_actor_id: auth.userId,
     p_post_id: postId,
-    p_limit: limit,
+    p_limit: limit + 1,
+    p_offset: offset,
   })
   const data = (result.data || {}) as { ok?: boolean; error?: string; users?: unknown[] }
   if (!result.ok || data.ok === false) {
@@ -47,6 +50,8 @@ export async function GET(
     ok: true,
     durable: true,
     postId,
-    users: Array.isArray(data.users) ? data.users : [],
+    users: Array.isArray(data.users) ? data.users.slice(0, limit) : [],
+    hasMore: offset < 100000 && Array.isArray(data.users) && data.users.length > limit,
+    nextOffset: Math.min(100000, offset + limit),
   })
 }

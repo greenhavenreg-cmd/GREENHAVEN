@@ -98,6 +98,7 @@ export function ProfileContentLibrary({
   const closeButtonRef = useRef<HTMLButtonElement | null>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
   const loadMoreAbortRef = useRef<AbortController | null>(null)
+  const loadMoreLockRef = useRef(false)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
@@ -165,6 +166,7 @@ export function ProfileContentLibrary({
   useEffect(() => {
     loadMoreAbortRef.current?.abort()
     loadMoreAbortRef.current = null
+    loadMoreLockRef.current = false
     setLoadingMore(false)
   }, [open, profileId, kind, query])
 
@@ -185,11 +187,14 @@ export function ProfileContentLibrary({
           credentials: "include", cache: "no-store", signal: controller.signal,
         })
         const data = await response.json().catch(() => ({})) as { ok?: boolean; posts?: LibraryPost[]; hasMore?: boolean; nextBefore?: number | null; nextBeforeId?: string | null; error?: string; message?: string }
+        if (controller.signal.aborted) return
         if (!response.ok || !data.ok) throw new Error(data.message || (data.error === "PROFILE_CONTENT_MIGRATION_REQUIRED" ? "Profile library is awaiting its Testnet database migration." : data.error) || `Content could not be loaded (${response.status})`)
         setPosts(Array.isArray(data.posts) ? data.posts : [])
-        setHasMore(Boolean(data.hasMore))
-        setNextBefore(typeof data.nextBefore === "number" ? data.nextBefore : null)
-        setNextBeforeId(typeof data.nextBeforeId === "string" ? data.nextBeforeId : null)
+        const initialCursorIsValid = typeof data.nextBefore === "number" && Number.isSafeInteger(data.nextBefore) && data.nextBefore > 0 && typeof data.nextBeforeId === "string" && data.nextBeforeId.trim().length > 0
+        setHasMore(Boolean(data.hasMore) && initialCursorIsValid)
+        setNextBefore(initialCursorIsValid ? data.nextBefore as number : null)
+        setNextBeforeId(initialCursorIsValid ? data.nextBeforeId as string : null)
+        if (data.hasMore && !initialCursorIsValid) setError("The content library returned an incomplete pagination cursor. Refresh this section to continue.")
       } catch (err) {
         if (controller.signal.aborted) return
         setError(err instanceof Error ? err.message : "Content could not be loaded")
@@ -201,7 +206,8 @@ export function ProfileContentLibrary({
   }, [open, profileId, kind, query, reloadTick])
 
   const loadMore = useCallback(async () => {
-    if (!hasMore || nextBefore == null || !nextBeforeId || loadingMore || kind === "history") return
+    if (!hasMore || nextBefore == null || !nextBeforeId || loadingMore || loadMoreLockRef.current || kind === "history") return
+    loadMoreLockRef.current = true
     setLoadingMore(true)
     setError(null)
     const controller = new AbortController()
@@ -213,19 +219,25 @@ export function ProfileContentLibrary({
       const response = await fetch(`/api/social/profile/${encodeURIComponent(profileId)}/posts?${params.toString()}`, { credentials: "include", cache: "no-store", signal: controller.signal })
       const data = await response.json().catch(() => ({})) as { ok?: boolean; posts?: LibraryPost[]; hasMore?: boolean; nextBefore?: number | null; nextBeforeId?: string | null; error?: string; message?: string }
       if (!response.ok || !data.ok) throw new Error(data.message || data.error || `More content could not be loaded (${response.status})`)
+      if (controller.signal.aborted) return
       const nextPosts = Array.isArray(data.posts) ? data.posts : []
       setPosts((current) => {
         const seen = new Set(current.map((post) => post.id))
         return [...current, ...nextPosts.filter((post) => !seen.has(post.id))]
       })
-      setHasMore(Boolean(data.hasMore))
-      setNextBefore(typeof data.nextBefore === "number" ? data.nextBefore : null)
-      setNextBeforeId(typeof data.nextBeforeId === "string" ? data.nextBeforeId : null)
+      const cursorIsValid = typeof data.nextBefore === "number" && Number.isSafeInteger(data.nextBefore) && data.nextBefore > 0 && typeof data.nextBeforeId === "string" && data.nextBeforeId.trim().length > 0
+      setHasMore(Boolean(data.hasMore) && cursorIsValid)
+      setNextBefore(cursorIsValid ? data.nextBefore as number : null)
+      setNextBeforeId(cursorIsValid ? data.nextBeforeId as string : null)
+      if (data.hasMore && !cursorIsValid) setError("The content library returned an incomplete pagination cursor. Refresh this section to continue.")
     } catch (err) {
       if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "More content could not be loaded")
     } finally {
-      if (loadMoreAbortRef.current === controller) loadMoreAbortRef.current = null
-      if (!controller.signal.aborted) setLoadingMore(false)
+      if (loadMoreAbortRef.current === controller) {
+        loadMoreAbortRef.current = null
+        loadMoreLockRef.current = false
+        if (!controller.signal.aborted) setLoadingMore(false)
+      }
     }
   }, [hasMore, nextBefore, nextBeforeId, loadingMore, kind, profileId, query])
 
@@ -263,7 +275,7 @@ export function ProfileContentLibrary({
         <div className="space-y-3 border-b border-border px-3 py-3 sm:px-4">
           <label className="flex h-11 items-center gap-2 rounded-xl border border-border bg-muted/30 px-3">
             <Search size={17} className="shrink-0 text-muted-foreground" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search posts, book titles or documents…" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" aria-label="Search this profile's content" />
+            <input value={query} onChange={(event) => setQuery(event.target.value.slice(0, 120))} maxLength={120} placeholder="Search posts, book titles or documents…" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" aria-label="Search this profile's content" />
             {query ? <button type="button" onClick={() => setQuery("")} className="rounded-full p-1 text-muted-foreground hover:bg-muted" aria-label="Clear search"><X size={14} /></button> : null}
           </label>
           <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="tablist" aria-label="Content type">
@@ -288,12 +300,13 @@ export function ProfileContentLibrary({
             ) : <EmptyLibrary title="No profile photo history yet" detail="Profile and cover photos will be grouped here as you change them." />
           ) : loading ? (
             <div className="flex min-h-40 items-center justify-center gap-2 text-sm text-muted-foreground"><LoaderCircle size={18} className="animate-spin" />Loading content…</div>
-          ) : error ? (
+          ) : error && posts.length === 0 ? (
             <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm"><p className="font-semibold">Could not load this content</p><p className="mt-1 text-muted-foreground">{error}</p><button type="button" onClick={() => setReloadTick((value) => value + 1)} className="mt-3 rounded-full border border-border px-3 py-1.5 text-xs font-semibold">Try again</button></div>
           ) : visiblePosts.length === 0 ? (
             <EmptyLibrary title={query ? "No matching content" : `No ${kind === "all" ? "publicly available content" : kind} yet`} detail={query ? "Try another keyword or switch content type." : "When posts or attachments are shared with this audience, they will appear here."} />
           ) : (
             <div className="space-y-3">
+              {error ? <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs" role="status"><p className="font-semibold">Some older content could not be loaded.</p><p className="mt-1 text-muted-foreground">{error}</p><button type="button" onClick={() => setReloadTick((value) => value + 1)} className="mt-2 min-h-9 rounded-full border border-border px-3 font-semibold">Reload content</button></div> : null}
               {visiblePosts.map((post) => {
                 const images = Array.isArray(post.images) ? post.images.map((value) => safeExternalUrl(value)).filter(Boolean) : []
                 const video = safeExternalUrl(post.video)

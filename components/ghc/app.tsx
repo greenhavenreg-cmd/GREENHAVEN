@@ -3,19 +3,20 @@
 import { DirectCallSheet } from "@/components/ghc/direct-call-sheet"
 
 import { incomingRequestBadgeCount } from "@/lib/domains/adapters/connection-connect-flow"
+import { groupsAttentionCount, messagesAttentionCount } from "@/lib/messaging/unread-attention"
 import { IdentityService } from "@/lib/identity/identity-service"
 import { captureReferralCodeFromLocation, flushPendingReferralAttribution } from "@/lib/referral/capture-ref"
 import { notificationSystem, NOTIFICATIONS_CHANGED_EVENT } from "@/lib/notifications"
 import { hydrateAccountNotificationPreferences } from "@/lib/domains/notification-domain"
 import { APP_RELEASE_VERSION, APP_RELEASE_SUMMARY } from "@/lib/app-release"
 
-import { useState, useCallback, useMemo, memo, useEffect, lazy, Suspense, startTransition, useRef, type ReactNode, type UIEvent } from "react"
+import { useState, useCallback, useMemo, memo, useEffect, lazy, Suspense, startTransition, useRef, type ReactNode } from "react"
 import { useGHCShell, useGHCProfile, useGHCDiscovery, useGHCMessaging } from "@/contexts/ghc-context"
 import type { Candidate } from "@/lib/ghc-types"
 import { usePiAuth } from "@/contexts/pi-auth-context"
 import { useRegionalContext } from "@/contexts/regional-context"
 import { getShellMessage } from "@/lib/i18n/shell"
-import { Compass, MessagesSquare, Newspaper, ShoppingCart, UserRound, Users } from "lucide-react"
+import { Compass, LayoutGrid, MessagesSquare, Newspaper, ShoppingBag, UsersRound, UserRound, X } from "lucide-react"
 import { ErrorBoundary } from "@/lib/error-boundary"
 import { toUserFacingError } from "@/lib/user-facing-error"
 import { ConsentGate } from "./consent-gate"
@@ -23,10 +24,10 @@ import { BrandLogo } from "./brand-logo"
 import { ThemeApplier } from "./theme-applier"
 import { NetworkResilience } from "./network-resilience"
 import { DailyClaimPrompt } from "./daily-claim-prompt"
+import { DailyWelcomeMoment } from "./daily-welcome-moment"
 import { SkipToContent } from "./skip-to-content"
 import { AccessibilityAnnouncer } from "./accessibility-announcer"
 import { AccessibleStatus } from "./accessible-status"
-import { getMarketplaceCart } from "@/lib/marketplace/cart"
 import { GlobalHotkeys } from "./global-hotkeys"
 import { GlobalInteractionDialog } from "./global-interaction-dialog"
 import { PaymentRecoveryListener } from "./payment-recovery-listener"
@@ -98,7 +99,7 @@ function TabScreenFallback({ label }: { label: string }) {
   const loadingLabel = getShellMessage("loading", regional.locale)
   return (
     <AccessibleStatus
-      className="flex h-full min-h-[50vh] flex-col gap-3 bg-background px-3 pt-4"
+      className="flex h-full min-h-[50dvh] flex-col gap-3 bg-background px-3 pt-4"
       label={`${loadingLabel} ${label}`}
       busy
     >
@@ -230,7 +231,7 @@ function ScreenBoundary({ children, label, onReset, onDismiss }: { children: Rea
 }
 
 // Memoized toast component (Quick Win: prevent unnecessary re-renders)
-const Toast = memo(({ message, type }: { message: string; type: string }) => {
+const Toast = memo(({ message, type, onDismiss }: { message: string; type: string; onDismiss?: () => void }) => {
   const isError = type === "error"
   const isSuccess = type === "success"
   const shell =
@@ -250,6 +251,16 @@ const Toast = memo(({ message, type }: { message: string; type: string }) => {
     >
       <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${dot}`} aria-hidden />
       <p className="min-w-0 flex-1 text-[13px] font-semibold leading-snug tracking-tight">{message}</p>
+      {onDismiss ? (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss message"
+          className="-mr-2.5 -my-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full opacity-70 transition hover:opacity-100 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current"
+        >
+          <X size={16} aria-hidden />
+        </button>
+      ) : null}
     </div>
   )
 })
@@ -259,11 +270,11 @@ Toast.displayName = "Toast"
 // Memoized navigation items to prevent recalculation
 /** Canonical primary shell navigation — secondary social surfaces remain reachable from Home/Profile. */
 const NAV_ITEMS = [
-  { id: "home", icon: Newspaper, label: "Home" },
-  { id: "discover", icon: Compass, label: "Discover" },
+  { id: "home", icon: Newspaper, label: "Feed" },
+  { id: "ecosystem", icon: LayoutGrid, label: "Ecosystem" },
+  { id: "marketplace", icon: ShoppingBag, label: "Marketplace" },
+  { id: "communities", icon: UsersRound, label: "Community" },
   { id: "messages", icon: MessagesSquare, label: "Messages" },
-  { id: "communities", icon: Users, label: "Communities" },
-  { id: "cart", icon: ShoppingCart, label: "Cart" },
   { id: "profile", icon: UserRound, label: "Profile" },
 ] as const
 
@@ -291,46 +302,6 @@ function scrollActiveTabToTop(tab: string) {
   }
 }
 
-/**
- * Shared scroll → bottom-nav visibility.
- * Hysteresis + near-bottom ignore prevents end-of-list vibration loops.
- */
-function onTabScrollHideNav(e: UIEvent<HTMLElement>) {
-  // Scroll events do not bubble, but onScrollCapture can observe nested feed scrollers.
-  // currentTarget is often only the non-scrolling tab wrapper; resolve the real scroll owner.
-  const target = e.target instanceof HTMLElement ? e.target : null
-  const candidates: HTMLElement[] = []
-  let node: HTMLElement | null = target
-  while (node && node !== e.currentTarget) {
-    candidates.push(node)
-    node = node.parentElement
-  }
-  candidates.push(e.currentTarget)
-  const el = candidates.find((candidate) => {
-    const overflowY = typeof window !== "undefined" ? window.getComputedStyle(candidate).overflowY : ""
-    return candidate.scrollHeight > candidate.clientHeight + 2 &&
-      (overflowY === "auto" || overflowY === "scroll" || candidate.classList.contains("gh-premium-feed-scroll") || candidate.classList.contains("gh-scroll-root"))
-  })
-  if (!el) return
-  const y = Math.max(0, el.scrollTop)
-  const prev = Number(el.dataset.scrollY || 0)
-  const delta = y - prev
-  el.dataset.scrollY = String(y)
-  if (Math.abs(delta) < 12) return
-  const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight)
-  // At the true end of a list, reveal navigation and avoid rubber-band oscillation.
-  if (maxScroll > 0 && y >= maxScroll - 72) {
-    window.dispatchEvent(new CustomEvent("ghc:bottom-nav-visibility", { detail: { hidden: false } }))
-    return
-  }
-  // Finger swipe up (content moves upward / scrollTop increases): hide chrome.
-  // Finger swipe down (content moves downward / scrollTop decreases): restore chrome.
-  if (delta > 0 && y > 48) {
-    window.dispatchEvent(new CustomEvent("ghc:bottom-nav-visibility", { detail: { hidden: true } }))
-  } else if (delta < 0) {
-    window.dispatchEvent(new CustomEvent("ghc:bottom-nav-visibility", { detail: { hidden: false } }))
-  }
-}
 
 export function GHConnectApp() {
   // One realtime bootstrap for the whole application. Remote events invalidate the
@@ -409,13 +380,8 @@ export function GHConnectApp() {
   const [connectionRequestBadge, setConnectionRequestBadge] = useState<number>(0)
   const [socialAttentionCount, setSocialAttentionCount] = useState(0)
   const [economyAttentionCount, setEconomyAttentionCount] = useState(0)
-  const unreadMessageCount = useMemo(() => (Array.isArray(conversations) ? conversations : []).reduce(
-    (count, conversation) => count + (typeof (conversation as { unreadCount?: number }).unreadCount === "number"
-      ? Math.max(0, Number((conversation as { unreadCount?: number }).unreadCount) || 0)
-      : conversation.unread ? 1 : 0), 0), [conversations])
-  const unreadGroupCount = useMemo(() => (Array.isArray(conversations) ? conversations : []).reduce(
-    (count, conversation) => count + (conversation.conversationType === "group" &&
-      (conversation.unread || Number((conversation as { unreadCount?: number }).unreadCount || 0) > 0) ? 1 : 0), 0), [conversations])
+  const unreadMessageCount = useMemo(() => messagesAttentionCount(conversations), [conversations])
+  const unreadCommunityGroupCount = useMemo(() => groupsAttentionCount(conversations), [conversations])
 
   // Section attention indicators use authenticated server counts plus local in-app
   // alerts. Polling and event-driven refresh cover new activity without requiring a tap.
@@ -715,6 +681,8 @@ export function GHConnectApp() {
   const [walletOpen, setWalletOpen] = useState(false)
   const [walletNotificationTarget, setWalletNotificationTarget] = useState<Record<string, unknown> | null>(null)
   const [showCreateHub, setShowCreateHub] = useState(false)
+  const [immersiveReading, setImmersiveReading] = useState(false)
+  const immersiveHoldRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [showGlobalComposer, setShowGlobalComposer] = useState(false)
   const [globalComposeMode, setGlobalComposeMode] = useState<"post" | "story">("post")
   const [showShortVideo, setShowShortVideo] = useState(false)
@@ -724,45 +692,12 @@ export function GHConnectApp() {
   /** Service id to focus when Ecosystem opens (e.g. marketplace) */
   const [ecosystemFocus, setEcosystemFocus] = useState<string | null>(null)
   const [marketplaceOpen, setMarketplaceOpen] = useState(false)
-  const [cartBadgeCount, setCartBadgeCount] = useState(0)
-  useEffect(() => {
-    const syncCartBadge = () => {
-      try {
-        const items = getMarketplaceCart()
-        setCartBadgeCount(
-          Array.isArray(items)
-            ? items.reduce((n, it) => n + Math.max(0, Number(it.quantity) || 0), 0)
-            : 0,
-        )
-      } catch {
-        setCartBadgeCount(0)
-      }
-    }
-    syncCartBadge()
-    window.addEventListener("ghc:marketplace-cart-changed", syncCartBadge)
-    window.addEventListener("focus", syncCartBadge)
-    return () => {
-      window.removeEventListener("ghc:marketplace-cart-changed", syncCartBadge)
-      window.removeEventListener("focus", syncCartBadge)
-    }
-  }, [])
 
   const [marketplaceListingId, setMarketplaceListingId] = useState<string | null>(null)
   const [marketplaceOrderId, setMarketplaceOrderId] = useState<string | null>(null)
   const [marketplaceResponseAt, setMarketplaceResponseAt] = useState<number | null>(null)
   const [marketplaceResponseAction, setMarketplaceResponseAction] = useState<string | null>(null)
   const [marketplaceBucket, setMarketplaceBucket] = useState<"browse" | "orders" | "saved" | "sell" | "mine" | "cart" | null>(null)
-  /** Auto-hide bottom nav while scrolling down; reveal on scroll-up or tap */
-  const [bottomNavHidden, setBottomNavHidden] = useState(false)
-  useEffect(() => {
-    const onTyping = (e: Event) => {
-      const detail = (e as CustomEvent<{ active?: boolean }>).detail
-      setBottomNavHidden(Boolean(detail?.active))
-    }
-    window.addEventListener("ghc:message-typing", onTyping as EventListener)
-    return () => window.removeEventListener("ghc:message-typing", onTyping as EventListener)
-  }, [])
-
   /** Single place that dismisses every full-screen overlay so cross-screen navigation never stacks or hides. */
   const closeAllOverlays = useCallback(() => {
     setSettingsOpen(false)
@@ -796,7 +731,6 @@ export function GHConnectApp() {
     setShowCreateHub(false)
     setPollOpen(false)
     setChallengeOpen(false)
-    setBottomNavHidden(false)
     try { window.dispatchEvent(new CustomEvent("ghc:close-compose")) } catch { /* */ }
   }, [])
   const closeSettings = useCallback(() => {
@@ -812,7 +746,6 @@ export function GHConnectApp() {
     setEcosystemOpen(false)
     setWalletOpen(true)
     setShowCreateHub(false)
-    setBottomNavHidden(false)
     try { window.dispatchEvent(new CustomEvent("ghc:close-compose")) } catch { /* */ }
   }, [])
   const closeWallet = useCallback(() => {
@@ -832,8 +765,7 @@ export function GHConnectApp() {
       setWalletOpen(false)
       setMarketplaceOpen(false)
       setShowCreateHub(false)
-      setBottomNavHidden(false)
-      setEcosystemFocus(focus)
+        setEcosystemFocus(focus)
       setEcosystemOpen(true)
     }
     window.addEventListener("ghc:open-ecosystem", openEco)
@@ -869,8 +801,7 @@ export function GHConnectApp() {
       setWalletNotificationTarget(null)
       setEcosystemOpen(false)
       setShowCreateHub(false)
-      setBottomNavHidden(false)
-      setMarketplaceListingId(listingId)
+        setMarketplaceListingId(listingId)
       setMarketplaceOrderId(orderId)
       setMarketplaceResponseAt(responseAt)
       setMarketplaceResponseAction(responseAction)
@@ -1030,7 +961,6 @@ export function GHConnectApp() {
     setShowCreateHub(false)
     setPollOpen(false)
     setChallengeOpen(false)
-    setBottomNavHidden(false)
     try {
       window.dispatchEvent(new CustomEvent("ghc:tab-change", { detail: activeTab }))
       window.dispatchEvent(new CustomEvent("ghc:close-compose"))
@@ -1039,13 +969,8 @@ export function GHConnectApp() {
     }
   }, [activeTab])
 
-  // Bottom nav auto-hide driven by scroll direction (from useScrollHeader + tab scroll shells)
+  // Shell navigation is stable during scroll; only the create hub overlays it.
   useEffect(() => {
-    const onVis = (e: Event) => {
-      const hidden = (e as CustomEvent<{ hidden?: boolean }>).detail?.hidden
-      if (typeof hidden === "boolean") setBottomNavHidden(hidden)
-    }
-    window.addEventListener("ghc:bottom-nav-visibility", onVis)
     const onCreateHub = () => setShowCreateHub(true)
     const onOpenCompose = (event: Event) => {
       const detail = (event as CustomEvent<{ mode?: unknown }>).detail || {}
@@ -1062,7 +987,6 @@ export function GHConnectApp() {
     window.addEventListener("ghc:open-poll", onPoll)
     window.addEventListener("ghc:open-challenge", onChallenge)
     return () => {
-      window.removeEventListener("ghc:bottom-nav-visibility", onVis)
       window.removeEventListener("ghc:open-create-hub", onCreateHub)
       window.removeEventListener("ghc:open-compose", onOpenCompose as EventListener)
       window.removeEventListener("ghc:close-compose", onCloseCompose)
@@ -1227,7 +1151,12 @@ export function GHConnectApp() {
       aria-live="polite"
     >
       {visibleToasts.map((toast) => (
-        <Toast key={toast.id} message={toast.message} type={toast.type} />
+        <Toast
+          key={toast.id}
+          message={toast.message}
+          type={toast.type}
+          onDismiss={() => setHiddenToastIds((current: Set<string>) => new Set(current).add(toast.id))}
+        />
       ))}
     </div>
   )
@@ -1267,7 +1196,7 @@ export function GHConnectApp() {
     return (
       <>
       {themeLayer}
-      <div className="relative flex h-screen flex-col items-center justify-center overflow-hidden bg-[#050a08] px-6">
+      <div className="relative flex h-dvh flex-col items-center justify-center overflow-hidden bg-[#050a08] px-6">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.18)_0%,transparent_60%)]" />
         <div className="relative z-10 flex flex-col items-center">
           <div className="relative">
@@ -1313,7 +1242,7 @@ export function GHConnectApp() {
     return (
       <>
         {themeLayer}
-        <div className="relative flex h-screen flex-col items-center justify-center overflow-hidden bg-[#050a08] px-6">
+        <div className="relative flex h-dvh flex-col items-center justify-center overflow-hidden bg-[#050a08] px-6">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(239,68,68,0.12)_0%,transparent_60%)]" />
           <div role="alert" className="relative z-10 flex max-w-sm flex-col items-center text-center">
             <p className="text-sm font-semibold tracking-wide text-red-300/90">Identity service unavailable</p>
@@ -1338,7 +1267,7 @@ export function GHConnectApp() {
     return (
       <>
         {themeLayer}
-        <div className="relative flex h-screen flex-col items-center justify-center overflow-hidden bg-[#050a08] px-6">
+        <div className="relative flex h-dvh flex-col items-center justify-center overflow-hidden bg-[#050a08] px-6">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.18)_0%,transparent_60%)]" />
           <div className="relative z-10 flex flex-col items-center">
             <div className="relative">
@@ -1369,6 +1298,183 @@ export function GHConnectApp() {
       </>
     )
   }
+
+  // Shared primary navigation stays mounted on Ecosystem, Marketplace and primary tab surfaces.
+  const renderBottomNavigation = () => (
+    <>
+      {/* Bottom navigation — stable flex sibling with an invariant footprint.
+          It never collapses or reappears in response to scroll/touch events. */}
+      <nav
+        className={`gh-bottom-nav relative z-40 flex w-full shrink-0 items-end border-t border-border/50 bg-card/95 backdrop-blur-md px-1 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pt-1 sm:px-2 transition-opacity duration-150 ease-out ${
+          showCreateHub || immersiveReading ? "opacity-0 pointer-events-none" : "opacity-100"
+        }`}
+        aria-label={getShellMessage("mainNavigation", regional.locale)}
+        role="navigation"
+        aria-hidden={showCreateHub || immersiveReading}
+        inert={showCreateHub || immersiveReading}
+        style={{
+          minHeight: "var(--gh-bottom-nav-height)",
+          flexBasis: "var(--gh-bottom-nav-height)",
+          /* Keep the shell geometry invariant while content scrolls. */
+          boxShadow: "none",
+        }}
+      >
+        <div className="flex w-full items-stretch justify-between gap-0.5">
+          {NAV_ITEMS.map(({ id, icon: Icon }) => {
+            const localizedLabel = id === "home" ? "Feed" : id === "marketplace" ? "Marketplace" : id === "ecosystem" ? "Ecosystem" : id === "communities" ? "Community" : getShellMessage(id as "messages" | "profile", regional.locale)
+            const isActive = id === "ecosystem" ? ecosystemOpen : id === "marketplace" ? marketplaceOpen : !ecosystemOpen && activeTab === id
+            return (
+              <button
+                key={id}
+                type="button"
+                onPointerDown={() => {
+                  if (id === "ecosystem" || id === "marketplace" || !isPrimaryTab(id as any)) return
+                  try {
+                    window.dispatchEvent(new CustomEvent("ghc:prefetch-tab", { detail: id }))
+                  } catch { /* */ }
+                }}
+                onClick={() => {
+                  if (id === "ecosystem") {
+                    if (marketplaceOpen) {
+                      setMarketplaceOpen(false)
+                      setMarketplaceListingId(null)
+                      setMarketplaceOrderId(null)
+                      setMarketplaceResponseAt(null)
+                      setMarketplaceResponseAction(null)
+                      setMarketplaceBucket(null)
+                    }
+                    try { window.dispatchEvent(new CustomEvent("ghc:open-ecosystem", { detail: {} })) } catch { /* */ }
+                    return
+                  }
+                  if (id === "marketplace") {
+                    try { window.dispatchEvent(new CustomEvent("ghc:open-marketplace", { detail: { bucket: "browse", source: "bottom-navigation" } })) } catch { /* */ }
+                    return
+                  }
+                  if (marketplaceOpen) {
+                    setMarketplaceOpen(false)
+                    setMarketplaceListingId(null)
+                    setMarketplaceOrderId(null)
+                    setMarketplaceResponseAt(null)
+                    setMarketplaceResponseAction(null)
+                    setMarketplaceBucket(null)
+                  }
+                  if (isActive) {
+                    if (id === "home" && socialAttentionCount > 0) {
+                      try {
+                        window.dispatchEvent(new CustomEvent("ghc:open-notifications", { detail: { filter: "all" } }))
+                        emitSectionRefresh("feed", { reason: "attention" })
+                      } catch { /* */ }
+                    } else if (id === "messages" && unreadMessageCount > 0) {
+                      try {
+                        emitSectionRefresh("messages", { reason: "attention" })
+                      } catch { /* */ }
+                    } else if (id === "communities" && unreadCommunityGroupCount > 0) {
+                      try {
+                        emitSectionRefresh("communities", { reason: "attention" })
+                      } catch { /* */ }
+                    }
+                    scrollActiveTabToTop(activeTab)
+                    return
+                  }
+                  try {
+                    window.dispatchEvent(new CustomEvent("ghc:navigate-tab", { detail: id }))
+                  } catch {
+                    /* */
+                  }
+                  if (isPrimaryTab(id as any)) {
+                    if (ecosystemOpen) {
+                      setEcosystemOpen(false)
+                      setEcosystemFocus(null)
+                    }
+                    startTransition(() => setTab(id as any))
+                    if (id === "home") {
+                      try {
+                        emitSectionRefresh("feed", { reason: "tab" })
+                      } catch { /* */ }
+                    }
+                  }
+                }}
+                className={`group relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1.5 transition-colors duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-background motion-safe:active:scale-95 ${
+                  isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                }`}
+                aria-label={id === "home" ? (isActive ? "Feed (Home), current tab" : "Go to Feed (Home)") : isActive ? `${localizedLabel}, ${getShellMessage("currentTab", regional.locale)}` : `${getShellMessage("goTo", regional.locale)} ${localizedLabel}`}
+                aria-current={isActive ? "page" : undefined}
+              >
+                <span
+                  className={`absolute inset-x-3 top-0 h-0.5 rounded-full transition-all duration-200 ${
+                    isActive ? "bg-primary opacity-100 scale-x-100" : "bg-transparent opacity-0 scale-x-50"
+                  }`}
+                  aria-hidden
+                />
+                <span
+                  className={
+                    (id as string) === "create"
+                      ? "gh-create-fab flex h-12 w-12 -translate-y-2 items-center justify-center rounded-full text-white"
+                      : `flex h-8 w-10 items-center justify-center rounded-lg transition-colors ${
+                          isActive ? "bg-primary/10" : "bg-transparent"
+                        }`
+                  }
+                >
+                  <span className="relative inline-flex">
+                    <span className="relative inline-flex">
+                    <Icon
+                      size={(id as string) === "create" ? 22 : 20}
+                      strokeWidth={(id as string) === "create" ? 2.5 : isActive ? 2.5 : 2}
+                      fill="none"
+                      aria-hidden="true"
+                      className={(id as string) === "create" ? "text-white" : undefined}
+                    />
+                  </span>
+                    {((id === "home" && socialAttentionCount > 0 && activeTab !== "home") ||
+                      (id === "communities" && unreadCommunityGroupCount > 0 && activeTab !== "communities") ||
+                      (id === "messages" && unreadMessageCount > 0 && activeTab !== "messages") ||
+                      (id === "profile" && economyAttentionCount > 0 && activeTab !== "profile")) ? (
+                      <span
+                        role="img"
+                        className={
+                          id === "messages" || id === "communities"
+                            ? "absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white shadow-sm ring-2 ring-card"
+                            : "absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-card"
+                        }
+                        aria-label={
+                          id === "home"
+                            ? `${socialAttentionCount} unread notification${socialAttentionCount === 1 ? "" : "s"} — open Home again for inbox`
+                            : id === "communities"
+                              ? `${unreadCommunityGroupCount} group conversation${unreadCommunityGroupCount === 1 ? "" : "s"} with unread activity`
+                              : id === "messages"
+                                ? `${unreadMessageCount} unread message${unreadMessageCount === 1 ? "" : "s"}`
+                                : `${economyAttentionCount} wallet or rewards update${economyAttentionCount === 1 ? "" : "s"}`
+                        }
+                        title={
+                          id === "home"
+                            ? "Unread notifications — tap Home again to open the inbox"
+                            : id === "communities"
+                              ? "Unread group conversations"
+                              : id === "messages"
+                                ? "Unread messages"
+                                : "Wallet or rewards activity — open Profile → Wallet / Rewards"
+                        }
+                      >
+                        {id === "messages" ? (unreadMessageCount > 99 ? "99+" : regional.formatNumber(unreadMessageCount)) : id === "communities" ? (unreadCommunityGroupCount > 99 ? "99+" : regional.formatNumber(unreadCommunityGroupCount)) : null}
+                      </span>
+                    ) : null}
+                  </span>
+                </span>
+                <span
+                  className={`max-w-full truncate text-[10px] font-bold leading-none tracking-tight ${
+                    isActive ? "text-primary" : "text-muted-foreground"
+                  }`}
+                >
+                  {localizedLabel}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </nav>
+    </>
+  )
+
 
   if (walletOpen) {
     return (
@@ -1461,6 +1567,7 @@ export function GHConnectApp() {
                 </Suspense>
               </div>
             </ScreenBoundary>
+            {renderBottomNavigation()}
             <GlobalInteractionDialog />
             {renderToastHost(false)}
           </div>
@@ -1469,7 +1576,8 @@ export function GHConnectApp() {
     )
   }
 
-  /* Secondary full-screen flows — no bottom navigation in the tree */
+
+  /* Ecosystem replaces the content surface while retaining primary navigation. */
   if (ecosystemOpen) {
     return (
       <>
@@ -1496,6 +1604,7 @@ export function GHConnectApp() {
                 </Suspense>
               </div>
             </ScreenBoundary>
+            {renderBottomNavigation()}
             <GlobalInteractionDialog />
             {renderToastHost(false)}
           </div>
@@ -1512,11 +1621,15 @@ export function GHConnectApp() {
     <AccessibilityAnnouncer label={getShellMessage((NAV_ITEMS.find((item) => item.id === activeTab)?.id || "home") as "home" | "messages" | "communities" | "cart" | "profile", regional.locale) || "GreenHaven"} locale={regional.locale} />
     <GlobalHotkeys />
     <div
-      className="gh-app-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground max-w-[var(--gh-content-max,28rem)] mx-auto relative w-full"
-      data-nav-hidden={bottomNavHidden ? "true" : "false"}
+      className={`gh-app-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground max-w-[var(--gh-content-max,28rem)] mx-auto relative w-full${immersiveReading ? " gh-immersive-reading" : ""}`}
       data-nav-in-flow="true"
     >
       <DailyClaimPrompt />
+      <DailyWelcomeMoment
+        active={ready && activeTab === "home"}
+        userId={String(profile?.id || IdentityService.getCurrentUserId() || "")}
+        displayName={(profile as unknown as { displayName?: string; username?: string } | null)?.displayName || (profile as unknown as { username?: string } | null)?.username || "there"}
+      />
       <NetworkResilience />
       <PaymentRecoveryListener />
       {/* Main content — tap reveals bottom nav when it was auto-hidden */}
@@ -1525,14 +1638,21 @@ export function GHConnectApp() {
         tabIndex={-1}
         aria-label={getShellMessage("mainContent", regional.locale)}
         className="relative z-0 min-h-0 flex-1 overflow-hidden bg-background"
-        onPointerDown={() => {
-          if (bottomNavHidden) setBottomNavHidden(false)
+        onPointerDown={(event) => {
+          if (immersiveReading) { setImmersiveReading(false); return }
+          const target = event.target as HTMLElement
+          if (target.closest("button,a,input,textarea,select,[role=button],[data-no-immersive]")) return
+          if (immersiveHoldRef.current) clearTimeout(immersiveHoldRef.current)
+          immersiveHoldRef.current = setTimeout(() => setImmersiveReading(true), 520)
         }}
+        onPointerUp={() => { if (immersiveHoldRef.current) clearTimeout(immersiveHoldRef.current); immersiveHoldRef.current = null }}
+        onPointerCancel={() => { if (immersiveHoldRef.current) clearTimeout(immersiveHoldRef.current); immersiveHoldRef.current = null }}
+        onContextMenu={(event) => { if (immersiveReading) event.preventDefault() }}
       >
         {/* Content fills the flex area above the nav. Modest pb only for last-item breathing room. */}
         {visitedTabs.has("home") && (
         <div data-gh-tab-panel="home" aria-hidden={activeTab !== "home"} inert={activeTab !== "home"} className="gh-tab-panel absolute inset-0 transition-opacity duration-200 ease-out" style={{ opacity: activeTab === "home" ? 1 : 0, pointerEvents: activeTab === "home" ? "auto" : "none", contentVisibility: activeTab === "home" ? "visible" : "hidden", contain: "layout paint style" }}>
-          <div className="h-full min-h-0 overflow-hidden" onScrollCapture={onTabScrollHideNav}>
+          <div className="h-full min-h-0 overflow-hidden">
             <ScreenBoundary label="Feed" onReset={() => resetScreen("home")}>
               <Suspense fallback={<TabScreenFallback label="Feed" />}>
                 <EnhancedFeedScreen key={screenResetKeys.home || 0} onCompose={() => setShowCreateHub(true)} />
@@ -1556,7 +1676,6 @@ export function GHConnectApp() {
         <div data-gh-tab-panel="matches" aria-hidden={activeTab !== "matches"} inert={activeTab !== "matches"} className="gh-tab-panel absolute inset-0 transition-opacity duration-200 ease-out" style={{ opacity: activeTab === "matches" ? 1 : 0, pointerEvents: activeTab === "matches" ? "auto" : "none", contentVisibility: activeTab === "matches" ? "visible" : "hidden", contain: "layout paint style" }}>
           <div
             className="gh-scroll-root gh-scroll-stable h-full touch-pan-y scrollbar-hide"
-            onScroll={onTabScrollHideNav}
           >
             <ScreenBoundary label="Matches" onReset={() => resetScreen("matches")}>
               <Suspense fallback={<TabScreenFallback label="Matches" />}>
@@ -1569,8 +1688,7 @@ export function GHConnectApp() {
         {visitedTabs.has("communities") && (
         <div data-gh-tab-panel="communities" aria-hidden={activeTab !== "communities"} inert={activeTab !== "communities"} className="gh-tab-panel absolute inset-0 transition-opacity duration-200 ease-out" style={{ opacity: activeTab === "communities" ? 1 : 0, pointerEvents: activeTab === "communities" ? "auto" : "none", contentVisibility: activeTab === "communities" ? "visible" : "hidden", contain: "layout paint style" }}>
           <div
-            className="gh-scroll-root gh-scroll-stable h-full touch-pan-y scrollbar-hide"
-            onScroll={onTabScrollHideNav}
+            className="h-full min-h-0 overflow-hidden"
           >
             <ScreenBoundary label="Community" onReset={() => resetScreen("communities")}>
               <Suspense fallback={<TabScreenFallback label="Community" />}>
@@ -1595,7 +1713,6 @@ export function GHConnectApp() {
         <div data-gh-tab-panel="profile" aria-hidden={activeTab !== "profile"} inert={activeTab !== "profile"} className="gh-tab-panel absolute inset-0 transition-opacity duration-200 ease-out" style={{ opacity: activeTab === "profile" ? 1 : 0, pointerEvents: activeTab === "profile" ? "auto" : "none", contentVisibility: activeTab === "profile" ? "visible" : "hidden", contain: "layout paint style" }}>
           <div
             className="gh-scroll-root gh-scroll-stable h-full min-h-0 touch-pan-y scrollbar-hide"
-            onScroll={onTabScrollHideNav}
           >
             <ScreenBoundary label="Profile" onReset={() => resetScreen("profile")}>
               <Suspense fallback={<TabScreenFallback label="Profile" />}>
@@ -1615,159 +1732,7 @@ export function GHConnectApp() {
         initialMode={globalComposeMode}
       />
 
-      {/* Bottom navigation — fixed to bottom edge so main can use full height.
-          Auto-hides on scroll-down (translate off-screen); tap or scroll-up reveals.
-          Hairline border only — no heavy shadow overlay. */}
-      <nav
-        className={`gh-bottom-nav relative z-40 flex w-full shrink-0 items-end border-t border-border/50 bg-card/95 backdrop-blur-md px-1 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pt-1 transition-[max-height,opacity,transform] duration-200 ease-out sm:px-2 ${
-          bottomNavHidden || showCreateHub ? "max-h-0 overflow-hidden opacity-0 pointer-events-none border-transparent" : "max-h-[4.75rem] opacity-100"
-        }`}
-        aria-label={getShellMessage("mainNavigation", regional.locale)}
-        role="navigation"
-        aria-hidden={bottomNavHidden || showCreateHub}
-        inert={bottomNavHidden || showCreateHub}
-        style={{
-          minHeight: bottomNavHidden || showCreateHub ? 0 : "var(--gh-bottom-nav-height)",
-          height: bottomNavHidden || showCreateHub ? 0 : undefined,
-          flexBasis: bottomNavHidden || showCreateHub ? 0 : undefined,
-          paddingTop: bottomNavHidden || showCreateHub ? 0 : undefined,
-          paddingBottom: bottomNavHidden || showCreateHub ? 0 : undefined,
-          /* Crisp edge — no soft gradient “shadow band” above the bar */
-          boxShadow: "none",
-        }}
-      >
-        <div className="flex w-full items-stretch justify-between gap-0.5">
-          {NAV_ITEMS.map(({ id, icon: Icon }) => {
-            const localizedLabel = id === "discover" ? "Discover" : getShellMessage(id as "home" | "messages" | "communities" | "cart" | "profile", regional.locale)
-            const isActive = id === "cart" ? marketplaceOpen : activeTab === id
-            return (
-              <button
-                key={id}
-                type="button"
-                onPointerDown={() => {
-                  if (id === "cart" || !isPrimaryTab(id as any)) return
-                  try {
-                    window.dispatchEvent(new CustomEvent("ghc:prefetch-tab", { detail: id }))
-                  } catch { /* */ }
-                }}
-                onClick={() => {
-                  // Cart is the commerce basket/checkout surface, separate from Marketplace browse and Orders.
-                  if (id === "cart") {
-                    setMarketplaceOpen(true)
-                    try {
-                      window.dispatchEvent(
-                        new CustomEvent("ghc:open-marketplace", {
-                          detail: { bucket: "cart", source: "bottom-cart" },
-                        }),
-                      )
-                    } catch { /* */ }
-                    return
-                  }
-                  if (isActive) {
-                    if (id === "home" && socialAttentionCount > 0) {
-                      try {
-                        window.dispatchEvent(new CustomEvent("ghc:open-notifications", { detail: { filter: "all" } }))
-                        emitSectionRefresh("feed", { reason: "attention" })
-                      } catch { /* */ }
-                    } else if (id === "messages" && unreadMessageCount > 0) {
-                      try {
-                        emitSectionRefresh("messages", { reason: "attention" })
-                      } catch { /* */ }
-                    }
-                    scrollActiveTabToTop(activeTab)
-                    return
-                  }
-                  try {
-                    window.dispatchEvent(new CustomEvent("ghc:navigate-tab", { detail: id }))
-                  } catch {
-                    /* */
-                  }
-                  if (isPrimaryTab(id)) {
-                    startTransition(() => setTab(id))
-                    if (id === "home") {
-                      try {
-                        emitSectionRefresh("feed", { reason: "tab" })
-                      } catch { /* */ }
-                    }
-                  }
-                }}
-                className={`group relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1.5 transition-colors duration-200 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-background motion-safe:active:scale-95 ${
-                  isActive ? "text-primary" : "text-muted-foreground hover:text-foreground"
-                }`}
-                aria-label={isActive ? `${localizedLabel}, ${getShellMessage("currentTab", regional.locale)}` : `${getShellMessage("goTo", regional.locale)} ${localizedLabel}`}
-                aria-current={isActive ? "page" : undefined}
-              >
-                <span
-                  className={`absolute inset-x-3 top-0 h-0.5 rounded-full transition-all duration-200 ${
-                    isActive ? "bg-primary opacity-100 scale-x-100" : "bg-transparent opacity-0 scale-x-50"
-                  }`}
-                  aria-hidden
-                />
-                <span
-                  className={
-                    (id as string) === "create"
-                      ? "gh-create-fab flex h-12 w-12 -translate-y-2 items-center justify-center rounded-full text-white"
-                      : `flex h-8 w-10 items-center justify-center rounded-lg transition-colors ${
-                          isActive ? "bg-primary/10" : "bg-transparent"
-                        }`
-                  }
-                >
-                  <span className="relative inline-flex">
-                    <span className="relative inline-flex">
-                    <Icon
-                      size={(id as string) === "create" ? 22 : 20}
-                      strokeWidth={(id as string) === "create" ? 2.5 : isActive ? 2.5 : 2}
-                      fill="none"
-                      aria-hidden="true"
-                      className={(id as string) === "create" ? "text-white" : undefined}
-                    />
-                    {id === "cart" && cartBadgeCount > 0 ? (
-                      <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 text-[9px] font-bold leading-none text-white shadow-sm ring-2 ring-card">
-                        {cartBadgeCount > 99 ? "99+" : cartBadgeCount}
-                      </span>
-                    ) : null}
-                  </span>
-                    {((id === "home" && socialAttentionCount > 0 && activeTab !== "home") ||
-                      (id === "messages" && unreadMessageCount > 0 && activeTab !== "messages") ||
-                      (id === "communities" && unreadGroupCount > 0 && activeTab !== "communities") ||
-                      (id === "profile" && economyAttentionCount > 0 && activeTab !== "profile")) ? (
-                      <span
-                        role="img"
-                        className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-card"
-                        aria-label={
-                          id === "home"
-                            ? `${socialAttentionCount} unread notification${socialAttentionCount === 1 ? "" : "s"} — open Home again for inbox`
-                            : id === "messages"
-                              ? `${unreadMessageCount} unread message${unreadMessageCount === 1 ? "" : "s"}`
-                              : id === "communities"
-                                ? `${unreadGroupCount} community update${unreadGroupCount === 1 ? "" : "s"}`
-                                : `${economyAttentionCount} wallet or rewards update${economyAttentionCount === 1 ? "" : "s"}`
-                        }
-                        title={
-                          id === "home"
-                            ? "Unread notifications — tap Home again to open the inbox"
-                            : id === "messages"
-                              ? "Unread messages"
-                              : id === "communities"
-                                ? "Community activity"
-                                : "Wallet or rewards activity — open Profile → Wallet / Rewards"
-                        }
-                      />
-                    ) : null}
-                  </span>
-                </span>
-                <span
-                  className={`max-w-full truncate text-[10px] font-bold leading-none tracking-tight ${
-                    isActive ? "text-primary" : "text-muted-foreground"
-                  }`}
-                >
-                  {localizedLabel}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      </nav>
+      {renderBottomNavigation()}
 
       {showCreateHub ? (
         <Suspense fallback={null}>

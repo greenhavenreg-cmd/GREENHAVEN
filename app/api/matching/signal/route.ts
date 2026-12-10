@@ -3,7 +3,7 @@ import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { readGhcServerEnv } from "@/lib/server/economy/env"
 import { checkDurableRateLimit } from "@/lib/server/security/control-plane"
 import { nonDurableWriteResponse } from "@/lib/server/production-guard"
-import { emitSocialNotification } from "@/lib/server/social/notifications"
+import { supabaseRpc } from "@/lib/server/supabase/rest-client"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { humanizeRelationshipError, sanitizeTargetUserId } from "@/lib/server/social/relationship-integrity"
 
@@ -51,103 +51,52 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "INVALID_SIGNAL" }, { status: 400 })
     }
 
+    // Block policy is enforced atomically inside ghc_match_signal_upsert.
+    // The database RPC and gh_block_set share the same pair advisory lock, so a
+    // concurrent block cannot race between a preflight read and this write.
+
     const env = readGhcServerEnv()
     if (!env.supabaseUrl || !env.supabaseServiceRoleKey) {
       const nd = nonDurableWriteResponse("Match signal")
       return NextResponse.json(nd.body, { status: nd.status })
     }
 
-    const res = await fetch(
-      `${env.supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/ghc_match_signal_upsert`,
-      {
-        method: "POST",
-        headers: {
-          apikey: env.supabaseServiceRoleKey,
-          Authorization: `Bearer ${env.supabaseServiceRoleKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          p_from_user_id: auth.userId,
-          p_to_user_id: safeTarget,
-          p_signal: signal,
-        }),
-        signal: AbortSignal.timeout(10_000),
-      }
-    )
+    const upsert = await supabaseRpc("ghc_match_signal_upsert", {
+      p_from_user_id: auth.userId,
+      p_to_user_id: safeTarget,
+      p_signal: signal,
+    }, { timeoutMs: 10_000 })
 
-    if (!res.ok) {
-      const text = await res.text().catch(() => "")
+    if (!upsert.ok) {
+      const rpcBody = upsert.body && typeof upsert.body === "object" ? upsert.body as Record<string, unknown> : {}
+      const rpcMessage = String(rpcBody.message || rpcBody.details || rpcBody.code || "")
+      if (rpcMessage.includes("RELATIONSHIP_BLOCKED")) {
+        return NextResponse.json({ ok: false, durable: false, error: "RELATIONSHIP_BLOCKED" }, { status: 403, headers: { "Cache-Control": "private, no-store" } })
+      }
+      if (rpcMessage.includes("INVALID_PAIR") || rpcMessage.includes("INVALID_SIGNAL")) {
+        return NextResponse.json({ ok: false, durable: false, error: "INVALID_SIGNAL" }, { status: 400, headers: { "Cache-Control": "private, no-store" } })
+      }
       const nd = nonDurableWriteResponse("Match signal", {
-        extra: { message: "RPC_UNAVAILABLE", detail: text.slice(0, 200) },
+        extra: { message: "RPC_UNAVAILABLE", detail: upsert.error },
       })
-      return NextResponse.json(nd.body, { status: nd.status })
+      return NextResponse.json(nd.body, { status: nd.status, headers: { "Cache-Control": "private, no-store" } })
     }
 
-    const row = await res.json().catch(() => null)
-
-    // Detect mutual interest (they liked us + we like them)
-    let mutual = false
-    if (signal === "like" || signal === "superlike") {
-      const base = env.supabaseUrl.replace(/\/$/, "")
-      const q =
-        `${base}/rest/v1/ghc_match_signals` +
-        `?from_user_id=eq.${encodeURIComponent(safeTarget)}` +
-        `&to_user_id=eq.${encodeURIComponent(auth.userId)}` +
-        `&signal=in.(like,superlike)&select=id&limit=1`
-      const peer = await fetch(q, {
-        headers: {
-          apikey: env.supabaseServiceRoleKey,
-          Authorization: `Bearer ${env.supabaseServiceRoleKey}`,
-          Accept: "application/json",
-        },
-        cache: "no-store",
-      signal: AbortSignal.timeout(10_000)})
-      if (peer.ok) {
-        const rows = (await peer.json().catch(() => [])) as unknown[]
-        mutual = Array.isArray(rows) && rows.length > 0
-      }
-    }
-
-    // Phase 8: notify peer of interest / mutual match
-    if (signal === "like" || signal === "superlike") {
-      if (mutual) {
-        void emitSocialNotification({
-          recipientUserId: safeTarget,
-          actorUserId: auth.userId,
-          type: "follow",
-          entityType: "user",
-          entityId: auth.userId,
-          title: "It's a Match",
-          body: "You both expressed interest on GreenHaven",
-          dedupeKey: `match_mutual:${[auth.userId, safeTarget].sort().join(":")}`,
-          metadata: { kind: "match_mutual" },
-        })
-      } else {
-        void emitSocialNotification({
-          recipientUserId: safeTarget,
-          actorUserId: auth.userId,
-          type: "follow",
-          entityType: "user",
-          entityId: auth.userId,
-          title: "New interest",
-          body: "Someone liked your profile",
-          dedupeKey: `match_like:${auth.userId}:${safeTarget}`,
-          metadata: { kind: "match_like", signal },
-        })
-      }
-    }
+    const row = upsert.data
+    // RUN598: the database RPC enqueues the notification event in the same
+    // transaction as the signal write. Delivery is asynchronous and retryable.
     return NextResponse.json({
       ok: true,
       durable: true,
+      notificationQueued: signal === "like" || signal === "superlike",
       signal,
       targetUserId,
-      mutual,
       row,
-    })
-  } catch {
+    }, { headers: { "Cache-Control": "private, no-store" } })
+  } catch (e) {
     return NextResponse.json(
-      { ok: false, error: "MATCH_SIGNAL_UNAVAILABLE", retryable: true },
-      { status: 503, headers: { "Cache-Control": "no-store" } }
+      { ok: false, error: e instanceof Error ? e.message : "signal_failed" },
+      { status: 500 }
     )
   }
 }

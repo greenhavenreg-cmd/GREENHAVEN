@@ -16,6 +16,8 @@ import {
 } from "./call-types"
 import { canInitiateDirectCall, requiredMediaConstraints, type CallRelationship } from "./call-policy"
 
+import { secureHex } from "../secure-id.ts"
+import { pushCallHistory } from "./call-history"
 export const DIRECT_CALL_EVENT = "ghc:direct-call"
 export const DIRECT_CALL_ACTION_EVENT = "ghc:direct-call-action"
 
@@ -24,10 +26,8 @@ type Signal = { id: number | string; senderId: string; kind: "offer" | "answer" 
 type ApiResult<T = Record<string, unknown>> = { ok: boolean; error?: string; message?: string } & Partial<T>
 
 function newCallId(): string {
-  const bytes = new Uint8Array(16)
-  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") crypto.getRandomValues(bytes)
-  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256)
-  return `call_${Array.from(bytes, (v) => v.toString(16).padStart(2, "0")).join("")}`
+  // Fail closed (throws SECURE_RANDOM_UNAVAILABLE) rather than minting guessable call IDs.
+  return `call_${secureHex(16)}`
 }
 
 async function api<T extends Record<string, unknown> = Record<string, unknown>>(url: string, init?: RequestInit): Promise<ApiResult<T>> {
@@ -57,6 +57,7 @@ export class DirectCallController {
   private incomingTimer: ReturnType<typeof setInterval> | null = null
   private localStream: MediaStream | null = null
   private remoteStream: MediaStream | null = null
+  private pendingIceCandidates: RTCIceCandidateInit[] = []
   private peerConnection: RTCPeerConnection | null = null
   private lastSignalId = 0
   private pollInFlight = false
@@ -106,6 +107,7 @@ export class DirectCallController {
     }
     this.localStream = null
     this.remoteStream = null
+    this.pendingIceCandidates = []
   }
 
   private async getConfig(): Promise<CallConfig> {
@@ -134,12 +136,16 @@ export class DirectCallController {
     }
     pc.onicecandidate = (event) => {
       if (!event.candidate || !this.session?.callId) return
-      void this.sendSignal(this.session.callId, "ice_candidate", { candidate: event.candidate.toJSON() })
+      void this.sendSignal(this.session.callId, "ice_candidate", { candidate: event.candidate.toJSON() }).catch((error) => {
+        if (this.session?.callId) this.setPhase("connecting", { errorMessage: error instanceof Error ? "Call network signaling was interrupted." : "Call network signaling failed." })
+      })
     }
     pc.onconnectionstatechange = () => {
       if (!this.session) return
       if (pc.connectionState === "connected") {
-        this.setPhase("in_call", { mediaReady: Boolean(this.localStream?.getAudioTracks().length), signalingReady: true, connectedAt: this.session.connectedAt || Date.now(), errorMessage: undefined })
+        const hasAudio = Boolean(this.localStream?.getAudioTracks().length)
+        const hasVideo = this.session.kind !== "video" || Boolean(this.localStream?.getVideoTracks().length)
+        this.setPhase("in_call", { mediaReady: hasAudio && hasVideo, signalingReady: true, connectedAt: this.session.connectedAt || Date.now(), errorMessage: undefined })
         if (this.connectTimer) clearTimeout(this.connectTimer)
         this.connectTimer = null
       } else if (pc.connectionState === "failed" || pc.connectionState === "closed") {
@@ -156,6 +162,14 @@ export class DirectCallController {
   private async sendSignal(callId: string, kind: Signal["kind"], payload: Record<string, unknown>) {
     const result = await api(`/api/messaging/calls/${encodeURIComponent(callId)}/signals`, { method: "POST", body: JSON.stringify({ kind, payload }) })
     if (!result.ok) throw new Error(result.error || "Could not send call signal.")
+  }
+
+  private async flushPendingIceCandidates(pc: RTCPeerConnection): Promise<void> {
+    if (!pc.remoteDescription || !this.pendingIceCandidates.length) return
+    const pending = this.pendingIceCandidates.splice(0, 128)
+    for (const candidate of pending) {
+      try { await pc.addIceCandidate(candidate) } catch { /* stale candidates are safely discarded */ }
+    }
   }
 
   private startPolling(callId: string) {
@@ -178,8 +192,11 @@ export class DirectCallController {
       if (this.session?.callId === callId && ["ringing", "accepted", "declined", "cancelled", "ended", "expired"].includes(status)) {
         this.session = { ...this.session, callStatus: status as DirectCallSession["callStatus"] }
       }
-      if (status === "accepted" && !this.connectTimer && this.session.phase !== "in_call") {
-        this.connectTimer = setTimeout(() => { if (this.session?.callId === callId && this.session.phase !== "in_call") void this.end("timeout", "The call could not connect in time.") }, CALL_CONNECT_TIMEOUT_MS)
+      if (status === "accepted" && this.session.phase !== "in_call") {
+        if (this.ringTimer) clearTimeout(this.ringTimer)
+        this.ringTimer = null
+        if (this.session.phase === "outgoing_ringing") this.setPhase("connecting", { callStatus: "accepted" })
+        if (!this.connectTimer) this.connectTimer = setTimeout(() => { if (this.session?.callId === callId && this.session.phase !== "in_call") void this.end("timeout", "The call could not connect in time.") }, CALL_CONNECT_TIMEOUT_MS)
       }
       if (["declined", "cancelled", "ended", "expired"].includes(status)) {
         await this.end(status === "declined" ? "rejected" : status === "expired" ? "timeout" : "remote_hangup", status === "declined" ? "The call was declined." : status === "expired" ? "The call expired." : "The other participant ended the call.", false)
@@ -194,16 +211,22 @@ export class DirectCallController {
           const sdp = typeof signal.payload?.sdp === "string" ? signal.payload.sdp : ""
           if (!sdp || pc.remoteDescription) continue
           await pc.setRemoteDescription({ type: "offer", sdp })
+          await this.flushPendingIceCandidates(pc)
           const answer = await pc.createAnswer()
           await pc.setLocalDescription(answer)
           await this.sendSignal(callId, "answer", { type: answer.type, sdp: answer.sdp })
         } else if (signal.kind === "answer" && this.session.phase === "connecting" && !pc.remoteDescription) {
           const sdp = typeof signal.payload?.sdp === "string" ? signal.payload.sdp : ""
-          if (sdp) await pc.setRemoteDescription({ type: "answer", sdp })
+          if (sdp) {
+            await pc.setRemoteDescription({ type: "answer", sdp })
+            await this.flushPendingIceCandidates(pc)
+          }
         } else if (signal.kind === "ice_candidate") {
           const candidate = signal.payload?.candidate
           if (candidate && typeof candidate === "object") {
-            try { await pc.addIceCandidate(candidate as RTCIceCandidateInit) } catch { /* stale/duplicate candidate */ }
+            const parsedCandidate = candidate as RTCIceCandidateInit
+            if (!pc.remoteDescription) this.pendingIceCandidates.push(parsedCandidate)
+            else { try { await pc.addIceCandidate(parsedCandidate) } catch { /* stale/duplicate candidate */ } }
           }
         }
       }
@@ -222,6 +245,9 @@ export class DirectCallController {
       try {
         const result = await api<{ call?: { callId: string; conversationId: string; callerId: string; kind: CallKind; peer: CallPeer } | null }>("/api/messaging/calls")
         const incoming = result.ok ? result.call : null
+        if (this.session && ["ended", "failed", "rejected", "busy", "unavailable"].includes(this.session.phase)) {
+          this.resetIdle()
+        }
         if (incoming?.callId && incoming.conversationId && incoming.callerId && !this.session) {
           this.clearTimers()
           this.session = { callId: incoming.callId, kind: incoming.kind, phase: "incoming_ringing", localUserId: "", peer: incoming.peer || { userId: incoming.callerId, displayName: "GreenHaven member" }, startedAt: Date.now(), mediaReady: false, signalingReady: false, conversationId: incoming.conversationId, callStatus: "ringing" } as DirectCallSession
@@ -249,26 +275,37 @@ export class DirectCallController {
     const callId = newCallId()
     try {
       this.stopMedia()
-      this.localStream = await this.acquireMedia(opts.kind)
       const started = await api<{ call?: Record<string, unknown> }>("/api/messaging/calls", { method: "POST", body: JSON.stringify({ callId, conversationId: opts.peer.conversationId, kind: opts.kind }) })
-      if (!started.ok) throw new Error(started.error === "BLOCKED" ? "Calling is unavailable for this conversation." : started.error === "USER_ALREADY_IN_CALL" ? "You or this contact is already on another call." : started.error || "Could not start the call.")
-      this.session = { callId, kind: opts.kind, phase: "connecting", localUserId: opts.localUserId, peer: opts.peer, conversationId: opts.peer.conversationId, callStatus: "ringing", startedAt: Date.now(), mediaReady: true, signalingReady: false }
+      if (!started.ok) throw new Error(started.error === "BLOCKED" ? "Calling is unavailable for this conversation." : started.error === "CALL_RELATIONSHIP_REQUIRED" ? "Calls are available to accepted connections, mutual matches or mutual follows." : started.error === "USER_ALREADY_IN_CALL" ? "You or this contact is already on another call." : started.error || "Could not start the call.")
+      this.session = { callId, kind: opts.kind, phase: "outgoing_ringing", localUserId: opts.localUserId, peer: opts.peer, conversationId: opts.peer.conversationId, callStatus: "ringing", startedAt: Date.now(), mediaReady: false, signalingReady: false }
       this.emit()
+      this.ringTimer = setTimeout(() => { if (this.session?.callId === callId && this.session.phase !== "in_call") void this.end("timeout", "No answer. The call timed out.") }, CALL_RING_TIMEOUT_MS)
+      const acquired = await this.acquireMedia(opts.kind)
+      if (this.session?.callId !== callId || ["ended", "failed", "rejected", "busy"].includes(this.session.phase)) {
+        for (const track of acquired.getTracks()) track.stop()
+        return { ok: false, code: "CALL_CANCELLED", message: "The call ended before microphone or camera access was granted." }
+      }
+      this.localStream = acquired
+      this.setPhase("outgoing_ringing", { mediaReady: true })
       const pc = this.createPeerConnection(config)
       const offer = await pc.createOffer()
       await pc.setLocalDescription(offer)
       await this.sendSignal(callId, "offer", { type: offer.type, sdp: offer.sdp })
-      this.ringTimer = setTimeout(() => { if (this.session?.callId === callId && this.session.phase !== "in_call") void this.end("timeout", "No answer. The call timed out.") }, CALL_RING_TIMEOUT_MS)
       this.startPolling(callId)
       return { ok: true, callId }
     } catch (error) {
-      await this.end("unsupported", error instanceof Error ? error.message : "Could not start the call.")
-      return { ok: false, code: "CALL_START_FAILED", message: error instanceof Error ? error.message : "Could not start the call." }
+      const name = error instanceof Error ? error.name : ""
+      const reason: CallEndReason = ["NotAllowedError", "PermissionDeniedError", "SecurityError"].includes(name) ? "permission_denied" : name === "NetworkError" ? "network" : "unsupported"
+      const message = error instanceof Error ? error.message : "Could not start the call."
+      await this.end(reason, reason === "permission_denied" ? "Microphone or camera permission was denied. Allow access in your browser or device settings, then try again." : message)
+      return { ok: false, code: "CALL_START_FAILED", message }
     }
   }
 
   async acceptIncoming(callId: string): Promise<void> {
     if (!this.session || this.session.callId !== callId || this.session.phase !== "incoming_ringing") return
+    if (this.ringTimer) clearTimeout(this.ringTimer)
+    this.ringTimer = null
     const config = await this.getConfig()
     if (!config.enabled) { await this.end("unsupported", "Secure call transport is not configured."); return }
     try {
@@ -280,7 +317,9 @@ export class DirectCallController {
       this.connectTimer = setTimeout(() => { if (this.session?.callId === callId && this.session.phase !== "in_call") void this.end("timeout", "The call could not connect in time.") }, CALL_CONNECT_TIMEOUT_MS)
       this.startPolling(callId)
     } catch (error) {
-      await this.end("permission_denied", error instanceof Error ? error.message : "Could not accept the call.")
+      const name = error instanceof Error ? error.name : ""
+      const denied = ["NotAllowedError", "PermissionDeniedError", "SecurityError"].includes(name)
+      await this.end(denied ? "permission_denied" : "unsupported", denied ? "Microphone or camera permission was denied. Allow access in your browser or device settings, then try again." : error instanceof Error ? error.message : "Could not accept the call.")
     }
   }
 
@@ -301,13 +340,25 @@ export class DirectCallController {
       void api<{ call?: { status?: string } }>(`/api/messaging/calls/${encodeURIComponent(current.callId)}/signals?after=${this.lastSignalId}`)
         .then(async (latest) => {
           const status = latest.call?.status || current.callStatus
-          const action = status === "accepted" || current.localUserId === "incoming" ? "end" : "cancel"
+          const action = status === "accepted" || current.localUserId === "incoming" ? "end" : !current.localUserId ? "decline" : "cancel"
           await api(`/api/messaging/calls/${encodeURIComponent(current.callId)}/transition`, { method: "POST", body: JSON.stringify({ action }) })
         })
         .catch(() => undefined)
     }
     this.stopMedia()
     if (!current || ["ended", "failed", "rejected", "busy"].includes(current.phase)) return
+    const incoming = current.localUserId === "incoming" || !current.localUserId
+    pushCallHistory({
+      callId: current.callId,
+      peerUserId: current.peer.userId,
+      peerName: current.peer.displayName || "GreenHaven member",
+      kind: current.kind,
+      direction: incoming ? "incoming" : "outgoing",
+      endedAt: Date.now(),
+      durationMs: current.connectedAt ? Math.max(0, Date.now() - current.connectedAt) : 0,
+      reason,
+      note: message,
+    })
     const failed = ["timeout", "network", "permission_denied", "unsupported", "policy"].includes(reason)
     this.session = { ...current, phase: failed ? "failed" : reason === "rejected" || reason === "busy" ? reason : "ended", endedAt: Date.now(), endReason: reason, errorMessage: message || current.errorMessage, mediaReady: false, signalingReady: false }
     this.emit()
@@ -315,6 +366,15 @@ export class DirectCallController {
 
   toggleAudio(enabled: boolean) { for (const track of this.localStream?.getAudioTracks() || []) track.enabled = enabled }
   toggleVideo(enabled: boolean) { for (const track of this.localStream?.getVideoTracks() || []) track.enabled = enabled }
+
+  async switchCamera(facingMode: "user" | "environment"): Promise<boolean> {
+    const track = this.localStream?.getVideoTracks()[0]
+    if (!track || typeof track.applyConstraints !== "function") return false
+    try {
+      await track.applyConstraints({ facingMode: { ideal: facingMode } })
+      return true
+    } catch { return false }
+  }
 
   resetIdle(): void {
     this.clearTimers()

@@ -45,7 +45,7 @@ The deployed build showed "Pi did not confirm wallet-address access" without a s
 - Wallet address source validation explicitly rejects NULL.
 - The strict five-argument RPC is used by the updated worker. A service-role-only four-argument compatibility adapter reads the already-bound provider payment ID from the payout row and delegates to the strict RPC, so the previously deployed worker does not fail during the rollout window.
 - No payout/ledger rows are reset or deleted. Existing UID-only authorizations remain unverified and must be re-consented.
-- Static Run #302 regression checks: 35/35 pass. This is source-level evidence only; a successful Testnet migration does not itself prove a live Pi A2U transfer.
+- Static Run #302 regression checks: 37/37 pass. This is source-level evidence only; a successful Testnet migration does not itself prove a live Pi A2U transfer.
 
 
 ## Testnet application result (2026-11-16)
@@ -56,4 +56,4 @@ The deployed build showed "Pi did not confirm wallet-address access" without a s
 - No authorization was auto-verified by the provenance backfill (0 rows); the current UID-only consent remains pending re-consent.
 - All 13 historical released payouts remain without provider IDs/txids; no active payout requests existed at verification time. No payout or ledger rows were changed by the migration.
 - Supabase security advisor still reports 13 pre-existing RLS-enabled/no-policy informational findings on unrelated tables; no new finding was attributed to this migration.
-- Run #302 static hardening checks: 35/35 pass. Full dependency-backed build, live Pi Testnet A2U transfer and deployed Preview verification remain outstanding.
+- Run #302 static hardening checks: 37/37 pass. Full dependency-backed build, live Pi Testnet A2U transfer and deployed Preview verification remain outstanding.

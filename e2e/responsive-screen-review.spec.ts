@@ -142,8 +142,8 @@ test.describe("Phase 24 rendered responsive screen review", () => {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: HEIGHT })
       const tabs = [
-        { name: /Home, current tab|Go to Home/, landmark: page.getByRole("feed").first(), file: "feed" },
-        { name: /Discover, current tab|Go to Discover/, landmark: page.getByRole("region", { name: "Discover people and communities" }), file: "discover" },
+        { name: /Feed \(Home\), current tab|Go to Feed \(Home\)/, landmark: page.getByRole("feed").first(), file: "feed" },
+        { name: /Discovery, current tab|Go to Discovery/, landmark: page.getByRole("region", { name: "Discover people and communities" }), file: "discovery" },
         { name: /Messages, current tab|Go to Messages/, landmark: page.getByRole("region", { name: /Messages inbox|Conversation thread/ }).first(), file: "messages" },
         { name: /Profile, current tab|Go to Profile/, landmark: page.getByRole("region", { name: "Your GreenHaven profile" }), file: "profile" },
       ]
@@ -156,6 +156,16 @@ test.describe("Phase 24 rendered responsive screen review", () => {
         await assertFilterPanelsStayCompact(page, `${tab.file} ${width}px`)
         await screenshotIfVisible(page, tab.landmark, `${tab.file}-${width}.png`, testInfo)
       }
+
+      // Ecosystem is now a first-class bottom destination; Cart is a header action.
+      const ecosystemTab = navigation.getByRole("button", { name: /Ecosystem, current tab|Go to Ecosystem/ }).first()
+      if (await clickIfVisible(ecosystemTab)) {
+        await page.getByRole("button", { name: "Back", exact: true }).waitFor({ state: "visible", timeout: 2_500 }).catch(() => {})
+        await assertNoDocumentOverflow(page, `ecosystem ${width}px`)
+        await screenshotIfVisible(page, page.locator("main").first(), `ecosystem-${width}.png`, testInfo)
+        await clickIfVisible(page.getByRole("button", { name: "Back", exact: true }).first())
+      }
+      await expect(page.getByRole("button", { name: /Open Cart/ })).toBeVisible()
 
       // Wallet and Settings are secondary full-screen surfaces reached from Profile.
       await clickIfVisible(navigation.getByRole("button", { name: /Profile, current tab|Go to Profile/ }).first())
@@ -196,11 +206,14 @@ test.describe("Phase 24 rendered responsive screen review", () => {
 
       const ecosystemButton = page.getByRole("button", { name: "Open Ecosystem", exact: true }).first()
       if (await clickIfVisible(ecosystemButton)) {
-        await page.getByText("GreenHaven Ecosystem", { exact: true }).waitFor({ state: "visible", timeout: 2_500 }).catch(() => {})
+        await page.getByText("Ecosystem", { exact: true }).waitFor({ state: "visible", timeout: 2_500 }).catch(() => {})
         await assertNoDocumentOverflow(page, `ecosystem ${width}px`)
-        await screenshotIfVisible(page, page.getByText("GreenHaven Ecosystem", { exact: true }).first(), `ecosystem-${width}.png`, testInfo)
-        const communityService = page.getByRole("button", { name: "Open Community", exact: true }).first()
-        if (await clickIfVisible(communityService)) {
+        await screenshotIfVisible(page, page.getByText("Ecosystem", { exact: true }).first(), `ecosystem-${width}.png`, testInfo)
+        const socialFolder = page.getByRole("button", { name: /Open Social/ }).first()
+        if (await clickIfVisible(socialFolder)) {
+          await assertNoDocumentOverflow(page, `ecosystem social folder ${width}px`)
+          const communityService = page.getByRole("button", { name: "Open Community", exact: true }).first()
+          if (await clickIfVisible(communityService)) {
           const communities = page.getByRole("region", { name: "GreenHaven communities" })
           await communities.waitFor({ state: "visible", timeout: 2_500 }).catch(() => {})
           if (await communities.isVisible().catch(() => false)) {
@@ -209,6 +222,8 @@ test.describe("Phase 24 rendered responsive screen review", () => {
             await screenshotIfVisible(page, communities, `communities-${width}.png`, testInfo)
           }
           await clickIfVisible(page.getByRole("button", { name: "Back", exact: true }).first())
+          }
+          await clickIfVisible(page.getByRole("button", { name: "Back to categories", exact: true }).first())
         }
         await clickIfVisible(page.getByRole("button", { name: "Back", exact: true }).first())
       }

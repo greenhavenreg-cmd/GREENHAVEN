@@ -27,9 +27,26 @@ import { addCalendarMonths, getMembershipGhcPrice, getMembershipPiPrice, members
 import { queueReferralReward } from "@/lib/server/referral/referral-service"
 import { isVerifiedPiMembershipIntent } from "@/lib/server/membership/renewal-policy"
 import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
+import { executePlatformAtomicPurchase } from "@/lib/server/payments/platform-checkout"
+import { recordGhcNotification } from "@/lib/server/economy/notifications"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
+
+/** Informational membership event; the entitlement/payment authority is already committed. */
+async function notifyMembershipActivated(input: { userId: string; tier: "vip" | "vvip"; referenceId: string; source: "pi" | "ghc" }) {
+  const referenceId = String(input.referenceId || "").trim()
+  if (!referenceId || referenceId.length > 180 || /[\u0000-\u001f\u007f]/.test(referenceId)) return { ok: false }
+  return recordGhcNotification({
+    userId: input.userId,
+    eventType: "MEMBERSHIP_ACTIVATED",
+    title: `${input.tier.toUpperCase()} membership activated`,
+    body: `Your ${input.tier.toUpperCase()} membership is active.`,
+    referenceId,
+    dedupeKey: `membership-activated:${input.source}:${referenceId}:${input.userId}`,
+    metadata: { tier: input.tier, source: input.source, kind: "membership_activation", referenceId },
+  }).catch(() => ({ ok: false }))
+}
 
 async function rpcPurchaseMembership(input: {
   userId: string
@@ -41,6 +58,14 @@ async function rpcPurchaseMembership(input: {
   const env = readEnv()
   if (!env.supabaseUrl || !env.supabaseServiceRoleKey) {
     return { ok: false, error: "SERVER_UNAVAILABLE" }
+  }
+  if (!input.userId?.trim() || input.userId.length > 160 || !input.referenceId?.trim()
+    || input.referenceId.length > 160 || /[\u0000-\u001f\u007f]/.test(input.userId + input.referenceId)
+    || !Number.isFinite(input.amount) || input.amount <= 0
+    || String(input.row?.user_id || "") !== input.userId
+    || String(input.row?.purchase_ref || "") !== input.referenceId
+    || !["vip", "vvip"].includes(String(input.row?.tier || ""))) {
+    return { ok: false, error: "INVALID_INPUT" }
   }
   try {
     const res = await fetch(
@@ -59,13 +84,49 @@ async function rpcPurchaseMembership(input: {
           p_reason: input.reason,
           p_row: input.row,
         }),
-      signal: AbortSignal.timeout(10_000)}
+        signal: AbortSignal.timeout(10_000),
+      }
     )
-    const data = await res.json().catch(() => null)
-    if (!res.ok || !data?.ok) {
-      return { ok: false, error: String(data?.error || "MEMBERSHIP_PURCHASE_FAILED") }
+    const data = await res.json().catch(() => null) as unknown
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { ok: false, error: "SERVER_UNAVAILABLE" }
     }
-    return { ok: true, idempotent: Boolean(data.idempotent), spend: data.spend }
+    const payload = data as Record<string, unknown>
+    if (!res.ok || payload.ok === false) {
+      const error = typeof payload.error === "string" && /^[A-Z0-9_]{2,80}$/.test(payload.error)
+        ? payload.error
+        : "MEMBERSHIP_PURCHASE_FAILED"
+      return { ok: false, error }
+    }
+    const spend = payload.spend && typeof payload.spend === "object" && !Array.isArray(payload.spend)
+      ? payload.spend as Record<string, unknown>
+      : null
+    const entitlement = payload.entitlement && typeof payload.entitlement === "object" && !Array.isArray(payload.entitlement)
+      ? payload.entitlement as Record<string, unknown>
+      : null
+    const idempotent = payload.idempotent
+    const spendIdempotent = spend?.idempotent
+    const linkedEntitlement = !!entitlement
+      && String(entitlement.user_id || "") === input.userId
+      && String(entitlement.purchase_ref || "") === input.referenceId
+      && String(entitlement.tier || "") === String(input.row.tier)
+      && entitlement.active === true
+    const linkedSpend = !!spend && spend.ok === true
+      && typeof spendIdempotent === "boolean"
+      && String(spend.referenceId || "") === input.referenceId
+      && (idempotent === true
+        ? spendIdempotent === true
+        : spendIdempotent === false
+          && typeof spend.transactionId === "string" && !!spend.transactionId.trim()
+          && spend.transactionId.length <= 160
+          && Number.isFinite(Number(spend.amount)) && Number(spend.amount) > 0
+          && Math.abs(Number(spend.amount) - input.amount) <= 0.0001)
+    if (payload.ok !== true || typeof idempotent !== "boolean" || !linkedEntitlement || !linkedSpend) {
+      // The atomic RPC may have committed even if its response is incomplete.
+      // Treat it as ambiguous; retrying the same reference uses DB idempotency.
+      return { ok: false, error: "SERVER_UNAVAILABLE" }
+    }
+    return { ok: true, idempotent, spend: payload.spend }
   } catch {
     return { ok: false, error: "MEMBERSHIP_PURCHASE_RPC_FAILED" }
   }
@@ -166,11 +227,24 @@ export async function POST(request: Request) {
       (!existingResult.entitlement.expiresAt ||
         existingResult.entitlement.expiresAt > Date.now() + 60_000)
     ) {
+      // An idempotent membership retry also repairs a notification that may
+      // have failed after the original entitlement commit. Only first-party
+      // GHC/PI purchase references are eligible; external/admin grants are not.
+      const existingSource = existingResult.entitlement.source
+      const notification = (existingSource === "pi" || existingSource === "ghc") && existingResult.entitlement.purchaseRef
+        ? await notifyMembershipActivated({
+            userId: auth.userId,
+            tier: existingResult.entitlement.tier as "vip" | "vvip",
+            referenceId: existingResult.entitlement.purchaseRef,
+            source: existingSource,
+          })
+        : { ok: false }
       return NextResponse.json(
         {
           ok: true,
           entitlement: existingResult.entitlement,
           alreadyActive: true,
+          notification: notification.ok ? "delivered" : "unavailable",
           message: "Membership already active for this tier",
         },
         { status: 200 }
@@ -268,8 +342,9 @@ export async function POST(request: Request) {
         { status: 503, headers: { "Cache-Control": "no-store" } },
       )
     }
+    const notification = await notifyMembershipActivated({ userId: auth.userId, tier, referenceId: intent.id, source: "pi" })
     return NextResponse.json(
-      { ok: true, entitlement: grant.entitlement },
+      { ok: true, entitlement: grant.entitlement, notification: notification.ok ? "delivered" : "unavailable" },
       { headers: { "Cache-Control": "no-store" } },
     )
   }
@@ -284,23 +359,29 @@ export async function POST(request: Request) {
     const now = Date.now()
     const accessMonths = paidMonths + 1
     const expiresAt = addCalendarMonths(now, accessMonths)
-    const purchase = await rpcPurchaseMembership({
+    const atomicPurchase = await executePlatformAtomicPurchase({
+      purpose: "membership",
       userId: auth.userId,
-      amount: price,
       referenceId,
-      reason: `Membership ${tier} ${paidMonths}-month plan with one bonus month`,
-      row: {
-        user_id: auth.userId,
-        tier,
-        active: true,
-        started_at: new Date(now).toISOString(),
-        expires_at: new Date(expiresAt).toISOString(),
-        billing_period: period,
-        source: "ghc",
-        purchase_ref: referenceId,
-        payment_intent_id: null,
-      },
+      execute: () => rpcPurchaseMembership({
+        userId: auth.userId,
+        amount: price,
+        referenceId,
+        reason: `Membership ${tier} ${paidMonths}-month plan with one bonus month`,
+        row: {
+          user_id: auth.userId,
+          tier,
+          active: true,
+          started_at: new Date(now).toISOString(),
+          expires_at: new Date(expiresAt).toISOString(),
+          billing_period: period,
+          source: "ghc",
+          purchase_ref: referenceId,
+          payment_intent_id: null,
+        },
+      }),
     })
+    const purchase = atomicPurchase.ok ? atomicPurchase.result : { ok: false as const, error: atomicPurchase.error }
     if (!purchase.ok) {
       const status = purchase.error === "INSUFFICIENT_BALANCE" ? 402 : 503
       return NextResponse.json(
@@ -327,7 +408,8 @@ export async function POST(request: Request) {
       membershipReferenceId: referenceId,
       chargedGhc: price,
     }).catch(() => undefined)
-    return NextResponse.json({ ok: true, entitlement: loaded.entitlement, spend: purchase.spend, idempotent: purchase.idempotent })
+    const notification = await notifyMembershipActivated({ userId: auth.userId, tier, referenceId, source: "ghc" })
+    return NextResponse.json({ ok: true, entitlement: loaded.entitlement, spend: purchase.spend, idempotent: purchase.idempotent, notification: notification.ok ? "delivered" : "unavailable" })
   }
 
   if (allowMemoryServer()) {
@@ -356,7 +438,8 @@ export async function POST(request: Request) {
       membershipReferenceId: String(spend.tx?.id || referenceId),
       chargedGhc: price,
     }).catch(() => undefined)
-    return NextResponse.json({ ok: true, entitlement, spend: spend.tx })
+    const notification = await notifyMembershipActivated({ userId: auth.userId, tier, referenceId: String(spend.tx?.id || referenceId), source: "ghc" })
+    return NextResponse.json({ ok: true, entitlement, spend: spend.tx, notification: notification.ok ? "delivered" : "unavailable" })
   }
 
   return NextResponse.json(

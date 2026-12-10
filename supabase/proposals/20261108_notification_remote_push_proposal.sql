@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS public.gh_notification_push_subscriptions (
   endpoint_hash text NOT NULL UNIQUE CHECK (endpoint_hash ~ '^[a-f0-9]{64}$'),
   endpoint_ciphertext text NOT NULL CHECK (length(endpoint_ciphertext) BETWEEN 80 AND 8192),
   p256dh_ciphertext text NOT NULL CHECK (length(p256dh_ciphertext) BETWEEN 80 AND 2048),
-  auth_ciphertext text NOT NULL CHECK (length(auth_ciphertext) BETWEEN 80 AND 1024),
+  auth_ciphertext text NOT NULL CHECK (length(auth_ciphertext) BETWEEN 40 AND 1024),
   encryption_version text NOT NULL DEFAULT 'v1' CHECK (encryption_version = 'v1'),
   expiration_time timestamptz,
   category_preferences jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(category_preferences) = 'object'),
@@ -24,6 +24,14 @@ CREATE TABLE IF NOT EXISTS public.gh_notification_push_subscriptions (
 CREATE INDEX IF NOT EXISTS idx_gh_notification_push_subscriptions_user_active
   ON public.gh_notification_push_subscriptions(user_id, last_seen_at DESC)
   WHERE revoked_at IS NULL;
+
+-- AES-GCM envelope for the base64url auth key can be shorter than 80 chars.
+-- Align the table constraint with the API's accepted 16-128 character source key.
+ALTER TABLE public.gh_notification_push_subscriptions
+  DROP CONSTRAINT IF EXISTS gh_notification_push_subscriptions_auth_ciphertext_check;
+ALTER TABLE public.gh_notification_push_subscriptions
+  ADD CONSTRAINT gh_notification_push_subscriptions_auth_ciphertext_check
+  CHECK (length(auth_ciphertext) BETWEEN 40 AND 1024);
 
 CREATE TABLE IF NOT EXISTS public.gh_notification_push_outbox (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -153,7 +161,7 @@ BEGIN
   SELECT NEW.id,s.id,s.user_id FROM public.gh_notification_push_subscriptions s
   WHERE s.user_id=NEW.recipient_user_id AND s.revoked_at IS NULL
     AND (s.expiration_time IS NULL OR s.expiration_time>now())
-    AND COALESCE((s.category_preferences->>v_category)::boolean,false)=true
+    AND COALESCE(s.category_preferences->>v_category,'false')='true'
   ON CONFLICT(notification_id,subscription_id) DO NOTHING;
   RETURN NEW;
 END; $$;
@@ -202,7 +210,7 @@ BEGIN
     LIMIT LEAST(GREATEST(COALESCE(p_limit,25),1),100)
   ), claimed AS (
     UPDATE public.gh_notification_push_outbox o SET status='processing',attempts=o.attempts+1,
-      lease_until=now()+interval '2 minutes',updated_at=now()
+      lease_until=now()+interval '3 minutes',updated_at=now()
     FROM due WHERE o.id=due.id
     RETURNING o.*
   )
@@ -269,3 +277,118 @@ REVOKE ALL ON FUNCTION public.gh_notification_push_enqueue_new_inbox_row() FROM 
 COMMENT ON TABLE public.gh_notification_push_subscriptions IS 'Per-account, per-device Web Push subscriptions. Endpoint and key material are AES-256-GCM encrypted by the trusted application before storage; only ciphertext is stored.';
 COMMENT ON TABLE public.gh_notification_push_outbox IS 'Idempotent per-notification/per-device remote push queue. accepted means the push service accepted the request, not that a device displayed it; never replaces the in-app inbox.';
 COMMENT ON TABLE public.gh_notification_push_attempts IS 'Provider outcome audit trail with sanitized error codes; no payload or subscription secrets.';
+
+
+-- RUN566 operational notes (proposal only; do not apply without migration reconciliation):
+-- 1) Deploy supabase/functions/notification-push-worker with verify_jwt=false and
+--    NOTIFICATION_PUSH_WORKER_SECRET configured in its environment. The function
+--    independently validates Authorization: Bearer <worker-secret>.
+-- 2) Configure WEB_PUSH_VAPID_PUBLIC_KEY, WEB_PUSH_VAPID_PRIVATE_KEY,
+--    WEB_PUSH_VAPID_SUBJECT and WEB_PUSH_SUBSCRIPTION_ENCRYPTION_KEY in the worker
+--    environment. The application and worker must use the same key material.
+-- 3) Store the worker URL and worker secret in Supabase Vault, then schedule a
+--    pg_cron + pg_net invocation. Never place the worker secret in source control.
+-- 4) Monitor gh_notification_push_outbox and gh_notification_push_attempts.
+--    'accepted' means accepted by the push service, not displayed on a device.
+
+
+-- RUN566: aggregate operational status without exposing endpoints, user IDs, or payloads.
+CREATE TABLE IF NOT EXISTS public.gh_notification_push_worker_state (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  last_started_at timestamptz NOT NULL,
+  worker_version text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.gh_notification_push_worker_state ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.gh_notification_push_worker_state FROM PUBLIC,anon,authenticated;
+GRANT SELECT,INSERT,UPDATE ON public.gh_notification_push_worker_state TO service_role;
+
+CREATE OR REPLACE FUNCTION public.gh_notification_push_worker_heartbeat(p_worker_version text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE v_now timestamptz := now();
+BEGIN
+  IF p_worker_version !~ '^[A-Za-z0-9._-]{1,40}$' THEN
+    RETURN jsonb_build_object('ok',false,'error','INVALID_WORKER_VERSION');
+  END IF;
+  INSERT INTO public.gh_notification_push_worker_state(singleton,last_started_at,worker_version,updated_at)
+  VALUES(true,v_now,p_worker_version,v_now)
+  ON CONFLICT(singleton) DO UPDATE SET
+    last_started_at=EXCLUDED.last_started_at,
+    worker_version=EXCLUDED.worker_version,
+    updated_at=EXCLUDED.updated_at;
+  RETURN jsonb_build_object('ok',true,'lastStartedAt',v_now);
+END; $$;
+REVOKE ALL ON FUNCTION public.gh_notification_push_worker_heartbeat(text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.gh_notification_push_worker_heartbeat(text) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.gh_notification_push_outbox_status()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$
+  SELECT jsonb_build_object(
+    'ok', true,
+    'activeSubscriptions', (SELECT count(*) FROM public.gh_notification_push_subscriptions WHERE revoked_at IS NULL AND (expiration_time IS NULL OR expiration_time>now())),
+    'pendingDue', (SELECT count(*) FROM public.gh_notification_push_outbox WHERE status='pending' AND next_attempt_at<=now()),
+    'retryScheduled', (SELECT count(*) FROM public.gh_notification_push_outbox WHERE status='pending' AND next_attempt_at>now()),
+    'processing', (SELECT count(*) FROM public.gh_notification_push_outbox WHERE status='processing'),
+    'accepted24h', (SELECT count(*) FROM public.gh_notification_push_outbox WHERE status='accepted' AND provider_accepted_at>=now()-interval '24 hours'),
+    'expired24h', (SELECT count(*) FROM public.gh_notification_push_outbox WHERE status='expired' AND updated_at>=now()-interval '24 hours'),
+    'failed24h', (SELECT count(*) FROM public.gh_notification_push_outbox WHERE status='failed' AND updated_at>=now()-interval '24 hours'),
+    'lastWorkerRunAt', (SELECT last_started_at FROM public.gh_notification_push_worker_state WHERE singleton=true),
+    'workerVersion', (SELECT worker_version FROM public.gh_notification_push_worker_state WHERE singleton=true),
+    'lastAttemptAt', (SELECT max(created_at) FROM public.gh_notification_push_attempts),
+    'lastAcceptedAt', (SELECT max(provider_accepted_at) FROM public.gh_notification_push_outbox WHERE status='accepted'),
+    'oldestPendingAt', (SELECT min(created_at) FROM public.gh_notification_push_outbox WHERE status IN ('pending','processing'))
+  );
+$$;
+REVOKE ALL ON FUNCTION public.gh_notification_push_outbox_status() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.gh_notification_push_outbox_status() TO service_role;
+COMMENT ON FUNCTION public.gh_notification_push_outbox_status() IS
+  'Aggregated Web Push outbox health metrics; never returns endpoints, subscription keys, user identifiers, or payloads.';
+
+
+-- A newly authenticated account may release only the push endpoint held by its own
+-- current browser. The endpoint is a capability secret and is never listed to clients.
+CREATE OR REPLACE FUNCTION public.gh_notification_push_subscription_release_endpoint(p_endpoint_hash text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE v_count integer;
+BEGIN
+  IF p_endpoint_hash !~ '^[a-f0-9]{64}$' THEN
+    RETURN jsonb_build_object('ok',false,'error','INVALID_ENDPOINT');
+  END IF;
+  UPDATE public.gh_notification_push_subscriptions
+    SET revoked_at=COALESCE(revoked_at,now()),updated_at=now(),last_error_code='BROWSER_ACCOUNT_SWITCH'
+    WHERE endpoint_hash=p_endpoint_hash AND revoked_at IS NULL;
+  GET DIAGNOSTICS v_count=ROW_COUNT;
+  UPDATE public.gh_notification_push_outbox
+    SET status='expired',updated_at=now(),last_error_code='BROWSER_ACCOUNT_SWITCH'
+    WHERE subscription_id IN (SELECT id FROM public.gh_notification_push_subscriptions WHERE endpoint_hash=p_endpoint_hash)
+      AND status IN ('pending','processing');
+  RETURN jsonb_build_object('ok',true,'revoked',v_count);
+END; $$;
+REVOKE ALL ON FUNCTION public.gh_notification_push_subscription_release_endpoint(text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.gh_notification_push_subscription_release_endpoint(text) TO service_role;
+COMMENT ON FUNCTION public.gh_notification_push_subscription_release_endpoint(text) IS
+  'Revokes only the caller-presented current-browser endpoint capability after authentication/account switch; service_role only.';
+
+
+CREATE OR REPLACE FUNCTION public.gh_notification_push_subscription_revoke_device(p_user_id text,p_device_id text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE v_count integer;
+BEGIN
+  IF NULLIF(trim(COALESCE(p_user_id,'')),'') IS NULL OR p_device_id !~ '^[A-Za-z0-9_-]{20,100}$' THEN
+    RETURN jsonb_build_object('ok',false,'error','INVALID_DEVICE');
+  END IF;
+  UPDATE public.gh_notification_push_subscriptions
+    SET revoked_at=COALESCE(revoked_at,now()),updated_at=now(),last_error_code='DEVICE_REVOKED'
+    WHERE user_id=trim(p_user_id) AND device_id=p_device_id AND revoked_at IS NULL;
+  GET DIAGNOSTICS v_count=ROW_COUNT;
+  UPDATE public.gh_notification_push_outbox
+    SET status='expired',updated_at=now(),last_error_code='DEVICE_REVOKED'
+    WHERE user_id=trim(p_user_id) AND subscription_id IN (
+      SELECT id FROM public.gh_notification_push_subscriptions WHERE user_id=trim(p_user_id) AND device_id=p_device_id
+    ) AND status IN ('pending','processing');
+  RETURN jsonb_build_object('ok',true,'revoked',v_count);
+END; $$;
+REVOKE ALL ON FUNCTION public.gh_notification_push_subscription_revoke_device(text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.gh_notification_push_subscription_revoke_device(text,text) TO service_role;
+
+

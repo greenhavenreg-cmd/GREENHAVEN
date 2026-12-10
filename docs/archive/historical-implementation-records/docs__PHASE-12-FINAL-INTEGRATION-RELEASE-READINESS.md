@@ -1,16 +1,8 @@
-Release: `0.338.101`
-**Current source baseline:** `0.338.101`
+Release: `0.338.105`
+**Current source baseline:** `0.338.105`
 **Current status:** **NOT APPROVED** for production.
 
-RUN372 Field Research hard disconnection is source-only. Research and field page/API prefixes are blocked before handler execution; the service is marked unavailable in the canonical registry. Source and migrations remain preserved, with no database changes. Targeted route/service regression checks pass. Node 24.15.0 typecheck/lint/build, live browser/Testnet and operator acceptance remain outstanding.
-
----
-
-Release: `0.338.99`
-**Current source baseline:** `0.338.99`
-**Current status:** **NOT APPROVED** for production.
-
-Current 0.338.99 increment repairs CI lint/build source contracts and diagnostics handling. The 0.338.92 increment adds project/submission-key scoped public evidence uploads, field-session/report scoped evidence uploads, streamed SHA-256 hashing, magic-byte checks, quarantine-first content delivery, central evidence review workspace, scanner queue/HMAC callback contracts, active geographic-unit validation and append-only evidence hash-chain events. The scanner worker/provider is not configured, so uploaded files remain quarantined until a trusted scanner reports clean. Migrations `20261116182000`, `20261116190000` and `20261117010001` are REVIEW_REQUIRED and unapplied. Supported Node 24.15.0 build, disposable PostgreSQL rehearsal, scanner integration, browser/device acceptance and Preview end-to-end acceptance remain outstanding. No GitHub push, Vercel deployment or Mainnet change.
+RUN377 adds a source-only identity/session privilege migration and corrects readiness to distinguish configured credentials from verified database schema and ACLs. The Vercel Preview Supabase project reference must be confirmed before applying the migration. Current 0.338.99 increment repairs CI lint/build source contracts and diagnostics handling. The 0.338.92 increment adds project/submission-key scoped public evidence uploads, field-session/report scoped evidence uploads, streamed SHA-256 hashing, magic-byte checks, quarantine-first content delivery, central evidence review workspace, scanner queue/HMAC callback contracts, active geographic-unit validation and append-only evidence hash-chain events. The scanner worker/provider is not configured, so uploaded files remain quarantined until a trusted scanner reports clean. Migrations `20261116182000`, `20261116190000` and `20261117010001` are REVIEW_REQUIRED and unapplied. Supported Node 24.15.0 build, disposable PostgreSQL rehearsal, scanner integration, browser/device acceptance and Preview end-to-end acceptance remain outstanding. No GitHub push, Vercel deployment or Mainnet change.
 
 ---
 
@@ -368,8 +360,8 @@ The in-memory transaction coordinator now executes registered operations, requir
 Thirty targeted responsive presentation rules and component hooks were added across the active product surfaces. This pass does not claim visual acceptance: Android, Pi Browser, tablet and desktop screenshot/interaction checks remain outstanding. Financial and entitlement authority is unchanged.
 
 
-## Current release baseline metadata — RUN339
+## Current release baseline metadata — RUN373
 
-Release: `0.338.100`
-**Current source baseline:** `0.338.100`
-Production release remains **NOT APPROVED for production**. RUN339 is a source-only derivative of the user-provided RUN370 archive. Full Node.js 24.15.0 dependency-backed typecheck, lint, Next.js production build and browser/device acceptance remain outstanding.
+Release: `0.338.102`
+**Current source baseline:** `0.338.102`
+Production release remains **NOT APPROVED for production**. RUN373 is a source-only Pi Sandbox frame-classification correction on the RUN372 identity-principal derivative of the user-provided source archive. Full Node.js 24.15.0 dependency-backed typecheck, lint, Next.js production build and browser/device acceptance remain outstanding.

@@ -43,6 +43,13 @@ export type BusinessIdentity = {
   services?: string[]
   locationLabel?: string
   hours?: string
+  tagline?: string
+  websiteUrl?: string
+  logoUrl?: string
+  coverUrl?: string
+  brandColor?: string
+  primaryCtaLabel?: string
+  primaryCtaUrl?: string
   /** Server-only verification */
   businessVerified?: boolean
 }
@@ -130,5 +137,9 @@ export function sanitizeBusinessIdentityPayload(value: unknown): Record<string, 
     businessName: boundedIdentityText(raw.businessName, 100), category: boundedIdentityText(raw.category, 80),
     about: boundedIdentityText(raw.about, 800), services: boundedIdentityList(raw.services, 20, 100),
     locationLabel: boundedIdentityText(raw.locationLabel, 100), hours: boundedIdentityText(raw.hours, 100),
+    tagline: boundedIdentityText(raw.tagline, 160), websiteUrl: safePortfolioHref(raw.websiteUrl),
+    logoUrl: safePortfolioHref(raw.logoUrl), coverUrl: safePortfolioHref(raw.coverUrl),
+    brandColor: typeof raw.brandColor === "string" && /^#[0-9a-f]{6}$/i.test(raw.brandColor) ? raw.brandColor.toUpperCase() : undefined,
+    primaryCtaLabel: boundedIdentityText(raw.primaryCtaLabel, 32), primaryCtaUrl: safePortfolioHref(raw.primaryCtaUrl),
   }
 }

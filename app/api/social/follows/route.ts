@@ -10,7 +10,7 @@ import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { checkDurableRateLimit } from "@/lib/server/security/control-plane"
 import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
 import { emitSocialNotification } from "@/lib/server/social/notifications"
-import { nonDurableWriteResponse, nonDurableReadResponse } from "@/lib/server/production-guard"
+import { nonDurableWriteResponse } from "@/lib/server/production-guard"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import {
   humanizeRelationshipError,
@@ -26,32 +26,18 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401 })
   }
 
+  const readRate = await checkDurableRateLimit(`follow-read:${auth.userId}`, 120, 60_000, { onUnavailable: "deny" })
+  if (!readRate.ok) return NextResponse.json({ ok: false, error: readRate.unavailable ? "RATE_LIMIT_UNAVAILABLE" : "RATE_LIMITED", retryAfterSec: readRate.retryAfterSec }, { status: readRate.unavailable ? 503 : 429, headers: { "Cache-Control": "no-store, private", "Retry-After": String(readRate.retryAfterSec) } })
+
   const url = new URL(request.url)
   const targetUserId = String(url.searchParams.get("targetUserId") || "").trim()
 
   if (!socialDbConfigured()) {
-    if (targetUserId) {
-      return NextResponse.json({
-        ok: true,
-        durable: false,
-        targetUserId,
-        isFollowing: false,
-        blocked: false,
-        followersCount: 0,
-        followingCount: 0,
-      })
-    }
-    return NextResponse.json({
-      ok: true,
-      durable: false,
-      following: [],
-      followers: [],
-      followingCount: 0,
-      followersCount: 0,
-    })
+    return NextResponse.json({ ok: false, durable: false, error: "SOCIAL_STORE_UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization" } })
   }
 
   if (targetUserId) {
+    if (targetUserId.length > 160 || /[\u0000-\u001f\u007f]/.test(targetUserId)) return NextResponse.json({ ok: false, error: "INVALID_TARGET" }, { status: 400, headers: { "Cache-Control": "no-store" } })
     const result = await socialRpc("gh_follow_status", {
       p_actor_id: auth.userId,
       p_target_id: targetUserId,
@@ -75,12 +61,16 @@ export async function GET(request: Request) {
   }
 
   const result = await socialRpc("gh_follow_list", { p_user_id: auth.userId })
+  if (!result.ok || !result.data || (result.data as Record<string, unknown>).ok === false) {
+    return NextResponse.json({ ok: false, durable: false, error: "FOLLOW_LIST_UNAVAILABLE" }, { status: 503, headers: { "Cache-Control": "no-store, private", Vary: "Cookie, Authorization" } })
+  }
   const data = result.data as { following?: string[]; followers?: string[] }
-  const following = Array.isArray(data?.following) ? data.following : []
-  const followers = Array.isArray(data?.followers) ? data.followers : []
+  const normalizeIds = (rows: unknown) => Array.isArray(rows) ? [...new Set(rows.filter((id): id is string => typeof id === "string" && id.trim().length > 0 && id.trim().length <= 160 && !/[\u0000-\u001f\u007f]/.test(id)).map((id) => id.trim()))].slice(0, 5000) : []
+  const following = normalizeIds(data?.following)
+  const followers = normalizeIds(data?.followers)
   return NextResponse.json({
     ok: true,
-    durable: result.ok,
+    durable: true,
     following,
     followers,
     followingCount: following.length,
@@ -149,8 +139,9 @@ export async function POST(request: Request) {
     followingCount = Number(s.followingCount) || 0
   }
 
+  let notificationRecorded: boolean | null = null
   if (follow && (data?.following ?? follow)) {
-    void emitSocialNotification({
+    notificationRecorded = await emitSocialNotification({
       recipientUserId: targetUserId,
       actorUserId: auth.userId,
       type: "follow",
@@ -168,6 +159,7 @@ export async function POST(request: Request) {
     durable: true,
     targetUserId,
     following: data?.following ?? follow,
+    notificationRecorded,
     followersCount,
     followingCount,
   })

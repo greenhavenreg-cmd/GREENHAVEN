@@ -10,7 +10,7 @@ const root = join(import.meta.dirname, "..")
 const apiRoot = join(root, "app", "api")
 
 const MUTATING = /\b(POST|PUT|PATCH|DELETE)\s*\(/
-const RATE = /checkDurableRateLimit|checkRateLimit|durableRateLimit|userRateLimit|authRateLimit|rateLimit/
+const RATE = /checkDurableRateLimit|checkRateLimit|durableRateLimit|userRateLimit|authRateLimit|rateLimit|enforce(?:User|Operator)MutationRateLimit/i
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {

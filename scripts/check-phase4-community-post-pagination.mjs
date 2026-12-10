@@ -16,7 +16,7 @@ const checks = [
   ['client forwards cursor and exposes validated next cursor', /query\.set\("before", String\(cursor\.before\)\)/.test(client) && /nextCursor: cursor/.test(client)],
   ['hub requests subsequent page using server cursor', /socialListCommunityPosts\(community\.id, 60, cursor\)/.test(hub)],
   ['hub deduplicates page merges by canonical post id', /new Map\(current\.map\(\(post\) => \[String\(post\.id \|\| ""\), post\]\)\)/.test(hub)],
-  ['hub fences stale page responses and prevents concurrent load-more requests', /requestId !== canonicalBoardRequestRef\.current/.test(hub) && /if \(!cursor \|\| canonicalBoardLoadingMore\) return/.test(hub)],
+  ['hub fences stale page responses and prevents concurrent load-more requests', /requestId !== canonicalBoardRequestRef\.current/.test(hub) && /if \(!isValidCommunityBoardCursor\(cursor\) \|\| canonicalBoardLoadingMore\) return/.test(hub)],
   ['hub exposes accessible loading and load-more state', /Load more community discussions/.test(hub) && /Loading discussions…/.test(hub)],
   ['hub resets pagination on community change and refresh', /setCanonicalBoardNextCursor\(null\)/.test(hub) && /canonicalBoardCommunityRef\.current !== community\.id/.test(hub)],
 ]

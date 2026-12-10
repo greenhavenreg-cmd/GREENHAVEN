@@ -1,4 +1,6 @@
 import { addCalendarMonths, getMembershipGhcPrice, membershipPeriodForPaidMonths, type PaidMembershipMonths } from "@/lib/membership-pricing"
+import { MEMBERSHIP_TIER_ENTITLEMENTS, MEMBERSHIP_TIER_LIMITS, type EntitlementKey, type MembershipTierId } from "@/lib/membership-entitlement-catalog"
+export type { EntitlementKey, MembershipTierId } from "@/lib/membership-entitlement-catalog"
 import { humanizeMembershipError, MEMBERSHIP_DEFAULT_ERROR } from "@/lib/active-upgrades/membership"
 /**
  * Premium Membership domain — FREE | VIP | VVIP
@@ -12,42 +14,13 @@ import { runMutation, type MutationResult } from "./mutation-pipeline"
 import { domainEvents } from "../realtime/event-bus"
 
 
+import { secureUUID } from "../secure-id.ts"
 function mapMembershipError(code: unknown, status?: number): string {
   const mapped = humanizeMembershipError(typeof code === "string" ? code : String(code || ""), status)
   if (mapped !== MEMBERSHIP_DEFAULT_ERROR) return mapped
   const raw = String(code || "").trim()
   return raw || MEMBERSHIP_DEFAULT_ERROR
 }
-
-export type MembershipTierId = "free" | "vip" | "vvip"
-
-/** Entitlement keys — check via hasEntitlement(), not scattered UI conditionals */
-export type EntitlementKey =
-  | "badge_vip"
-  | "badge_vvip"
-  | "discovery_advanced_filters"
-  | "discovery_priority"
-  | "matching_enhanced_controls"
-  | "matching_advanced"
-  | "profile_customization"
-  | "profile_premium_presentation"
-  | "boost_post"
-  | "boost_profile"
-  | "story_analytics"
-  | "marketplace_enhanced_visibility"
-  | "marketplace_advanced_tools"
-  | "community_premium_tools"
-  | "community_advanced"
-  | "media_limits_elevated"
-  | "media_limits_max"
-  | "ghc_earning_boost"
-  | "ghc_earning_boost_high"
-  | "platform_fee_discount"
-  | "analytics_advanced"
-  | "creator_business_tools"
-  | "priority_support"
-  | "exclusive_experiences"
-  | "storage_elevated"
 
 export interface MembershipPlan {
   id: MembershipTierId
@@ -89,78 +62,38 @@ export const MEMBERSHIP_PLANS: Record<MembershipTierId, MembershipPlan> = {
     label: "Free",
     priceGhcMonthly: 0,
     priceGhcYearly: 0,
-    entitlements: [],
-    mediaMaxPhotos: 6,
-    mediaMaxStoryMb: 20,
-    dailyBoosts: 0,
-    ghcDailyEarnMultiplier: 1,
-    platformFeeDiscountPct: 0,
+    entitlements: [...MEMBERSHIP_TIER_ENTITLEMENTS.free],
+    mediaMaxPhotos: MEMBERSHIP_TIER_LIMITS.free.mediaMaxPhotos,
+    mediaMaxStoryMb: MEMBERSHIP_TIER_LIMITS.free.mediaMaxStoryMb,
+    dailyBoosts: MEMBERSHIP_TIER_LIMITS.free.dailyBoosts,
+    ghcDailyEarnMultiplier: MEMBERSHIP_TIER_LIMITS.free.ghcDailyEarnMultiplier,
+    platformFeeDiscountPct: MEMBERSHIP_TIER_LIMITS.free.platformFeeDiscountPct,
   },
   vip: {
     id: "vip",
     label: "VIP",
     priceGhcMonthly: getMembershipGhcPrice("vip", 1).chargeGhc,
     priceGhcYearly: getMembershipGhcPrice("vip", 12).chargeGhc,
-    entitlements: [
-      "badge_vip",
-      "discovery_advanced_filters",
-      "matching_enhanced_controls",
-      "profile_customization",
-      "discovery_priority",
-      "boost_post",
-      "boost_profile",
-      "story_analytics",
-      "marketplace_enhanced_visibility",
-      "community_premium_tools",
-      "media_limits_elevated",
-      "ghc_earning_boost",
-      "priority_support",
-    ],
-    mediaMaxPhotos: 12,
-    mediaMaxStoryMb: 50,
-    dailyBoosts: 3,
+    entitlements: [...MEMBERSHIP_TIER_ENTITLEMENTS.vip],
+    mediaMaxPhotos: MEMBERSHIP_TIER_LIMITS.vip.mediaMaxPhotos,
+    mediaMaxStoryMb: MEMBERSHIP_TIER_LIMITS.vip.mediaMaxStoryMb,
+    dailyBoosts: MEMBERSHIP_TIER_LIMITS.vip.dailyBoosts,
     /** Accelerates earning — not unlimited print */
-    ghcDailyEarnMultiplier: 1.5,
-    platformFeeDiscountPct: 10,
+    ghcDailyEarnMultiplier: MEMBERSHIP_TIER_LIMITS.vip.ghcDailyEarnMultiplier,
+    platformFeeDiscountPct: MEMBERSHIP_TIER_LIMITS.vip.platformFeeDiscountPct,
   },
   vvip: {
     id: "vvip",
     label: "VVIP",
     priceGhcMonthly: getMembershipGhcPrice("vvip", 1).chargeGhc,
     priceGhcYearly: getMembershipGhcPrice("vvip", 12).chargeGhc,
-    entitlements: [
-      "badge_vvip",
-      "badge_vip",
-      "discovery_advanced_filters",
-      "discovery_priority",
-      "matching_enhanced_controls",
-      "matching_advanced",
-      "profile_customization",
-      "profile_premium_presentation",
-      "boost_post",
-      "boost_profile",
-      "story_analytics",
-      "marketplace_enhanced_visibility",
-      "marketplace_advanced_tools",
-      "community_premium_tools",
-      "community_advanced",
-      "media_limits_elevated",
-      "media_limits_max",
-      "ghc_earning_boost",
-      "ghc_earning_boost_high",
-      "platform_fee_discount",
-      "analytics_advanced",
-      "creator_business_tools",
-      "priority_support",
-      "exclusive_experiences",
-      "storage_elevated",
-    ],
-    mediaMaxPhotos: 24,
-    mediaMaxStoryMb: 100,
-    dailyBoosts: 10,
+    entitlements: [...MEMBERSHIP_TIER_ENTITLEMENTS.vvip],
+    mediaMaxPhotos: MEMBERSHIP_TIER_LIMITS.vvip.mediaMaxPhotos,
+    mediaMaxStoryMb: MEMBERSHIP_TIER_LIMITS.vvip.mediaMaxStoryMb,
+    dailyBoosts: MEMBERSHIP_TIER_LIMITS.vvip.dailyBoosts,
     /** Elite track — different access, not just VIP×2 numbers */
-    ghcDailyEarnMultiplier: 2,
-    platformFeeDiscountPct: 20,
+    ghcDailyEarnMultiplier: MEMBERSHIP_TIER_LIMITS.vvip.ghcDailyEarnMultiplier,
+    platformFeeDiscountPct: MEMBERSHIP_TIER_LIMITS.vvip.platformFeeDiscountPct,
   },
 }
 
@@ -415,6 +348,29 @@ function saveStatus(status: MembershipStatus) {
  */
 export function getMembershipStatus(userId = "current-user"): MembershipStatus {
   return loadStatus(userId)
+}
+
+/**
+ * One stable spend reference per (tier, period) purchase attempt. A retry after a timeout or a dropped
+ * connection must reuse the reference so the ledger recognises it; a fresh reference per call could
+ * debit twice if the first request had in fact completed. The entry is dropped as soon as the server
+ * answers definitively, and expires after ten minutes so a later renewal always gets a new reference.
+ */
+const GHC_ATTEMPT_TTL_MS = 10 * 60 * 1000
+const ghcPurchaseAttempts = new Map<string, { id: string; at: number }>()
+
+function ghcPurchaseAttemptId(tier: string, periodKey: string): string {
+  const key = `${tier}:${periodKey}`
+  const now = Date.now()
+  const existing = ghcPurchaseAttempts.get(key)
+  if (existing && now - existing.at < GHC_ATTEMPT_TTL_MS) return existing.id
+  const id = secureUUID()
+  ghcPurchaseAttempts.set(key, { id, at: now })
+  return id
+}
+
+function settleGhcPurchaseAttempt(tier: string, periodKey: string): void {
+  ghcPurchaseAttempts.delete(`${tier}:${periodKey}`)
 }
 
 export function createMembershipDomain(deps: {
@@ -694,9 +650,7 @@ export function createMembershipDomain(deps: {
       const plan = planFor(tier)
       const periodKey = membershipPeriodForPaidMonths(billingPeriod)
       const price = getMembershipGhcPrice(tier, billingPeriod).chargeGhc
-      const purchaseAttemptId = typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`
+      const purchaseAttemptId = ghcPurchaseAttemptId(tier, periodKey)
       if (price <= 0) {
         return { ok: false, error: "Invalid price", phase: "validate", requestId: "local" }
       }
@@ -719,6 +673,11 @@ export function createMembershipDomain(deps: {
           }),
         })
         const data = await res.json().catch(() => ({}))
+        // A definitive server answer (granted, or an explicit rejection) ends this attempt. An
+        // unreadable or failed response keeps the reference so a retry is recognised, not re-charged.
+        if ((res.ok && data?.ok && data?.entitlement) || data?.error || data?.message) {
+          settleGhcPurchaseAttempt(tier, periodKey)
+        }
         if (res.ok && data?.ok && data?.entitlement) {
           const e = data.entitlement
           const activated = await this.activate({
@@ -758,7 +717,7 @@ export function createMembershipDomain(deps: {
       if (!allowLocalAuthFallback()) {
         return {
           ok: false,
-          error: "Membership server unavailable. GHC was not spent.",
+          error: "The membership server did not confirm this purchase. If GHC was deducted you will not be charged twice: retry, or check Wallet → History.",
           phase: "permission",
           requestId: "server",
         }

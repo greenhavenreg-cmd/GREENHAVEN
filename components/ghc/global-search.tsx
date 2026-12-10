@@ -1,5 +1,6 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 /**
  * Unified Global Search — people, public IDs, communities, posts.
  * Debounced query, recent searches, privacy/block filters, stale-result guard.
@@ -20,6 +21,8 @@ import { navigateTo, openCommunity, openChat } from "@/lib/navigation/navigate"
 import { openListing } from "@/lib/marketplace/commerce-actions"
 import { piLocalGet, piLocalSet } from "@/lib/pi-local-storage"
 import { POST_SYNC_EVENT, readPostSyncDetail } from "@/lib/social/post-sync"
+import { useDialogA11y } from "@/hooks/use-dialog-a11y"
+import { onTablistKeyDown } from "@/lib/ui/tablist-keys"
 
 type SearchTab = "all" | "people" | "creators" | "posts" | "videos" | "communities" | "events" | "activities" | "services" | "ids"
 
@@ -97,7 +100,13 @@ export function GlobalSearchModal({
   const [serverVideos, setServerVideos] = useState<Array<{ id?: string; content?: string; authorName?: string; video?: string | null }>>([])
   const [serverCreators, setServerCreators] = useState<Array<{ userId?: string; displayName?: string; bio?: string }>>([])
   const [serverOk, setServerOk] = useState(false)
+  // Server search lifecycle: an in-flight or failed request must not read as "no results".
+  const [serverStatus, setServerStatus] = useState<"idle" | "loading" | "ready" | "failed">("idle")
+  const [searchRetry, setSearchRetry] = useState(0)
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
   const requestGen = useRef(0)
+  const searchContextRef = useRef("")
   const [resultGen, setResultGen] = useState<number>(0)
 
   // Search results are snapshots, but already-visible results should not show
@@ -131,11 +140,13 @@ export function GlobalSearchModal({
 
   useEffect(() => {
     if (!open || debouncedQuery.length < 2) {
+      setServerStatus("idle")
       setServerOk(false)
       setServerPeople([])
       setServerPosts([])
       setServerVideos([])
       setServerCreators([])
+      setNextCursor(null)
       return
     }
     const cat =
@@ -149,6 +160,14 @@ export function GlobalSearchModal({
               ? "videos"
               : "all"
     const ac = new AbortController()
+    searchContextRef.current = `${debouncedQuery}:${tab}`
+    setServerOk(false)
+    setServerPeople([])
+    setServerPosts([])
+    setServerVideos([])
+    setServerCreators([])
+    setNextCursor(null)
+    setServerStatus("loading")
     void (async () => {
       try {
         const res = await fetch(
@@ -162,22 +181,50 @@ export function GlobalSearchModal({
           posts?: typeof serverPosts
           videos?: typeof serverVideos
           creators?: typeof serverCreators
+          nextCursor?: string | null
+          hasMore?: boolean
         }
+        if (ac.signal.aborted) return
         if (!res.ok || !data.ok || !data.durable) {
           setServerOk(false)
+          setServerStatus("failed")
           return
         }
         setServerPeople(Array.isArray(data.people) ? data.people : [])
         setServerPosts(Array.isArray(data.posts) ? data.posts : [])
         setServerVideos(Array.isArray(data.videos) ? data.videos : [])
         setServerCreators(Array.isArray(data.creators) ? data.creators : [])
+        setNextCursor(typeof data.nextCursor === "string" ? data.nextCursor : null)
         setServerOk(true)
+        setServerStatus("ready")
       } catch {
-        if (!ac.signal.aborted) setServerOk(false)
+        if (!ac.signal.aborted) {
+          setServerOk(false)
+          setServerStatus("failed")
+        }
       }
     })()
     return () => ac.abort()
-  }, [open, debouncedQuery, tab])
+  }, [open, debouncedQuery, tab, searchRetry])
+
+  const loadMore = useCallback(async () => {
+    if (!nextCursor || loadingMore || !debouncedQuery || serverStatus !== "ready") return
+    setLoadingMore(true)
+    const requestContext = `${debouncedQuery}:${tab}`
+    try {
+      const cat = tab === "people" || tab === "creators" || tab === "posts" || tab === "videos" ? tab : "all"
+      const res = await fetch(`/api/social/search?q=${encodeURIComponent(debouncedQuery)}&category=${encodeURIComponent(cat)}&limit=20&cursor=${encodeURIComponent(nextCursor)}`, { credentials: "include", headers: { Accept: "application/json" } })
+      const data = await res.json().catch(() => ({})) as { ok?: boolean; durable?: boolean; people?: typeof serverPeople; posts?: typeof serverPosts; videos?: typeof serverVideos; creators?: typeof serverCreators; nextCursor?: string | null }
+      if (searchContextRef.current !== requestContext) return
+      if (!res.ok || !data.ok || !data.durable) throw new Error("SEARCH_PAGE_UNAVAILABLE")
+      setServerPeople((rows) => [...rows, ...(Array.isArray(data.people) ? data.people : [])])
+      setServerPosts((rows) => [...rows, ...(Array.isArray(data.posts) ? data.posts : [])])
+      setServerVideos((rows) => [...rows, ...(Array.isArray(data.videos) ? data.videos : [])])
+      setServerCreators((rows) => [...rows, ...(Array.isArray(data.creators) ? data.creators : [])])
+      setNextCursor(typeof data.nextCursor === "string" ? data.nextCursor : null)
+    } catch { setServerStatus("failed") }
+    finally { setLoadingMore(false) }
+  }, [nextCursor, loadingMore, debouncedQuery, serverStatus, tab])
 
   useEffect(() => {
     if (open) void loadRecentAsync().then(setRecent)
@@ -228,25 +275,8 @@ export function GlobalSearchModal({
         }))
         .slice(0, 16)
     }
-    return (candidates || [])
-      .filter((c) => c?.id && !blocked.has(c.id) && !muted.has(c.id))
-      .filter((c) => c.id !== "current-user")
-      .filter((c) => {
-        const name = (c.name || "").toLowerCase()
-        const loc = `${c.location || ""} ${(c as { city?: string }).city || ""}`.toLowerCase()
-        const bio = (c.bio || "").toLowerCase()
-        const interests = (c.interests || []).join(" ").toLowerCase()
-        const profession = String((c as { profession?: string }).profession || "").toLowerCase()
-        return (
-          name.includes(q) ||
-          loc.includes(q) ||
-          bio.includes(q) ||
-          interests.includes(q) ||
-          profession.includes(q)
-        )
-      })
-      .slice(0, 16)
-  }, [candidates, q, blocked, muted, stale, serverOk, serverPeople])
+    return [] // No cached/local people fallback when the authoritative search source is unavailable.
+  }, [q, blocked, muted, stale, serverOk, serverPeople])
 
   const idHits = useMemo(() => {
     if (!q || stale) return []
@@ -280,23 +310,45 @@ export function GlobalSearchModal({
         }))
         .slice(0, 16)
     }
-    return (posts || [])
-      .filter((p) => p && !(p as { deletedAt?: number }).deletedAt)
-      .filter((p) => !blocked.has(p.authorId) && !muted.has(p.authorId))
-      .filter((p) => {
-        const vis = (p as { visibility?: string }).visibility || "public"
-        if (vis === "private") return false
-        const content = (p.content || "").toLowerCase()
-        const author = (p.authorName || "").toLowerCase()
-        return content.includes(q) || author.includes(q) || (q.startsWith("#") && content.includes(q.slice(1)))
-      })
-      .slice(0, 16)
-  }, [posts, q, blocked, muted, stale, serverOk, serverPosts])
+    return [] // Never substitute a device cache for server-enforced post visibility.
+  }, [q, stale, serverOk, serverPosts])
 
   const videoHits = useMemo(() => {
     if (!q || stale || !serverOk) return []
     return serverVideos.filter((p) => p?.id).slice(0, 12)
   }, [q, stale, serverOk, serverVideos])
+
+  const [serviceSearchListings, setServiceSearchListings] = useState<Array<Record<string, unknown>>>([])
+  const [serviceSearchStatus, setServiceSearchStatus] = useState<"idle" | "loading" | "ready" | "unavailable">("idle")
+  useEffect(() => {
+    if (!open || q.length < 2 || (tab !== "all" && tab !== "services")) {
+      setServiceSearchListings([])
+      setServiceSearchStatus("idle")
+      return
+    }
+    const controller = new AbortController()
+    let active = true
+    setServiceSearchStatus("loading")
+    const params = new URLSearchParams({ scope: "public", kind: "service", limit: "100", q })
+    void (async () => {
+      try {
+        const response = await fetch(`/api/marketplace/listings?${params.toString()}`, {
+          credentials: "include", cache: "no-store", signal: controller.signal,
+          headers: { Accept: "application/json" },
+        })
+        const payload = await response.json().catch(() => null)
+        if (!response.ok || payload?.ok !== true || payload?.durable !== true || !Array.isArray(payload.listings)) throw new Error("SERVICE_SEARCH_UNAVAILABLE")
+        if (!active) return
+        setServiceSearchListings(payload.listings.slice(0, 100).filter((row: unknown): row is Record<string, unknown> => Boolean(row && typeof row === "object" && !Array.isArray(row))))
+        setServiceSearchStatus("ready")
+      } catch {
+        if (!active || controller.signal.aborted) return
+        setServiceSearchListings([])
+        setServiceSearchStatus("unavailable")
+      }
+    })()
+    return () => { active = false; controller.abort() }
+  }, [open, q, tab])
 
   const creatorHits = useMemo(() => {
     if (!q || stale || !serverOk) return []
@@ -339,10 +391,11 @@ export function GlobalSearchModal({
         intents: resolveUserIntents(me, null),
       },
       (candidates || []) as any,
+      serviceSearchListings,
     )
     const hits = result.ok ? result.data : []
     return { hits, groups: groupSearchResults(hits) }
-  }, [q, stale, tab, blocked, muted, candidates])
+  }, [q, stale, tab, blocked, muted, candidates, serviceSearchListings])
 
     const commitRecent = useCallback((term: string) => {
     const t = term.trim()
@@ -363,6 +416,7 @@ export function GlobalSearchModal({
     [commitRecent, debouncedQuery, onClose],
   )
 
+  const dialogRef = useDialogA11y<HTMLDivElement>(open, onClose)
   if (!open) return null
 
   const showPeople = tab === "all" || tab === "people"
@@ -391,7 +445,17 @@ export function GlobalSearchModal({
     .sort((a, b) => b[1] - a[1])[0]
   const resultOutcome = !q
     ? null
-    : totalResults > 0
+    : totalResults === 0 && serverStatus === "loading"
+      ? {
+          title: "Searching GreenHaven…",
+          detail: "Checking people, posts and communities you are allowed to see.",
+        }
+      : totalResults === 0 && serverStatus === "failed"
+        ? {
+            title: "Network search is unavailable",
+            detail: "Server-verified people, creators and posts are withheld until the authoritative search service is available. Check your connection and try again.",
+          }
+        : totalResults > 0
       ? {
           title: `${totalResults} relevant result${totalResults === 1 ? "" : "s"} found`,
           detail: leadingResult ? `${leadingResult[1]} in ${leadingResult[0]}. Use the categories to narrow the result set without losing your search.` : "Use the categories to narrow your search.",
@@ -416,8 +480,11 @@ export function GlobalSearchModal({
     <button
       key={t}
       type="button"
+      role="tab"
+      aria-selected={tab === t}
+      tabIndex={tab === t ? 0 : -1}
       onClick={() => setSearchTab(t)}
-      className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold capitalize transition ${
+      className={`min-h-9 shrink-0 rounded-full px-3 py-1.5 text-xs font-bold capitalize transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
         tab === t ? "bg-emerald-600 text-white" : "bg-muted text-muted-foreground hover:bg-muted/80"
       }`}
     >
@@ -426,13 +493,15 @@ export function GlobalSearchModal({
   )
 
   return (
-    <div className="fixed inset-0 z-[80] flex flex-col bg-black/40" role="dialog" aria-modal="true" aria-label="Search">
+    <div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-black/40" role="dialog" aria-modal="true" aria-label="Search">
       <button type="button" className="absolute inset-0 cursor-default" aria-label="Close search" onClick={onClose} />
       <div className="relative z-10 flex max-h-[82dvh] min-h-0 flex-col overflow-hidden rounded-b-[1.25rem] bg-card text-foreground shadow-2xl sm:mx-auto sm:mt-8 sm:max-h-[85dvh] sm:w-full sm:max-w-lg sm:rounded-[1.5rem]">
         <div className="flex items-center gap-2 border-b border-border px-3 py-3">
           <Search size={18} className="shrink-0 text-muted-foreground" />
-          <input
+          <GHCSearchField
             autoFocus
+            
+            enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="People, GH-XXXXXX, posts, communities, marketplace…"
@@ -453,7 +522,7 @@ export function GlobalSearchModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-2 text-muted-foreground hover:bg-muted"
+            className="-m-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
             aria-label="Close search"
           >
             <X size={18} />
@@ -463,7 +532,7 @@ export function GlobalSearchModal({
         <div className="flex items-center gap-2 border-b border-border/60 px-3 pt-2 text-[10px] font-semibold text-muted-foreground">
           <SlidersHorizontal size={12} /> Search across GreenHaven
         </div>
-        <div className="flex gap-1 overflow-x-auto border-b border-border/60 px-3 py-2 scrollbar-hide">
+        <div className="flex gap-1 overflow-x-auto border-b border-border/60 px-3 py-2 scrollbar-hide" role="tablist" aria-label="Search categories" onKeyDown={onTablistKeyDown}>
           {tabBtn("all", "All")}
           {tabBtn("people", "People")}
           {tabBtn("creators", "Creators")}
@@ -518,7 +587,7 @@ export function GlobalSearchModal({
           )}
 
           {q && !stale && resultOutcome && (
-            <section className="mb-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3" aria-label="Search outcome">
+            <section className="mb-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3" aria-label="Search outcome" aria-live="polite">
               <div className="flex items-start gap-3">
                 <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
                   <Search size={16} />
@@ -540,7 +609,36 @@ export function GlobalSearchModal({
             </section>
           )}
 
-          {q && !hasAny && !stale && (
+          {serviceSearchStatus === "unavailable" && (tab === "all" || tab === "services") ? (
+            <p className="mb-3 rounded-xl border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground" role="status">Marketplace services are temporarily unavailable. Search is not substituting local or sample listings.</p>
+          ) : null}
+          {serviceSearchStatus === "loading" && (tab === "all" || tab === "services") ? (
+            <p className="mb-3 text-xs text-muted-foreground" role="status">Checking active Marketplace services…</p>
+          ) : null}
+
+          {q && !hasAny && !stale && serverStatus === "loading" && (
+            <div className="py-8 text-center" role="status" aria-live="polite">
+              <p className="text-sm font-semibold">Searching for “{debouncedQuery}”…</p>
+            </div>
+          )}
+
+          {q && !hasAny && !stale && serverStatus === "failed" && (
+            <div className="py-8 text-center" role="alert">
+              <p className="text-sm font-semibold">Search is unavailable right now</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Nothing on this device matches “{debouncedQuery}”. This is not the same as no results.
+              </p>
+              <button
+                type="button"
+                onClick={() => setSearchRetry((n) => n + 1)}
+                className="mt-3 inline-flex min-h-10 items-center rounded-full border border-border/70 bg-card px-4 text-xs font-bold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          {q && !hasAny && !stale && serverStatus !== "loading" && serverStatus !== "failed" && (
             <div className="py-8 text-center">
               <p className="text-sm font-semibold">No results for “{debouncedQuery}”</p>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -882,6 +980,13 @@ export function GlobalSearchModal({
                   ))}
               </ul>
             </section>
+          )}
+          {q && serverOk && nextCursor && !stale && (
+            <div className="flex justify-center py-4">
+              <button type="button" onClick={() => void loadMore()} disabled={loadingMore} aria-busy={loadingMore} className="inline-flex min-h-10 items-center rounded-full border border-border bg-card px-5 text-xs font-bold text-foreground hover:bg-muted disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40">
+                {loadingMore ? "Loading more…" : "Load more results"}
+              </button>
+            </div>
           )}
         </div>
       </div>

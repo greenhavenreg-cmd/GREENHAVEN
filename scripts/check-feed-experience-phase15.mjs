@@ -11,7 +11,7 @@ const lock = JSON.parse(read("package-lock.json"))
 const checks = [
   ["composer remains a single entry to the canonical create flow", composer.includes("openRef.current") && composer.includes("onClick={onOpen}")],
   ["composer uses a restrained neutral surface without decorative gradient treatment", composer.includes("rounded-[1.25rem] border border-border/70 bg-card") && !composer.includes("bg-gradient-to-br")],
-  ["composer exposes a single clear text entry action", composer.includes("{placeholder}") && composer.includes('aria-label="Create a post"')],
+  ["composer exposes a single clear text entry action", composer.includes("{placeholder}") && composer.includes('label="Create a post"')],
   ["quick media actions are limited to photo and video", composer.includes("Photo") && composer.includes("Video") && !composer.includes("Feeling") && !composer.includes("Smile")],
   ["photo and video actions preserve their dedicated handlers", composer.includes("onOpenPhoto || onOpen") && composer.includes("onOpenVideo || onOpen")],
   ["discovery interstitials are reduced to one per twelve posts", interstitial.includes("indexAfterPost % 12 !== 0") && !interstitial.includes("% 8 !== 0")],

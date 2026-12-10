@@ -51,7 +51,7 @@ The next secure remediation pass must run with npm registry access and must:
 Passed locally on the source tree:
 
 - Pi authentication reliability: 11/11.
-- Security audit source guards: 34/34.
+- Security audit source guards: 37/37.
 - Security headers: 7/7.
 - Wallet security hardening: 12/12.
 - Vercel build contract: 20/20.

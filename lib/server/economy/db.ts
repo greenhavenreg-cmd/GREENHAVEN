@@ -6,7 +6,7 @@
 import { readGhcServerEnv, hasPrivilegedDatabase, type GhcServerEnv } from "./env"
 import { supabaseRpc, supabaseRest, getServiceSupabaseConfig } from "@/lib/server/supabase/rest-client"
 import type { GhcTransferResult } from "@/lib/domains/economy-transfer-contract"
-import { mapTransferFailure } from "@/lib/domains/economy-transfer-contract"
+import { mapTransferFailure, normalizeTransferErrorCode } from "@/lib/domains/economy-transfer-contract"
 import type { GhcTransaction } from "@/lib/domains/economy-types"
 
 export type RpcTransferInput = {
@@ -26,7 +26,7 @@ function mapRpcJson(data: unknown): GhcTransferResult {
   if (row.ok === false) {
     return {
       ok: false,
-      error: mapTransferFailure(String(row.message || row.code || "TRANSFER_FAILED"), String(row.code || "TRANSFER_FAILED") as any),
+      error: mapTransferFailure(String(row.message || row.code || "TRANSFER_FAILED"), normalizeTransferErrorCode(row.code)),
     }
   }
   const debitTx = (row.debitTx || row.debit) as GhcTransaction | undefined
@@ -76,36 +76,35 @@ export async function rpcExecuteTransfer(
   }
 
   try {
-    const rpcResult = await supabaseRpc('ghc_execute_transfer', {
-        p_sender_id: input.senderId,
-        p_to_user_id: input.toUserId,
-        p_amount: input.amount,
-        p_reference_id: input.referenceId,
-        p_note: input.note ?? null,
-        p_request_id: input.requestId ?? null,
-      }, { timeoutMs: 12000 })
-    const res = {
-      ok: rpcResult.ok,
-      status: rpcResult.status,
-      json: async () => rpcResult.ok ? rpcResult.data : rpcResult.body,
-      text: async () => JSON.stringify(rpcResult.ok ? rpcResult.data : rpcResult.body),
-    }
-if (!res.ok) {
-      // HTTP error bodies may contain SQL, schema, or provider internals; never
-      // surface them through the domain error mapper. Domain errors are JSONB.
+    const rpcResult = await supabaseRpc<unknown>('ghc_execute_transfer', {
+      p_sender_id: input.senderId,
+      p_to_user_id: input.toUserId,
+      p_amount: input.amount,
+      p_reference_id: input.referenceId,
+      p_note: input.note ?? null,
+      p_request_id: input.requestId ?? null,
+    }, { timeoutMs: 12_000 })
+
+    if (!rpcResult.ok) {
+      // A timeout can occur after the database commits. Preserve the same
+      // referenceId on retries and reconcile before issuing a fresh transfer.
+      if (rpcResult.error === "SUPABASE_RPC_TIMEOUT") {
+        return { ok: false, error: mapTransferFailure("NETWORK_TIMEOUT", "NETWORK_TIMEOUT") }
+      }
+      // Never surface privileged transport or database error bodies.
       return {
         ok: false,
-        error: mapTransferFailure(res.status >= 500 ? "SERVER_UNAVAILABLE" : "TRANSFER_FAILED", res.status >= 500 ? "SERVER_UNAVAILABLE" : "TRANSFER_FAILED"),
+        error: mapTransferFailure(
+          rpcResult.status >= 500 ? "SERVER_UNAVAILABLE" : "TRANSFER_FAILED",
+          rpcResult.status >= 500 ? "SERVER_UNAVAILABLE" : "TRANSFER_FAILED",
+        ),
       }
     }
 
-    const data = await res.json()
-    // Supabase may return the jsonb value directly or nested
-    const payload = Array.isArray(data) ? data[0] : data
+    // Supabase may return the jsonb value directly or nested.
+    const payload = Array.isArray(rpcResult.data) ? rpcResult.data[0] : rpcResult.data
     return mapRpcJson(payload)
   } catch (e) {
-    // A timeout can happen after the database committed. Preserve the same
-    // referenceId on retries and reconcile before issuing a fresh transfer.
     const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")
     return {
       ok: false,
@@ -198,7 +197,10 @@ if (!res.ok) return null
     if (!data || typeof data !== "object" || Array.isArray(data)) return null
     // A malformed snapshot must never be rendered as a legitimate zero balance.
     const numeric = ["balance", "ledgerBalance", "locked", "pending", "lifetimeEarned", "lifetimeSpent", "lifetimePurchased"] as const
-    const values = Object.fromEntries(numeric.map((key) => [key, Number(data[key] ?? (key === "ledgerBalance" ? data.balance : undefined))])) as Record<(typeof numeric)[number], number>
+    // Every balance dimension is part of the authoritative snapshot contract.
+    // Do not silently substitute spendable balance for ledgerBalance: callers
+    // need both values to reconcile reservations without double-subtracting.
+    const values = Object.fromEntries(numeric.map((key) => [key, Number(data[key])])) as Record<(typeof numeric)[number], number>
     if (numeric.some((key) => !Number.isFinite(values[key])) || values.balance < 0 || values.ledgerBalance < 0 ||
         values.locked < 0 || values.pending < 0 || values.lifetimeEarned < 0 || values.lifetimeSpent < 0 || values.lifetimePurchased < 0 ||
         (data.userId != null && String(data.userId) !== userId)) return null
@@ -488,9 +490,10 @@ export async function rpcListMaturedDailyClaimHolds(
   cutoff: Date,
   env: GhcServerEnv = readGhcServerEnv()
 ): Promise<Array<{ id: string; amount: number; createdAt: number; metadata: Record<string, unknown> }> | null> {
-  if (!env.supabaseUrl || !env.supabaseServiceRoleKey) return null
+  if (!env.supabaseUrl || !env.supabaseServiceRoleKey || !userId?.trim() || userId.length > 160
+    || !(cutoff instanceof Date) || !Number.isFinite(cutoff.getTime())) return null
   const params = new URLSearchParams({
-    select: "id,amount,created_at,metadata",
+    select: "id,user_id,amount,created_at,metadata",
     user_id: `eq.${userId}`,
     status: "eq.pending",
     source_event: "eq.DAILY_CLAIM_V12",
@@ -506,14 +509,30 @@ export async function rpcListMaturedDailyClaimHolds(
     )
     if (!restResult.ok) return null
     const rows = (Array.isArray(restResult.data) ? restResult.data : []) as Array<Record<string, unknown>>
+    // The service-role query is already owner-filtered; verify the returned rows
+    // again before allowing their identifiers to reach a claim RPC. A malformed
+    // or cross-account row makes the whole read unavailable rather than silently
+    // shrinking the candidate set and presenting a partial reconciliation.
+    if (rows.length > 100 || rows.some((row) => {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return true
+      const id = typeof row.id === "string" ? row.id.trim() : ""
+      const amount = Number(row.amount)
+      const createdAt = typeof row.created_at === "string" ? Date.parse(row.created_at) : Number.NaN
+      const metadata = row.metadata
+      return !id || id.length > 160 || /[\u0000-\u001f\u007f]/.test(id)
+        || String(row.user_id || "") !== userId
+        || !Number.isFinite(amount) || amount <= 0
+        || !Number.isFinite(createdAt)
+        || (metadata != null && (typeof metadata !== "object" || Array.isArray(metadata)))
+    })) return null
     return rows.map((row) => ({
-      id: String(row.id),
+      id: String(row.id).trim(),
       amount: Number(row.amount),
-      createdAt: row.created_at ? new Date(String(row.created_at)).getTime() : 0,
+      createdAt: Date.parse(String(row.created_at)),
       metadata: row.metadata && typeof row.metadata === "object"
         ? row.metadata as Record<string, unknown>
         : {},
-    })).filter((row) => row.id && Number.isFinite(row.amount) && row.amount > 0 && Number.isFinite(row.createdAt))
+    }))
   } catch {
     return null
   }
@@ -667,6 +686,10 @@ export async function rpcClaimPending(
   if (!env.supabaseUrl || !env.supabaseServiceRoleKey) {
     return { ok: false, error: "SERVER_UNAVAILABLE" }
   }
+  if (!userId?.trim() || userId.length > 160 || !holdId?.trim() || holdId.length > 160
+    || /[\u0000-\u001f\u007f]/.test(userId + holdId)) {
+    return { ok: false, error: "INVALID_INPUT" }
+  }
   try {
     const rpcResult = await supabaseRpc('ghc_claim_pending', { p_user_id: userId, p_hold_id: holdId }, { timeoutMs: 8000 })
     const res = {
@@ -678,20 +701,39 @@ export async function rpcClaimPending(
 if (!res.ok) {
       return { ok: false, error: "SERVER_UNAVAILABLE" }
     }
-    const data = (await res.json()) as Record<string, unknown>
-    if (!data || data.ok === false) {
-      return {
-        ok: false,
-        error: String(data?.error || "NOT_CLAIMABLE"),
-        redeemableAt: data?.redeemableAt != null ? String(data.redeemableAt) : undefined,
-      }
+    const data = (await res.json()) as unknown
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { ok: false, error: "SERVER_UNAVAILABLE" }
     }
+    const payload = data as Record<string, unknown>
+    if (payload.ok === false) {
+      const error = typeof payload.error === "string" && /^[A-Z0-9_]{2,80}$/.test(payload.error)
+        ? payload.error
+        : "NOT_CLAIMABLE"
+      const redeemableAt = typeof payload.redeemableAt === "string" && Number.isFinite(Date.parse(payload.redeemableAt))
+        ? payload.redeemableAt
+        : undefined
+      return { ok: false, error, redeemableAt }
+    }
+    // The RPC is the transaction authority. Never infer success from an HTTP
+    // 200 or a truthy string: an incomplete response is ambiguous and must be
+    // retried through the RPC's existing idempotency path.
+    const transactionId = typeof payload.transactionId === "string" ? payload.transactionId.trim() : ""
+    const amount = Number(payload.amount)
+    if (payload.ok !== true || typeof payload.alreadyClaimed !== "boolean"
+      || !transactionId || transactionId.length > 160 || /[\u0000-\u001f\u007f]/.test(transactionId)
+      || !Number.isFinite(amount) || amount <= 0) {
+      return { ok: false, error: "SERVER_UNAVAILABLE" }
+    }
+    const redeemableAt = typeof payload.redeemableAt === "string" && Number.isFinite(Date.parse(payload.redeemableAt))
+      ? payload.redeemableAt
+      : undefined
     return {
       ok: true,
-      alreadyClaimed: Boolean(data.alreadyClaimed),
-      transactionId: data.transactionId != null ? String(data.transactionId) : undefined,
-      amount: data.amount != null ? Number(data.amount) : undefined,
-      redeemableAt: data.redeemableAt != null ? String(data.redeemableAt) : undefined,
+      alreadyClaimed: payload.alreadyClaimed,
+      transactionId,
+      amount,
+      redeemableAt,
     }
   } catch {
     return { ok: false, error: "SERVER_UNAVAILABLE" }
@@ -718,7 +760,7 @@ export async function rpcEconomicPopulationStats(
     ok: false,
     registeredUsers: 0,
     verifiedUsers: 0,
-    eligibleEconomicUsers: 0,
+    eligibleEconomicUsers: 1,
     activeEconomicUsers: 0,
     suspendedUsers: 0,
     suspectedDuplicateUsers: 0,
@@ -736,17 +778,18 @@ export async function rpcEconomicPopulationStats(
 if (!res.ok) return fallback
     const data = (await res.json()) as Record<string, unknown>
     if (!data || data.ok === false) return fallback
-    const fields = [data.registeredUsers, data.verifiedUsers, data.eligibleEconomicUsers, data.activeEconomicUsers, data.suspendedUsers, data.suspectedDuplicateUsers]
-    if (fields.some((value) => typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
-      || Number(data.eligibleEconomicUsers) < 1) return fallback
+    const eligible = Math.max(1, Math.floor(Number(data.eligibleEconomicUsers) || 1))
     return {
       ok: true,
-      registeredUsers: Number(data.registeredUsers),
-      verifiedUsers: Number(data.verifiedUsers),
-      eligibleEconomicUsers: Number(data.eligibleEconomicUsers),
-      activeEconomicUsers: Number(data.activeEconomicUsers),
-      suspendedUsers: Number(data.suspendedUsers),
-      suspectedDuplicateUsers: Number(data.suspectedDuplicateUsers),
+      registeredUsers: Math.max(0, Math.floor(Number(data.registeredUsers) || 0)),
+      verifiedUsers: Math.max(0, Math.floor(Number(data.verifiedUsers) || 0)),
+      eligibleEconomicUsers: eligible,
+      activeEconomicUsers: Math.max(0, Math.floor(Number(data.activeEconomicUsers) || 0)),
+      suspendedUsers: Math.max(0, Math.floor(Number(data.suspendedUsers) || 0)),
+      suspectedDuplicateUsers: Math.max(
+        0,
+        Math.floor(Number(data.suspectedDuplicateUsers) || 0)
+      ),
       source: "database",
     }
   } catch {
@@ -905,108 +948,7 @@ export type AtomicDailyClaimResult = {
   transactionId?: string
   reserveTransactionId?: string
   referenceId?: string
-  globalDemandAfter?: number
-  globalBudget?: number
   error?: string
-}
-
-/** Atomic Daily Claim v13: the database owns population, demand, governor and split. */
-export async function rpcExecuteDailyClaimV13(
-  input: {
-    userId: string
-    claimDayKey: string
-    cycleDay: number
-    completedCycles: number
-    idempotencyKey: string
-    eligibleEconomicUsers: number
-    economicVersion?: string
-    missedDayReset?: boolean
-  },
-  env: GhcServerEnv = readGhcServerEnv()
-): Promise<AtomicDailyClaimResult> {
-  if (!env.supabaseUrl || !env.supabaseServiceRoleKey) return { ok: false, error: "SERVER_UNAVAILABLE" }
-  if (!Number.isSafeInteger(input.eligibleEconomicUsers) || input.eligibleEconomicUsers < 1) {
-    return { ok: false, error: "ECONOMIC_POPULATION_UNAVAILABLE" }
-  }
-  if (!Number.isSafeInteger(input.cycleDay) || input.cycleDay < 1 || input.cycleDay > 7
-    || !Number.isSafeInteger(input.completedCycles) || input.completedCycles < 0 || input.completedCycles > 1_000_000_000
-    || !/^\d{4}-\d{2}-\d{2}$/.test(input.claimDayKey)
-    || !/^[A-Za-z0-9._:-]{8,160}$/.test(input.idempotencyKey)) {
-    return { ok: false, error: "INVALID_DAILY_CLAIM_V13_INPUT" }
-  }
-  try {
-    const result = await supabaseRpc<Record<string, unknown>>("ghc_execute_daily_claim_v13", {
-      p_user_id: input.userId,
-      p_claim_day_key: input.claimDayKey,
-      p_cycle_day: input.cycleDay,
-      p_completed_cycles: input.completedCycles,
-      p_idempotency_key: input.idempotencyKey,
-      p_eligible_users: input.eligibleEconomicUsers,
-      p_economic_version: input.economicVersion || "1.2",
-      p_missed_day_reset: Boolean(input.missedDayReset),
-    }, { timeoutMs: 12_000 })
-    if (!result.ok) return { ok: false, error: "SERVER_UNAVAILABLE" }
-    const data = result.data
-    if (!data || data.ok !== true) return { ok: false, error: String(data?.error || "CLAIM_FAILED") }
-    const num = (key: string): number | null => {
-      const value = data[key]
-      return typeof value === "number" && Number.isFinite(value) ? value : null
-    }
-    const userAmount = num("userAmount")
-    const reserveAmount = num("reserveAmount")
-    const grossAmount = num("grossAmount")
-    const baseGross = num("baseGross")
-    const m = num("m")
-    const g = num("g")
-    const globalDemandAfter = num("globalDemandAfter")
-    const globalBudget = num("globalBudget")
-    const alreadyClaimed = data.alreadyClaimed === true
-    const expectedBase = [0.39, 0.62, 0.86, 1.09, 1.33, 1.56, 1.96][input.cycleDay - 1]
-    const curveN = Math.max(10, input.eligibleEconomicUsers)
-    const expectedM = Math.max(0.18, Math.min(1, 0.18 + 0.82 / Math.pow(1 + 0.2 * (Math.log(curveN / 10) / Math.log(10)), 1.15)))
-    const expectedBudget = 8 * Math.pow(input.eligibleEconomicUsers, 0.85)
-    const expectedG = globalDemandAfter !== null && globalBudget !== null && globalDemandAfter > 0
-      ? Math.max(0, Math.min(1, globalBudget / globalDemandAfter)) : 1
-    const expectedGross = baseGross !== null && m !== null && g !== null ? Math.round(baseGross * m * g * 1_000_000) / 1_000_000 : -1
-    const expectedUser = grossAmount !== null ? Math.floor(grossAmount * 0.8 * 1_000_000) / 1_000_000 : -1
-    if ([userAmount, reserveAmount, grossAmount, baseGross, m, g, globalDemandAfter, globalBudget].some((v) => v === null)
-      || userAmount! < 0 || reserveAmount! < 0 || grossAmount! <= 0 || baseGross! <= 0
-      || m! < 0 || m! > 1 || g! < 0 || g! > 1 || globalDemandAfter! < 0 || globalBudget! <= 0
-      || Math.abs((userAmount! + reserveAmount!) - grossAmount!) > 0.000002
-      || (!alreadyClaimed && (Math.abs(baseGross! - expectedBase) > 1e-9
-        || Math.abs(m! - expectedM) > 1e-9 || Math.abs(g! - expectedG) > 1e-9
-        || Math.abs(globalBudget! - expectedBudget) > 1e-6
-        || Math.abs(grossAmount! - expectedGross) > 0.000002 || Math.abs(userAmount! - expectedUser) > 0.000002
-        || data.pending !== true || typeof data.redeemableAt !== "string" || !Number.isFinite(Date.parse(data.redeemableAt))))) {
-      return { ok: false, error: "DAILY_CLAIM_RESPONSE_INVALID" }
-    }
-    return {
-      ok: true,
-      alreadyClaimed,
-      idempotent: data.idempotent === true || alreadyClaimed,
-      cycleDay: typeof data.cycleDay === "number" ? data.cycleDay : input.cycleDay,
-      completedCycles: typeof data.completedCycles === "number" ? data.completedCycles : input.completedCycles,
-      lastClaimDayKey: typeof data.lastClaimDayKey === "string" ? data.lastClaimDayKey.slice(0, 10) : input.claimDayKey,
-      totalSuccessfulClaims: typeof data.totalSuccessfulClaims === "number" ? data.totalSuccessfulClaims : undefined,
-      userAmount: userAmount!,
-      pending: data.pending === true,
-      redeemableAt: typeof data.redeemableAt === "string" ? data.redeemableAt : undefined,
-      reserveAmount: reserveAmount!,
-      grossAmount: grossAmount!,
-      baseGross: baseGross!,
-      m: m!,
-      g: g!,
-      globalDemandAfter: globalDemandAfter!,
-      globalBudget: globalBudget!,
-      missedDayReset: data.missedDayReset === true,
-      economicVersion: typeof data.economicVersion === "string" ? data.economicVersion : input.economicVersion || "1.2",
-      transactionId: typeof data.transactionId === "string" ? data.transactionId : undefined,
-      reserveTransactionId: typeof data.reserveTransactionId === "string" ? data.reserveTransactionId : undefined,
-      referenceId: typeof data.referenceId === "string" ? data.referenceId : input.idempotencyKey,
-    }
-  } catch {
-    return { ok: false, error: "SERVER_UNAVAILABLE" }
-  }
 }
 
 export async function rpcExecuteDailyClaimV12(

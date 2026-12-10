@@ -3,6 +3,7 @@
  * All share destinations go through canShare → create reference → event.
  */
 
+import { securePrefixedId } from "./secure-id.ts"
 import type { Post, Conversation, StoryItem } from "./ghc-types"
 import type {
   ShareRecord,
@@ -12,9 +13,10 @@ import type {
 } from "./share-types"
 import { isBlocked, isSoftDeleted } from "./social-graph"
 import { domainEvents } from "./realtime/event-bus"
+import { isCommunityMessagingConversation } from "./messaging/conversation-classification"
 
 function id() {
-  return `share_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`
+  return securePrefixedId("share")
 }
 
 export interface ShareContext {
@@ -59,9 +61,7 @@ export function isConversationMember(c: Conversation | undefined, userId: string
 }
 
 export function isCommunityConversation(c: Conversation | undefined): boolean {
-  if (!c || c.conversationType !== "group") return false
-  const any = c as { kind?: string; communityId?: string; groupName?: string }
-  return any.kind === "community" || Boolean(any.communityId) || Boolean(any.groupName)
+  return isCommunityMessagingConversation(c)
 }
 
 function findPost(posts: Post[], postId: string) {

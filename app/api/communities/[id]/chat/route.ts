@@ -4,6 +4,8 @@ import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
 import { sanitizeCommunityId } from "@/lib/server/community/community-integrity"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
+import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
+import { emitSocialNotification } from "@/lib/server/social/notifications"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -13,6 +15,8 @@ const noStore = { "Cache-Control": "no-store, private", Vary: "Cookie, Authoriza
 export async function GET(request: Request, ctx: Ctx) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return NextResponse.json({ ok:false,error:"AUTH_REQUIRED" },{status:401,headers:noStore})
+  const rate = await checkDurableRateLimit(`community-chat-state:${auth.userId}`, 90, 60_000, { onUnavailable: "deny" })
+  if (!rate.ok) return NextResponse.json({ ok: false, error: durableRateLimitCode(rate), retryAfterSec: rate.retryAfterSec }, { status: durableRateLimitStatus(rate), headers: { ...noStore, "Retry-After": String(rate.retryAfterSec) } })
   const { id } = await ctx.params
   const communityId = sanitizeCommunityId(id)
   if (!communityId || !/^[a-zA-Z0-9_-]{1,160}$/.test(communityId)) return NextResponse.json({ok:false,error:"INVALID_ID"},{status:400,headers:noStore})
@@ -51,5 +55,23 @@ export async function POST(request: Request, ctx: Ctx) {
   }
   const data=result.data as {ok?:boolean;error?:string}|null
   if(!result.ok||data?.ok===false){const e=data?.error||result.error||"CHAT_ACTION_FAILED";return NextResponse.json({ok:false,error:e},{status:e==="OWNER_ONLY"||e==="COMMUNITY_MEMBERSHIP_REQUIRED"?403:e==="NOT_FOUND"?404:409,headers:noStore})}
-  return NextResponse.json(data,{headers:noStore})
+  // Owner review decisions target the applicant named in the request; the
+  // community RPC has already authorized the owner and committed the decision.
+  let notification: "delivered" | "unavailable" | "not_applicable" = "not_applicable"
+  if (action === "review") {
+    const reviewedUserId = typeof body.userId === "string" ? body.userId.trim() : ""
+    const approved = body.approve === true
+    const delivered = await emitSocialNotification({
+      recipientUserId: reviewedUserId,
+      actorUserId: auth.userId,
+      type: "community_join",
+      entityType: "none",
+      title: approved ? "Community request approved" : "Community request declined",
+      body: approved ? "Your request to join the community was approved." : "Your request to join the community was declined.",
+      dedupeKey: `community-chat-review:${communityId}:${reviewedUserId}:${approved ? "approved" : "declined"}`,
+      metadata: { communityId, kind: "community_chat_review", decision: approved ? "approved" : "declined" },
+    }).catch(() => false)
+    notification = delivered ? "delivered" : "unavailable"
+  }
+  return NextResponse.json({ ...data, notification },{headers:noStore})
 }

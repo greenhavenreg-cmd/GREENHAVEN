@@ -11,10 +11,15 @@ Keep Pi SDK Sandbox enabled and `PI_NETWORK=testnet`. Preserve enabled Testnet
 feature gates; retain the Testnet-only backend/database fences. Keep Paystack
 transfers disabled.
 
-## RUN376 economy safety gates (2026-11-19)
+## Direct voice/video calling — operator-gated
 
-- `GHC_ATOMIC_GLOBAL_EMISSION_V13_ENABLED=false` must remain false until the RUN376 atomic allocator proposal is reconciled against the exact Testnet schema/history, rehearsed on an isolated Testnet branch, applied with approved service-role-only ACLs, and verified under concurrency, idempotency and rollback tests. When disabled, DB-backed daily claims and activity emission fail closed.
-- `GH_GHPV_CALIBRATION_DAILY_CAP_V2_ENABLED=false` must remain false until a per-reviewer-serialized SQL implementation persists the daily JCS delta cap. The current deployed `gh_curator_calibration` table does not store `day_key` or `day_delta_abs`; settlement returns unavailable while the flag is false.
-- `GHC_CURATION_REDISTRIBUTE_V2_ENABLED=false` must remain false until the RUN376 idempotency wrapper is reconciled, applied and replay-tested. This optional path transfers existing GHC only.
-- `GHC_WITHDRAWALS_ENABLED=false`, `GHC_WITHDRAWALS_TESTNET_ONLY=false`, and an explicit `GHC_WITHDRAWAL_GHC_PER_PI` rate are required for any future Testnet request intake. PIN proof and platform-verified wallet authorization are mandatory. Withdrawal requests do not automatically send Pi.
-- The canonical `.env.example` intentionally defaults all these financial features and the broad Testnet unlock to disabled. Do not copy enabled values into Production.
+Live direct calls remain disabled by default. To enable a Testnet trial, provision a reachable Coturn TURN relay first, then configure these values as **server-only** Vercel environment variables for the intended environment:
+
+- `GH_CALLS_ENABLED=true`
+- `GH_CALL_TURN_URLS=turn:relay.example.net:3478?transport=udp` (comma-separated TURN/TURNS URLs)
+- `GH_CALL_TURN_SHARED_SECRET=` random secret of at least 32 characters, matching Coturn `static-auth-secret`
+- `GH_CALL_STUN_URLS=` optional comma-separated STUN/STUNS URLs
+
+Never use `NEXT_PUBLIC_` for the TURN shared secret. Vercel Functions do not host the TURN media relay; Coturn must run on a separate reachable server with firewall rules and a restricted relay port range. Configure Coturn with `use-auth-secret`, `static-auth-secret`, `realm`, `fingerprint` and `stale-nonce`; do not expose an open relay. The API issues one-hour HMAC credentials and does not disclose the shared secret.
+
+Keep `GH_CALLS_ENABLED=false` until the relay is reachable and voice/video calls pass a two-account, two-device Testnet acceptance run. Current incoming-call discovery uses authenticated foreground polling; background/closed-app ringing requires a separate push-notification delivery setup.

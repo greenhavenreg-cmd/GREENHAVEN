@@ -9,6 +9,7 @@ import { confirmDialog } from "@/lib/ui/global-interactions"
 
 import { formatCommunityRole, communityRoleBadgeClass } from "@/lib/community/role-labels"
 import { socialListCommunityPosts } from "@/lib/social/client"
+import { isStrictlyOlderFeedCursor } from "@/lib/feed/phase5-feed-primitives"
 import type { Post } from "@/lib/ghc-types"
 import { CommunityCanonicalPostCard } from "./community-canonical-post-card"
 import { CommunityReadOnlyPostCard } from "./community-read-only-post-card"
@@ -34,6 +35,9 @@ import {
   Share2,
   RefreshCw,
   Search,
+  Plus,
+  MoreHorizontal,
+  ChevronDown,
 } from "lucide-react"
 import { shareText } from "@/lib/pi-native"
 import { LazyImage } from "./lazy-image"
@@ -91,6 +95,7 @@ export type CommunityHubTab =
   | "discussion"
   | "chat"
   | "events"
+  | "resources"
   | "members"
   | "about"
   | "mod"
@@ -180,16 +185,26 @@ const ROLE_BADGE: Record<string, string> = {
   guest: "bg-muted text-muted-foreground",
 }
 
+function isValidCommunityBoardCursor(value: unknown): value is { before: number; beforeId: string } {
+  if (!value || typeof value !== "object") return false
+  const cursor = value as { before?: unknown; beforeId?: unknown }
+  return Number.isSafeInteger(cursor.before) && Number(cursor.before) > 0
+    && typeof cursor.beforeId === "string" && /^[a-zA-Z0-9_-]{1,180}$/.test(cursor.beforeId)
+}
+
 const HUB_TABS: { id: CommunityHubTab; label: string; icon: React.ReactNode; board?: boolean }[] = [
-  { id: "board", label: "Board", icon: <Hash size={14} />, board: true },
-  { id: "announcements", label: "Updates", icon: <Megaphone size={14} />, board: true },
-  { id: "discussion", label: "Discussion", icon: <Pin size={14} />, board: true },
-  { id: "events", label: "Events", icon: <Calendar size={14} />, board: true },
-  { id: "chat", label: "Chat", icon: <MessageSquare size={14} /> },
-  { id: "members", label: "Members", icon: <Users size={14} /> },
-  { id: "about", label: "About", icon: <Shield size={14} /> },
-  { id: "mod", label: "Mod", icon: <Settings2 size={14} /> },
+  { id: "board", label: "Posts", icon: <Hash size={15} />, board: true },
+  { id: "chat", label: "Chat", icon: <MessageSquare size={15} /> },
+  { id: "members", label: "Members", icon: <Users size={15} /> },
+  { id: "announcements", label: "Announcements", icon: <Megaphone size={15} />, board: true },
+  { id: "discussion", label: "Discussion", icon: <Pin size={15} />, board: true },
+  { id: "events", label: "Events", icon: <Calendar size={15} />, board: true },
+  { id: "resources", label: "Resources", icon: <Pin size={15} /> },
+  { id: "about", label: "About", icon: <Shield size={15} /> },
+  { id: "mod", label: "Manage", icon: <Settings2 size={15} /> },
 ]
+
+const PRIMARY_HUB_TAB_IDS: CommunityHubTab[] = ["board", "chat", "members", "about"]
 
 const DEFAULT_RULES = [
   "Be respectful — no harassment or hate.",
@@ -217,7 +232,16 @@ export function PremiumCommunityHub({
   onTransitionLifecycle,
   onReportCommunity,
   onCreateEvent,
+  onCreateResource,
+  onManageAnnouncement,
+  onManageEvent,
+  onManageResource,
+  onCreatePoll,
+  onVotePoll,
+  pollsLoading = false,
+  pollsUnavailable = false,
   onRsvp,
+  onSetRsvp,
   onApproveRequest,
   onRejectRequest,
   onDeclineRequest,
@@ -229,6 +253,7 @@ export function PremiumCommunityHub({
   announcements = [],
   polls = [],
   events = [],
+  cancelledEvents = [],
   boardPosts = [],
   memberPreview = [],
   canChat = false,
@@ -241,11 +266,11 @@ export function PremiumCommunityHub({
   onAcceptInvitation?: () => Promise<boolean>
   onDeclineInvitation?: () => Promise<boolean>
   onLeave?: () => void
-  onMute?: () => void
+  onMute?: () => void | Promise<void>
   onPost?: (body: string, kind?: "text" | "question" | "resource") => Promise<boolean>
   onReplyToPost?: (postId: string, body: string) => void
   onReactToPost?: (postId: string) => void
-  onCreateAnnouncement?: (input: { title: string; content: string }) => void
+  onCreateAnnouncement?: (input: { title: string; content: string }) => Promise<boolean> | boolean
   onPinPost?: (postId: string) => void
   onUnpinPost?: (postId: string) => void
   onHidePost?: (postId: string) => void
@@ -256,8 +281,17 @@ export function PremiumCommunityHub({
     targetId: string
     reason: "spam" | "harassment" | "hate" | "misinformation" | "impersonation" | "safety" | "other"
   }) => void
-  onCreateEvent?: (input: { title: string; startsAt: number; location?: string; isOnline?: boolean }) => void
-  onRsvp?: (eventId: string) => void
+  onCreateEvent?: (input: { title: string; description: string; startsAt: number; endsAt: number; location?: string; virtualLink?: string; category?: "meeting" | "social" | "workshop" | "discussion" | "celebration" }) => Promise<boolean> | boolean
+  onCreateResource?: (input: { title: string; description: string; type: "document" | "link" | "guide" | "template" | "media"; url?: string; content?: string }) => Promise<boolean>
+  onManageAnnouncement?: (announcementId: string, action: "update" | "delete" | "pin" | "unpin", input?: { title: string; content: string; type: "info" | "important" | "celebration" | "maintenance" }) => Promise<boolean>
+  onManageEvent?: (eventId: string, action: "cancel" | "restore") => Promise<boolean>
+  onManageResource?: (resourceId: string, action: "delete" | "pin" | "unpin") => Promise<boolean>
+  onCreatePoll?: (input: { question: string; options: string[]; closesAt: number }) => Promise<boolean>
+  onVotePoll?: (pollId: string, optionId: string) => Promise<boolean>
+  pollsLoading?: boolean
+  pollsUnavailable?: boolean
+  onRsvp?: (eventId: string, attending: boolean) => Promise<boolean> | boolean
+  onSetRsvp?: (eventId: string, status: "going" | "maybe" | "declined") => Promise<boolean> | boolean
   onApproveRequest?: (userId: string) => void
   onRejectRequest?: (userId: string) => void
   onDeclineRequest?: (userId: string) => void
@@ -269,6 +303,7 @@ export function PremiumCommunityHub({
   announcements?: Announcement[]
   polls?: Poll[]
   events?: ScheduledEvent[] | any[]
+  cancelledEvents?: ScheduledEvent[] | any[]
   boardPosts?: any[]
   memberPreview?: { id: string; name: string; photo?: string; role?: string }[]
   canChat?: boolean
@@ -276,31 +311,47 @@ export function PremiumCommunityHub({
 }) {
   const [welcomeTick, setWelcomeTick] = useState<number>(0)
   const [tab, setTab] = useState<CommunityHubTab>(community.isJoined ? "board" : "about")
+  const [moreTabsOpen, setMoreTabsOpen] = useState(false)
+  const moreTabsRef = useRef<HTMLDivElement>(null)
+  const moreTabsButtonRef = useRef<HTMLButtonElement>(null)
   const [showJoinConfirm, setShowJoinConfirm] = useState(false)
   const [invitationBusy, setInvitationBusy] = useState(false)
 
   useEffect(() => {
-    return onCloseTransientUI(() => setShowJoinConfirm(false))
+    if (!moreTabsOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !moreTabsRef.current?.contains(event.target)) setMoreTabsOpen(false)
+    }
+    window.addEventListener("pointerdown", onPointerDown, true)
+    return () => window.removeEventListener("pointerdown", onPointerDown, true)
+  }, [moreTabsOpen])
+
+  useEffect(() => {
+    return onCloseTransientUI(() => { setShowJoinConfirm(false); setMoreTabsOpen(false) })
   }, [])
-  const [chatMuted, setChatMuted] = useState(false)
+  const [muteBusy, setMuteBusy] = useState(false)
   const [chatState, setChatState] = useState<{ enabled: boolean; privacy: "members" | "approval"; chatMember: boolean; requestStatus?: string | null; owner: boolean } | null>(null)
   const [chatBusy, setChatBusy] = useState(false)
+  const [chatStateStatus, setChatStateStatus] = useState<"loading" | "ready" | "unavailable">("loading")
   const chatStateRequestRef = useRef(0)
   const loadChatState = useCallback(async () => {
     const requestId = ++chatStateRequestRef.current
     // Never keep a previous positive membership snapshot while a fresh check is pending.
     setChatState(null)
+    setChatStateStatus("loading")
     try {
       const r = await fetch(`/api/communities/${encodeURIComponent(community.id)}/chat`, { credentials: "include", cache: "no-store" })
       const d = await r.json().catch(() => null)
       if (requestId !== chatStateRequestRef.current) return
       if (r.ok && d?.ok) {
         setChatState({ enabled: !!d.enabled, privacy: d.privacy === "approval" ? "approval" : "members", chatMember: !!d.chatMember, requestStatus: d.requestStatus || null, owner: !!d.owner })
+        setChatStateStatus("ready")
       } else {
         setChatState(null)
+        setChatStateStatus("unavailable")
       }
     } catch {
-      if (requestId === chatStateRequestRef.current) setChatState(null)
+      if (requestId === chatStateRequestRef.current) { setChatState(null); setChatStateStatus("unavailable") }
     }
   }, [community.id])
   useEffect(() => {
@@ -323,6 +374,13 @@ export function PremiumCommunityHub({
   const [slowMode, setSlowMode] = useState(false)
   const [composeBody, setComposeBody] = useState("")
   const [boardPostBusy, setBoardPostBusy] = useState(false)
+  const [boardPostError, setBoardPostError] = useState(false)
+  const [discussionBusy, setDiscussionBusy] = useState(false)
+  const [discussionError, setDiscussionError] = useState(false)
+  const [announceBusy, setAnnounceBusy] = useState(false)
+  const [announceError, setAnnounceError] = useState(false)
+  const [eventError, setEventError] = useState(false)
+  const [resourceError, setResourceError] = useState(false)
   const [boardSort, setBoardSort] = useState<"new" | "hot" | "top">("new")
   const [boardFilter, setBoardFilter] = useState<"all" | "mine">("all")
   const [boardQuery, setBoardQuery] = useState("")
@@ -344,7 +402,7 @@ export function PremiumCommunityHub({
       if (requestId !== canonicalBoardRequestRef.current) return
       if (result.ok && result.durable) {
         setCanonicalBoardPosts(result.posts)
-        setCanonicalBoardNextCursor(result.nextCursor || null)
+        setCanonicalBoardNextCursor(isValidCommunityBoardCursor(result.nextCursor) ? result.nextCursor : null)
         hasCanonicalBoardSnapshotRef.current = true
         setCanonicalBoardStatus("ready")
       } else {
@@ -357,7 +415,7 @@ export function PremiumCommunityHub({
   }, [community.id])
   const loadMoreCanonicalBoardPosts = useCallback(async () => {
     const cursor = canonicalBoardNextCursor
-    if (!cursor || canonicalBoardLoadingMore) return
+    if (!isValidCommunityBoardCursor(cursor) || canonicalBoardLoadingMore) return
     const requestId = ++canonicalBoardRequestRef.current
     setCanonicalBoardLoadingMore(true)
     try {
@@ -375,7 +433,9 @@ export function PremiumCommunityHub({
         }
         return Array.from(byId.values())
       })
-      setCanonicalBoardNextCursor(result.nextCursor || null)
+      const nextCursor = isValidCommunityBoardCursor(result.nextCursor) ? result.nextCursor : null
+      const cursorAdvanced = Boolean(nextCursor && isStrictlyOlderFeedCursor(nextCursor, cursor))
+      setCanonicalBoardNextCursor(cursorAdvanced ? nextCursor : null)
       setCanonicalBoardStatus("ready")
     } catch {
       if (requestId === canonicalBoardRequestRef.current) setCanonicalBoardStatus("unavailable")
@@ -406,100 +466,218 @@ export function PremiumCommunityHub({
   }, [community.id, loadCanonicalBoardPosts])
   const renderedBoardPosts = useMemo(() => {
     const byId = new Map<string, any>()
-    for (const post of boardPosts || []) byId.set(String(post.id), post)
+    for (const post of boardPosts || []) {
+      const id = String(post?.id || "")
+      if (id) byId.set(id, post)
+    }
     for (const post of canonicalBoardPosts) {
       const id = String(post.id || "")
       if (id) byId.set(id, { ...(byId.get(id) || {}), ...post, body: post.content || "", durable: true })
     }
-    return Array.from(byId.values()).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+    return Array.from(byId.values())
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+      .slice(0, 100)
   }, [boardPosts, canonicalBoardPosts])
-  // Community membership is not chat membership. A member must explicitly join
-  // the channel (or be approved) before the UI exposes any chat-opening action.
+  const viewerId = IdentityService.getCurrentUserId() || ""
+  const visibleBoardPosts = useMemo(() => {
+    const query = boardQuery.trim().toLocaleLowerCase().slice(0, 120)
+    const filtered = renderedBoardPosts
+      .filter((post: any) => !post.hidden)
+      .filter((post: any) => boardFilter === "all" || (Boolean(viewerId) && String(post.authorId || "") === String(viewerId)))
+      .filter((post: any) => !query || String(post.body || post.content || post.excerpt || "").toLocaleLowerCase().includes(query)
+        || String(post.authorName || post.author || "").toLocaleLowerCase().includes(query))
+    return sortCommunityBoardPosts(filtered, boardSort)
+  }, [boardFilter, boardQuery, boardSort, renderedBoardPosts, viewerId])
+
+  // Members-policy chat access is synchronized from active Community membership by RUN616.
+  // Approval-policy access remains owner-reviewed; the server chatMember snapshot is authoritative.
   const effectiveCanChat = !!community.isJoined && !!canChat && !!chatState?.enabled && !!chatState?.chatMember
 
   const upcoming = useMemo(() => getUpcomingEvents(events).slice(0, 5), [events])
   const activePolls = useMemo(() => getActivePolls(polls).slice(0, 3), [polls])
-  const sortedAnnouncements = [...announcements].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+  const visiblePolls = useMemo(
+    () => [...polls].sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)).slice(0, 10),
+    [polls],
+  )
+  const sortedAnnouncements = useMemo(
+    () => [...announcements]
+      .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)),
+    [announcements],
+  )
   const pinnedAnnouncements = sortedAnnouncements.filter((a) => a.pinned).slice(0, 3)
   const rules = (community.rules && community.rules.length > 0 ? community.rules : DEFAULT_RULES).slice(0, 8)
   const tags = community.tags?.length
     ? community.tags
     : [community.category, community.region].filter(Boolean) as string[]
-  const isMod =
-    community.role === "owner" || community.role === "admin" || community.role === "moderator"
   const ghcSession = useGHC() as any
+  const roleIdentityKey = String(ghcSession.profile?.id || IdentityService.getCurrentUserId() || "")
+  const [verifiedCommunityRole, setVerifiedCommunityRole] = useState<string | null>(null)
+  const roleCheckRequestRef = useRef(0)
+  useEffect(() => {
+    const requestId = ++roleCheckRequestRef.current
+    setVerifiedCommunityRole(null)
+    let active = true
+    const controller = new AbortController()
+    if (!roleIdentityKey) {
+      setVerifiedCommunityRole("guest")
+      return () => { active = false; controller.abort(); roleCheckRequestRef.current += 1 }
+    }
+    void fetch(`/api/communities/${encodeURIComponent(community.id)}/roles`, { credentials: "include", cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => null)
+        if (!active || requestId !== roleCheckRequestRef.current) return
+        if (response.ok && payload?.ok === true && payload?.durable === true && ["owner", "admin", "moderator", "member", "guest"].includes(payload.role)) {
+          setVerifiedCommunityRole(payload.role)
+        } else {
+          setVerifiedCommunityRole("guest")
+        }
+      })
+      .catch(() => {
+        if (active && requestId === roleCheckRequestRef.current) setVerifiedCommunityRole("guest")
+      })
+    return () => { active = false; controller.abort(); roleCheckRequestRef.current += 1 }
+  }, [community.id, roleIdentityKey])
+  // A locally cached role is display-only. Moderator controls require a fresh,
+  // authenticated server decision; unavailable role checks fail closed.
+  const isMod = verifiedCommunityRole === "owner" || verifiedCommunityRole === "admin" || verifiedCommunityRole === "moderator"
   const meId = IdentityService.getCurrentUserId()
   const [inviteOpen, setInviteOpen] = useState(false)
   const [inviteBusy, setInviteBusy] = useState<string | null>(null)
   const [announceOpen, setAnnounceOpen] = useState(false)
   const [announceTitle, setAnnounceTitle] = useState("")
   const [announceBody, setAnnounceBody] = useState("")
+  const [eventComposerOpen, setEventComposerOpen] = useState(false)
+  const [eventBusy, setEventBusy] = useState(false)
+  const [eventTitle, setEventTitle] = useState("")
+  const [eventDescription, setEventDescription] = useState("")
+  const [eventStart, setEventStart] = useState("")
+  const [eventEnd, setEventEnd] = useState("")
+  const [eventLocation, setEventLocation] = useState("")
+  const [eventVirtualLink, setEventVirtualLink] = useState("")
+  const [eventCategory, setEventCategory] = useState<"meeting" | "social" | "workshop" | "discussion" | "celebration">("meeting")
+  const [resourceComposerOpen, setResourceComposerOpen] = useState(false)
+  const [resourceBusy, setResourceBusy] = useState(false)
+  const [resourceTitle, setResourceTitle] = useState("")
+  const [resourceDescription, setResourceDescription] = useState("")
+  const [resourceType, setResourceType] = useState<"document" | "link" | "guide" | "template" | "media">("link")
+  const [resourceUrl, setResourceUrl] = useState("")
+  const [resourceContent, setResourceContent] = useState("")
+  const [pollComposerOpen, setPollComposerOpen] = useState(false)
+  const [pollBusy, setPollBusy] = useState(false)
+  const [pollCreateError, setPollCreateError] = useState(false)
+  const [pollQuestion, setPollQuestion] = useState("")
+  const [pollOptionDrafts, setPollOptionDrafts] = useState(["", ""])
+  const [pollDurationDays, setPollDurationDays] = useState("7")
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({})
   const [expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({})
   const [safetyTick, setSafetyTick] = useState<number>(0)
   const [reportActionBusy, setReportActionBusy] = useState<string | null>(null)
   const [serverGovernanceLog, setServerGovernanceLog] = useState<any[] | null>(null)
   const [serverGovernanceReports, setServerGovernanceReports] = useState<any[] | null>(null)
+  const [serverBannedMembers, setServerBannedMembers] = useState<any[] | null>(null)
   const [serverMemberDirectory, setServerMemberDirectory] = useState<Array<{ id: string; name: string; photo?: string; role?: string }>>([])
   const [memberDirectoryLoading, setMemberDirectoryLoading] = useState(false)
   const [memberDirectoryUnavailable, setMemberDirectoryUnavailable] = useState(false)
   const [memberDirectoryHasMore, setMemberDirectoryHasMore] = useState(false)
-  const memberDirectoryLengthRef = useRef(0)
+  const memberDirectoryServerOffsetRef = useRef(0)
   const memberDirectoryLoadingRef = useRef(false)
+  const memberDirectoryRequestRef = useRef(0)
+  const memberDirectoryAbortRef = useRef<AbortController | null>(null)
 
   const loadMemberDirectory = useCallback(async (append = false) => {
     if (memberDirectoryLoadingRef.current) return
     memberDirectoryLoadingRef.current = true
+    const requestId = ++memberDirectoryRequestRef.current
+    const requestedCommunityId = community.id
+    memberDirectoryAbortRef.current?.abort()
+    const controller = new AbortController()
+    memberDirectoryAbortRef.current = controller
     setMemberDirectoryLoading(true)
     try {
-      const offset = append ? memberDirectoryLengthRef.current : 0
-      const response = await fetch(`/api/communities/${encodeURIComponent(community.id)}/members?limit=50&offset=${offset}`, { credentials: "include", cache: "no-store" })
+      const offset = append ? memberDirectoryServerOffsetRef.current : 0
+      const response = await fetch(`/api/communities/${encodeURIComponent(requestedCommunityId)}/members?limit=50&offset=${offset}`, { credentials: "include", cache: "no-store", signal: controller.signal })
       const payload = await response.json().catch(() => null)
       if (!response.ok || !payload?.ok || payload.durable !== true || !Array.isArray(payload.members)) throw new Error("DIRECTORY_UNAVAILABLE")
-      const rows = payload.members.filter((row: any) => row && typeof row.id === "string").map((row: any) => ({ id: String(row.id), name: String(row.name || "GreenHaven member").slice(0, 120), photo: typeof row.photo === "string" ? row.photo : undefined, role: typeof row.role === "string" ? row.role : "member" }))
+      const receivedCount = payload.members.length
+      const seen = new Set<string>()
+      const rows = payload.members.flatMap((row: any) => {
+        const id = typeof row?.id === "string" ? row.id.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 180) : ""
+        if (!id || seen.has(id)) return []
+        seen.add(id)
+        let photo: string | undefined
+        if (typeof row.photo === "string" && row.photo.length <= 2048 && !/[\\\u0000-\u001f\u007f\s]/.test(row.photo)) {
+          if (row.photo.startsWith("/") && !row.photo.startsWith("//")) photo = row.photo
+          else {
+            try {
+              const parsedPhoto = new URL(row.photo)
+              if (parsedPhoto.protocol === "https:" && !parsedPhoto.username && !parsedPhoto.password) photo = parsedPhoto.toString()
+            } catch { /* invalid profile photo */ }
+          }
+        }
+        const name = typeof row.name === "string" ? row.name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) : ""
+        const rawRole = typeof row.role === "string" ? row.role.toLowerCase() : "member"
+        const role = ["owner", "admin", "moderator", "member"].includes(rawRole) ? rawRole : "member"
+        return [{ id, name: name || "GreenHaven member", photo, role }]
+      }).slice(0, 50)
+      if (controller.signal.aborted || requestId !== memberDirectoryRequestRef.current || requestedCommunityId !== community.id) return
       setServerMemberDirectory((current) => {
         let next = rows
         if (append) {
           const byId = new Map<string, (typeof rows)[number]>(current.map((row) => [row.id, row] as const))
           for (const row of rows) byId.set(row.id, row)
-          next = [...byId.values()]
+          next = [...byId.values()].slice(0, 5000)
         }
-        memberDirectoryLengthRef.current = next.length
         return next
       })
-      setMemberDirectoryHasMore(Boolean(payload.hasMore))
+      memberDirectoryServerOffsetRef.current = offset + receivedCount
+      setMemberDirectoryHasMore(payload.hasMore === true && receivedCount > 0)
       setMemberDirectoryUnavailable(false)
     } catch {
-      setMemberDirectoryUnavailable(true)
+      if (!controller.signal.aborted && requestId === memberDirectoryRequestRef.current && requestedCommunityId === community.id) setMemberDirectoryUnavailable(true)
     } finally {
-      memberDirectoryLoadingRef.current = false
-      setMemberDirectoryLoading(false)
+      if (requestId === memberDirectoryRequestRef.current) {
+        memberDirectoryLoadingRef.current = false
+        setMemberDirectoryLoading(false)
+        if (memberDirectoryAbortRef.current === controller) memberDirectoryAbortRef.current = null
+      }
     }
   }, [community.id])
 
   useEffect(() => {
     if (tab !== "members") return
-    memberDirectoryLengthRef.current = 0
+    memberDirectoryAbortRef.current?.abort()
+    memberDirectoryRequestRef.current += 1
+    memberDirectoryLoadingRef.current = false
+    memberDirectoryServerOffsetRef.current = 0
     setServerMemberDirectory([])
     setMemberDirectoryHasMore(false)
     void loadMemberDirectory(false)
+    return () => {
+      memberDirectoryRequestRef.current += 1
+      memberDirectoryAbortRef.current?.abort()
+      memberDirectoryAbortRef.current = null
+      memberDirectoryLoadingRef.current = false
+    }
   }, [tab, community.id, loadMemberDirectory])
 
   useEffect(() => {
     if (!isMod) {
       setServerGovernanceLog(null)
       setServerGovernanceReports(null)
+      setServerBannedMembers(null)
       return
     }
     let active = true
+    const controller = new AbortController()
     const loadGovernance = async () => {
       try {
-        const [logResponse, reportResponse] = await Promise.all([
-          fetch(`/api/governance/moderation-log?communityId=${encodeURIComponent(community.id)}`, { cache: "no-store" }),
-          fetch(`/api/governance/reports?communityId=${encodeURIComponent(community.id)}`, { cache: "no-store" }),
+        const [logResponse, reportResponse, platformResponse] = await Promise.all([
+          fetch(`/api/governance/moderation-log?communityId=${encodeURIComponent(community.id)}`, { cache: "no-store", credentials: "include", signal: controller.signal }),
+          fetch(`/api/governance/reports?communityId=${encodeURIComponent(community.id)}`, { cache: "no-store", credentials: "include", signal: controller.signal }),
+          fetch(`/api/communities/${encodeURIComponent(community.id)}/platform?view=moderation`, { cache: "no-store", credentials: "include", signal: controller.signal }),
         ])
-        const [logPayload, reportPayload] = await Promise.all([
-          logResponse.json().catch(() => null), reportResponse.json().catch(() => null),
+        const [logPayload, reportPayload, platformPayload] = await Promise.all([
+          logResponse.json().catch(() => null), reportResponse.json().catch(() => null), platformResponse.json().catch(() => null),
         ])
         if (!active) return
         if (logResponse.ok && logPayload?.ok && logPayload?.durable && Array.isArray(logPayload.entries)) {
@@ -518,10 +696,29 @@ export function PremiumCommunityHub({
             createdAt: Date.parse(String(row.created_at)) || Date.now(),
           })))
         }
+        const platformModeration = platformPayload?.moderation
+        if (platformResponse.ok && platformPayload?.ok === true && platformPayload?.durable === true && platformModeration?.ok === true) {
+          if (!reportResponse.ok && Array.isArray(platformModeration.reports)) {
+            setServerGovernanceReports(platformModeration.reports.map((row: any) => ({
+              id: String(row.id), communityId: community.id, reporterId: String(row.reporterId || ""),
+              targetType: row.targetType, targetId: String(row.targetId), reason: row.reason,
+              note: row.note || "", status: row.status, resolutionNote: row.resolutionNote || "",
+              resolvedBy: null, resolvedAt: null, createdAt: Number(row.createdAt) || Date.now(),
+            })))
+          }
+          if (!logResponse.ok && Array.isArray(platformModeration.actions)) {
+            setServerGovernanceLog(platformModeration.actions.map((row: any) => ({
+              id: String(row.id), communityId: community.id, actorId: String(row.actorId || ""),
+              action: row.action, targetType: row.targetType, targetId: String(row.targetId),
+              metadata: row.metadata || {}, createdAt: Number(row.createdAt) || Date.now(),
+            })))
+          }
+          if (Array.isArray(platformModeration.bannedMembers)) setServerBannedMembers(platformModeration.bannedMembers)
+        }
       } catch { /* session snapshot remains visible; server failures are not reported as durable */ }
     }
     void loadGovernance()
-    return () => { active = false }
+    return () => { active = false; controller.abort() }
   }, [community.id, isMod, safetyTick])
 
   const updateReportStatus = async (reportId: string, status: "reviewing" | "resolved" | "dismissed") => {
@@ -557,7 +754,7 @@ export function PremiumCommunityHub({
   const lifecycle = resolveLifecycle((community as any).lifecycle)
   const governanceModel = buildGovernanceModel({
     communityId: community.id,
-    role: community.role,
+    role: verifiedCommunityRole || "guest",
     lifecycle,
   })
   const healthSnapshot = buildHealthSnapshot({
@@ -636,7 +833,6 @@ export function PremiumCommunityHub({
     chatAvailable: effectiveCanChat,
   })
 
-  const viewerId = IdentityService.getCurrentUserId() || ""
   const joinReasons = (() => {
     try {
       return loadLocalJoinReasons(viewerId, community.id) || []
@@ -729,7 +925,7 @@ export function PremiumCommunityHub({
     <div className="gh-world-community flex h-full min-h-0 flex-col bg-background text-foreground">
       {/* Cover + identity kit */}
       <header className="shrink-0 border-b border-border/50 bg-card">
-        <div className="relative h-28 overflow-hidden bg-gradient-to-br from-[var(--gh-balance-from)] via-teal-700 to-[var(--gh-balance-to)] sm:h-32">
+        <div className="relative h-24 overflow-hidden bg-gradient-to-br from-[var(--gh-balance-from)] via-teal-700 to-[var(--gh-balance-to)] sm:h-36">
           {coverSrc ? (
             <>
               <LazyImage
@@ -744,7 +940,7 @@ export function PremiumCommunityHub({
             <button
               type="button"
               onClick={onBack}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm hover:bg-black/50"
+              className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm hover:bg-black/50"
               aria-label="Back to communities"
             >
               <ArrowLeft size={18} />
@@ -773,20 +969,20 @@ export function PremiumCommunityHub({
                   }
                 })
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm hover:bg-black/50"
+              className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm hover:bg-black/50"
               aria-label="Share community"
             >
               <Share2 size={16} />
             </button>
-            {community.role && community.role !== "guest" && (
-              <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold capitalize ${ROLE_BADGE[community.role] || ROLE_BADGE.member}`}>
-                {community.role}
+            {verifiedCommunityRole && verifiedCommunityRole !== "guest" && (
+              <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold capitalize ${ROLE_BADGE[verifiedCommunityRole] || ROLE_BADGE.member}`}>
+                {verifiedCommunityRole}
               </span>
             )}
           </div>
           <div className="absolute bottom-2 left-3 right-3">
-            <h1 className="truncate text-base font-bold text-white drop-shadow">{community.name}</h1>
-            <p className="flex flex-wrap items-center gap-x-2 text-[11px] text-white/90">
+            <h1 className="truncate text-xl font-extrabold tracking-tight text-white drop-shadow sm:text-2xl">{community.name}</h1>
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs font-medium text-white/95">
               <span>{community.privacy === "public" ? "Public" : community.privacy === "request" ? "Approval required" : community.privacy === "invite" ? "Invite only" : "Private"}</span>
               <span>·</span>
               <span>{community.memberCount} {community.memberCount === 1 ? "member" : "members"}</span>
@@ -802,12 +998,12 @@ export function PremiumCommunityHub({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 px-3 py-2">
+        <div className="flex min-h-10 items-center gap-2 px-3 py-1.5">
           <div className="min-w-0 flex-1">
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {tags.slice(0, 4).map((tag) => (
-                  <span key={tag} className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                  <span key={tag} className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
                     {tag}
                   </span>
                 ))}
@@ -823,10 +1019,12 @@ export function PremiumCommunityHub({
               <button type="button" disabled={chatBusy} onClick={() => void runChatAction("create", "members")} className="rounded-full bg-[var(--gh-green)] px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-60">
                 Create chat
               </button>
-            ) : chatState?.enabled ? (
+            ) : chatState?.enabled && chatState.privacy === "approval" ? (
               <button type="button" disabled={chatBusy || chatState.requestStatus === "pending"} onClick={() => void runChatAction("join")} className="rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-bold disabled:opacity-60">
-                {chatState.requestStatus === "pending" ? "Chat requested" : chatState.privacy === "approval" ? "Request chat access" : "Join chat"}
+                {chatState.requestStatus === "pending" ? "Chat requested" : "Request chat access"}
               </button>
+            ) : chatState?.enabled ? (
+              <span className="text-[10px] text-muted-foreground" role="status">Chat access syncing…</span>
             ) : null
           ) : community.membershipState === "pending" ? (
             <span className="rounded-full border border-amber-300/70 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100" role="status">
@@ -870,107 +1068,117 @@ export function PremiumCommunityHub({
           )}
         </div>
 
-        <p className="px-3 pb-1 text-[10px] text-muted-foreground">
-          <span className="font-semibold text-foreground">Board</span> = posts & events ·{" "}
-          <span className="font-semibold text-teal-700 dark:text-teal-300">Chat</span> = live member talk
-        </p>
-        
-        {(community.boardUnread || community.chatUnread) ? (
-          <div className="mx-3 mb-2 flex gap-2">
-            {(community.boardUnread || 0) > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
-                Board · {community.boardUnread} new
-              </span>
-            )}
-            {(community.chatUnread || 0) > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800 dark:bg-teal-950/40 dark:text-teal-200">
-                Chat · {community.chatUnread} unread
-              </span>
-            )}
+        {/* Primary destinations stay visible; secondary destinations live in More. */}
+        <div
+          className="flex items-center gap-1.5 px-3 pb-2.5 pt-1.5"
+          role="tablist"
+          aria-label="Community spaces"
+            onKeyDown={(e) => {
+              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return
+              e.preventDefault()
+              const onMoreTab = e.target instanceof HTMLElement && Boolean(e.target.closest("[data-community-more-tab]"))
+              const moreIndex = PRIMARY_HUB_TAB_IDS.length
+              const activeIndex = onMoreTab || !PRIMARY_HUB_TAB_IDS.includes(tab) ? moreIndex : PRIMARY_HUB_TAB_IDS.indexOf(tab)
+              const next = e.key === "Home" ? 0 : e.key === "End" ? moreIndex
+                : e.key === "ArrowRight" ? (activeIndex + 1) % (moreIndex + 1)
+                : (activeIndex - 1 + moreIndex + 1) % (moreIndex + 1)
+              if (next === moreIndex) {
+                setMoreTabsOpen(true)
+                moreTabsButtonRef.current?.focus()
+              } else {
+                const nextId = PRIMARY_HUB_TAB_IDS[next]
+                setTab(nextId)
+                setMoreTabsOpen(false)
+                e.currentTarget.querySelector<HTMLButtonElement>(`[data-community-tab="${nextId}"]`)?.focus()
+              }
+            }}
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain scrollbar-hide">
+            {HUB_TABS.filter((item) => PRIMARY_HUB_TAB_IDS.includes(item.id)).map((item) => {
+              const selected = tab === item.id
+              const isChat = item.id === "chat"
+              const unread = item.id === "board" ? Number(community.boardUnread || 0) : item.id === "chat" ? Number(community.chatUnread || 0) : 0
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  data-community-tab={item.id}
+                  aria-selected={selected}
+                  aria-label={`${item.label}${unread > 0 ? `, ${unread} unread` : ""}`}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => { setTab(item.id); setMoreTabsOpen(false) }}
+                  className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none motion-reduce:transform-none ${
+                    selected ? (isChat ? "bg-[var(--gh-green)] text-white shadow-sm" : "bg-primary text-primary-foreground shadow-sm")
+                    : isChat ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-200"
+                    : "bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  {item.icon}
+                  {item.label}
+                  {unread > 0 ? <span className={`min-w-4 rounded-full px-1 text-center text-[10px] tabular-nums ${selected ? "bg-white/20 text-white" : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200"}`}>{unread > 99 ? "99+" : unread}</span> : null}
+                </button>
+              )
+            })}
           </div>
-        ) : null}
+          <div ref={moreTabsRef} className="relative shrink-0" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMoreTabsOpen(false) }} onKeyDown={(event) => { if (event.key === "Escape") { setMoreTabsOpen(false); moreTabsButtonRef.current?.focus() } }}>
+            <button
+              ref={moreTabsButtonRef}
+              type="button"
+              role="tab"
+              aria-selected={!PRIMARY_HUB_TAB_IDS.includes(tab)}
+              tabIndex={!PRIMARY_HUB_TAB_IDS.includes(tab) ? 0 : -1}
+              data-community-more-tab="true"
+              aria-haspopup="menu"
+              aria-expanded={moreTabsOpen}
+              aria-current={!PRIMARY_HUB_TAB_IDS.includes(tab) ? "page" : undefined}
+              onClick={() => setMoreTabsOpen((open) => !open)}
+              className={`inline-flex min-h-10 items-center gap-1 rounded-full border px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${!PRIMARY_HUB_TAB_IDS.includes(tab) ? "border-primary/30 bg-primary/10 text-primary" : "border-border/70 bg-card text-muted-foreground hover:bg-muted"}`}
+            >
+              <MoreHorizontal size={15} aria-hidden />
+              More
+              <ChevronDown size={13} aria-hidden />
+            </button>
+            {moreTabsOpen ? (
+              <div role="menu" aria-label="More community sections" className="absolute right-0 top-full z-30 mt-2 w-52 rounded-2xl border border-border/70 bg-card p-1.5 shadow-xl">
+                {HUB_TABS.filter((item) => !PRIMARY_HUB_TAB_IDS.includes(item.id) && (item.id !== "mod" || isMod)).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="menuitem"
+                    aria-current={tab === item.id ? "page" : undefined}
+                    onClick={() => { setTab(item.id); setMoreTabsOpen(false); moreTabsButtonRef.current?.focus() }}
+                    className={`flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold ${tab === item.id ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"}`}
+                  >
+                    {item.icon}
+                    <span className="flex-1">{item.label}</span>
+                    {item.id === "board" && Number(community.boardUnread || 0) > 0 ? <span>{community.boardUnread}</span> : null}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </header>
 
+      <div role="region" aria-label={`${community.name} community content`} tabIndex={0} className="gh-scroll-stable min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-2 scrollbar-hide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 [touch-action:pan-y]">
         {community.isJoined && ((community.boardUnread || 0) > 0 || (community.chatUnread || 0) > 0) ? (
-          <div className="mx-3 mb-2 rounded-2xl border border-border/60 bg-muted/35 p-2.5">
+          <div className="mb-3 rounded-xl border border-border/60 bg-muted/35 p-2.5">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-foreground">Continue where attention is needed</p>
-                <p className="mt-0.5 text-[10px] text-muted-foreground">Jump directly to the space with new activity.</p>
+                <p className="text-[11px] font-bold text-foreground">New activity in your community</p>
+                <p className="mt-0.5 text-[10px] text-muted-foreground">{Number(community.boardUnread || 0) > 0 ? `${community.boardUnread} new board updates` : `${community.chatUnread} unread chat messages`}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if ((community.boardUnread || 0) > 0) setTab("board")
-                  else if ((community.chatUnread || 0) > 0 && effectiveCanChat) onOpenChat?.()
-                  else setTab("chat")
-                }}
-                className="min-h-11 shrink-0 rounded-full bg-[var(--gh-green)] px-3 text-[10px] font-bold text-white"
-              >
-                {(community.boardUnread || 0) > 0 ? "Review board" : effectiveCanChat ? "Open chat" : "View chat"}
+              <button type="button" onClick={() => {
+                if (Number(community.boardUnread || 0) > 0) setTab("board")
+                else if (effectiveCanChat) onOpenChat?.()
+                else setTab("chat")
+              }} className="min-h-10 shrink-0 rounded-full bg-[var(--gh-green)] px-3 text-[10px] font-bold text-white">
+                {Number(community.boardUnread || 0) > 0 ? "View posts" : effectiveCanChat ? "Open chat" : "View chat"}
               </button>
             </div>
           </div>
         ) : null}
-
-        {/* Board (content) vs Chat — structured spaces */}
-        <div
-          className="flex gap-1 overflow-x-auto px-3 pb-2 scrollbar-hide"
-          role="tablist"
-          aria-label="Community spaces"
-          onKeyDown={(e) => {
-            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return
-            e.preventDefault()
-            const idx = HUB_TABS.findIndex((x) => x.id === tab)
-            if (idx < 0) return
-            let next = idx
-            if (e.key === "ArrowRight") next = (idx + 1) % HUB_TABS.length
-            if (e.key === "ArrowLeft") next = (idx - 1 + HUB_TABS.length) % HUB_TABS.length
-            if (e.key === "Home") next = 0
-            if (e.key === "End") next = HUB_TABS.length - 1
-            const target = HUB_TABS[next]
-            if (target.id === "chat") {
-              setTab("chat")
-              return
-            }
-            setTab(target.id)
-          }}
-        >
-          {(isMod ? HUB_TABS : HUB_TABS.filter((t) => t.id !== "mod")).map((t) => {
-            const selected = tab === t.id
-            const isChat = t.id === "chat"
-            return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => {
-                  if (isChat) {
-                    setTab("chat")
-                    return
-                  }
-                  setTab(t.id)
-                }}
-                className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-bold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none motion-reduce:transform-none ${
-                  selected
-                    ? isChat
-                      ? "bg-[var(--gh-green)] text-white shadow-sm shadow-emerald-700/20"
-                      : "bg-primary text-primary-foreground shadow-sm"
-                    : isChat
-                      ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-200"
-                      : "bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                {t.icon}
-                {t.label}
-              </button>
-            )
-          })}
-        </div>
-      </header>
-
-      <div role="region" aria-label={`${community.name} community content`} tabIndex={0} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-3 scrollbar-hide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 [touch-action:pan-y]">
         {/* Join with eyes open */}
         {showJoinConfirm && !community.isJoined && (
           <div className="mb-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-3 dark:border-amber-900 dark:bg-amber-950/40">
@@ -1105,9 +1313,11 @@ export function PremiumCommunityHub({
             {community.isJoined && onPost && (
               <div className="rounded-2xl border border-border bg-card p-3">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Post to board</p>
-                <textarea
+                {boardPostError ? <p className="text-xs text-rose-700 dark:text-rose-300" role="alert">The post was not confirmed as published. Your draft is still here.</p> : null}
+                <textarea aria-label="Share an update, question, or resource…"
                   value={composeBody}
-                  onChange={(e) => setComposeBody(e.target.value)}
+                  maxLength={10000}
+                  onChange={(e) => { setComposeBody(e.target.value); setBoardPostError(false) }}
                   placeholder="Share an update, question, or resource…"
                   rows={3}
                   className="mt-2 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-emerald-400"
@@ -1132,9 +1342,13 @@ export function PremiumCommunityHub({
                       const body = composeBody.trim()
                       if (!body) return
                       setBoardPostBusy(true)
+                      setBoardPostError(false)
                       try {
                         const posted = await onPost(body, "text")
                         if (posted) setComposeBody((current) => current === body ? "" : current)
+                        else setBoardPostError(true)
+                      } catch {
+                        setBoardPostError(true)
                       } finally {
                         setBoardPostBusy(false)
                       }
@@ -1156,13 +1370,14 @@ export function PremiumCommunityHub({
                       <RefreshCw size={12} className={boardRefreshing ? "animate-spin" : ""} /> Refresh
                     </button>
                     {(["all", "mine"] as const).map((f) => (
-                      <button key={f} type="button" onClick={() => setBoardFilter(f)} className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${boardFilter === f ? "bg-emerald-600 text-white" : "bg-muted text-muted-foreground"}`}>{f === "all" ? "All" : "My posts"}</button>
+                      <button key={f} type="button" onClick={() => setBoardFilter(f)} aria-pressed={boardFilter === f} className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${boardFilter === f ? "bg-emerald-600 text-white" : "bg-muted text-muted-foreground"}`}>{f === "all" ? "All" : "My posts"}</button>
                     ))}
                     {(["new", "hot", "top"] as const).map((s) => (
                       <button
                         key={s}
                         type="button"
                         onClick={() => setBoardSort(s)}
+                        aria-pressed={boardSort === s}
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${
                           boardSort === s ? "bg-[var(--gh-green)] text-white" : "bg-muted text-muted-foreground"
                         }`}
@@ -1174,7 +1389,7 @@ export function PremiumCommunityHub({
                 </div>
                 <div className="relative">
                   <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                  <input value={boardQuery} onChange={(e) => setBoardQuery(e.target.value)} placeholder="Search community posts…" className="min-h-11 w-full rounded-xl border border-border bg-background py-2 pl-9 pr-3 text-xs outline-none focus:border-emerald-400 focus-visible:ring-2 focus-visible:ring-primary/40" aria-label="Search community posts" />
+                  <input value={boardQuery} maxLength={120} onChange={(e) => setBoardQuery(e.target.value)} placeholder="Search community posts…" className="min-h-11 w-full rounded-xl border border-border bg-background py-2 pl-9 pr-3 text-xs outline-none focus:border-emerald-400 focus-visible:ring-2 focus-visible:ring-primary/40" aria-label="Search community posts" />
                 </div>
                 {canonicalBoardStatus === "loading" && renderedBoardPosts.length === 0 ? (
                   <p className="mt-3 rounded-xl border border-border bg-muted/30 px-3 py-4 text-center text-xs text-muted-foreground" role="status">Loading community posts…</p>
@@ -1183,19 +1398,15 @@ export function PremiumCommunityHub({
                 ) : canonicalBoardStatus === "ready" && renderedBoardPosts.length === 0 ? (
                   <p className="mt-3 rounded-xl border border-border bg-muted/30 px-3 py-5 text-center text-xs text-muted-foreground">No discussions yet. Start the conversation with your community.</p>
                 ) : null}
+                {renderedBoardPosts.length > 0 && visibleBoardPosts.length === 0 ? (
+                  <div className="mt-3 rounded-xl border border-dashed border-border px-3 py-5 text-center" role="status">
+                    <p className="text-xs font-semibold text-foreground">No posts match these filters</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">Try another search or show all posts.</p>
+                    <button type="button" onClick={() => { setBoardQuery(""); setBoardFilter("all") }} className="mt-2 min-h-9 rounded-full border border-border px-3 text-[11px] font-semibold">Clear filters</button>
+                  </div>
+                ) : null}
                 <div className="space-y-2">
-                  {(renderedBoardPosts.length > 0
-                    ? sortCommunityBoardPosts(
-                        renderedBoardPosts
-                          .filter((p: any) => boardFilter === "all" || String(p.authorId || "") === String(viewerId))
-                          .filter((p: any) => {
-                            const q = boardQuery.trim().toLowerCase()
-                            return !q || String(p.body || p.excerpt || "").toLowerCase().includes(q) || String(p.authorName || p.author || "").toLowerCase().includes(q)
-                          }),
-                        boardSort,
-                      )
-                    : []
-                  ).map((p: any) => {
+                  {visibleBoardPosts.map((p: any) => {
                     const canonical = p.durable === true || canonicalBoardPosts.some((row) => String(row.id || "") === String(p.id))
                     if (canonical) return (
                       <CommunityCanonicalPostCard
@@ -1278,21 +1489,74 @@ export function PremiumCommunityHub({
                 </h2>
                 <div className="space-y-2">
                   {pinnedAnnouncements.map((a) => (
-                    <AnnouncementCard key={a.id} announcement={a} />
+                    <AnnouncementCard key={a.id} announcement={a} onEdit={isMod && onManageAnnouncement ? (input) => onManageAnnouncement(a.id, "update", input) : undefined} onDelete={isMod && onManageAnnouncement ? () => { void onManageAnnouncement(a.id, "delete") } : undefined} onPin={isMod && onManageAnnouncement ? (pinned) => { void onManageAnnouncement(a.id, pinned ? "pin" : "unpin") } : undefined} />
                   ))}
                 </div>
               </section>
             )}
 
-            {activePolls.length > 0 && (
-              <section>
-                <h2 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-foreground">
-                  <BarChart3 size={14} className="text-sky-600" />
-                  Polls
-                </h2>
+            {(visiblePolls.length > 0 || pollsLoading || pollsUnavailable || (community.isJoined && Boolean(onCreatePoll))) && (
+              <section aria-labelledby="community-polls-heading" className="rounded-2xl border border-border bg-card p-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h2 id="community-polls-heading" className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <BarChart3 size={14} className="text-sky-600" />
+                    Community polls
+                  </h2>
+                  {community.isJoined && onCreatePoll && !pollsUnavailable ? (
+                    <button type="button" onClick={() => setPollComposerOpen((open) => !open)} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border px-3 text-[11px] font-semibold text-foreground hover:bg-muted">
+                      <Plus size={13} /> {pollComposerOpen ? "Close" : "Create poll"}
+                    </button>
+                  ) : null}
+                </div>
+                {pollsLoading ? <p className="py-4 text-center text-xs text-muted-foreground" role="status">Loading community polls…</p> : null}
+                {pollsUnavailable ? <p className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground" role="status">Community polls are temporarily unavailable. They are not being shown as an empty list.</p> : null}
+                {pollComposerOpen && onCreatePoll && !pollsUnavailable ? (
+                  <form className="mb-3 space-y-2 rounded-xl border border-border bg-muted/20 p-3" onSubmit={async (event) => {
+                    event.preventDefault()
+                    if (pollBusy) return
+                    const cleanOptions = pollOptionDrafts.map((option) => option.trim())
+                    const durationDays = Number(pollDurationDays)
+                    if (!pollQuestion.trim() || cleanOptions.length < 2 || cleanOptions.some((option) => !option) || new Set(cleanOptions.map((option) => option.toLocaleLowerCase())).size !== cleanOptions.length || ![1, 3, 7, 14, 30].includes(durationDays)) {
+                      setPollCreateError(true)
+                      return
+                    }
+                    setPollBusy(true)
+                    setPollCreateError(false)
+                    try {
+                      const ok = await onCreatePoll({ question: pollQuestion.trim(), options: cleanOptions, closesAt: Date.now() + durationDays * 24 * 60 * 60 * 1000 })
+                      if (ok) {
+                        setPollQuestion("")
+                        setPollOptionDrafts(["", ""])
+                        setPollDurationDays("7")
+                        setPollComposerOpen(false)
+                      } else {
+                        setPollCreateError(true)
+                      }
+                    } catch {
+                      setPollCreateError(true)
+                    } finally { setPollBusy(false) }
+                  }}>
+                    <label className="block text-[11px] font-semibold text-foreground" htmlFor="community-poll-question">Question</label>
+                    <input id="community-poll-question" required maxLength={500} value={pollQuestion} onChange={(event) => setPollQuestion(event.target.value)} placeholder="Ask your community…" className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm" />
+                    {pollOptionDrafts.map((option, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <input required maxLength={120} value={option} onChange={(event) => setPollOptionDrafts((current) => current.map((value, optionIndex) => optionIndex === index ? event.target.value : value))} aria-label={`Poll option ${index + 1}`} placeholder={`Option ${index + 1}`} className="min-h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm" />
+                        {pollOptionDrafts.length > 2 ? <button type="button" onClick={() => setPollOptionDrafts((current) => current.filter((_, optionIndex) => optionIndex !== index))} className="min-h-10 rounded-lg border border-border px-3 text-xs" aria-label={`Remove option ${index + 1}`}>Remove</button> : null}
+                      </div>
+                    ))}
+                    {pollOptionDrafts.length < 8 ? <button type="button" onClick={() => setPollOptionDrafts((current) => [...current, ""])} className="min-h-9 rounded-lg border border-dashed border-border px-3 text-xs font-semibold">+ Add option</button> : null}
+                    <label className="block text-[11px] font-semibold text-foreground" htmlFor="community-poll-duration">Poll closes after</label>
+                    <select id="community-poll-duration" value={pollDurationDays} onChange={(event) => setPollDurationDays(event.target.value)} className="min-h-10 w-full rounded-lg border border-border bg-background px-3 text-sm">
+                      <option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option>
+                    </select>
+                    {pollCreateError ? <p className="text-xs text-rose-700 dark:text-rose-300" role="alert">Check the question and options. Use 2–8 distinct, non-empty choices and try again.</p> : null}
+                    <button type="submit" disabled={pollBusy || !pollQuestion.trim() || pollOptionDrafts.some((option) => !option.trim())} className="min-h-10 w-full rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground disabled:opacity-50">{pollBusy ? "Publishing…" : "Publish poll"}</button>
+                  </form>
+                ) : null}
+                {!pollsLoading && !pollsUnavailable && visiblePolls.length === 0 ? <p className="py-4 text-center text-xs text-muted-foreground">No polls yet. {community.isJoined ? "Start a constructive conversation with a poll." : "Join this community to participate."}</p> : null}
                 <div className="space-y-2">
-                  {activePolls.map((p) => (
-                    <PollCard key={p.id} poll={p} />
+                  {visiblePolls.map((poll) => (
+                    <PollCard key={poll.id} poll={poll} onVote={onVotePoll ? (optionId) => onVotePoll(poll.id, optionId) : undefined} userVoted={(poll as any).votedOptionId ? [String((poll as any).votedOptionId)] : []} />
                   ))}
                 </div>
               </section>
@@ -1334,7 +1598,7 @@ export function PremiumCommunityHub({
               </ul>
             </section>
 
-            {pinnedAnnouncements.length === 0 && activePolls.length === 0 && upcoming.length === 0 && (
+            {pinnedAnnouncements.length === 0 && visiblePolls.length === 0 && upcoming.length === 0 && (
               <div className="rounded-2xl border border-dashed border-border bg-card px-4 py-8 text-center">
                 <Bell size={22} className="mx-auto text-muted-foreground/50" />
                 <p className="mt-2 text-sm font-semibold text-foreground">Community board</p>
@@ -1364,34 +1628,44 @@ export function PremiumCommunityHub({
                   <div className="mt-2 space-y-2">
                     <input
                       value={announceTitle}
-                      onChange={(e) => setAnnounceTitle(e.target.value)}
+                      maxLength={120}
+                      onChange={(e) => { setAnnounceTitle(e.target.value); setAnnounceError(false) }}
                       placeholder="Title"
                       aria-label="Announcement title"
                       className="min-h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
                     />
                     <textarea
                       value={announceBody}
-                      onChange={(e) => setAnnounceBody(e.target.value)}
+                      maxLength={5000}
+                      onChange={(e) => { setAnnounceBody(e.target.value); setAnnounceError(false) }}
                       placeholder="Message for members…"
                       aria-label="Announcement body"
                       rows={3}
                       className="w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm"
                     />
+                    {announceError ? <p className="text-xs text-rose-700 dark:text-rose-300" role="alert">Announcement was not confirmed as saved. Your text has been kept.</p> : null}
                     <button
                       type="button"
-                      disabled={!announceTitle.trim() || !announceBody.trim()}
-                      onClick={() => {
-                        onCreateAnnouncement({
-                          title: announceTitle.trim(),
-                          content: announceBody.trim(),
-                        })
-                        setAnnounceTitle("")
-                        setAnnounceBody("")
-                        setAnnounceOpen(false)
+                      disabled={announceBusy || !announceTitle.trim() || !announceBody.trim() || announceTitle.trim().length > 120 || announceBody.trim().length > 5000}
+                      onClick={async () => {
+                        if (!onCreateAnnouncement || announceBusy) return
+                        setAnnounceBusy(true)
+                        setAnnounceError(false)
+                        try {
+                          const result = await onCreateAnnouncement({ title: announceTitle.trim(), content: announceBody.trim() })
+                          if (result === false) { setAnnounceError(true); return }
+                          setAnnounceTitle("")
+                          setAnnounceBody("")
+                          setAnnounceOpen(false)
+                        } catch {
+                          setAnnounceError(true)
+                        } finally {
+                          setAnnounceBusy(false)
+                        }
                       }}
                       className="min-h-10 rounded-xl bg-[var(--gh-green)] px-4 text-xs font-bold text-white disabled:opacity-50"
                     >
-                      Publish
+                      {announceBusy ? "Publishing…" : "Publish"}
                     </button>
                   </div>
                 ) : null}
@@ -1403,7 +1677,7 @@ export function PremiumCommunityHub({
               </div>
             ) : (
               sortedAnnouncements.map((a) => (
-                <AnnouncementCard key={a.id} announcement={a} />
+                <AnnouncementCard key={a.id} announcement={a} onEdit={isMod && onManageAnnouncement ? (input) => onManageAnnouncement(a.id, "update", input) : undefined} onDelete={isMod && onManageAnnouncement ? () => { void onManageAnnouncement(a.id, "delete") } : undefined} onPin={isMod && onManageAnnouncement ? (pinned) => { void onManageAnnouncement(a.id, pinned ? "pin" : "unpin") } : undefined} />
               ))
             )}
           </div>
@@ -1428,32 +1702,41 @@ export function PremiumCommunityHub({
                 <textarea
                   id="community-discussion-compose"
                   value={composeBody}
-                  onChange={(e) => setComposeBody(e.target.value)}
+                  onChange={(e) => { setComposeBody(e.target.value); setDiscussionError(false) }}
+                  maxLength={10000}
                   rows={3}
                   placeholder="Share something with the community…"
                   className="mt-1.5 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                 />
+                {discussionError ? <p className="mt-2 text-xs text-rose-700 dark:text-rose-300" role="alert">Your discussion was not published. Your draft is still here; please try again.</p> : null}
                 <button
                   type="button"
-                  disabled={!composeBody.trim()}
-                  onClick={() => {
+                  disabled={!composeBody.trim() || discussionBusy || composeBody.trim().length > 10000}
+                  onClick={async () => {
+                    if (!onPost || discussionBusy) return
                     if (typeof navigator !== "undefined" && navigator.onLine === false) {
-                      try {
-                        window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "You are offline — post discussion when reconnected", type: "info" } }))
-                      } catch { /* */ }
+                      setDiscussionError(true)
+                      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "You are offline — your discussion draft has been kept", type: "info" } }))
                       return
                     }
                     const body = composeBody.trim()
-                    if (!body) return
-                    setComposeBody("")
+                    if (!body || body.length > 10000) { setDiscussionError(true); return }
+                    setDiscussionBusy(true)
+                    setDiscussionError(false)
                     try {
-                      onPost(body, "text")
+                      const posted = await onPost(body, "text")
+                      if (!posted) { setDiscussionError(true); return }
+                      setComposeBody((current) => current === body ? "" : current)
                       window.dispatchEvent(new CustomEvent("ghc:post-engagement", { detail: { kind: "community_board", communityId: community.id } }))
-                    } catch { /* */ }
+                    } catch {
+                      setDiscussionError(true)
+                    } finally {
+                      setDiscussionBusy(false)
+                    }
                   }}
                   className="mt-2 min-h-10 rounded-xl bg-[var(--gh-green)] px-4 text-xs font-bold text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                 >
-                  Post discussion
+                  {discussionBusy ? "Publishing…" : "Post discussion"}
                 </button>
               </div>
             ) : !community.isJoined ? (
@@ -1598,35 +1881,49 @@ export function PremiumCommunityHub({
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200"><MessageCircle size={19} /></div>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-foreground">Community chat</p>
-                  <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">Chat is optional and separate from the community Board. Only the group owner can create it; members choose whether to join.</p>
+                  <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">Chat is separate from the community Board. The owner creates it once; active community members automatically get access when the chat is set to Members.</p>
                 </div>
               </div>
               {!community.isJoined ? (
                 <div className="mt-4 rounded-xl bg-muted/60 p-3 text-[12px] text-muted-foreground">Join the community first. Group privacy decides whether membership is immediate or owner-approved.</div>
+              ) : chatStateStatus === "loading" ? (
+                <p className="mt-4 rounded-xl bg-muted/50 p-3 text-[12px] text-muted-foreground" role="status" aria-live="polite">Checking your Community Chat access…</p>
+              ) : chatStateStatus === "unavailable" ? (
+                <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-[12px] text-muted-foreground" role="alert"><p>Chat access could not be verified. No join or open action is available until it can be checked.</p><button type="button" onClick={() => void loadChatState()} className="mt-2 min-h-9 rounded-lg border border-border px-3 text-xs font-semibold">Retry access check</button></div>
               ) : !chatState?.enabled ? (
                 chatState?.owner ? (
                   <div className="mt-4 space-y-2">
                     <p className="text-[12px] text-muted-foreground">Create an optional chat and choose how members enter it.</p>
                     <div className="grid grid-cols-2 gap-2">
-                      <button disabled={chatBusy} onClick={() => void runChatAction("create", "members")} className="min-h-11 rounded-xl bg-[var(--gh-green)] px-3 text-xs font-bold text-white disabled:opacity-60">Create · Members join</button>
-                      <button disabled={chatBusy} onClick={() => void runChatAction("create", "approval")} className="min-h-11 rounded-xl border border-border bg-background px-3 text-xs font-bold disabled:opacity-60">Create · Approval</button>
+                      <button type="button" disabled={chatBusy} onClick={() => void runChatAction("create", "members")} className="min-h-11 rounded-xl bg-[var(--gh-green)] px-3 text-xs font-bold text-white disabled:opacity-60">Create · Members join</button>
+                      <button type="button" disabled={chatBusy} onClick={() => void runChatAction("create", "approval")} className="min-h-11 rounded-xl border border-border bg-background px-3 text-xs font-bold disabled:opacity-60">Create · Approval</button>
                     </div>
                   </div>
                 ) : <p className="mt-4 text-[12px] text-muted-foreground">The owner has not created a chat for this community.</p>
               ) : chatState?.chatMember ? (
                 <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-emerald-50/70 p-3 dark:bg-emerald-950/30">
                   <div><p className="text-xs font-bold text-foreground">You’re in the chat</p><p className="text-[11px] text-muted-foreground">Messages open in the dedicated Messages experience.</p></div>
-                  <button onClick={() => onOpenChat?.()} className="min-h-10 shrink-0 rounded-xl bg-[var(--gh-green)] px-4 text-xs font-bold text-white">Open chat</button>
+                  <button type="button" onClick={() => onOpenChat?.()} className="min-h-10 shrink-0 rounded-xl bg-[var(--gh-green)] px-4 text-xs font-bold text-white">Open chat</button>
                 </div>
               ) : chatState?.requestStatus === "pending" ? (
                 <div className="mt-4 rounded-xl bg-amber-50 p-3 text-[12px] text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">Your chat request is waiting for the owner’s approval.</div>
+              ) : chatState?.privacy === "approval" ? (
+                <button type="button" disabled={chatBusy} onClick={() => void runChatAction("join")} className="mt-4 min-h-11 w-full rounded-xl bg-[var(--gh-green)] px-4 text-xs font-bold text-white disabled:opacity-60">Request chat access</button>
               ) : (
-                <button disabled={chatBusy} onClick={() => void runChatAction("join")} className="mt-4 min-h-11 w-full rounded-xl bg-[var(--gh-green)] px-4 text-xs font-bold text-white disabled:opacity-60">{chatState?.privacy === "approval" ? "Request to join chat" : "Join community chat"}</button>
+                <div className="mt-4 rounded-xl bg-muted/60 p-3 text-[12px] text-muted-foreground" role="status">
+                  Your active community membership includes this chat. Access is being synchronized; retry the access check if it does not appear shortly.
+                  <button type="button" onClick={() => void loadChatState()} className="mt-2 min-h-9 rounded-lg border border-border px-3 text-xs font-semibold">Refresh chat access</button>
+                </div>
               )}
             </div>
             {chatState?.chatMember ? (
-              <button type="button" onClick={() => { setChatMuted((v) => !v); try { onMute?.() } catch {} }} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-muted-foreground">
-                <VolumeX size={14} /> {chatMuted ? "Chat muted" : "Mute chat"}
+              <button type="button" disabled={muteBusy || !onMute} aria-pressed={!!community.isMuted} onClick={() => {
+                if (muteBusy || !onMute) return
+                setMuteBusy(true)
+                // The server-backed community mute state is the only source of truth; nothing is flipped locally.
+                void Promise.resolve().then(() => onMute()).catch(() => {}).finally(() => setMuteBusy(false))
+              }} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-semibold text-muted-foreground disabled:opacity-60">
+                <VolumeX size={14} /> {muteBusy ? "Saving…" : community.isMuted ? "Chat muted · tap to unmute" : "Mute chat"}
               </button>
             ) : null}
             <p className="text-[11px] leading-relaxed text-muted-foreground">Board posts, announcements and events stay in Communities. Realtime chat stays in Messages so each feature has one clear home.</p>
@@ -1635,6 +1932,45 @@ export function PremiumCommunityHub({
 
         {tab === "events" && (
           <div className="space-y-4">
+            {isMod && onCreateEvent ? (
+              <section className="rounded-2xl border border-border bg-card p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div><h2 className="text-sm font-bold text-foreground">Community events</h2><p className="text-[11px] text-muted-foreground">Create a scheduled gathering for members</p></div>
+                  <button type="button" onClick={() => setEventComposerOpen((open) => !open)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground"><Plus size={14} /> {eventComposerOpen ? "Close" : "Create event"}</button>
+                </div>
+                {eventComposerOpen ? (
+                  <form className="mt-3 grid gap-2" onSubmit={async (event) => {
+                    event.preventDefault()
+                    if (eventBusy || !onCreateEvent || !eventTitle.trim() || !eventStart || !eventEnd) return
+                    const startsAt = new Date(eventStart).getTime()
+                    const endsAt = new Date(eventEnd).getTime()
+                    const virtualLink = eventVirtualLink.trim()
+                    let validVirtualLink = true
+                    if (virtualLink) {
+                      try { validVirtualLink = new URL(virtualLink).protocol === "https:" } catch { validVirtualLink = false }
+                    }
+                    if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt) || endsAt <= startsAt || startsAt <= Date.now() || !validVirtualLink) { setEventError(true); return }
+                    setEventBusy(true)
+                    setEventError(false)
+                    try {
+                      const ok = await onCreateEvent({ title: eventTitle.trim(), description: eventDescription.trim(), startsAt, endsAt, location: eventLocation.trim() || undefined, virtualLink: virtualLink || undefined, category: eventCategory })
+                      if (ok) { setEventTitle(""); setEventDescription(""); setEventStart(""); setEventEnd(""); setEventLocation(""); setEventVirtualLink(""); setEventComposerOpen(false) }
+                      else setEventError(true)
+                    } catch { setEventError(true) }
+                    finally { setEventBusy(false) }
+                  }}>
+                    {eventError ? <p className="text-xs text-rose-700 dark:text-rose-300" role="alert">Check the event times and HTTPS meeting link, or try publishing again. Your draft is preserved.</p> : null}
+                    <input required maxLength={120} value={eventTitle} onChange={(event) => { setEventTitle(event.target.value); setEventError(false) }} placeholder="Event title" aria-label="Event title" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
+                    <textarea maxLength={5000} value={eventDescription} onChange={(event) => setEventDescription(event.target.value)} placeholder="What should members know?" aria-label="Event description" rows={3} className="rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+                    <div className="grid grid-cols-2 gap-2"><label className="grid gap-1 text-[11px] text-muted-foreground">Starts<input required type="datetime-local" value={eventStart} onChange={(event) => setEventStart(event.target.value)} className="min-h-10 min-w-0 rounded-xl border border-border bg-background px-2 text-xs text-foreground" /></label><label className="grid gap-1 text-[11px] text-muted-foreground">Ends<input required type="datetime-local" value={eventEnd} onChange={(event) => setEventEnd(event.target.value)} className="min-h-10 min-w-0 rounded-xl border border-border bg-background px-2 text-xs text-foreground" /></label></div>
+                    <input maxLength={300} value={eventLocation} onChange={(event) => setEventLocation(event.target.value)} placeholder="Location (optional)" aria-label="Event location" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
+                    <input maxLength={2048} type="url" value={eventVirtualLink} onChange={(event) => { setEventVirtualLink(event.target.value); setEventError(false) }} placeholder="Virtual meeting link (HTTPS, optional)" aria-label="Virtual meeting link" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
+                    <select value={eventCategory} onChange={(event) => setEventCategory(event.target.value as typeof eventCategory)} aria-label="Event category" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm"><option value="meeting">Meeting</option><option value="social">Social</option><option value="workshop">Workshop</option><option value="discussion">Discussion</option><option value="celebration">Celebration</option></select>
+                    <button type="submit" disabled={eventBusy || !eventTitle.trim() || !eventStart || !eventEnd} className="min-h-11 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{eventBusy ? "Publishing…" : "Publish event"}</button>
+                  </form>
+                ) : null}
+              </section>
+            ) : null}
             <p className="text-[12px] leading-relaxed text-muted-foreground">
               Events and activities are how this community meets offline and online — not just another chat thread.
             </p>
@@ -1650,7 +1986,7 @@ export function PremiumCommunityHub({
               ) : (
                 <div className="mt-2 space-y-2">
                   {upcoming.map((e) => (
-                    <EventCard key={e.id} event={e} onAttend={onRsvp ? () => onRsvp(e.id) : undefined} />
+                    <EventCard key={e.id} event={e} onAttend={onRsvp ? (attending) => onRsvp(e.id, attending) : undefined} onSetRsvp={onSetRsvp ? (status) => onSetRsvp(e.id, status) : undefined} onCancel={isMod && onManageEvent ? () => onManageEvent(e.id, "cancel") : undefined} onRestore={isMod && onManageEvent ? () => onManageEvent(e.id, "restore") : undefined} />
                   ))}
                 </div>
               )}
@@ -1679,6 +2015,13 @@ export function PremiumCommunityHub({
                 )
               })()}
             </section>
+            {isMod && cancelledEvents.length > 0 ? (
+              <section aria-labelledby="community-cancelled-events" className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3">
+                <h3 id="community-cancelled-events" className="text-[12px] font-bold text-foreground">Cancelled events</h3>
+                <p className="mt-1 text-[11px] text-muted-foreground">Only moderators can restore a cancelled event. Restoration is refused after the event end time.</p>
+                <div className="mt-2 space-y-2">{cancelledEvents.slice(0, 20).map((event: any) => <EventCard key={event.id} event={event} onRestore={onManageEvent ? () => onManageEvent(event.id, "restore") : undefined} />)}</div>
+              </section>
+            ) : null}
           </div>
         )}
 
@@ -1688,7 +2031,7 @@ export function PremiumCommunityHub({
               <div className="min-w-0">
                 <p className="text-[11px] text-muted-foreground">Roles: Owner · Admin · Moderator · Member</p>
                 {memberDirectoryLoading ? <p className="mt-1 text-[10px] text-muted-foreground" role="status">Loading verified member directory…</p> : null}
-                {memberDirectoryUnavailable ? <p className="mt-1 text-[10px] text-amber-700 dark:text-amber-300" role="status">Live member directory is unavailable. Showing only the available membership snapshot; names and roles may be incomplete.</p> : null}
+                {memberDirectoryUnavailable ? <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-amber-700 dark:text-amber-300" role="status"><span>Live member directory is unavailable. Showing only the available membership snapshot; names and roles may be incomplete.</span><button type="button" onClick={() => void loadMemberDirectory(false)} disabled={memberDirectoryLoading} className="min-h-8 rounded-lg border border-current/30 px-2 font-semibold disabled:opacity-50">Retry</button></div> : null}
               </div>
               {isMod && onInviteMember ? (
                 <button
@@ -1704,13 +2047,13 @@ export function PremiumCommunityHub({
             {isMod && pendingJoinRequests.length > 0 ? (
               <section aria-label="Pending join requests" className="space-y-2">
                 <h3 className="text-[12px] font-bold text-foreground">Pending join requests</h3>
-                {pendingJoinRequests.map((uid) => (
+                {pendingJoinRequests.map((uid, index) => (
                   <div
                     key={uid}
                     className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200/80 bg-amber-50/80 px-3 py-2 dark:border-amber-900/40 dark:bg-amber-950/30"
                   >
                     <p className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
-                      {uid === "current-user" ? "You" : uid}
+                      {`Applicant ${index + 1}`}
                     </p>
                     <button
                       type="button"
@@ -1766,8 +2109,8 @@ export function PremiumCommunityHub({
             ) : null}
 
             {membersWithRoles.length === 0 ? (
-              <p className="py-8 text-center text-xs text-muted-foreground">
-                No members to show yet.
+              <p className="py-8 text-center text-xs text-muted-foreground" role={memberDirectoryUnavailable ? "alert" : "status"}>
+                {memberDirectoryUnavailable ? "Member data could not be verified. Retry before treating this as an empty directory." : memberDirectoryLoading ? "Loading verified members…" : "No members to show yet."}
               </p>
             ) : (
               membersWithRoles.map((m) => {
@@ -1776,7 +2119,7 @@ export function PremiumCommunityHub({
                 const isOwnerRow = roleKey === "owner" || m.id === (community as { createdBy?: string }).createdBy
                 const canManage =
                   Boolean(onSetRole) &&
-                  (community.role === "owner" || community.role === "admin") &&
+                  (verifiedCommunityRole === "owner" || verifiedCommunityRole === "admin") &&
                   !isSelf &&
                   !isOwnerRow
                 return (
@@ -1879,11 +2222,11 @@ export function PremiumCommunityHub({
                 <Settings2 size={16} /> Moderation console
               </h2>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Join requests, safety reports, and action log. Changes follow community governance durability — not a demo toggle.
+                Review membership requests, reports and recent moderation activity.
               </p>
               <div className="mt-3 flex flex-wrap gap-2 text-[10px] font-semibold">
                 <span className="rounded-full bg-white/80 px-2.5 py-1 ring-1 ring-border dark:bg-card">
-                  Role: {formatCommunityRole(community.role)}
+                  Role: {formatCommunityRole(verifiedCommunityRole || "guest")}
                 </span>
                 <span className="rounded-full bg-white/80 px-2.5 py-1 ring-1 ring-border dark:bg-card">
                   Pending joins: {pendingJoinRequests.length}
@@ -1891,6 +2234,7 @@ export function PremiumCommunityHub({
                 <span className="rounded-full bg-white/80 px-2.5 py-1 ring-1 ring-border dark:bg-card">
                   Open reports: {allReports.filter((r) => r.status === "open").length}
                 </span>
+                {serverBannedMembers !== null ? <span className="rounded-full bg-white/80 px-2.5 py-1 ring-1 ring-border dark:bg-card">Banned members: {serverBannedMembers.length}</span> : null}
               </div>
             </section>
 
@@ -1900,9 +2244,9 @@ export function PremiumCommunityHub({
                 <p className="mt-2 text-[12px] text-muted-foreground">No pending join requests.</p>
               ) : (
                 <ul className="mt-2 space-y-2">
-                  {pendingJoinRequests.map((uid) => (
+                  {pendingJoinRequests.map((uid, index) => (
                     <li key={uid} className="flex items-center justify-between gap-2 rounded-xl border border-border/60 px-3 py-2">
-                      <span className="truncate text-[12px] font-medium text-foreground">{uid.slice(0, 16)}</span>
+                      <span className="truncate text-[12px] font-medium text-foreground">{`Applicant ${index + 1}`}</span>
                       <div className="flex shrink-0 gap-1.5">
                         {onApproveRequest ? (
                           <button
@@ -1965,7 +2309,7 @@ export function PremiumCommunityHub({
 
             <section className="rounded-2xl border border-border bg-card p-4" aria-label="Moderation log">
               <h3 className="text-xs font-bold text-foreground">Recent moderation log</h3>
-              <p className="mt-0.5 text-[10px] text-muted-foreground">{serverGovernanceLog !== null ? "Server-backed moderation history loaded" : governanceDurabilityLabel()}</p>
+              <p className="mt-0.5 text-[10px] text-muted-foreground">{serverGovernanceLog !== null ? "Moderation history synced" : "Recent history could not be loaded"}</p>
               {moderationLog.length === 0 ? (
                 <p className="mt-2 text-[12px] text-muted-foreground">No moderation actions yet.</p>
               ) : (
@@ -1978,6 +2322,53 @@ export function PremiumCommunityHub({
                     </li>
                   ))}
                 </ul>
+              )}
+            </section>
+          </div>
+        )}
+
+        {tab === "resources" && (
+          <div className="space-y-3">
+            <section className="rounded-2xl border border-border bg-card p-4" aria-label="Community resources">
+              <div className="flex items-center justify-between gap-2"><div><h2 className="flex items-center gap-2 text-sm font-bold text-foreground"><Pin size={15} /> Community resources</h2><p className="mt-1 text-[11px] text-muted-foreground">Guides, links and shared materials published for this community.</p></div>
+                {isMod && onCreateResource ? <button type="button" onClick={() => setResourceComposerOpen((open) => !open)} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground"><Plus size={14} /> Add</button> : null}
+              </div>
+              {isMod && onCreateResource && resourceComposerOpen ? (
+                <form className="mt-3 grid gap-2" onSubmit={async (event) => {
+                  event.preventDefault()
+                  if (resourceBusy || !resourceTitle.trim() || (!resourceUrl.trim() && !resourceContent.trim())) return
+                  const cleanUrl = resourceUrl.trim()
+                  let validUrl = true
+                  if (cleanUrl) { try { validUrl = new URL(cleanUrl).protocol === "https:" } catch { validUrl = false } }
+                  if (!validUrl) { setResourceError(true); return }
+                  setResourceBusy(true)
+                  setResourceError(false)
+                  try {
+                    const ok = await onCreateResource({ title: resourceTitle.trim(), description: resourceDescription.trim(), type: resourceType, url: cleanUrl || undefined, content: resourceContent.trim() || undefined })
+                    if (ok) { setResourceTitle(""); setResourceDescription(""); setResourceUrl(""); setResourceContent(""); setResourceComposerOpen(false) }
+                    else setResourceError(true)
+                  } catch { setResourceError(true) }
+                  finally { setResourceBusy(false) }
+                }}>
+                  {resourceError ? <p className="text-xs text-rose-700 dark:text-rose-300" role="alert">Resource was not saved. Use an HTTPS link and check the required fields; your draft is preserved.</p> : null}
+                  <input required maxLength={120} value={resourceTitle} onChange={(event) => { setResourceTitle(event.target.value); setResourceError(false) }} placeholder="Resource title" aria-label="Resource title" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
+                  <textarea maxLength={1500} value={resourceDescription} onChange={(event) => setResourceDescription(event.target.value)} placeholder="Short description" aria-label="Resource description" rows={2} className="rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+                  <select value={resourceType} onChange={(event) => setResourceType(event.target.value as typeof resourceType)} aria-label="Resource type" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm"><option value="link">Link</option><option value="guide">Guide</option><option value="document">Document</option><option value="template">Template</option><option value="media">Media</option></select>
+                  <input maxLength={2048} type="url" value={resourceUrl} onChange={(event) => { setResourceUrl(event.target.value); setResourceError(false) }} placeholder="https://… (optional)" aria-label="Resource URL" className="min-h-10 rounded-xl border border-border bg-background px-3 text-sm" />
+                  <textarea maxLength={20000} value={resourceContent} onChange={(event) => setResourceContent(event.target.value)} placeholder="Or add the guide content here" aria-label="Resource content" rows={4} className="rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+                  <button type="submit" disabled={resourceBusy || !resourceTitle.trim() || (!resourceUrl.trim() && !resourceContent.trim())} className="min-h-11 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{resourceBusy ? "Publishing…" : "Publish resource"}</button>
+                </form>
+              ) : null}
+              {Array.isArray((community as any).resources) && (community as any).resources.length > 0 ? (
+                <div className="mt-3 space-y-2">
+                  {((community as any).resources as any[]).slice(0, 50).map((resource) => (
+                    <PinnedResourceCard key={resource.id || resource.title} resource={resource} onRemove={isMod && onManageResource ? () => { void onManageResource(resource.id, "delete") } : undefined} onPin={isMod && onManageResource ? (pinned) => { void onManageResource(resource.id, pinned ? "pin" : "unpin") } : undefined} />
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-4 rounded-xl border border-dashed border-border px-3 py-6 text-center text-[12px] text-muted-foreground">
+                  {community.isJoined ? "No resources have been shared yet." : "Join this community to access member resources."}
+                </p>
               )}
             </section>
           </div>
@@ -2014,27 +2405,27 @@ export function PremiumCommunityHub({
             </section>
             <section className="rounded-2xl border border-border bg-card p-4">
               <h2 className="text-xs font-bold text-foreground">Rules</h2>
-              <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] text-muted-foreground">
-                {rules.map((r, i) => (
-                  <li key={i}>{r}</li>
-                ))}
-              </ol>
+              {rules.length > 0 ? (
+                <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] text-muted-foreground">
+                  {rules.map((r, i) => <li key={`${i}-${r.slice(0, 24)}`}>{r}</li>)}
+                </ol>
+              ) : <p className="mt-2 text-[11px] text-muted-foreground">No community rules have been published yet.</p>}
             </section>
-            {(community as any).stats && (community.role === "owner" || community.role === "admin") && (
+            {(community as any).stats && (verifiedCommunityRole === "owner" || verifiedCommunityRole === "admin") && (
               <section className="rounded-2xl border border-border bg-card p-4">
-                <h2 className="text-xs font-bold text-foreground">Owner snapshot (aggregate only)</h2>
+                <h2 className="text-sm font-bold text-foreground">Community insights</h2>
                 <div className="mt-2 grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-muted/50 px-2 py-2">
                     <p className="text-sm font-bold">{(community as any).stats.membersJoinedThisWeek ?? 0}</p>
-                    <p className="text-[9px] text-muted-foreground">New members / wk</p>
+                    <p className="text-[10px] text-muted-foreground">New members / wk</p>
                   </div>
                   <div className="rounded-xl bg-muted/50 px-2 py-2">
                     <p className="text-sm font-bold">{(community as any).stats.postsThisWeek ?? 0}</p>
-                    <p className="text-[9px] text-muted-foreground">Posts / wk</p>
+                    <p className="text-[10px] text-muted-foreground">Posts / wk</p>
                   </div>
                   <div className="rounded-xl bg-muted/50 px-2 py-2">
                     <p className="text-sm font-bold">{(community as any).stats.activeChatApprox ?? 0}</p>
-                    <p className="text-[9px] text-muted-foreground">Active chat ~</p>
+                    <p className="text-[10px] text-muted-foreground">Active chat ~</p>
                   </div>
                 </div>
               </section>
@@ -2059,9 +2450,9 @@ export function PremiumCommunityHub({
               </section>
             )}
             <section className="rounded-2xl border border-border bg-card p-4" aria-label="Community activity digest">
-              <h2 className="text-xs font-bold text-foreground">Activity digest</h2>
+              <h2 className="text-sm font-bold text-foreground">Recent activity</h2>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Non-financial summary of recent community activity.
+                A quick look at what members have been doing.
               </p>
               {activityDigest.summaryLines.length === 0 ? (
                 <p className="mt-2 text-[12px] text-muted-foreground">No activity to summarize yet.</p>
@@ -2157,15 +2548,15 @@ export function PremiumCommunityHub({
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-muted/50 px-2 py-2">
                     <p className="text-sm font-bold text-foreground">{adminHealth.engagementScore}</p>
-                    <p className="text-[9px] font-semibold text-muted-foreground">Engagement</p>
+                    <p className="text-[10px] font-semibold text-muted-foreground">Engagement</p>
                   </div>
                   <div className="rounded-xl bg-muted/50 px-2 py-2">
                     <p className="text-sm font-bold text-foreground">{adminHealth.unansweredCount}</p>
-                    <p className="text-[9px] font-semibold text-muted-foreground">Unanswered</p>
+                    <p className="text-[10px] font-semibold text-muted-foreground">Unanswered</p>
                   </div>
                   <div className="rounded-xl bg-muted/50 px-2 py-2">
                     <p className="text-sm font-bold text-foreground">{adminHealth.openReportCount}</p>
-                    <p className="text-[9px] font-semibold text-muted-foreground">Open reports</p>
+                    <p className="text-[10px] font-semibold text-muted-foreground">Open reports</p>
                   </div>
                 </div>
                 <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
@@ -2256,7 +2647,7 @@ export function PremiumCommunityHub({
             {isMod ? (
               <section className="rounded-2xl border border-border bg-card p-4" aria-label="Moderation log">
                 <h2 className="text-xs font-bold text-foreground">Moderation log</h2>
-                <p className="mt-1 text-[10px] text-muted-foreground">{serverGovernanceLog !== null ? "Server-backed moderation history loaded" : governanceDurabilityLabel()}</p>
+                <p className="mt-1 text-[10px] text-muted-foreground">{serverGovernanceLog !== null ? "Moderation history synced" : "Recent history could not be loaded"}</p>
                 <p className="mt-0.5 text-[10px] text-muted-foreground">
                   Recent moderation actions for this community.
                 </p>
@@ -2311,20 +2702,6 @@ export function PremiumCommunityHub({
             ) : null}
 
 
-                        {Array.isArray((community as any).resources) && (community as any).resources.length > 0 ? (
-              <section className="rounded-2xl border border-border bg-card p-4" aria-label="Community knowledge hub">
-                <h2 className="text-xs font-bold text-foreground">Knowledge hub</h2>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">Pinned guides, links, and materials for members.</p>
-                <div className="mt-2 space-y-2">
-                  {((community as any).resources as any[]).slice(0, 8).map((r) => (
-                    <PinnedResourceCard key={r.id || r.title} resource={r} />
-                  ))}
-                </div>
-              </section>
-            ) : community.isJoined ? (
-              <p className="text-[11px] text-muted-foreground">No pinned resources yet.</p>
-            ) : null}
-
             {Array.isArray((community as any).activities) && (community as any).activities.length > 0 ? (
               <section className="rounded-2xl border border-border bg-card p-4" aria-label="Community activities">
                 <h2 className="text-xs font-bold text-foreground">Activities</h2>
@@ -2349,7 +2726,7 @@ export function PremiumCommunityHub({
                   {community.isMuted ? "Unmute community" : "Mute community"}
                 </button>
               )}
-              {onLeave && community.isJoined && community.role !== "owner" && (
+              {onLeave && community.isJoined && verifiedCommunityRole !== "owner" && (
                 <button type="button" onClick={onLeave} className="min-h-10 rounded-xl border border-destructive/40 text-xs font-bold text-destructive">
                   Leave community
                 </button>

@@ -1,8 +1,9 @@
 /** Privileged, explicitly allowlisted funding of the creator reward pool. Never issues GHC. */
-import { timingSafeEqual } from "node:crypto"
 import { NextResponse } from "next/server"
+import { operatorKeyAuthorized } from "@/lib/server/security/operator-key"
 import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 import { readGhcServerEnv } from "@/lib/server/economy/env"
+import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 
 export const runtime = "nodejs"
@@ -11,21 +12,23 @@ function reply(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store, max-age=0", Pragma: "no-cache" } })
 }
 function authorized(request: Request): boolean {
-  const expected = Buffer.from(String(process.env.GHC_CREATOR_REWARD_OPERATOR_KEY || ""), "utf8")
-  const supplied = Buffer.from(String(request.headers.get("x-ghc-creator-reward-operator-key") || ""), "utf8")
-  return expected.length >= 32 && supplied.length === expected.length && timingSafeEqual(supplied, expected)
+  return operatorKeyAuthorized(request, {
+    headers: ["x-ghc-creator-reward-operator-key"],
+    envNames: ["GHC_CREATOR_REWARD_OPERATOR_KEY"],
+  })
 }
 export async function POST(request: Request) {
+  const auth = await resolveAuthenticatedUser(request)
+  if (!auth || auth.source === "dev_token") return reply({ ok: false, error: "AUTH_REQUIRED" }, 401)
   if (!authorized(request)) return reply({ ok: false, error: "FORBIDDEN" }, 403)
   const rl = await checkDurableRateLimit("creator-reward-pool-fund", 10, 60_000, { onUnavailable: "deny" })
   if (!rl.ok) return reply({ ok: false, error: durableRateLimitCode(rl), retryAfterSec: rl.retryAfterSec }, durableRateLimitStatus(rl))
   const parsed = await readBoundedJson(request, 4_096)
   if (!parsed.ok) return reply({ ok: false, error: parsed.error }, parsed.error === "REQUEST_TOO_LARGE" ? 413 : 400)
   const body = parsed.value
-  const operatorId = String(body.operatorId || "").trim()
   const referenceId = String(body.referenceId || "").trim()
   const amount = Number(body.amount)
-  if (!operatorId || operatorId.length > 160 || !/^[A-Za-z0-9._:-]{8,160}$/.test(referenceId) ||
+  if (!/^[A-Za-z0-9._:-]{8,160}$/.test(referenceId) ||
       !Number.isFinite(amount) || amount <= 0 || amount > 100_000_000 || Math.round(amount * 10_000) !== amount * 10_000) {
     return reply({ ok: false, error: "INVALID_INPUT" }, 400)
   }
@@ -34,7 +37,7 @@ export async function POST(request: Request) {
   try {
     const response = await fetch(`${env.supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/gh_creator_reward_pool_fund`, {
       method: "POST", headers: { "Content-Type": "application/json", apikey: env.supabaseServiceRoleKey, Authorization: `Bearer ${env.supabaseServiceRoleKey}` },
-      body: JSON.stringify({ p_operator_id: operatorId, p_amount: amount, p_reference_id: referenceId }), cache: "no-store", signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({ p_operator_id: auth.userId, p_amount: amount, p_reference_id: referenceId }), cache: "no-store", signal: AbortSignal.timeout(15_000),
     })
     const result = await response.json().catch(() => null) as Record<string, unknown> | null
     if (!response.ok || !result || result.ok !== true) {

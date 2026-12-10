@@ -26,7 +26,7 @@ assert.match(read("components/ghc/rewards-centre-screen.tsx"), /state=\{historyQ
 assert.match(read("components/ghc/communities-screen.tsx"), /FilterResultState state="error"/)
 assert.match(read("components/ghc/communities-screen.tsx"), /useAccountFilterState\("communities"/)
 assert.match(read("components/ghc/communities-screen.tsx"), /socialListCommunities\(\{ limit: 100/)
-assert.match(read("components/ghc/communities-screen.tsx"), /bounded directory fallback/)
+assert.match(read("components/ghc/communities-screen.tsx"), /Search is currently limited to communities already loaded\. Try a broader search or refresh the directory\./)
 assert.match(read("components/ghc/communities-screen.tsx"), /Load more communities/)
 assert.match(read("components/ghc/marketplace-screen.tsx"), /Load more listings/)
 assert.match(read("lib/social/client.ts"), /pagination\?: \{ limit\?: number; offset\?: number; returned\?: number; hasMore\?: boolean/)

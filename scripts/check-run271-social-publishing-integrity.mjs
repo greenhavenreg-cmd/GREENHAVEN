@@ -47,7 +47,7 @@ check('Composer persists a stable publish request ID and signature', /publishReq
 check('Composer uses a stable post request ID for identical retries', /postRequestRef\.current && postRequestRef\.current\.signature !== requestSignature/.test(composer) && /return `post_/.test(composer))
 check('Post domain accepts a validated stable request ID', /id\?: string/.test(postDomain) && postDomain.includes('input.id && /^post_'))
 check('Context forwards the composer request ID to the post domain', /requestId\?: string/.test(context) && /id: requestId/.test(context))
-check('Composer community picker excludes ordinary group DMs', /community\.isCommunity === true \|\| community\.kind === "community" \|\| Boolean\(community\.communityId\)/.test(composer))
+check('Composer community picker excludes ordinary group DMs and requires confirmed Community membership', /community\.isCommunity !== true && community\.kind !== "community" && !community\.communityId/.test(composer) && /isCommunityMemberDomain\(community, composeViewerId\)/.test(composer))
 check('Story composer generates stable-format client request IDs', /id: requestId/.test(storyUi) && /story_\$\{now\.toString\(36\)\}/.test(storyUi))
 check('Story composer reuses the same ID for an unchanged retry payload', storyUi.includes('pendingStoryRequestRef.current.signature !== requestSignature') && storyUi.includes('pendingStoryRequestRef.current?.id'))
 check('Story API validates audience instead of silently defaulting invalid values to public', /INVALID_AUDIENCE/.test(storyRoute))

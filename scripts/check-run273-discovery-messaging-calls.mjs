@@ -29,7 +29,7 @@ ok('03 end/hangup stops media tracks', /getTracks\(\)/.test(ctrl) && /hangup/.te
 ok('04 production calls default false', /CALLS_PRODUCTION_ENABLED = false/.test(policy))
 ok('05 relationship gate friend|match', /CALL_RELATIONSHIP_REQUIRED/.test(policy))
 ok('06 call types voice|video phases', /outgoing_ringing/.test(types) && /CallKind/.test(types))
-ok('07 direct call sheet distinguishes local media from a fully connected remote call', /s\.mediaReady && s\.signalingReady \? \"Connected\"/.test(sheet) && /remoteVideo/.test(sheet) && /remoteAudio/.test(sheet))
+ok('07 direct call sheet shows elapsed time only after local media and remote signaling are ready', /s\.mediaReady && s\.signalingReady \? formatDuration\(elapsedSeconds\)/.test(sheet) && /remoteVideo/.test(sheet) && /remoteAudio/.test(sheet))
 ok('08 call bridge from thread', /startDirectCallFromThread/.test(bridge))
 ok('09 call history local only', /ghc\.call\.history/.test(hist))
 ok('10 message-screen wires onCall', /onCall=/.test(msg) && /startDirectCallFromThread/.test(msg))

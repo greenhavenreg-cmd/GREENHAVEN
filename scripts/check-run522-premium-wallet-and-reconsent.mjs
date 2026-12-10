@@ -1,0 +1,25 @@
+import { readFileSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+const r = (p) => readFileSync(p, "utf8")
+const auth = r("lib/server/identity/wallet-authorization.ts")
+const sheet = r("components/ghc/pi-withdraw-sheet.tsx")
+const card = r("components/ghc/pi-payout-authorization-card.tsx")
+const dash = r("components/ghc/unified-earnings-dashboard.tsx")
+const css = r("app/gh-wallet-premium.css")
+const layout = r("app/layout.tsx")
+let pass = 0, fail = 0
+const t = (n, ok) => { console.log(`${ok ? "PASS" : "FAIL"} ${n}`); ok ? pass++ : fail++ }
+t("status treats stale consent as inactive with a refresh reason", /baseActive && !consentCurrent/.test(auth) && /const active = baseActive && consentCurrent/.test(auth))
+t("payout gate (used by withdraw, execute, cashback, seller A2U) enforces the epoch", /isPayoutConsentCurrent\(result\.value\.walletScopeVerifiedAt\)\) return \{ ok: false, error: PAYOUT_CONSENT_REFRESH_REQUIRED \}/.test(auth))
+t("epoch is operator-set only and fails open to today's behaviour when unset", /GH_PAYOUT_CONSENT_EPOCH/.test(auth) && /if \(!value\) return null/.test(auth))
+t("sheet and authorization card explain the upgrade re-consent", /PAYOUT_CONSENT_REFRESH_REQUIRED/.test(sheet) && /data-payout-consent-refresh/.test(sheet) && /data-payout-consent-refresh/.test(card))
+t("stepper keeps aria-current and gets numbered dots", /gh-wstep-dot/.test(sheet) && /aria-current=\{active \? "step" : undefined\}/.test(sheet))
+t("design hooks exist in sheet and dashboard", /gh-wsheet-head/.test(sheet) && /gh-wcard/.test(dash) && /gh-wstat/.test(dash) && /gh-wrow/.test(dash))
+t("premium stylesheet is imported and honours reduced motion", /gh-wallet-premium\.css/.test(layout) && /prefers-reduced-motion: reduce/.test(css))
+t("no wallet/payout copy or logic moved into CSS", !/content:\s*"(Withdraw|Confirm|Authorize)/i.test(css))
+t(".env examples document the epoch variable", /GH_PAYOUT_CONSENT_EPOCH/.test(r(".env.example")) && /GH_PAYOUT_CONSENT_EPOCH/.test(r("config/testnet-payments.env.example")))
+const p = spawnSync(process.execPath, ["--disable-warning=ExperimentalWarning", "--experimental-strip-types", "--experimental-loader=./scripts/ts-alias-loader.mjs", "scripts/test-run522-payout-consent-epoch.mjs"], { encoding: "utf8" })
+process.stdout.write(p.stdout); if (p.status) process.stderr.write(p.stderr)
+t("consent epoch behaviour test passes", p.status === 0)
+console.log(`RUN522 premium wallet and re-consent: ${pass}/${pass + fail} passed`)
+process.exit(fail ? 1 : 0)

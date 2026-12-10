@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { KeyRound, Loader2, ShieldCheck, RefreshCw } from "lucide-react"
+import { SecurePinInput } from "@/components/ghc/secure-pin-input"
 import { PinRecoveryPanel } from "@/components/ghc/pin-recovery-panel"
 
 type PinStatus = {
@@ -11,8 +12,6 @@ type PinStatus = {
   lockedUntil?: string | null
   error?: string
 }
-
-const FIELD = "w-full rounded-xl border border-border/70 bg-background px-3.5 py-3 text-sm font-semibold tracking-[0.28em] text-foreground outline-none focus:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-600/30"
 
 function statusMessage(error?: string): string {
   switch (error) {
@@ -136,7 +135,7 @@ export function WalletWithdrawalPinCard() {
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200"><KeyRound size={18} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
           <h3 id="wallet-withdrawal-pin-title" className="text-sm font-bold text-foreground">Withdrawal security PIN</h3>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">This is your GreenHaven six-digit withdrawal PIN. At present it protects Pi withdrawals; other transaction types keep their own authorization rules. It is separate from your login or device-unlock PIN and is not your Pi wallet passphrase.</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">This six-digit GreenHaven transaction security PIN currently protects Pi withdrawals. Other transaction types retain their own authorization rules until explicitly integrated. It is separate from your four-digit device-unlock PIN, login credentials and Pi wallet passphrase.</p>
         </div>
         <button type="button" onClick={() => void refresh()} disabled={loading || busy} className="rounded-full p-2 text-muted-foreground hover:bg-background disabled:opacity-50" aria-label="Refresh withdrawal PIN status"><RefreshCw size={14} className={loading ? "animate-spin" : ""} /></button>
       </div>
@@ -150,11 +149,12 @@ export function WalletWithdrawalPinCard() {
       {!loading && status?.ok === true && status.configured === true ? (
         <div className="mt-3 space-y-2.5">
           <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-background/80 px-3 py-2 text-[11px] font-semibold text-emerald-800 dark:border-emerald-900 dark:text-emerald-200" role="status"><ShieldCheck size={14} /> PIN active · required for every Pi withdrawal{status.locked ? " · temporarily locked after failed attempts" : ""}</p>
+          {status.locked && status.lockedUntil ? <p className="text-[10px] text-amber-700 dark:text-amber-300" role="alert">PIN verification is temporarily paused until {Number.isNaN(Date.parse(status.lockedUntil)) ? "the security lock expires" : new Date(status.lockedUntil).toLocaleString()}.</p> : null}
           {changing ? (
             <div className="space-y-2.5 rounded-xl border border-border/70 bg-background/80 p-3">
-              <label className="block space-y-1"><span className="text-[10px] font-bold text-muted-foreground">Current PIN</span><input type="password" inputMode="numeric" autoComplete="current-password" maxLength={6} value={currentPin} onChange={(event) => setCurrentPin(event.target.value.replace(/\D/g, "").slice(0, 6))} className={FIELD} placeholder="••••••" aria-label="Current six-digit withdrawal PIN" /></label>
-              <label className="block space-y-1"><span className="text-[10px] font-bold text-muted-foreground">New 6-digit PIN</span><input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={newPin} onChange={(event) => setNewPin(event.target.value.replace(/\D/g, "").slice(0, 6))} className={FIELD} placeholder="••••••" aria-label="New six-digit withdrawal PIN" /></label>
-              <label className="block space-y-1"><span className="text-[10px] font-bold text-muted-foreground">Confirm new PIN</span><input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={newPinConfirm} onChange={(event) => setNewPinConfirm(event.target.value.replace(/\D/g, "").slice(0, 6))} className={FIELD} placeholder="••••••" aria-label="Confirm new six-digit withdrawal PIN" /></label>
+              <SecurePinInput label="Current PIN" value={currentPin} onChange={setCurrentPin} autoComplete="current-password" disabled={busy} />
+              <SecurePinInput label="New 6-digit PIN" value={newPin} onChange={setNewPin} autoComplete="new-password" disabled={busy} hint="Avoid birthdays, repeated digits and simple sequences." />
+              <SecurePinInput label="Confirm new PIN" value={newPinConfirm} onChange={setNewPinConfirm} autoComplete="new-password" disabled={busy} />
               {newPin.length === 6 && newPinConfirm.length === 6 && newPin !== newPinConfirm ? <p className="text-[11px] text-rose-700 dark:text-rose-300" role="alert">The new PIN entries do not match.</p> : null}
               <div className="flex gap-2">
                 <button type="button" onClick={() => { setChanging(false); setCurrentPin(""); setNewPin(""); setNewPinConfirm("") }} disabled={busy} className="min-h-11 flex-1 rounded-xl border border-border/70 px-4 text-xs font-bold text-foreground disabled:opacity-50">Cancel</button>
@@ -170,14 +170,14 @@ export function WalletWithdrawalPinCard() {
       {!loading && status?.ok === true && status.configured === false ? (
         <div className="mt-3 space-y-2.5">
           <p className="text-[11px] leading-relaxed text-muted-foreground">Create this PIN before requesting a Pi withdrawal. Choose a number that is hard to guess and do not reuse your Pi wallet passphrase.</p>
-          <label className="block space-y-1"><span className="text-[10px] font-bold text-muted-foreground">Create 6-digit PIN</span><input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 6))} className={FIELD} placeholder="••••••" aria-label="Create six-digit withdrawal PIN" /></label>
-          <label className="block space-y-1"><span className="text-[10px] font-bold text-muted-foreground">Confirm PIN</span><input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={confirmPin} onChange={(event) => setConfirmPin(event.target.value.replace(/\D/g, "").slice(0, 6))} className={FIELD} placeholder="••••••" aria-label="Confirm six-digit withdrawal PIN" /></label>
+          <SecurePinInput label="Create 6-digit PIN" value={pin} onChange={setPin} autoComplete="new-password" disabled={busy} hint="Choose a private PIN you do not reuse elsewhere." />
+          <SecurePinInput label="Confirm PIN" value={confirmPin} onChange={setConfirmPin} autoComplete="new-password" disabled={busy} />
           {pin.length === 6 && confirmPin.length === 6 && pin !== confirmPin ? <p className="text-[11px] text-rose-700 dark:text-rose-300" role="alert">The PIN entries do not match.</p> : null}
           <button type="button" onClick={() => void createPin()} disabled={busy || pin.length !== 6 || confirmPin.length !== 6 || pin !== confirmPin} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white disabled:opacity-50">{busy ? <><Loader2 size={15} className="animate-spin" /> Saving securely…</> : "Create withdrawal PIN"}</button>
         </div>
       ) : null}
       {message ? <p className={`mt-3 rounded-xl px-3 py-2 text-[11px] leading-relaxed ${message.kind === "success" ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-100" : "bg-rose-50 text-rose-900 dark:bg-rose-950/40 dark:text-rose-100"}`} role="status" aria-live="polite">{message.text}</p> : null}
-      <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">PINs are hashed and verified by GreenHaven's server. They are never stored in browser storage and are never sent to Pi. Change it here any time with your current PIN, or use Forgot PIN? if you cannot remember it.</p>
+      <p className="mt-3 text-[10px] leading-relaxed text-muted-foreground">PINs are hashed and verified by GreenHaven's server. They are not stored in browser storage or sent to Pi. Reveal only when your screen is private. Change it with your current PIN, or use Forgot PIN? if you cannot remember it.</p>
     </section>
   )
 }

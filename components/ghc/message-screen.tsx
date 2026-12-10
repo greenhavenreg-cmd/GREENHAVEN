@@ -1,12 +1,15 @@
 "use client"
 
+import { GHCSearchField } from "./filtering/ghc-search-field"
 /**
  * Messages — inbox + thread UI.
  * Performance: focused context, message window, tab-leave cleanup.
  * UX: All / Unread / Communities filters, clear empty states.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, startTransition, memo } from "react"
+import { secureUUID } from "@/lib/secure-id"
 import { startDirectCallFromThread } from "@/lib/messaging/call-bridge"
+import { readCallHistory, type CallHistoryEntry } from "@/lib/calls/call-history"
 import { recordVoiceNote, isVoiceNoteSupported } from "@/lib/messaging/voice-note-recorder"
 import { useGHCMessaging, useGHC } from "@/contexts/ghc-context"
 import { useRegionalContext } from "@/contexts/regional-context"
@@ -24,21 +27,22 @@ import {
   EmptyMessagesState,
 } from "./message-components"
 import type { Conversation, MatchEntry, Message } from "@/lib/ghc-types"
-import { Users, MessageCircle, ArrowRight, ShieldCheck, Sparkles, Search, Images, X, FileText, AudioLines, Info } from "lucide-react"
+import { Users, MessageCircle, ArrowRight, ShieldCheck, Sparkles, Search, Images, X, FileText, AudioLines, Info, Inbox, UserRound, MailOpen, UserPlus, Archive, Phone, Video, Clock3 } from "lucide-react"
 import { LazyImage } from "./lazy-image"
 import { navigateTo } from "@/lib/navigation/navigate"
 import { isDurableMessagingEnabled } from "@/lib/messaging/durable-flag"
-import { apiTouchConversationPresence, apiEnsureConversationMember } from "@/lib/messaging/server-messaging-sync"
+import { apiTouchConversationPresence, apiListMessages, apiGetConversationPrefs, apiSetConversationPrefs } from "@/lib/messaging/server-messaging-sync"
+import { isCommunityMessagingConversation } from "@/lib/messaging/conversation-classification"
 import { buildRelationshipOutcome } from "@/lib/relationship-outcomes"
 import { FilterSummary } from "./filtering/filter-summary"
-import { FilterPanel } from "./filtering/filter-panel"
 import { GroupInvitesPanel } from "./group-invites-panel"
 import { matchesFilterQuery } from "@/lib/filtering/filter-utils"
+import { plural } from "@/lib/ui/plural"
 
 const MESSAGE_WINDOW = 40
 const WINDOW_STEP = 24
 
-type InboxFilter = "all" | "dms" | "unread" | "requests" | "communities" | "archived"
+type InboxFilter = "all" | "dms" | "groups" | "unread" | "requests" | "communities" | "archived"
 type PeerPresence = { userId: string; online: boolean; lastSeenAt: number | null; isTyping: boolean }
 
 function formatLastSeen(lastSeenAt: number | null | undefined): string {
@@ -52,38 +56,81 @@ function formatLastSeen(lastSeenAt: number | null | undefined): string {
 }
 
 function isCommunityConversation(c: Conversation): boolean {
-  const any = c as Conversation & {
-    kind?: string
-    communityId?: string
-    isCommunity?: boolean
+  return isCommunityMessagingConversation(c)
+}
+
+function messageDraftStorageKey(conversationId: string): string {
+  const accountId = IdentityService.getCurrentUserId() || "anonymous"
+  return `ghc.message-draft.v2.${encodeURIComponent(accountId)}.${encodeURIComponent(conversationId)}`
+}
+
+function mapOlderMessage(raw: Record<string, unknown>): Message | null {
+  const id = String(raw.id || raw.message_id || "").trim()
+  if (!id) return null
+  const created = raw.createdAt ?? raw.created_at
+  const createdAt = typeof created === "number" && Number.isFinite(created) ? created : Date.parse(String(created || ""))
+  const status = String(raw.status || "sent")
+  const media = Array.isArray(raw.mediaAttachments) ? raw.mediaAttachments : []
+  return {
+    id, senderId: String(raw.senderId || raw.sender_id || ""), text: String(raw.body || raw.text || ""),
+    createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
+    status: (["sending", "sent", "delivered", "read", "failed", "deleted"].includes(status) ? status : "sent") as Message["status"],
+    isEdited: Boolean(raw.editedAt || raw.edited_at),
+    editedAt: raw.editedAt || raw.edited_at ? Date.parse(String(raw.editedAt || raw.edited_at)) : undefined,
+    deletedAt: raw.deletedAt || raw.deleted_at ? Date.parse(String(raw.deletedAt || raw.deleted_at)) : undefined,
+    isDeleted: Boolean(raw.deletedAt || raw.deleted_at || status === "deleted"),
+    replyTo: typeof raw.replyTo === "string" ? raw.replyTo : typeof raw.reply_to_message_id === "string" ? raw.reply_to_message_id : undefined,
+    mediaAttachments: media.slice(0, 4).flatMap((item) => {
+      if (!item || typeof item !== "object") return []
+      const a = item as Record<string, unknown>
+      const url = String(a.url || "")
+      if (!url || url.startsWith("blob:") || url.startsWith("data:")) return []
+      const rawType = String(a.type || "file")
+      const mimeType = typeof a.mimeType === "string" ? a.mimeType : undefined
+      const type = rawType === "file" && mimeType?.toLowerCase().startsWith("audio/") ? "voice" : rawType
+      return [{ id: String(a.id || ""), type: (["image", "gif", "file", "voice", "video"].includes(type) ? type : "file") as NonNullable<Message["mediaAttachments"]>[number]["type"], url, fileName: typeof a.fileName === "string" ? a.fileName : undefined, mimeType, size: typeof a.size === "number" ? a.size : typeof a.sizeBytes === "number" ? a.sizeBytes : undefined, duration: typeof a.duration === "number" ? a.duration : undefined }]
+    }),
+    reactionCounts: raw.reactionCounts && typeof raw.reactionCounts === "object" ? raw.reactionCounts as Record<string, number> : {},
+    viewerReactions: Array.isArray(raw.viewerReactions) ? raw.viewerReactions.filter((v): v is string => typeof v === "string") : [],
   }
-  if (any.kind === "community" || any.isCommunity === true || Boolean(any.communityId)) return true
-  if (c.conversationType === "group" && Boolean(c.groupName)) return true
-  if (String(c.participantName || "").startsWith("Community")) return true
-  return false
 }
 
 export function MessageScreen() {
+  const [callHistory, setCallHistory] = useState<CallHistoryEntry[]>([])
+  const [callHistorySource, setCallHistorySource] = useState<"device" | "server">("device")
   const regional = useRegionalContext()
   const msg = useCallback((key: Parameters<typeof getProductMessage>[0]) => getProductMessage(key, regional.locale), [regional.locale])
   const messaging = useGHCMessaging()
+  const currentIdentityId = IdentityService.getCurrentUserId()
   const { conversations: rawConversations, sendMessage, sendMediaMessage,
-    loadConversationMessages, markConversationRead } = messaging
+    loadConversationMessages, markConversationRead, refreshConversations } = messaging
   const {
     deleteMessage,
+    editMessage,
     replyToMessage,
+    addMessageReaction,
+    pinMessage,
+    unpinMessage,
+    reportContent,
     matches,
     friends,
     candidates,
     following,
+    followers,
     blockedUsers,
   } = useGHC() as unknown as {
     deleteMessage?: (conversationId: string, messageId: string, deleteForEveryone?: boolean) => Promise<void>
+    editMessage?: (conversationId: string, messageId: string, newText: string) => Promise<boolean>
     replyToMessage?: (conversationId: string, replyToMessageId: string, text: string) => Promise<boolean>
+    addMessageReaction?: (conversationId: string, messageId: string, emoji: string) => Promise<void>
+    pinMessage?: (conversationId: string, messageId: string) => Promise<void>
+    unpinMessage?: (conversationId: string, messageId: string) => Promise<void>
+    reportContent?: (targetType: "user" | "post" | "comment" | "message" | "story" | "group", targetId: string, reason: string, details?: string) => Promise<void>
     matches?: MatchEntry[]
     friends?: unknown[]
     candidates?: unknown[]
     following?: Array<Record<string, unknown> | string>
+    followers?: string[]
     blockedUsers?: string[]
   }
   const ghc = {
@@ -105,8 +152,7 @@ export function MessageScreen() {
     blockedUsers: Array.isArray(blockedUsers) ? blockedUsers : [],
     candidates: Array.isArray(candidates) ? candidates : [],
     following: Array.isArray(following) ? following : [],
-    refreshConversations: (messaging as { refreshConversations?: () => Promise<unknown> }).refreshConversations,
-    loadConversations: (messaging as { loadConversations?: () => Promise<unknown> }).loadConversations,
+    followers: Array.isArray(followers) ? followers : [],
   }
 
   const conversations = useMemo(
@@ -124,9 +170,34 @@ export function MessageScreen() {
   const [draftConversationId, setDraftConversationId] = useState<string | null>(null)
   const lastScreenSendRef = useRef<{ key: string; at: number }>({ key: "", at: 0 })
   const [sending, setSending] = useState(false)
+  const [schedulePanelOpen, setSchedulePanelOpen] = useState(false)
+  const [scheduleAt, setScheduleAt] = useState("")
+  const [scheduleBusy, setScheduleBusy] = useState(false)
+  const [scheduleFeatureAvailable, setScheduleFeatureAvailable] = useState(false)
+  const [scheduledItems, setScheduledItems] = useState<Array<{ id: string; body: string; scheduledAt: string; status: string }>>([])
+  const [scheduledItemsLoading, setScheduledItemsLoading] = useState(false)
+  const [cancellingScheduleId, setCancellingScheduleId] = useState<string | null>(null)
+  const [expiryRetention, setExpiryRetention] = useState<number | null>(null)
+  const [expiryLoaded, setExpiryLoaded] = useState(false)
+  const [expiryFeatureAvailable, setExpiryFeatureAvailable] = useState(false)
+  const [expiryBusy, setExpiryBusy] = useState(false)
+  const [expiryError, setExpiryError] = useState("")
   const [windowSize, setWindowSize] = useState(MESSAGE_WINDOW)
+  const [olderMessages, setOlderMessages] = useState<Message[]>([])
+  const [olderConversationId, setOlderConversationId] = useState<string | null>(null)
+  const [olderHasMore, setOlderHasMore] = useState(false)
+  const [olderLoading, setOlderLoading] = useState(false)
+  const [olderError, setOlderError] = useState("")
+  const olderScrollRef = useRef<{ height: number; top: number } | null>(null)
+  // Preserve the reader's position when new messages arrive; only follow the tail
+  // when the reader was already near it or explicitly sends a message.
+  const stickToBottomRef = useRef(true)
+  const pullStartYRef = useRef<number | null>(null)
+  const olderRequestRef = useRef<AbortController | null>(null)
   const [isOffline, setIsOffline] = useState(false)
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
+  const [pendingMediaRetries, setPendingMediaRetries] = useState<Array<{ id: string; conversationId: string; url: string; kind: "image" | "video" | "file" | "voice"; fileName: string; createdAt: number }>>([])
+  const [retryingMediaId, setRetryingMediaId] = useState<string | null>(null)
   const [replyToId, setReplyToId] = useState<string | null>(null)
   const [replyPreview, setReplyPreview] = useState<string | null>(null)
   const [messageSearchOpen, setMessageSearchOpen] = useState(false)
@@ -143,11 +214,20 @@ export function MessageScreen() {
   const [groupInviteIds, setGroupInviteIds] = useState<string[]>([])
   const [groupCreateBusy, setGroupCreateBusy] = useState(false)
   const [contactShareBusy, setContactShareBusy] = useState(false)
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null)
+  const [editingMessageText, setEditingMessageText] = useState("")
+  const [savingMessageEdit, setSavingMessageEdit] = useState(false)
+  const [forwardingMessageId, setForwardingMessageId] = useState<string | null>(null)
+  const [forwardTargetId, setForwardTargetId] = useState("")
+  const [forwardingBusy, setForwardingBusy] = useState(false)
   const [contactShareRequest, setContactShareRequest] = useState<{ conversationId: string; id: string } | null>(null)
   const messageSearchInputRef = useRef<HTMLInputElement>(null)
   const [peerPresence, setPeerPresence] = useState<PeerPresence | null>(null)
   const [threadContext, setThreadContext] = useState<{ type?: string; orderId?: string; listingId?: string } | null>(null)
   const [presenceSynced, setPresenceSynced] = useState(false)
+  const [conversationPrefs, setConversationPrefs] = useState<{ readReceiptsEnabled: boolean; quickReaction: string; loaded: boolean }>({ readReceiptsEnabled: true, quickReaction: "❤️", loaded: false })
+  const [savingConversationPref, setSavingConversationPref] = useState<string | null>(null)
+  const [conversationPrefsError, setConversationPrefsError] = useState("")
   const typingActiveRef = useRef(false)
   const typingIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const durablePreferred = isDurableMessagingEnabled()
@@ -206,11 +286,8 @@ export function MessageScreen() {
     if (document.visibilityState === "hidden") return
     // Refresh open thread and keep inbox list current (names, unread, order)
     try {
-      await ghc.refreshConversations?.()
-    } catch { /* optional on context */ }
-    try {
-      await (ghc as { loadConversations?: () => Promise<unknown> }).loadConversations?.()
-    } catch { /* */ }
+      await refreshConversations()
+    } catch { /* transient inbox refresh failure; retain last known inbox */ }
     if (selectedId) {
       await loadConversationMessages?.(selectedId)
     }
@@ -232,38 +309,26 @@ export function MessageScreen() {
     return () => document.removeEventListener("visibilitychange", onVis)
   }, [selectedId, markConversationRead])
 
-  // Full-thread focus: hide bottom navigation while a conversation is open
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    try {
-      window.dispatchEvent(
-        new CustomEvent("ghc:bottom-nav-visibility", {
-          detail: { hidden: Boolean(selectedId) },
-        }),
-      )
-    } catch { /* */ }
-    return () => {
-      try {
-        window.dispatchEvent(new CustomEvent("ghc:bottom-nav-visibility", { detail: { hidden: false } }))
-      } catch { /* */ }
-    }
-  }, [selectedId])
-
-
   useEffect(() => {
     if (!selectedId) return
     let cancelled = false
+    olderRequestRef.current?.abort()
+    olderRequestRef.current = null
+    setOlderConversationId(selectedId)
+    setOlderMessages([])
+    setOlderHasMore(false)
+    setOlderError("")
+    setOlderLoading(false)
+    olderScrollRef.current = null
     ;(async () => {
       try {
-        await loadConversationMessages?.(selectedId)
+        const result = await loadConversationMessages?.(selectedId)
+        if (!cancelled && result?.ok) setOlderHasMore(result.count >= 80)
       } catch {
-        /* */
+        if (!cancelled) setOlderError("Could not load the conversation history.")
       }
-      if (cancelled) return
     })()
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true; olderRequestRef.current?.abort() }
   }, [selectedId, loadConversationMessages])
 
   useEffect(() => {
@@ -312,7 +377,7 @@ export function MessageScreen() {
       }
       pendingOpenRef.current = null
       startTransition(() => {
-        if (kind === "community" || kind === "group") {
+        if (kind === "community") {
           setFilter("communities")
         }
         if (contextType || orderId || listingId) {
@@ -321,15 +386,33 @@ export function MessageScreen() {
           setThreadContext(null)
         }
         setSelectedId(id)
+        stickToBottomRef.current = true
         setDraft("")
         setWindowSize(MESSAGE_WINDOW)
         markedRef.current = null
       })
     }
     const onReconcile = () => {
-      // Reconnect must never discard an unsent, conversation-scoped draft.
+      // Reconnect must refresh durable inbox + active thread state without
+      // replacing the conversation-scoped draft or moving the reader.
+      const conversationId = selectedId
+      const wasFollowingLatest = stickToBottomRef.current
       setWindowSize(MESSAGE_WINDOW)
       markedRef.current = null
+      void (async () => {
+        try {
+          await refreshConversations()
+          if (conversationId) {
+            await loadConversationMessages?.(conversationId)
+          }
+          // Preserve the reader's intent across reconciliation. The message
+          // list effect will follow the bottom only if they were already there.
+          stickToBottomRef.current = wasFollowingLatest
+        } catch {
+          // A failed refresh is not proof that the conversation is empty.
+          // Keep the last known messages and allow the next reconciliation.
+        }
+      })()
     }
     window.addEventListener("ghc:navigate-tab", onTab as EventListener)
     window.addEventListener("ghc:tab-change", onTab as EventListener)
@@ -341,7 +424,7 @@ export function MessageScreen() {
       window.removeEventListener("ghc:open-conversation", onOpenConversation as EventListener)
       window.removeEventListener("ghc:messaging-reconcile", onReconcile as EventListener)
     }
-  }, [conversations])
+  }, [conversations, selectedId, refreshConversations, loadConversationMessages])
 
   // Flush deep-link open once conversations hydrate
   useEffect(() => {
@@ -359,7 +442,7 @@ export function MessageScreen() {
     if (!id) return
     pendingOpenRef.current = null
     startTransition(() => {
-      if (String(pending.kind || "").toLowerCase() === "community" || String(pending.kind || "").toLowerCase() === "group") {
+      if (String(pending.kind || "").toLowerCase() === "community") {
         setFilter("communities")
       }
       setSelectedId(id)
@@ -373,22 +456,22 @@ export function MessageScreen() {
   useEffect(() => {
     if (!selectedId || typeof window === "undefined") return
     try {
-      const saved = window.localStorage.getItem(`ghc.message-draft.${selectedId}`) || ""
+      const saved = window.localStorage.getItem(messageDraftStorageKey(selectedId)) || ""
       setDraft(saved)
       setDraftConversationId(selectedId)
     } catch {
       setDraftConversationId(selectedId)
     }
-  }, [selectedId])
+  }, [selectedId, currentIdentityId])
 
   useEffect(() => {
     if (!selectedId || draftConversationId !== selectedId || typeof window === "undefined") return
-    const key = `ghc.message-draft.${selectedId}`
+    const key = messageDraftStorageKey(selectedId)
     try {
       if (draft.trim()) window.localStorage.setItem(key, draft)
       else window.localStorage.removeItem(key)
     } catch { /* storage is best-effort */ }
-  }, [draft, selectedId, draftConversationId])
+  }, [draft, selectedId, draftConversationId, currentIdentityId])
 
   const requestCount = useMemo(
     () => conversations.filter((c) => c && !c.isArchived && Boolean((c as Conversation & { isRequest?: boolean }).isRequest)).length,
@@ -405,6 +488,11 @@ export function MessageScreen() {
 
   const communityConversationCount = useMemo(
     () => conversations.filter((c) => c && !c.isArchived && isCommunityConversation(c)).length,
+    [conversations],
+  )
+
+  const groupConversationCount = useMemo(
+    () => conversations.filter((c) => c && !c.isArchived && !isCommunityConversation(c) && (c.conversationType === "group" || (c as Conversation & { kind?: string }).kind === "group")).length,
     [conversations],
   )
 
@@ -493,7 +581,9 @@ export function MessageScreen() {
     } else if (filter === "communities") {
       rows = rows.filter(isCommunityConversation)
     } else if (filter === "dms") {
-      rows = rows.filter((c) => !isCommunityConversation(c))
+      rows = rows.filter((c) => !isCommunityConversation(c) && c.conversationType !== "group" && (c as Conversation & { kind?: string }).kind !== "group")
+    } else if (filter === "groups") {
+      rows = rows.filter((c) => !isCommunityConversation(c) && (c.conversationType === "group" || (c as Conversation & { kind?: string }).kind === "group"))
     }
     if (q) {
       rows = rows.filter((c) => matchesFilterQuery(q, c.participantName, c.groupName, c.lastMessage))
@@ -514,6 +604,118 @@ export function MessageScreen() {
     )
   }, [list, conversations, selectedId])
 
+  const selectedIsCommunity = selected ? isCommunityConversation(selected) : false
+
+  // Conversation controls are viewer-specific and must be hydrated from the
+  // authenticated durable endpoint; never infer privacy settings from defaults.
+  useEffect(() => {
+    let active = true
+    if (!selectedId) return
+    setConversationPrefs({ readReceiptsEnabled: true, quickReaction: "❤️", loaded: false })
+    setConversationPrefsError("")
+    void apiGetConversationPrefs(selectedId).then((result) => {
+      if (!active) return
+      if (!result.httpOk || result.ok !== true) {
+        setConversationPrefsError("Conversation settings could not be loaded. Your saved settings have not been changed.")
+        return
+      }
+      setConversationPrefs({
+        readReceiptsEnabled: typeof result.read_receipts_enabled === "boolean" ? result.read_receipts_enabled : true,
+        quickReaction: typeof result.quick_reaction === "string" && result.quick_reaction ? result.quick_reaction : "❤️",
+        loaded: true,
+      })
+    }).catch(() => {
+      if (active) setConversationPrefsError("Conversation settings are temporarily unavailable.")
+    })
+    return () => { active = false }
+  }, [selectedId])
+
+  const saveConversationPreference = async (key: "readReceiptsEnabled" | "quickReaction", value: boolean | string) => {
+    if (!selectedId || savingConversationPref) return
+    const previous = conversationPrefs
+    setSavingConversationPref(key)
+    setConversationPrefsError("")
+    setConversationPrefs((current) => ({ ...current, [key]: value }))
+    try {
+      const result = await apiSetConversationPrefs(selectedId, key === "readReceiptsEnabled"
+        ? { readReceiptsEnabled: value as boolean }
+        : { quickReaction: value as string })
+      if (!result.httpOk || result.ok !== true || result.durable !== true) {
+        setConversationPrefs(previous)
+        setConversationPrefsError("That setting was not saved to your account. Please try again.")
+        return
+      }
+    } catch {
+      setConversationPrefs(previous)
+      setConversationPrefsError("That setting could not be saved. Check your connection and retry.")
+    } finally {
+      setSavingConversationPref(null)
+    }
+  }
+
+  const saveMessageEdit = async () => {
+    if (!selectedId || !editingMessageId || savingMessageEdit) return
+    const nextText = editingMessageText.trim()
+    if (!nextText || nextText.length > 8000) return
+    setSavingMessageEdit(true)
+    try {
+      const saved = await editMessage?.(selectedId, editingMessageId, nextText)
+      if (saved !== true) return
+      setEditingMessageId(null)
+      setEditingMessageText("")
+    } finally {
+      setSavingMessageEdit(false)
+    }
+  }
+
+  const forwardSelectedMessage = async () => {
+    if (!forwardingMessageId || !forwardTargetId || forwardingBusy) return
+    const source = [...(selected?.messages || []), ...(olderConversationId === selectedId ? olderMessages : [])].find((item) => item.id === forwardingMessageId)
+    if (!source || source.isDeleted || source.isDeletedForEveryone) return
+    setForwardingBusy(true)
+    try {
+      const content = String(source.text || "").trim()
+      if (!content) {
+        toastError("This message has no text to forward. Attachments are not forwarded from this action.")
+        return
+      }
+      const senderLabel = source.senderId === IdentityService.getCurrentUserId() || source.senderId === "current-user"
+        ? "you"
+        : selected && (selected.conversationType === "group" || isCommunityConversation(selected))
+          ? `a member of ${selected.groupName || selected.participantName || "this conversation"}`
+          : (selected?.participantName || "a conversation member")
+      const forwardedText = `↪ Forwarded from ${senderLabel}:\n\n${content.slice(0, 7920)}`
+      const sent = await sendMessage?.(forwardTargetId, forwardedText)
+      if (!sent) throw new Error("FORWARD_NOT_CONFIRMED")
+      setForwardingMessageId(null)
+      setForwardTargetId("")
+      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Message forwarded", type: "success" } }))
+    } catch {
+      toastError("The message could not be forwarded. Please try again.")
+    } finally {
+      setForwardingBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!conversationDetailsOpen || !selected?.participantId || selectedIsCommunity || selected.conversationType === "group") return
+    let active = true
+    const peerId = selected.participantId
+    setCallHistorySource("device")
+    setCallHistory(readCallHistory().filter((entry) => entry.peerUserId === peerId).slice(0, 8))
+    const controller = new AbortController()
+    void fetch(`/api/messaging/calls/history?peer=${encodeURIComponent(peerId)}`, { credentials: "include", cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => null)
+        if (!response.ok || !payload?.ok || !Array.isArray(payload.history)) return
+        if (!active) return
+        setCallHistory(payload.history as CallHistoryEntry[])
+        setCallHistorySource("server")
+      })
+      .catch(() => undefined)
+    return () => { active = false; controller.abort() }
+  }, [conversationDetailsOpen, selected?.participantId, selected?.conversationType, selectedIsCommunity])
+
   const createGroupFromSelectedDm = async () => {
     if (!selected || groupCreateBusy || !groupTitle.trim()) return
     setGroupCreateBusy(true)
@@ -525,8 +727,7 @@ export function MessageScreen() {
       const payload = await response.json().catch(() => null)
       if (!response.ok || !payload?.ok || !payload?.conversationId) throw new Error(payload?.error || "GROUP_CREATE_UNAVAILABLE")
       setGroupCreateOpen(false); setGroupTitle(""); setGroupRequestId(""); setGroupInviteIds([]); setConversationDetailsOpen(false)
-      await ghc.refreshConversations?.()
-      await (ghc as { loadConversations?: () => Promise<unknown> }).loadConversations?.()
+      await refreshConversations()
       window.dispatchEvent(new CustomEvent("ghc:group-invites-refresh"))
       window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: `Group created. ${Number(payload.invitedCount) || 0} invitations sent; members join after accepting.`, type: "success" } }))
     } catch (error) {
@@ -539,7 +740,7 @@ export function MessageScreen() {
     setContactShareBusy(true)
     const requestId = contactShareRequest?.conversationId === selected.id
       ? contactShareRequest.id
-      : (globalThis.crypto?.randomUUID?.() || `profile-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`)
+      : secureUUID()
     setContactShareRequest({ conversationId: selected.id, id: requestId })
     try {
       const response = await fetch(`/api/messaging/conversations/${encodeURIComponent(selected.id)}/contacts`, {
@@ -558,9 +759,10 @@ export function MessageScreen() {
 
   const groupCandidates = useMemo(() => {
     const byId = new Map<string, { id: string; name: string }>()
+    const blocked = new Set((ghc.blockedUsers || []).map(String))
     for (const item of [...ghc.friends, ...ghc.candidates]) {
       const id = typeof item === "string" ? item.trim() : String((item as any)?.userId || (item as any)?.id || (item as any)?.ghUserId || "").trim()
-      if (!id || id === selected?.participantId || (ghc.blockedUsers || []).map(String).includes(id)) continue
+      if (!id || id === selected?.participantId || blocked.has(id)) continue
       const name = typeof item === "string" ? item : String((item as any)?.name || (item as any)?.displayName || (item as any)?.username || id)
       byId.set(id, { id, name: name.slice(0, 120) })
     }
@@ -568,9 +770,49 @@ export function MessageScreen() {
   }, [ghc.friends, ghc.candidates, ghc.blockedUsers, selected?.participantId])
 
   const allMessages: Message[] = useMemo(() => {
-    const raw = selected?.messages
-    return Array.isArray(raw) ? raw : []
-  }, [selected])
+    const raw = Array.isArray(selected?.messages) ? selected.messages : []
+    const byId = new Map<string, Message>()
+    if (olderConversationId === selectedId) {
+      for (const message of olderMessages) byId.set(message.id, message)
+    }
+    for (const message of raw) byId.set(message.id, message)
+    return [...byId.values()].sort((a, b) => a.createdAt - b.createdAt)
+  }, [selected?.messages, olderMessages, olderConversationId, selectedId])
+
+  const fetchOlderMessages = useCallback(async () => {
+    if (!selectedId || olderLoading || !olderHasMore || !allMessages.length) return
+    const oldest = allMessages[0]
+    olderRequestRef.current?.abort()
+    const controller = new AbortController()
+    olderRequestRef.current = controller
+    setOlderLoading(true)
+    setOlderError("")
+    const scroller = bottomRef.current?.parentElement
+    if (scroller) olderScrollRef.current = { height: scroller.scrollHeight, top: scroller.scrollTop }
+    try {
+      const response = await apiListMessages(selectedId, { limit: 80, before: oldest.createdAt, beforeId: oldest.id, signal: controller.signal })
+      if (!response.httpOk || response.ok !== true || !Array.isArray(response.messages)) throw new Error(response.error || "HISTORY_UNAVAILABLE")
+      const page = response.messages.map((row: Record<string, unknown>) => mapOlderMessage(row)).filter(Boolean) as Message[]
+      const existingIds = new Set(allMessages.map((message) => message.id))
+      const addedCount = page.reduce((count, message) => count + (existingIds.has(message.id) ? 0 : 1), 0)
+      setOlderMessages((current) => {
+        const byId = new Map<string, Message>(current.map((message): [string, Message] => [message.id, message]))
+        for (const message of page) byId.set(message.id, message)
+        return [...byId.values()].sort((a, b) => a.createdAt - b.createdAt)
+      })
+      setOlderHasMore(page.length >= 80 && addedCount > 0)
+      if (addedCount > 0) setWindowSize((size) => size + addedCount)
+      else { setOlderHasMore(false); olderScrollRef.current = null }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setOlderError(error instanceof Error ? error.message : "Could not load earlier messages")
+        olderScrollRef.current = null
+      }
+    } finally {
+      if (olderRequestRef.current === controller) olderRequestRef.current = null
+      if (!controller.signal.aborted) setOlderLoading(false)
+    }
+  }, [selectedId, olderLoading, olderHasMore, allMessages])
 
   const stopTyping = useCallback(() => {
     if (typingIdleTimerRef.current) {
@@ -583,8 +825,9 @@ export function MessageScreen() {
   }, [selectedId])
 
   const handleDraftChange = useCallback((value: string) => {
-    setDraft(value)
-    if (!selectedId || !value.trim()) {
+    const boundedValue = value.slice(0, 8000)
+    setDraft(boundedValue)
+    if (!selectedId || !boundedValue.trim()) {
       stopTyping()
       return
     }
@@ -657,6 +900,7 @@ export function MessageScreen() {
       return
     }
     const controller = new AbortController()
+    setServerSearchResults(null); setServerSearchTotal(0)
     setServerSearchLoading(true); setServerSearchError("")
     const timer = window.setTimeout(async () => {
       try {
@@ -704,15 +948,27 @@ export function MessageScreen() {
   useEffect(() => {
     if (!selectedId) return
     const id = requestAnimationFrame(() => {
-      bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" })
+      const scroller = bottomRef.current?.parentElement
+      const previous = olderScrollRef.current
+      if (scroller && previous) {
+        scroller.scrollTop = previous.top + (scroller.scrollHeight - previous.height)
+        olderScrollRef.current = null
+        stickToBottomRef.current = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 120
+        return
+      }
+      if (stickToBottomRef.current) {
+        bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" })
+      }
     })
     return () => cancelAnimationFrame(id)
   }, [selectedId, messages.length])
 
   const openThread = useCallback((id: string) => {
+    olderRequestRef.current?.abort()
     stopTyping()
     startTransition(() => {
       setSelectedId(id)
+      stickToBottomRef.current = true
       // The selectedId effect restores this conversation's own draft. Do not
       // delete the previous thread's draft when switching conversations.
       setDraft("")
@@ -723,23 +979,10 @@ export function MessageScreen() {
       setWindowSize(MESSAGE_WINDOW)
       markedRef.current = null
     })
-    // Heal community/group membership before the user tries to send
-    try {
-      const conv = (rawConversations || []).find((c) => c.id === id)
-      const groupish =
-        conv?.conversationType === "group" ||
-        (conv as { kind?: string; isCommunity?: boolean; communityId?: string } | undefined)?.kind === "community" ||
-        Boolean((conv as { communityId?: string } | undefined)?.communityId) ||
-        id.startsWith("comm_")
-      if (groupish) {
-        void apiEnsureConversationMember(id, conv?.groupName || conv?.participantName).catch(() => {})
-      }
-    } catch {
-      /* */
-    }
-  }, [stopTyping, rawConversations])
+  }, [stopTyping])
 
   const closeThread = useCallback(() => {
+    olderRequestRef.current?.abort()
     stopTyping()
     startTransition(() => {
       setSelectedId(null)
@@ -750,6 +993,111 @@ export function MessageScreen() {
       setWindowSize(MESSAGE_WINDOW)
     })
   }, [stopTyping])
+
+  const scheduleMessage = useCallback(async () => {
+    const text = draft.trim()
+    if (!text || !selectedId || !scheduleAt || scheduleBusy) return
+    const parsedAt = new Date(scheduleAt)
+    if (!Number.isFinite(parsedAt.getTime()) || parsedAt.getTime() < Date.now() + 60_000 || parsedAt.getTime() > Date.now() + 30 * 24 * 60 * 60_000) {
+      toastError("Choose a time at least one minute from now and within 30 days.")
+      return
+    }
+    setScheduleBusy(true)
+    try {
+      const response = await fetch(`/api/messaging/conversations/${encodeURIComponent(selectedId)}/scheduled`, {
+        method: "POST", credentials: "same-origin", cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: text, scheduledAt: parsedAt.toISOString(), clientRequestId: secureUUID() }),
+      })
+      const result = await response.json().catch(() => ({})) as { ok?: boolean; error?: string; durable?: boolean }
+      if (!response.ok || result.ok !== true || result.durable !== true) {
+        toastError(result.error === "SCHEDULED_MESSAGES_DISABLED" ? "Scheduled messages are not enabled on this deployment yet." : "The scheduled message was not saved. Your draft is safe; please retry.")
+        return
+      }
+      setDraft("")
+      setScheduleAt("")
+      setSchedulePanelOpen(false)
+      setStatusMsg("Message scheduled")
+      window.setTimeout(() => setStatusMsg(null), 2500)
+    } catch {
+      toastError("Could not confirm the scheduled message. Your draft is safe; please retry.")
+    } finally {
+      setScheduleBusy(false)
+    }
+  }, [draft, selectedId, scheduleAt, scheduleBusy])
+
+  const saveExpiryPolicy = useCallback(async (retentionSeconds: number | null) => {
+    if (!selectedId || expiryBusy) return
+    setExpiryBusy(true)
+    setExpiryError("")
+    try {
+      const response = await fetch(`/api/messaging/conversations/${encodeURIComponent(selectedId)}/expiry`, {
+        method: "PATCH", credentials: "same-origin", cache: "no-store",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ retentionSeconds }),
+      })
+      const result = await response.json().catch(() => ({})) as { ok?: boolean; durable?: boolean; error?: string; enabled?: boolean; retentionSeconds?: number | null }
+      if (!response.ok || result.ok !== true || result.durable !== true) {
+        setExpiryError(result.error === "ADMIN_REQUIRED" ? "Only a group owner or admin can change this policy." : result.error === "EXPIRY_FEATURE_DISABLED" ? "Disappearing messages are not enabled on this deployment yet." : "The expiry setting could not be saved.")
+        return
+      }
+      setExpiryRetention(result.enabled ? Number(result.retentionSeconds) : null)
+    } catch { setExpiryError("The expiry setting could not be confirmed. Please retry.") }
+    finally { setExpiryBusy(false) }
+  }, [selectedId, expiryBusy])
+
+  useEffect(() => {
+    if (!selectedId) { setScheduleFeatureAvailable(false); return }
+    let active = true
+    setScheduleFeatureAvailable(false)
+    void fetch(`/api/messaging/conversations/${encodeURIComponent(selectedId)}/scheduled`, { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => ({ response, data: await response.json().catch(() => ({})) as { ok?: boolean; durable?: boolean } }))
+      .then(({ response, data }) => { if (active) setScheduleFeatureAvailable(response.ok && data.ok === true && data.durable === true) })
+      .catch(() => { if (active) setScheduleFeatureAvailable(false) })
+    return () => { active = false }
+  }, [selectedId])
+
+  useEffect(() => {
+    if (!selectedId || !conversationDetailsOpen || !scheduleFeatureAvailable) { setScheduledItems([]); return }
+    let active = true
+    setScheduledItemsLoading(true)
+    void fetch(`/api/messaging/conversations/${encodeURIComponent(selectedId)}/scheduled`, { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => ({ response, data: await response.json().catch(() => ({})) as { ok?: boolean; items?: Array<{ id?: string; body?: string; scheduledAt?: string; status?: string }> } }))
+      .then(({ response, data }) => {
+        if (!active) return
+        setScheduledItems(response.ok && data.ok ? (data.items || []).flatMap((item) => item.id && item.scheduledAt ? [{ id: item.id, body: String(item.body || ""), scheduledAt: item.scheduledAt, status: String(item.status || "pending") }] : []) : [])
+      }).catch(() => { if (active) setScheduledItems([]) })
+      .finally(() => { if (active) setScheduledItemsLoading(false) })
+    return () => { active = false }
+  }, [selectedId, conversationDetailsOpen, scheduleFeatureAvailable])
+
+  const cancelScheduledMessage = useCallback(async (scheduleId: string) => {
+    if (!selectedId || cancellingScheduleId) return
+    setCancellingScheduleId(scheduleId)
+    try {
+      const response = await fetch(`/api/messaging/conversations/${encodeURIComponent(selectedId)}/scheduled?scheduleId=${encodeURIComponent(scheduleId)}`, { method: "DELETE", credentials: "same-origin", cache: "no-store" })
+      const data = await response.json().catch(() => ({})) as { ok?: boolean }
+      if (!response.ok || data.ok !== true) { toastError("The scheduled message could not be cancelled. Refresh and try again."); return }
+      setScheduledItems((items) => items.filter((item) => item.id !== scheduleId))
+    } catch { toastError("The scheduled message could not be cancelled. Please retry.") }
+    finally { setCancellingScheduleId(null) }
+  }, [selectedId, cancellingScheduleId])
+
+  useEffect(() => {
+    if (!selectedId || !conversationDetailsOpen) return
+    let active = true
+    setExpiryLoaded(false)
+    setExpiryFeatureAvailable(false)
+    setExpiryError("")
+    void fetch(`/api/messaging/conversations/${encodeURIComponent(selectedId)}/expiry`, { credentials: "same-origin", cache: "no-store" })
+      .then(async (response) => ({ response, data: await response.json().catch(() => ({})) as { ok?: boolean; enabled?: boolean; retentionSeconds?: number | null; error?: string } }))
+      .then(({ response, data }) => {
+        if (!active) return
+        if (response.ok && data.ok) { setExpiryFeatureAvailable(true); setExpiryRetention(data.enabled ? Number(data.retentionSeconds) : null) }
+        else if (data.error !== "EXPIRY_FEATURE_DISABLED") setExpiryError("Expiry settings are currently unavailable.")
+      }).catch(() => { if (active) setExpiryError("Expiry settings are currently unavailable.") })
+      .finally(() => { if (active) setExpiryLoaded(true) })
+    return () => { active = false }
+  }, [selectedId, conversationDetailsOpen])
 
   const handleSend = useCallback(async () => {
     const text = draft.trim()
@@ -786,6 +1134,7 @@ export function MessageScreen() {
       }
       setStatusMsg(isOffline ? "Queued — will sync when online" : "Message sent")
       window.setTimeout(() => setStatusMsg(null), 2000)
+      stickToBottomRef.current = true
       requestAnimationFrame(() => {
         bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
       })
@@ -827,6 +1176,16 @@ export function MessageScreen() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return
       e.preventDefault()
+      if (forwardingMessageId) {
+        setForwardingMessageId(null)
+        setForwardTargetId("")
+        return
+      }
+      if (editingMessageId) {
+        setEditingMessageId(null)
+        setEditingMessageText("")
+        return
+      }
       if (sharedMediaOpen) {
         setSharedMediaOpen(false)
         return
@@ -844,7 +1203,7 @@ export function MessageScreen() {
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [selectedId, closeThread, messageSearchOpen, sharedMediaOpen, conversationDetailsOpen])
+  }, [selectedId, closeThread, messageSearchOpen, sharedMediaOpen, conversationDetailsOpen, forwardingMessageId, editingMessageId])
 
   const goMatches = useCallback(() => {
     if (!navigateTo("matches")) {
@@ -868,6 +1227,8 @@ export function MessageScreen() {
 
   if (selected) {
     const isCommunity = isCommunityConversation(selected)
+    const isGroup = selected.conversationType === "group" || (selected as Conversation & { kind?: string }).kind === "group"
+    const canDirectCall = !isCommunity && !isGroup
 
     return (
       <div className="gh-world-messages gh-messages-shell relative flex h-full min-h-0 flex-col bg-background text-foreground contain-content" role="region" aria-label="Conversation thread">
@@ -878,6 +1239,7 @@ export function MessageScreen() {
           isTyping={presenceSynced ? Boolean(peerPresence?.isTyping) : Boolean(selected.isTyping)}
           lastSeenLabel={presenceSynced ? formatLastSeen(peerPresence?.lastSeenAt) : "Last seen unavailable"}
           isCommunity={isCommunity}
+          isGroup={isGroup}
           onBack={closeThread}
           onSearch={() => {
             setMessageSearchOpen((open) => !open)
@@ -885,8 +1247,7 @@ export function MessageScreen() {
           }}
           onSharedMedia={() => setSharedMediaOpen(true)}
           onDetails={() => setConversationDetailsOpen(true)}
-          onOpenProfile={() => {
-            if (isCommunity) return
+          onOpenProfile={canDirectCall ? () => {
             try {
               window.dispatchEvent(
                 new CustomEvent("ghc:open-profile", {
@@ -896,11 +1257,10 @@ export function MessageScreen() {
             } catch {
               /* */
             }
-          }}
+          } : undefined}
           onCall={
-            isCommunity
-              ? undefined
-              : () => {
+            canDirectCall
+              ? () => {
                   const me = String((ghc as { profile?: { id?: string }; currentUserId?: string }).currentUserId || (ghc as { profile?: { id?: string } }).profile?.id || "")
                   const peerId = String(selected.participantId || "")
                   if (!me || !peerId) return
@@ -915,20 +1275,20 @@ export function MessageScreen() {
                     kind: "voice",
                     isFriend: friends.has(peerId),
                     isMatch: matches.has(peerId),
+                    isMutualFollow: new Set(ghc.following.map((entry) => typeof entry === "string" ? entry : String(entry.userId || entry.id || ""))).has(peerId) && new Set(ghc.followers).has(peerId),
                     isBlocked: (ghc.blockedUsers || []).map(String).includes(peerId),
                   }).then((r) => {
                     if (!r.ok && r.message) {
                       try {
-                        window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: r.message, tone: "warning" } }))
+                        window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: r.message, type: "error" } }))
                       } catch { /* */ }
                     }
                   })
-                }
+                } : undefined
           }
           onVideo={
-            isCommunity
-              ? undefined
-              : () => {
+            canDirectCall
+              ? () => {
                   const me = String((ghc as { profile?: { id?: string }; currentUserId?: string }).currentUserId || (ghc as { profile?: { id?: string } }).profile?.id || "")
                   const peerId = String(selected.participantId || "")
                   if (!me || !peerId) return
@@ -943,17 +1303,40 @@ export function MessageScreen() {
                     kind: "video",
                     isFriend: friends.has(peerId),
                     isMatch: matches.has(peerId),
+                    isMutualFollow: new Set(ghc.following.map((entry) => typeof entry === "string" ? entry : String(entry.userId || entry.id || ""))).has(peerId) && new Set(ghc.followers).has(peerId),
                     isBlocked: (ghc.blockedUsers || []).map(String).includes(peerId),
                   }).then((r) => {
                     if (!r.ok && r.message) {
                       try {
-                        window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: r.message, tone: "warning" } }))
+                        window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: r.message, type: "error" } }))
                       } catch { /* */ }
                     }
                   })
-                }
+                } : undefined
           }
         />
+        {forwardingMessageId ? (
+          <div className="absolute inset-0 z-[68] flex items-end justify-center bg-black/45 p-3 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="gh-forward-message-title">
+            <section className="w-full max-w-md rounded-2xl border border-border bg-card p-4 shadow-2xl">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 id="gh-forward-message-title" className="text-sm font-bold">Forward message</h2>
+                <button type="button" className="gh-hit-44 flex h-9 w-9 items-center justify-center rounded-full hover:bg-muted" aria-label="Close forward dialog" onClick={() => { setForwardingMessageId(null); setForwardTargetId("") }}><X size={17}/></button>
+              </div>
+              <p className="mb-3 text-xs text-muted-foreground">Choose a conversation. The original message is sent as clearly labelled text; attachments are not copied or re-shared by this action.</p>
+              <div className="max-h-64 space-y-1 overflow-y-auto">
+                {conversations.filter((item) => item.id !== selectedId && !item.isArchived).slice(0, 60).map((item) => (
+                  <button key={item.id} type="button" onClick={() => setForwardTargetId(item.id)} aria-pressed={forwardTargetId === item.id} className={`flex min-h-11 w-full items-center justify-between rounded-xl border px-3 text-left text-sm ${forwardTargetId === item.id ? "border-emerald-500 bg-emerald-500/10" : "border-border hover:bg-muted/50"}`}>
+                    <span className="min-w-0 truncate">{item.groupName || item.participantName || "Conversation"}</span><span className="ml-2 text-xs text-muted-foreground">{forwardTargetId === item.id ? "Selected" : "Choose"}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="mt-4 flex gap-2">
+                <button type="button" disabled={!forwardTargetId || forwardingBusy} onClick={() => void forwardSelectedMessage()} className="min-h-11 flex-1 rounded-xl bg-[var(--gh-green)] px-3 text-sm font-bold text-white disabled:opacity-50">{forwardingBusy ? "Forwarding…" : "Forward"}</button>
+                <button type="button" disabled={forwardingBusy} onClick={() => { setForwardingMessageId(null); setForwardTargetId("") }} className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold">Cancel</button>
+              </div>
+            </section>
+          </div>
+        ) : null}
         {conversationDetailsOpen ? (
           <div className="absolute inset-0 z-[64] flex flex-col bg-background/95 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="gh-conversation-details-title">
             <div className="flex shrink-0 items-center justify-between border-b border-border bg-card px-4 py-3">
@@ -976,11 +1359,32 @@ export function MessageScreen() {
                   </div>
                 </div>
               </section>
+              <section className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
+                <div className="mb-1 flex items-center gap-2 text-sm font-bold text-foreground"><ShieldCheck size={16} /> Encryption and privacy</div>
+                <p className="text-xs leading-relaxed text-muted-foreground">End-to-end encryption is not enabled yet. Message content and media metadata are server-readable. Avoid sending passwords, recovery phrases or other highly sensitive secrets in chat.</p>
+              </section>
               <section className="rounded-2xl border border-border bg-card p-4">
                 <div className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground"><Users size={16} /> Participants</div>
                 <p className="text-sm text-foreground">{selected.conversationType === "group" || isCommunity ? `${Array.isArray(selected.memberIds || selected.members) ? (selected.memberIds || selected.members || []).length : 0} participant IDs available in this conversation` : "You and one other participant"}</p>
                 <p className="mt-1 text-xs text-muted-foreground">Private participant details are only shown where the current conversation data provides them.</p>
+                {selected.conversationType === "group" || isCommunity ? <p className="mt-2 rounded-lg bg-muted/50 px-2.5 py-2 text-[11px] text-muted-foreground">Group voice and video calls are not available yet. Voice and video calling currently supports direct one-to-one conversations only.</p> : null}
               </section>
+              {!isCommunity && selected.conversationType !== "group" ? (
+                <section className="rounded-2xl border border-border bg-card p-4">
+                  <div className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground"><Phone size={16} /> Recent calls</div>
+                  {callHistory.length ? <div className="space-y-2">
+                    {callHistory.map((entry) => <div key={entry.callId} className="flex items-center justify-between gap-3 text-xs">
+                      <div className="flex min-w-0 items-center gap-2">
+                        {entry.kind === "video" ? <Video size={15} className="shrink-0 text-muted-foreground" /> : <Phone size={15} className="shrink-0 text-muted-foreground" />}
+                        <span className="truncate text-foreground">{entry.direction === "incoming" ? "Incoming" : "Outgoing"} {entry.kind === "video" ? "video" : "voice"} · {entry.reason === "rejected" ? "declined" : entry.reason === "timeout" ? "missed" : entry.reason === "busy" ? "busy" : entry.reason === "permission_denied" || entry.reason === "unsupported" || entry.reason === "network" ? "failed" : "ended"}</span>
+                      </div>
+                      <span className="shrink-0 text-muted-foreground">{entry.durationMs ? `${Math.floor(entry.durationMs / 60000).toString().padStart(2, "0")}:${(Math.floor(entry.durationMs / 1000) % 60).toString().padStart(2, "0")}` : "—"} · {new Date(entry.endedAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</span>
+                    </div>)}
+                    <p className="text-[10px] text-muted-foreground">{callHistorySource === "server" ? "Synced across your signed-in devices · retained call records may expire after 30 days" : "Showing this device’s saved history while server history is unavailable"}</p>
+                  </div> : <p className="text-xs text-muted-foreground">No recent calls for this conversation.</p>}
+                  {!callHistory.length ? <p className="mt-2 text-[10px] text-muted-foreground">{callHistorySource === "server" ? "Synced call history is up to date." : "Server history is unavailable; device history is shown when available."}</p> : null}
+                </section>
+              ) : null}
               <section className="rounded-2xl border border-border bg-card p-4">
                 <div className="mb-2 flex items-center gap-2 text-sm font-bold text-foreground"><Info size={16} /> Conversation activity</div>
                 <div className="flex items-center justify-between py-1.5 text-xs"><span className="text-muted-foreground">Messages currently loaded</span><strong className="text-foreground">{messages.length}</strong></div>
@@ -988,14 +1392,39 @@ export function MessageScreen() {
                 <div className="flex items-center justify-between py-1.5 text-xs"><span className="text-muted-foreground">Last activity</span><strong className="text-right text-foreground">{selected.lastMessageTime ? new Date(selected.lastMessageTime).toLocaleString() : "Unavailable"}</strong></div>
               </section>
               <section className="rounded-2xl border border-border bg-card p-4">
-                <div className="mb-2 flex items-center gap-2 text-sm font-bold text-foreground"><ShieldCheck size={16} /> Privacy and safety</div>
-                <p className="text-xs leading-relaxed text-muted-foreground">Conversation access continues to follow authenticated membership checks. Blocking, reporting and read-receipt preference controls are not presented as configured here unless their durable settings are confirmed.</p>
+                <div className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground"><ShieldCheck size={16} /> Conversation preferences</div>
+                {!conversationPrefs.loaded ? <p className="text-xs text-muted-foreground">Loading your saved settings…</p> : <>
+                  <div className="flex items-center justify-between gap-3 py-2">
+                    <div className="min-w-0"><p className="text-sm font-semibold text-foreground">Read receipts</p><p className="text-[11px] text-muted-foreground">Let participants know when you have read messages</p></div>
+                    <button type="button" role="switch" aria-checked={conversationPrefs.readReceiptsEnabled} disabled={Boolean(savingConversationPref)} onClick={() => void saveConversationPreference("readReceiptsEnabled", !conversationPrefs.readReceiptsEnabled)} className={`relative h-7 w-12 shrink-0 rounded-full transition ${conversationPrefs.readReceiptsEnabled ? "bg-emerald-600" : "bg-muted-foreground/40"} disabled:opacity-50`} aria-label="Toggle read receipts"><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${conversationPrefs.readReceiptsEnabled ? "left-6" : "left-1"}`} /></button>
+                  </div>
+                  <div className="border-t border-border/70 pt-3">
+                    <p className="text-sm font-semibold text-foreground">Quick reaction</p><p className="mb-2 text-[11px] text-muted-foreground">Choose the default reaction for quick message reactions</p>
+                    <div className="flex flex-wrap gap-2">{["❤️", "👍", "😂", "😮", "😢", "🙏", "🔥", "🎉"].map((emoji) => <button key={emoji} type="button" disabled={Boolean(savingConversationPref)} aria-pressed={conversationPrefs.quickReaction === emoji} onClick={() => void saveConversationPreference("quickReaction", emoji)} className={`flex h-10 w-10 items-center justify-center rounded-xl border text-xl ${conversationPrefs.quickReaction === emoji ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/50" : "border-border bg-background"}`} aria-label={`Set quick reaction ${emoji}`}>{emoji}</button>)}</div>
+                  </div>
+                </>}
+                {conversationPrefsError ? <p role="status" className="mt-2 text-xs text-rose-600">{conversationPrefsError}</p> : null}
+                <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">These controls are saved per conversation and account. A failed save is rolled back rather than shown as successful.</p>
+              </section>
+              <section className="rounded-2xl border border-border bg-card p-4">
+                <div className="mb-2 flex items-center gap-2 text-sm font-bold text-foreground"><Clock3 size={16} /> Scheduled messages</div>
+                {!scheduleFeatureAvailable ? <p className="text-xs text-muted-foreground">Scheduled delivery is not enabled on this deployment.</p> : scheduledItemsLoading ? <p className="text-xs text-muted-foreground">Loading your scheduled messages…</p> : scheduledItems.length ? <div className="space-y-2">{scheduledItems.map((item) => <div key={item.id} className="rounded-xl border border-border/70 p-2.5"><p className="line-clamp-2 break-words text-xs text-foreground">{item.body}</p><div className="mt-2 flex items-center justify-between gap-2"><span className="text-[10px] text-muted-foreground">{new Date(item.scheduledAt).toLocaleString()} · {item.status}</span><button type="button" disabled={Boolean(cancellingScheduleId) || item.status !== "pending"} onClick={() => void cancelScheduledMessage(item.id)} className="min-h-9 rounded-lg border border-border px-3 text-[11px] font-semibold disabled:opacity-40">{cancellingScheduleId === item.id ? "Cancelling…" : "Cancel"}</button></div></div>)}</div> : <p className="text-xs text-muted-foreground">No pending scheduled messages.</p>}
+              </section>
+              <section className="rounded-2xl border border-border bg-card p-4">
+                <div className="mb-2 flex items-center gap-2 text-sm font-bold text-foreground"><Clock3 size={16} /> Disappearing messages</div>
+                {!expiryLoaded ? <p className="text-xs text-muted-foreground">Loading expiry policy…</p> : !expiryFeatureAvailable ? <p className="text-xs text-muted-foreground">Disappearing messages are not enabled on this deployment. These controls will appear after the reviewed database migration and expiry worker are activated.</p> : <>
+                  <p className="mb-3 text-[11px] leading-relaxed text-muted-foreground">Applies to new messages after the policy is saved. Expired message text and attachment references are redacted; uploaded storage objects require separate retention cleanup.</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[{ label: "Off", value: null }, { label: "1 hour", value: 3600 }, { label: "24 hours", value: 86400 }, { label: "7 days", value: 604800 }].map((option) => <button key={option.label} type="button" disabled={expiryBusy} aria-pressed={expiryRetention === option.value} onClick={() => void saveExpiryPolicy(option.value)} className={`min-h-10 rounded-xl border px-2 text-xs font-semibold ${expiryRetention === option.value ? "border-emerald-600 bg-emerald-500/10 text-foreground" : "border-border text-muted-foreground"} disabled:opacity-50`}>{option.label}</button>)}
+                  </div>
+                </>}
+                {expiryError ? <p role="status" className="mt-2 text-xs text-rose-600">{expiryError}</p> : null}
               </section>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => { setConversationDetailsOpen(false); setSharedMediaOpen(true) }} className="rounded-xl border border-border bg-card px-3 py-3 text-sm font-semibold text-foreground hover:bg-muted"><Images size={16} className="mr-2 inline" />Shared media</button>
                 {!isCommunity ? <button type="button" onClick={() => { setConversationDetailsOpen(false); window.dispatchEvent(new CustomEvent("ghc:open-profile", { detail: { userId: selected.participantId, name: selected.participantName } })) }} className="rounded-xl border border-border bg-card px-3 py-3 text-sm font-semibold text-foreground hover:bg-muted">View profile</button> : null}
                 {!isCommunity ? <button type="button" disabled={contactShareBusy} onClick={() => void shareOwnContactInSelected()} className="rounded-xl border border-border bg-card px-3 py-3 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50">{contactShareBusy ? "Sharing…" : "Share my profile"}</button> : null}
-                {!isCommunity && selected.conversationType !== "group" ? <button type="button" onClick={() => { setGroupTitle(`${selected.participantName || "Friends"} group`.slice(0, 80)); setGroupRequestId(globalThis.crypto?.randomUUID?.() || `group-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`); setGroupInviteIds([]); setGroupCreateOpen(true) }} className="rounded-xl border border-border bg-card px-3 py-3 text-sm font-semibold text-foreground hover:bg-muted">Create group from chat</button> : null}
+                {!isCommunity && selected.conversationType !== "group" ? <button type="button" onClick={() => { setGroupTitle(`${selected.participantName || "Friends"} group`.slice(0, 80)); setGroupRequestId(secureUUID()); setGroupInviteIds([]); setGroupCreateOpen(true) }} className="rounded-xl border border-border bg-card px-3 py-3 text-sm font-semibold text-foreground hover:bg-muted">Create group from chat</button> : null}
               </div>
               {groupCreateOpen ? (
                 <section className="rounded-2xl border border-emerald-300/60 bg-card p-3" aria-label="Create group from direct message">
@@ -1027,7 +1456,7 @@ export function MessageScreen() {
             <div className="flex shrink-0 items-center justify-between border-b border-border bg-card px-4 py-3">
               <div className="min-w-0">
                 <h2 id="gh-shared-media-title" className="text-sm font-bold text-foreground">Shared media</h2>
-                <p className="text-[11px] text-muted-foreground">{sharedMedia.length} items in the loaded conversation history</p>
+                <p className="text-[11px] text-muted-foreground">{plural(sharedMedia.length, "item")} in the loaded conversation history</p>
               </div>
               <button type="button" onClick={() => setSharedMediaOpen(false)} className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" aria-label="Close shared media">
                 <X size={19} />
@@ -1089,12 +1518,21 @@ export function MessageScreen() {
             <label htmlFor="gh-message-search" className="sr-only">Search recent messages</label>
             <div className="flex items-center gap-2">
               <Search size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-              <input
+              <GHCSearchField
                 ref={messageSearchInputRef}
                 id="gh-message-search"
-                type="search"
+                
                 value={messageSearchQuery}
                 onChange={(event) => setMessageSearchQuery(event.target.value.slice(0, 120))}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape") return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  if (messageSearchQuery) setMessageSearchQuery("")
+                  else setMessageSearchOpen(false)
+                }}
+                enterKeyHint="search"
+                aria-describedby="gh-message-search-hint"
                 placeholder="Search entire conversation…"
                 maxLength={120}
                 className="min-h-10 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
@@ -1103,9 +1541,9 @@ export function MessageScreen() {
               <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground" aria-live="polite">
                 {messageSearchQuery.trim() ? (serverSearchLoading ? "Searching…" : `${serverSearchTotal} found`) : `${messages.length} loaded`}
               </span>
-              <button type="button" onClick={() => { setMessageSearchOpen(false); setMessageSearchQuery("") }} className="min-h-9 min-w-9 rounded-lg text-muted-foreground hover:bg-muted" aria-label="Close message search">×</button>
+              <button type="button" onClick={() => { setMessageSearchOpen(false); setMessageSearchQuery("") }} className="gh-hit-44 min-h-9 min-w-9 rounded-lg text-muted-foreground hover:bg-muted" aria-label="Close message search">×</button>
             </div>
-            <p className="mt-1 pl-6 text-[10px] text-muted-foreground">Searches indexed message history on the server. Results are limited to this conversation.</p>{serverSearchError ? <p className="mt-1 pl-6 text-[10px] text-destructive" role="alert">Search unavailable: {serverSearchError}</p> : null}
+            <p id="gh-message-search-hint" className="mt-1 pl-6 text-[10px] text-muted-foreground">Searches indexed message history on the server. Results are limited to this conversation.</p>{serverSearchError ? <p className="mt-1 pl-6 text-[10px] text-destructive" role="alert">Search unavailable: {serverSearchError}</p> : null}
           </div>
         ) : null}
 
@@ -1123,17 +1561,24 @@ export function MessageScreen() {
           role="log"
           aria-label={isCommunity ? "Community chat messages" : "Conversation messages"}
           aria-relevant="additions"
+          onScroll={(event) => {
+            const el = event.currentTarget
+            stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 120
+          }}
           style={{ WebkitOverflowScrolling: "touch", contentVisibility: "auto" }}
         >
-          {allMessages.length > windowSize && (
-            <button
-              type="button"
-              onClick={() => setWindowSize((w) => Math.min(allMessages.length, w + WINDOW_STEP))}
-              className="mx-auto mb-2 block rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground"
-            >
-              Load earlier ({allMessages.length - windowSize} more)
+          {allMessages.length > windowSize ? (
+            <button type="button" onClick={() => setWindowSize((w) => Math.min(allMessages.length, w + WINDOW_STEP))} className="mx-auto mb-2 block rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground">
+              Show earlier loaded messages ({allMessages.length - windowSize} more)
             </button>
-          )}
+          ) : olderHasMore ? (
+            <div className="mb-2 flex flex-col items-center gap-1.5">
+              <button type="button" onClick={() => void fetchOlderMessages()} disabled={olderLoading} className="rounded-full border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-muted-foreground disabled:opacity-60">
+                {olderLoading ? "Loading earlier messages…" : "Load earlier messages"}
+              </button>
+              {olderError ? <p className="text-[11px] text-destructive" role="alert">{olderError}</p> : null}
+            </div>
+          ) : null}
           {visibleMessages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center px-6 text-center">
               <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-950/40">
@@ -1153,12 +1598,34 @@ export function MessageScreen() {
               <MessageBubble
                 key={msg.id}
                 message={msg}
+                quickReaction={conversationPrefs.quickReaction}
                 isSentByCurrentUser={
                   msg.senderId === IdentityService.getCurrentUserId() || msg.senderId === "current-user" || Boolean((msg as { isOwn?: boolean }).isOwn)
                 }
                 onReply={(id) => {
                   setReplyToId(id)
                   setReplyPreview((msg.text || "").slice(0, 80))
+                }}
+                onEdit={(id) => {
+                  const target = allMessages.find((item) => item.id === id)
+                  const viewerId = IdentityService.getCurrentUserId()
+                  if (!target || (target.senderId !== viewerId && target.senderId !== "current-user" && !(target as Message & { isOwn?: boolean }).isOwn) || target.isDeleted || target.isDeletedForEveryone) return
+                  setEditingMessageId(id)
+                  setEditingMessageText(target.text || "")
+                }}
+                onForward={(id) => { setForwardingMessageId(id); setForwardTargetId("") }}
+                onReact={(id, emoji) => {
+                  if (!selectedId || !addMessageReaction) return
+                  void addMessageReaction(selectedId, id, emoji).catch(() => toastError("Reaction could not be saved. Please retry."))
+                }}
+                onPin={(id, pinned) => {
+                  if (!selectedId) return
+                  const action = pinned ? pinMessage : unpinMessage
+                  void action?.(selectedId, id).catch(() => toastError("Message pin could not be updated."))
+                }}
+                onReport={(id) => {
+                  if (!reportContent) { toastError("Reporting is temporarily unavailable."); return }
+                  void reportContent("message", id, "inappropriate").catch(() => toastError("Report could not be submitted. Please retry."))
                 }}
                 onCopy={(text) => {
                   try {
@@ -1185,12 +1652,13 @@ export function MessageScreen() {
                               setStatusMsg("Sent")
                               window.setTimeout(() => setStatusMsg(null), 1500)
                             } else {
-                              setDraft(msg.text)
+                              // Never overwrite a message the person is composing while the retry ran.
+                              setDraft((current) => (current.trim() ? current : msg.text))
                               setStatusMsg("Retry not confirmed — edit and send again")
                               window.setTimeout(() => setStatusMsg(null), 2500)
                             }
                           } catch {
-                            setDraft(msg.text)
+                            setDraft((current) => (current.trim() ? current : msg.text))
                             setStatusMsg("Retry failed — edit and send again")
                             window.setTimeout(() => setStatusMsg(null), 2500)
                           } finally {
@@ -1231,6 +1699,52 @@ export function MessageScreen() {
               This conversation is muted — you still receive messages here; notifications stay quiet.
             </p>
           ) : null}
+          {pendingMediaRetries.some((item) => item.conversationId === selectedId) ? (
+            <div className="mb-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3" role="status" aria-live="polite">
+              <div className="mb-2 text-xs font-medium">Some uploaded attachments still need to be sent</div>
+              <div className="space-y-2">
+                {pendingMediaRetries.filter((item) => item.conversationId === selectedId).map((item) => (
+                  <div key={item.id} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="min-w-0 flex-1 truncate">{item.fileName}</span>
+                    <button
+                      type="button"
+                      className="min-h-11 shrink-0 rounded-lg border border-border px-3 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      disabled={retryingMediaId === item.id || typeof sendMediaMessage !== "function"}
+                      onClick={() => {
+                        if (retryingMediaId) return
+                        setRetryingMediaId(item.id)
+                        void sendMediaMessage(item.conversationId, item.url, item.kind, item.fileName, item.id)
+                          .then((sent) => {
+                            if (sent) setPendingMediaRetries((current) => current.filter((entry) => entry.id !== item.id))
+                            else setStatusMsg("Attachment send was not confirmed. You can retry again.")
+                          })
+                          .catch(() => setStatusMsg("Attachment send failed. You can retry again."))
+                          .finally(() => setRetryingMediaId(null))
+                      }}
+                    >
+                      {retryingMediaId === item.id ? "Retrying…" : "Retry send"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {editingMessageId ? (
+            <div className="mb-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3" role="group" aria-label="Edit message">
+              <div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">Edit message</p><button type="button" className="text-xs font-semibold text-muted-foreground" onClick={() => { setEditingMessageId(null); setEditingMessageText("") }}>Cancel</button></div>
+              <textarea value={editingMessageText} onChange={(event) => setEditingMessageText(event.target.value.slice(0, 8000))} maxLength={8000} rows={3} aria-label="Edited message text" className="w-full resize-y rounded-lg border border-border bg-background p-2 text-sm"/>
+              <div className="mt-2 flex items-center justify-between gap-2"><span className="text-[10px] text-muted-foreground">{editingMessageText.length}/8000 · Edit history is recorded by the server</span><button type="button" disabled={savingMessageEdit || !editingMessageText.trim()} onClick={() => void saveMessageEdit()} className="min-h-9 rounded-lg bg-[var(--gh-green)] px-3 text-xs font-bold text-white disabled:opacity-50">{savingMessageEdit ? "Saving…" : "Save edit"}</button></div>
+            </div>
+          ) : null}
+          {schedulePanelOpen ? (
+            <div className="mb-2 rounded-xl border border-border bg-card p-3" role="group" aria-label="Schedule message">
+              <div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold">Schedule message</p><button type="button" className="min-h-9 px-2 text-xs font-semibold text-muted-foreground" onClick={() => setSchedulePanelOpen(false)}>Close</button></div>
+              <label htmlFor="gh-scheduled-message-at" className="mb-1 block text-[11px] font-medium text-muted-foreground">Delivery date and time</label>
+              <input id="gh-scheduled-message-at" type="datetime-local" value={scheduleAt} onChange={(event) => setScheduleAt(event.target.value)} min={new Date(Date.now() + 60_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)} max={new Date(Date.now() + 30 * 24 * 60 * 60_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)} className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" />
+              <div className="mt-2 flex items-center justify-between gap-2"><p className="text-[10px] text-muted-foreground">Text only · up to 30 days ahead · delivery rechecks permissions</p><button type="button" disabled={scheduleBusy || !draft.trim() || !scheduleAt} onClick={() => void scheduleMessage()} className="min-h-10 rounded-xl bg-[var(--gh-green)] px-4 text-xs font-bold text-white disabled:opacity-50">{scheduleBusy ? "Scheduling…" : "Schedule"}</button></div>
+            </div>
+          ) : null}
+          {scheduleFeatureAvailable ? <div className="mb-1 flex justify-end"><button type="button" disabled={!draft.trim() || isOffline} onClick={() => { setScheduleAt(""); setSchedulePanelOpen((value) => !value) }} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-3 text-xs font-semibold text-muted-foreground hover:bg-muted disabled:opacity-40" aria-expanded={schedulePanelOpen}><Clock3 size={14} /> Schedule message</button></div> : null}
           <MessageInput
             messageText={draft}
             onMessageChange={handleDraftChange}
@@ -1239,6 +1753,10 @@ export function MessageScreen() {
               /* MessageInput owns the emoji sheet */
             }}
             onAttachmentClick={() => {
+              if (typeof sendMediaMessage !== "function") {
+                toastError("Attachments are temporarily unavailable. Your message draft is safe; please try again shortly.")
+                return
+              }
               try {
                 const input = document.createElement("input")
                 input.type = "file"
@@ -1249,48 +1767,74 @@ export function MessageScreen() {
                   if (!files.length || !selectedId) return
                   try {
                     const { uploadDurableMedia, mediaUploadErrorMessage } = await import("@/lib/media/upload-client")
+                    const failedFiles: string[] = []
                     for (const file of files) {
-                      const kind = file.type.startsWith("image/")
-                        ? "image"
-                        : file.type.startsWith("video/")
-                          ? "video"
-                          : "file"
-                      const up = await uploadDurableMedia(file, {
-                        category: file.type.startsWith("image/")
-                          ? "images"
+                      try {
+                        const kind = file.type.startsWith("image/")
+                          ? "image"
                           : file.type.startsWith("video/")
-                            ? "videos"
+                            ? "video"
                             : file.type.startsWith("audio/")
-                              ? "audio"
-                              : "documents",
-                        onProgress: (label) => {
-                          try {
-                            window.dispatchEvent(
-                              new CustomEvent("ghc:toast", {
-                                detail: { message: String(label || "Uploading…"), type: "info" },
-                              })
-                            )
-                          } catch { /* */ }
-                        },
-                      })
-                      if (!up.ok || !("url" in up && up.url)) {
-                        const failMsg =
-                          !up.ok
-                            ? mediaUploadErrorMessage(up)
-                            : "Upload failed"
-                        window.dispatchEvent(
-                          new CustomEvent("ghc:toast", {
-                            detail: {
-                              message: failMsg,
-                              type: "error",
-                            },
-                          })
-                        )
-                        continue
+                              ? "voice"
+                              : "file"
+                        const up = await uploadDurableMedia(file, {
+                          category: file.type.startsWith("image/")
+                            ? "images"
+                            : file.type.startsWith("video/")
+                              ? "videos"
+                              : file.type.startsWith("audio/")
+                                ? "audio"
+                                : "documents",
+                          onProgress: (label) => {
+                            try {
+                              window.dispatchEvent(
+                                new CustomEvent("ghc:toast", {
+                                  detail: { message: String(label || `Uploading ${file.name}…`), type: "info" },
+                                })
+                              )
+                            } catch { /* */ }
+                          },
+                        })
+                        if (!up.ok || !("url" in up && up.url)) {
+                          failedFiles.push(file.name)
+                          const failMsg = !up.ok ? mediaUploadErrorMessage(up) : "Upload failed"
+                          window.dispatchEvent(new CustomEvent("ghc:toast", {
+                            detail: { message: `${file.name}: ${failMsg}`, type: "error" },
+                          }))
+                          continue
+                        }
+                        // A durable upload is not a delivered message. Require the
+                        // message sender and surface send failures separately.
+                        if (typeof sendMediaMessage !== "function") {
+                          failedFiles.push(file.name)
+                          window.dispatchEvent(new CustomEvent("ghc:toast", {
+                            detail: { message: `${file.name} uploaded but could not be sent. Please retry from this conversation.`, type: "error" },
+                          }))
+                          continue
+                        }
+                        const retryMessageId = secureUUID()
+                        const sent = await sendMediaMessage(selectedId, up.url, kind as "image" | "video" | "file" | "voice", file.name, retryMessageId)
+                        if (!sent) {
+                          setPendingMediaRetries((current) => [...current.filter((item) => !(item.conversationId === selectedId && item.url === up.url)), {
+                            id: retryMessageId,
+                            conversationId: selectedId,
+                            url: up.url,
+                            kind: kind as "image" | "video" | "file" | "voice",
+                            fileName: file.name,
+                            createdAt: Date.now(),
+                          }])
+                          failedFiles.push(file.name)
+                        }
+                      } catch {
+                        failedFiles.push(file.name)
+                        window.dispatchEvent(new CustomEvent("ghc:toast", {
+                          detail: { message: `${file.name} could not be completed. Other attachments will continue.`, type: "error" },
+                        }))
                       }
-                      if (typeof sendMediaMessage === "function") {
-                        await sendMediaMessage(selectedId, up.url, kind as "image" | "video" | "file", file.name)
-                      }
+                    }
+                    if (failedFiles.length) {
+                      setStatusMsg(`${failedFiles.length} attachment${failedFiles.length === 1 ? "" : "s"} need attention`)
+                      window.setTimeout(() => setStatusMsg(null), 3000)
                     }
                   } catch {
                     try {
@@ -1311,7 +1855,7 @@ export function MessageScreen() {
                 : () => {
                     if (!isVoiceNoteSupported()) {
                       try {
-                        window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Voice notes are not supported on this device.", tone: "warning" } }))
+                        window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Voice notes are not supported on this device.", type: "error" } }))
                       } catch { /* */ }
                       return
                     }
@@ -1319,7 +1863,7 @@ export function MessageScreen() {
                       const result = await recordVoiceNote({ maxMs: 60_000 })
                       if (!result.ok) {
                         try {
-                          window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: result.message, tone: "warning" } }))
+                          window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: result.message, type: "error" } }))
                         } catch { /* */ }
                         return
                       }
@@ -1328,22 +1872,31 @@ export function MessageScreen() {
                         const file = new File([result.blob], `voice-${Date.now()}.webm`, { type: result.mimeType })
                         const up = await uploadDurableMedia(file, { category: "audio" })
                         if (!up.ok) {
-                          window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: up.userMessage || "Voice note upload failed.", tone: "warning" } }))
+                          window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: up.userMessage || "Voice note upload failed.", type: "error" } }))
                           return
                         }
-                        // Prefer existing send path via attachment if available
-                        window.dispatchEvent(
-                          new CustomEvent("ghc:toast", {
-                            detail: {
-                              message: "Voice note recorded. Delivery follows the same durable attachment path as other media.",
-                              tone: "success",
-                            },
-                          }),
-                        )
+                        // Deliver the uploaded audio through the same durable attachment path as other files.
+                        // The message bubble itself reports sending / sent / failed; no success is claimed here.
+                        if (typeof sendMediaMessage !== "function" || !selectedId || !("url" in up && up.url)) {
+                          window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Voice note uploaded but could not be sent. Please try again.", type: "error" } }))
+                          return
+                        }
+                        const retryMessageId = secureUUID()
+                        const sent = await sendMediaMessage(selectedId, up.url, "voice", file.name, retryMessageId)
+                        if (!sent) {
+                          setPendingMediaRetries((current) => [...current.filter((item) => !(item.conversationId === selectedId && item.url === up.url)), {
+                            id: retryMessageId,
+                            conversationId: selectedId,
+                            url: up.url,
+                            kind: "voice",
+                            fileName: file.name,
+                            createdAt: Date.now(),
+                          }])
+                        }
                       } catch (err) {
                         const msg = err instanceof Error ? err.message : "Voice note failed"
                         try {
-                          window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: msg, tone: "warning" } }))
+                          window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: msg, type: "error" } }))
                         } catch { /* */ }
                       }
                     })()
@@ -1360,6 +1913,7 @@ export function MessageScreen() {
   const filters: { id: InboxFilter; label: string; count?: number }[] = [
     { id: "all", label: msg("all") },
     { id: "dms", label: msg("directMessages") },
+    { id: "groups", label: "Groups", count: groupConversationCount },
     { id: "unread", label: msg("unread"), count: unreadCount },
     { id: "requests", label: msg("requests"), count: requestCount },
     { id: "communities", label: msg("communities") },
@@ -1369,18 +1923,18 @@ export function MessageScreen() {
 
   return (
     <div className="gh-world-messages gh-world-inbox flex h-full min-h-0 flex-col bg-background text-foreground contain-content" data-gh-module="messages" role="region" aria-label={msg("messagesTitle")}>
-      <div className="px-3 pt-2" role="status">
-        {isOffline ? (
-          <p className="rounded-[1.25rem] border border-amber-200/80 bg-amber-50/90 px-3.5 py-2 text-[11px] leading-snug text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+      {isOffline ? (
+        <div className="px-3 pt-2" role="status">
+          <p className="rounded-[1.25rem] border border-amber-200/80 bg-amber-50/90 px-3.5 py-2 text-xs leading-snug text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
             {msg("offlineNotice")}
           </p>
-        ) : null}
-      </div>
-      <header className="shrink-0 border-b border-border/50 bg-card/95 px-3 pb-1.5 pt-[max(0.25rem,env(safe-area-inset-top))] backdrop-blur-md">
+        </div>
+      ) : null}
+      <header className="shrink-0 border-b border-border/50 bg-card px-3 pb-1 pt-[max(0.2rem,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h1 className="gh-type-title font-bold tracking-tight text-foreground">{msg("messagesTitle")}</h1>
-            <p className="text-[11px] leading-tight text-muted-foreground">
+            <h1 className="gh-type-title text-[15px] font-bold leading-tight tracking-tight text-foreground sm:text-lg">{msg("messagesTitle")}</h1>
+            <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
               {msg("messagesSubtitle")}
             </p>
           </div>
@@ -1414,41 +1968,16 @@ export function MessageScreen() {
             </div>
           ) : null}
         </div>
-        <div className="mt-1.5">
-          <ConversationSearchBar searchQuery={query} onSearchChange={setQuery} />
+        <div className="mt-2">
+          <ConversationSearchBar searchQuery={query} onSearchChange={(value) => setQuery(value.slice(0, 120))} />
         </div>
 
-        <section className="mt-2.5 rounded-[1.15rem] border border-border/60 bg-background/75 p-3 shadow-sm" aria-label="Relationship action centre">
-          <div className="flex items-start gap-2.5">
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-900/50">
-              {relationshipOutcome.tone === "attention" ? <MessageCircle size={15} aria-hidden /> : relationshipOutcome.tone === "progress" ? <Sparkles size={15} aria-hidden /> : <ShieldCheck size={15} aria-hidden />}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[12px] font-extrabold text-foreground">{relationshipOutcome.title}</p>
-                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-muted-foreground">{relationshipOutcome.badge}</span>
-              </div>
-              <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted-foreground">{relationshipOutcome.detail}</p>
-              <button type="button" onClick={() => relationshipOutcome.action === "requests" ? setFilter("requests") : relationshipOutcome.action === "unread" ? setFilter("unread") : relationshipOutcome.action === "communities" ? setFilter("communities") : navigateTo("discover")} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--gh-green)] px-3 text-[10.5px] font-bold text-white shadow-sm transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2">
-                {relationshipOutcome.actionLabel}<ArrowRight size={12} aria-hidden />
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <FilterPanel
-          className="mt-3"
-          title="Refine your inbox"
-          description="Focus on direct messages, unread conversations, requests or community chats."
-          resultCount={list.length}
-          activeCount={Number(filter !== "all") + Number(Boolean(query.trim()))}
-        >
         <div
-          className="flex gap-1 rounded-2xl border border-border/50 bg-muted/50 p-1"
+          className="mt-2 flex min-w-0 items-center gap-1.5 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="tablist"
           aria-label="Inbox filters"
           onKeyDown={(e) => {
-            const order: InboxFilter[] = ["all", "dms", "unread", "requests", "communities", "archived"]
+            const order: InboxFilter[] = ["all", "dms", "groups", "unread", "requests", "communities", "archived"]
             if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return
             e.preventDefault()
             const idx = order.indexOf(filter)
@@ -1461,32 +1990,40 @@ export function MessageScreen() {
             setFilter(order[next])
           }}
         >
-          {filters.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              role="tab"
-              aria-selected={filter === f.id}
-              onClick={() => setFilter(f.id)}
-              className={`flex flex-1 items-center justify-center gap-1 rounded-full py-2 text-[11px] font-bold transition active:scale-[0.98] ${
-                filter === f.id
-                  ? "bg-card text-foreground shadow-sm ring-1 ring-border/60"
-                  : "text-muted-foreground hover:bg-card/50 hover:text-foreground"
-              }`}
-            >
-              {f.id === "communities" ? <Users size={12} aria-hidden /> : null}
-              {f.label}
-              {typeof f.count === "number" && f.count > 0 ? (
-                <span className="tabular-nums text-emerald-700 dark:text-emerald-300">
-                  {f.count}
-                </span>
-              ) : null}
-            </button>
-          ))}
+          {filters.map((f) => {
+            const FilterIcon = f.id === "all" ? Inbox
+              : f.id === "dms" ? UserRound
+              : f.id === "groups" ? Users
+              : f.id === "unread" ? MailOpen
+              : f.id === "requests" ? UserPlus
+              : f.id === "communities" ? Users : Archive
+            return (
+              <button
+                key={f.id}
+                type="button"
+                role="tab"
+                aria-selected={filter === f.id}
+                aria-label={`${f.label}${typeof f.count === "number" && f.count > 0 ? `, ${f.count}` : ""}`}
+                onClick={() => setFilter(f.id)}
+                className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 ${
+                  filter === f.id
+                    ? "border-emerald-700/20 bg-[var(--gh-green)] text-white"
+                    : "border-border/60 bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                <FilterIcon size={13} aria-hidden />
+                <span>{f.label}</span>
+                {typeof f.count === "number" && f.count > 0 ? (
+                  <span className={`min-w-[1rem] rounded-full px-1 text-center text-[10px] tabular-nums ${filter === f.id ? "bg-white/20 text-white" : "bg-muted text-foreground"}`}>
+                    {f.count}
+                  </span>
+                ) : null}
+              </button>
+            )
+          })}
         </div>
-
         <FilterSummary
-          className="mt-2"
+          className="mt-1"
           items={[
             ...(filter !== "all" ? [{ id: "inbox", label: `Inbox: ${filter}`, onRemove: () => setFilter("all") }] : []),
             ...(query.trim() ? [{ id: "query", label: `Search: ${query.trim()}`, onRemove: () => setQuery("") }] : []),
@@ -1494,31 +2031,26 @@ export function MessageScreen() {
           onClearAll={() => { setFilter("all"); setQuery("") }}
           ariaLabel="Active message filters"
         />
-        </FilterPanel>
       </header>
 
       <div
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2"
         style={{ WebkitOverflowScrolling: "touch" }}
         onTouchStart={(e) => {
-          const el = e.currentTarget
-          if (el.scrollTop <= 0) (el as HTMLElement & { _pullY?: number })._pullY = e.touches[0]?.clientY
+          pullStartYRef.current = e.currentTarget.scrollTop <= 0 ? e.touches[0]?.clientY ?? null : null
         }}
+        onTouchCancel={() => { pullStartYRef.current = null }}
         onTouchEnd={(e) => {
-          const el = e.currentTarget as HTMLElement & { _pullY?: number }
-          const start = el._pullY
-          el._pullY = undefined
-          if (start == null || el.scrollTop > 0 || inboxRefreshing) return
+          const start = pullStartYRef.current
+          pullStartYRef.current = null
+          if (start == null || e.currentTarget.scrollTop > 0 || inboxRefreshing) return
           const dy = (e.changedTouches[0]?.clientY || 0) - start
           if (dy < 72) return
           setInboxRefreshing(true)
           void (async () => {
             try {
-              await ghc.refreshConversations?.()
-            } catch { /* */ }
-            try {
-              await (ghc as { loadConversations?: () => Promise<unknown> }).loadConversations?.()
-            } catch { /* */ }
+              await refreshConversations()
+            } catch { /* transient inbox refresh failure */ }
             try {
               window.dispatchEvent(new CustomEvent("ghc:messages-refresh", { detail: { reason: "pull" } }))
             } catch { /* */ }
@@ -1526,12 +2058,31 @@ export function MessageScreen() {
           })()
         }}
       >
+        <section className="mx-3 mb-2 mt-2 flex min-w-0 items-center gap-2 rounded-xl border border-border/50 bg-card px-2.5 py-2" aria-label="Relationship action centre">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" aria-hidden="true">
+            {relationshipOutcome.tone === "attention" ? <MessageCircle size={14} /> : relationshipOutcome.tone === "progress" ? <Sparkles size={14} /> : <ShieldCheck size={14} />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[11px] font-bold text-foreground">{relationshipOutcome.title}</p>
+            <p className="truncate text-[10px] text-muted-foreground">{relationshipOutcome.detail}</p>
+          </div>
+          <button type="button" onClick={() => relationshipOutcome.action === "requests" ? setFilter("requests") : relationshipOutcome.action === "unread" ? setFilter("unread") : relationshipOutcome.action === "communities" ? setFilter("communities") : navigateTo("discover")} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-2 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-emerald-300 dark:hover:bg-emerald-950/50">
+            {relationshipOutcome.actionLabel}<ArrowRight size={11} aria-hidden />
+          </button>
+        </section>
         <GroupInvitesPanel />
         {inboxRefreshing ? (
           <p className="px-3 py-1.5 text-center text-[11px] font-medium text-muted-foreground">Refreshing inbox…</p>
         ) : null}
         {list.length === 0 ? (
-          filter === "archived" ? (
+          queryDebounced.trim() ? (
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+              <Search size={28} className="mb-3 text-muted-foreground" aria-hidden="true" />
+              <p className="text-[14px] font-bold">No conversations found</p>
+              <p className="mt-1 max-w-xs text-[12px] text-muted-foreground">Try another name or message phrase, or clear your search to see the inbox again.</p>
+              <button type="button" onClick={() => setQuery("")} className="mt-3 rounded-full border border-border bg-card px-4 py-2 text-[12px] font-bold text-foreground">Clear search</button>
+            </div>
+          ) : filter === "archived" ? (
             <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
               <p className="text-[14px] font-bold">No archived conversations</p>
               <p className="mt-1 max-w-xs text-[12px] text-muted-foreground">Conversations you archive will stay here until you restore them.</p>
@@ -1577,6 +2128,13 @@ export function MessageScreen() {
                 Discover people
               </button>
             </div>
+          ) : filter === "groups" ? (
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+              <Users size={28} className="mb-3 text-muted-foreground" aria-hidden="true" />
+              <p className="text-[14px] font-bold">No group conversations yet</p>
+              <p className="mt-1 max-w-xs text-[12px] text-muted-foreground">Create a private group from your inbox when you are ready to coordinate with several people.</p>
+              <button type="button" onClick={() => setGroupCreateOpen(true)} className="mt-3 rounded-full bg-[var(--gh-green)] px-4 py-2 text-[12px] font-bold text-white">Create a group</button>
+            </div>
           ) : filter === "communities" ? (
             <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
               <p className="text-[14px] font-bold">No community chats yet</p>
@@ -1617,7 +2175,7 @@ export function MessageScreen() {
                   onArchive={ghc.archiveConversation}
                   onMute={ghc.muteConversation}
                   onOpenProfile={() => {
-                    if (isCommunityConversation(c)) return
+                    if (isCommunityConversation(c) || c.conversationType === "group" || (c as Conversation & { kind?: string }).kind === "group") return
                     try {
                       window.dispatchEvent(
                         new CustomEvent("ghc:open-profile", {

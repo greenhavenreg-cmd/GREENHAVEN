@@ -1,16 +1,18 @@
 #!/usr/bin/env node
 import { isPublicRoutePath } from '../lib/routing/public-route-policy.ts'
 const cases = [
-  ['root app remains authenticated', '/', false],
-  ['privacy page remains public', '/privacy', true],
-  ['suspended survey slug is not public', '/r/survey-opaque-slug', false],
-  ['suspended survey trailing slash is not public', '/r/survey-opaque-slug/', false],
-  ['nested survey path is not public', '/r/survey-opaque-slug/edit', false],
-  ['suspended field desk is not public', '/field', false],
-  ['suspended field desk trailing slash is not public', '/field/', false],
-  ['research studio remains authenticated', '/field/studio', false],
-  ['field admin evidence remains authenticated', '/field/admin/evidence', false],
-  ['field lookalike remains authenticated', '/fielding', false],
+  ['root uses authenticated app shell', '/', false],
+  ['privacy remains public', '/privacy', true],
+  ['terms remains public', '/terms', true],
+  ['support remains public', '/support', true],
+  ['validation resource remains public', '/validation-key.txt', true],
+  ['research share slug requires Pi authentication', '/r/survey-opaque-slug', false],
+  ['research nested path requires Pi authentication', '/r/survey-opaque-slug/edit', false],
+  ['field desk requires Pi authentication', '/field', false],
+  ['field studio requires Pi authentication', '/field/studio', false],
+  ['field admin requires Pi authentication', '/field/admin/evidence', false],
+  ['portal setup requires Pi authentication', '/portal-setup', false],
+  ['field lookalike requires Pi authentication', '/fielding', false],
 ]
 let failed = 0
 for (const [name, path, expected] of cases) {
@@ -19,5 +21,5 @@ for (const [name, path, expected] of cases) {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: ${path} => ${actual}`)
   if (!ok) failed += 1
 }
-console.log(`\nPublic route policy behavior: ${cases.length - failed}/${cases.length} passed`)
+console.log(`\nPi-only route policy: ${cases.length - failed}/${cases.length} passed`)
 process.exit(failed ? 1 : 0)

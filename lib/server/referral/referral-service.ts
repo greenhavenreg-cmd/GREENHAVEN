@@ -1,8 +1,9 @@
 /**
  * Referral programme server helpers.
- * Settlement requires GHC_REFERRAL_SETTLEMENT_ENABLED=1 and issuance guard migration applied.
+ * Settlement requires the explicit referral flag or the guarded Testnet unlock, plus the issuance guard migration.
  */
 import { readGhcServerEnv } from "@/lib/server/economy/env"
+import { referralSettlementEnabled } from "@/lib/server/economy/testnet-unlock"
 import { supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
 
 function env() {
@@ -10,7 +11,9 @@ function env() {
 }
 
 function settlementEnabled(): boolean {
-  return String(process.env.GHC_REFERRAL_SETTLEMENT_ENABLED || "").trim() === "1"
+  // Respect an explicit operator 0/1. When unset, inherit the guarded Testnet
+  // product unlock rather than silently treating every Preview as disabled.
+  return referralSettlementEnabled()
 }
 
 async function rpc(name: string, body: Record<string, unknown>): Promise<Record<string, unknown> | null> {
@@ -26,7 +29,13 @@ async function rpc(name: string, body: Record<string, unknown>): Promise<Record<
 export async function ensureReferralCode(userId: string) {
   const data = await rpc("ghc_referral_ensure_code", { p_user_id: userId })
   if (!data || data.ok !== true) return { ok: false as const, error: String(data?.error || "RPC_FAILED") }
-  return { ok: true as const, code: String(data.code), createdAt: data.createdAt }
+  const code = typeof data.code === "string" ? data.code.trim().toUpperCase() : ""
+  // The current database contract issues GH + eight uppercase alphanumerics.
+  // Validate the RPC boundary so malformed/missing data never becomes "undefined".
+  if (!/^GH[A-Z0-9]{8}$/.test(code)) {
+    return { ok: false as const, error: "INVALID_REFERRAL_CODE_RESPONSE" }
+  }
+  return { ok: true as const, code, createdAt: data.createdAt }
 }
 
 export async function attributeReferral(referredUserId: string, code: string) {
@@ -82,15 +91,25 @@ export function isReferralSettlementEnabled() {
   return settlementEnabled()
 }
 
+function nonNegativeFinite(value: unknown): number {
+  const parsed = typeof value === "number" ? value : Number(value)
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
+}
+
+function nonNegativeCount(value: unknown): number {
+  const parsed = nonNegativeFinite(value)
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.floor(parsed))
+}
+
 /** Service-role read of referral programme status for a user (never invents rewards). */
 export async function getReferralStatus(userId: string): Promise<{
   ok: boolean
   code?: string
   attributed?: boolean
-  referrerUserId?: string | null
   invitedCount?: number
   pendingRewardCount?: number
   postedRewardCount?: number
+  blockedRewardCount?: number
   pendingRewardGhc?: number
   postedRewardGhc?: number
   settlementEnabled?: boolean
@@ -100,71 +119,30 @@ export async function getReferralStatus(userId: string): Promise<{
   if (!e.supabaseUrl || !e.supabaseServiceRoleKey) {
     return { ok: false, error: "DB_UNAVAILABLE" }
   }
-  const base = e.supabaseUrl.replace(/\/$/, "")
-  const headers = {
-    apikey: e.supabaseServiceRoleKey,
-    Authorization: `Bearer ${e.supabaseServiceRoleKey}`,
-    Accept: "application/json",
-  }
   try {
     const codeRes = await ensureReferralCode(userId)
     const code = codeRes.ok ? codeRes.code : undefined
 
-    const [attrAsReferred, attrAsReferrer, rewards] = await Promise.all([
-      fetch(
-        `ghc_referral_attributions?referred_user_id=eq.${encodeURIComponent(userId)}&select=referrer_user_id,attributed_at&limit=1`,
-        { headers, cache: "no-store" },
-      ),
-      fetch(
-        `ghc_referral_attributions?referrer_user_id=eq.${encodeURIComponent(userId)}&select=referred_user_id&limit=200`,
-        { headers, cache: "no-store" },
-      ),
-      fetch(
-        `ghc_referral_rewards?referrer_user_id=eq.${encodeURIComponent(userId)}&select=status,reward_ghc&limit=100`,
-        { headers, cache: "no-store" },
-      ),
-    ])
-
-    const asReferred = attrAsReferred.ok
-      ? ((await attrAsReferred.json().catch(() => [])) as Array<{ referrer_user_id?: string }>)
-      : []
-    const asReferrer = attrAsReferrer.ok
-      ? ((await attrAsReferrer.json().catch(() => [])) as unknown[])
-      : []
-    const rewardRows = rewards.ok
-      ? ((await rewards.json().catch(() => [])) as Array<{ status?: string; reward_ghc?: number }>)
-      : []
-
-    let pendingRewardCount = 0
-    let postedRewardCount = 0
-    let pendingRewardGhc = 0
-    let postedRewardGhc = 0
-    for (const r of rewardRows) {
-      const ghc = Number(r.reward_ghc) || 0
-      if (r.status === "pending") {
-        pendingRewardCount += 1
-        pendingRewardGhc += ghc
-      } else if (r.status === "posted") {
-        postedRewardCount += 1
-        postedRewardGhc += ghc
-      }
+    // Prefer the database aggregate so invite/reward totals remain accurate beyond
+    // the old 200-attribution / 100-reward REST preview limits.
+    const summary = await rpc("ghc_referral_summary", { p_user_id: userId })
+    if (!summary || summary.ok !== true) {
+      return { ok: false, error: String(summary?.error || "REFERRAL_SUMMARY_UNAVAILABLE"), code, settlementEnabled: settlementEnabled() }
     }
-
     return {
       ok: true,
       code,
-      attributed: Array.isArray(asReferred) && asReferred.length > 0,
-      referrerUserId:
-        Array.isArray(asReferred) && asReferred[0]?.referrer_user_id
-          ? String(asReferred[0].referrer_user_id)
-          : null,
-      invitedCount: Array.isArray(asReferrer) ? asReferrer.length : 0,
-      pendingRewardCount,
-      postedRewardCount,
-      pendingRewardGhc,
-      postedRewardGhc,
+      attributed: summary.attributed === true,
+      invitedCount: nonNegativeCount(summary.invitedCount),
+      pendingRewardCount: nonNegativeCount(summary.pendingRewardCount),
+      postedRewardCount: nonNegativeCount(summary.postedRewardCount),
+      blockedRewardCount: nonNegativeCount(summary.blockedRewardCount),
+      pendingRewardGhc: nonNegativeFinite(summary.pendingRewardGhc),
+      postedRewardGhc: nonNegativeFinite(summary.postedRewardGhc),
       settlementEnabled: settlementEnabled(),
     }
+
+
   } catch {
     return { ok: false, error: "STATUS_FAILED" }
   }

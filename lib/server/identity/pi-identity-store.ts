@@ -288,9 +288,12 @@ export async function getByPiUsername(username: string): Promise<PiIdentityRecor
       const env = readGhcServerEnv()
       if (env.supabaseUrl && env.supabaseServiceRoleKey) {
         const base = env.supabaseUrl.replace(/\/$/, "")
+        // Escape SQL LIKE wildcards so a username such as `alex_` cannot
+        // accidentally resolve to a different account such as `alex7`.
+        const exactLikePattern = key.replace(/[\\%_]/g, "\\$&")
         const params = new URLSearchParams({
           select: "*",
-          pi_username: `ilike.${key}`,
+          pi_username: `ilike.${exactLikePattern}`,
           limit: "5",
         })
         const res = await (async () => { const r = await supabaseRest(`gh_pi_identities?${params}`, { method: "GET", timeoutMs: 10000 }); return { ok: r.ok, status: r.status, json: async () => r.ok ? r.data : r.body, text: async () => JSON.stringify(r.ok ? r.data : r.body) }; })()
@@ -475,22 +478,21 @@ export async function touchLastSeen(ghUserId: string): Promise<void> {
     const env = readGhcServerEnv()
     if (env.supabaseUrl && env.supabaseServiceRoleKey) {
       try {
-        const url = `gh_pi_identities?gh_user_id=eq.${encodeURIComponent(key)}`
-        await fetch(url, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: env.supabaseServiceRoleKey,
-            Authorization: `Bearer ${env.supabaseServiceRoleKey}`,
+        const timestamp = new Date().toISOString()
+        const result = await supabaseRest(
+          `gh_pi_identities?gh_user_id=eq.${encodeURIComponent(key)}`,
+          {
+            method: "PATCH",
+            headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({ last_seen_at: timestamp, updated_at: timestamp }),
+            timeoutMs: 5_000,
           },
-          body: JSON.stringify({
-            last_seen_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          }),
-          cache: "no-store",
-        })
+        )
+        if (!result.ok) {
+          console.warn("[pi-identity] touchLastSeen persistence failed", result.status)
+        }
       } catch {
-        /* non-fatal */
+        /* last-seen telemetry is non-critical; identity authorization remains durable */
       }
     }
   }

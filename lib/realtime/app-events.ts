@@ -26,7 +26,6 @@ export const GHC_APP_EVENTS = {
   marketplaceOrderChanged: "ghc:marketplace-order-changed",
   ghcPackIntent: "ghc:ghc-pack-intent",
   notificationsChanged: "ghc:notifications-changed",
-  bottomNavVisibility: "ghc:bottom-nav-visibility",
   closeCompose: "ghc:close-compose",
 } as const
 

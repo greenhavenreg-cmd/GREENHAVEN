@@ -13,6 +13,7 @@
 
 import type { DomainServices, DomainStateSlice } from "./create-domains"
 import { createDomainServices } from "./create-domains"
+import { bindDomainServiceRegistry, getBoundDomainServices as readBoundDomainServices } from "./service-registry"
 import type { MutationResult } from "./mutation-pipeline"
 
 export type { DomainServices, DomainStateSlice, MutationResult }
@@ -22,14 +23,12 @@ export type { DomainServices, DomainStateSlice, MutationResult }
  * can resolve the active DomainServices without importing GHCContext.
  * GHCProvider should call bindDomainServices once after createDomainServices.
  */
-let activeServices: DomainServices | null = null
-
 export function bindDomainServices(services: DomainServices | null): void {
-  activeServices = services
+  bindDomainServiceRegistry(services)
 }
 
 export function getBoundDomainServices(): DomainServices | null {
-  return activeServices
+  return readBoundDomainServices<DomainServices>()
 }
 
 /** Build services the same way the provider does — for tests and adapters. */

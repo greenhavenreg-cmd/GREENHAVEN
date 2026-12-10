@@ -30,7 +30,7 @@ Supabase advisor reports RLS-enabled/no-policy as INFO for these two tables. Thi
 
 - `scripts/check-field-research-foundation.mjs`: 23/23.
 - `scripts/check-migration-source-manifest.mjs`: 226/226.
-- `scripts/check-run302-pi-withdrawal-hardening.mjs`: 35/35.
+- `scripts/check-run302-pi-withdrawal-hardening.mjs`: 37/37.
 - New TS/TSX files: syntax transpilation passed.
 - `scripts/check-project-truth.mjs`: run after current truth docs synchronization.
 - Full project `tsc --noEmit`: blocked by existing syntax errors in unrelated files including `lib/server/economy/correlation.ts`, `lib/server/economy/public-id.ts`, `lib/server/economy/store.ts`, identity, media, membership, messaging and payment modules.

@@ -1,16 +1,17 @@
 /**
- * Operator: refund request + provider-confirmed outcome recording.
- * Requires x-ghc-operator-key. Never marks confirmed without explicit providerStatus.
+ * Operator: refund request intake only.
+ * Provider outcomes must be recorded by a separately verified provider adapter.
+ * Requires x-ghc-operator-key; the shared key alone is not provider evidence.
  */
 import { NextResponse } from "next/server"
 import { assertOperatorKey } from "@/lib/server/marketplace/operational-rpc"
+import { OPERATOR_KEY_AUDIT_ACTOR } from "@/lib/server/security/operator-audit-actor"
 import {
   beginRefundRequest,
-  recordProviderConfirmedRefund,
 } from "@/lib/server/marketplace/operational-refunds"
 
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
-import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
+import { enforceOperatorMutationRateLimit } from "@/lib/server/security/operator-rate-limit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -24,9 +25,8 @@ export async function POST(request: Request) {
   if (!assertOperatorKey(request.headers.get("x-ghc-operator-key"))) {
     return reply({ ok: false, error: "OPERATOR_UNAUTHORIZED" }, 401)
   }
-  const limit = await checkDurableRateLimit("operator-refunds", 5, 60_000, { onUnavailable: "deny" })
-  if (!limit.ok) return reply({ ok: false, error: durableRateLimitCode(limit), retryAfterSec: limit.retryAfterSec }, durableRateLimitStatus(limit))
-
+  const limited = await enforceOperatorMutationRateLimit("operational-refunds", 20, 60_000)
+  if (limited) return limited
   const parsedBody = await readBoundedJson(request, 32 * 1024)
   if (!parsedBody.ok) return reply({ ok: false, error: parsedBody.error }, parsedBody.error === "REQUEST_TOO_LARGE" ? 413 : 400)
   const body = parsedBody.value
@@ -51,32 +51,24 @@ export async function POST(request: Request) {
       grossAmount,
       sellerNetReduction,
       idempotencyKey,
-      actorId: String(body.actorId || "operator"),
+      // A shared key cannot identify a human operator. Ignore caller-supplied actor labels.
+      actorId: OPERATOR_KEY_AUDIT_ACTOR,
       metadata: typeof body.metadata === "object" && body.metadata ? (body.metadata as Record<string, unknown>) : {},
     })
     return reply({ ...result, ok: result.ok !== false }, result.ok === false ? 409 : 200)
   }
 
   if (action === "confirm" || action === "fail") {
-    const providerRefundId = String(body.providerRefundId || "").trim()
-    if (!providerRefundId || !providerPaymentRef) {
-      return reply({ ok: false, error: "PROVIDER_REFS_REQUIRED" }, 400)
-    }
-    const result = await recordProviderConfirmedRefund({
-      orderId,
-      provider,
-      providerRefundId,
-      providerPaymentRef,
-      grossAmount,
-      sellerNetReduction,
-      providerStatus: action === "confirm" ? "confirmed" : "failed",
-      idempotencyKey,
-      providerRawEvidence:
-        typeof body.providerEvidence === "object" && body.providerEvidence
-          ? (body.providerEvidence as Record<string, unknown>)
-          : undefined,
-    })
-    return reply({ ...result, ok: result.ok !== false }, result.ok === false ? 409 : 200)
+    // An operator key and caller-supplied JSON are not provider evidence.
+    // Recording either outcome can mutate the order and append a refund ledger
+    // adjustment, so this route must never promote an unverified assertion.
+    // A provider-specific adapter/webhook may call the recording RPC only after
+    // independently verifying the provider's authoritative response/signature.
+    return reply({
+      ok: false,
+      error: "PROVIDER_VERIFICATION_REQUIRED",
+      message: "Refund outcomes can only be recorded by a provider-verified adapter. This operator endpoint accepts refund requests only.",
+    }, 409)
   }
 
   return reply({ ok: false, error: "UNKNOWN_ACTION", allowed: ["request", "confirm", "fail"] }, 400)
