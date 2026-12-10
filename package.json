@@ -468,8 +468,6 @@
     "minimatch@3.1.5": {
       "brace-expansion": "1.1.21"
     },
-    "next": {
-      "postcss": "8.5.34"
-    }
+    "postcss": "8.5.34"
   }
 }
