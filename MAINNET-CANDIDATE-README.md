@@ -5,6 +5,13 @@
 **Production domain:** `https://greenhaven-chi.vercel.app`  
 **Status:** Mainnet *candidate* — **NOT production-certified / NOT APPROVED for live money movement**
 
+**Current Mainnet Supabase target:** `zvxymzwahfafeuyxvpzz` (`https://zvxymzwahfafeuyxvpzz.supabase.co`, `eu-west-1`, PostgreSQL 17.12).  
+**Latest Mainnet reconciliation:** `docs/backend/RUN671-MAINNET-READINESS-AND-MIGRATION-RECONCILIATION-2026-12-10.md`  
+**Per-file Mainnet migration overlay:** `supabase/MAINNET-MIGRATION-REVIEW-RUN671-2026-12-10.csv`
+
+
+**Latest review patch:** RUN670 isolates the RUN441 in-memory identity regression from inherited Vercel production markers. This is a test-harness fix only; it does not change production safeguards or clear any Mainnet release blocker. See `docs/backend/RUN670-VERCEL-PRODUCTION-MARKER-TEST-ISOLATION-2026-12-10.md`.
+
 ---
 
 ## Build contract (RUN449)

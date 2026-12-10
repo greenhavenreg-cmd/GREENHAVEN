@@ -328,6 +328,8 @@ const required = new Set([
   'docs/CURRENT_BUILD_CONTEXT.md',
   'docs/POLICY_REVIEW_CHECKLIST.md',
   // Retained operational and historical evidence; not customer-facing copy.
+  'docs/backend/RUN670-VERCEL-PRODUCTION-MARKER-TEST-ISOLATION-2026-12-10.md',
+  'docs/backend/RUN671-MAINNET-READINESS-AND-MIGRATION-RECONCILIATION-2026-12-10.md',
   'docs/FIELD-DESK-PUBLIC-ACCESS.md',
   'docs/MIGRATION-STRUCTURAL-INVENTORY-2026-11-09.csv',
   'docs/PI_A2U_ECOSYSTEM_QUALIFICATION.md',

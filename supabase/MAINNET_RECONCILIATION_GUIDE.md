@@ -1,5 +1,7 @@
 # Mainnet migration reconciliation — live Run #302 evidence
 
+> **SUPERSEDED — 10 December 2026:** This document is retained as historical Run #302 evidence for the prior Mainnet project `rrrtjowuldcpbjobbpic`. It is **not** the current deployment target and must not be used as the current project reference. The current Mainnet target is `zvxymzwahfafeuyxvpzz` (`https://zvxymzwahfafeuyxvpzz.supabase.co`, `eu-west-1`, PostgreSQL 17.12). Current live evidence and the RUN671 migration review are in `docs/backend/RUN671-MAINNET-READINESS-AND-MIGRATION-RECONCILIATION-2026-12-10.md` and `supabase/MAINNET-MIGRATION-REVIEW-RUN671-2026-12-10.csv`.
+
 **Source release:** GreenHaven 0.338.86 / Run #302  
 **Audit date:** 2026-11-16  
 **Mainnet project:** `rrrtjowuldcpbjobbpic` (GH Connect Mainnet Supabase, `eu-west-1`)  
