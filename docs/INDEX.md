@@ -2,6 +2,7 @@
 
 ## Current audit and source status — RUN673 (2026-12-10)
 - RUN667 comprehensive backend review: `backend/RUN667-COMPREHENSIVE-BACKEND-REVIEW-2026-12-09.md` — Full source-level backend review, verification results, tooling regression fixes and outstanding live acceptance gates.
+- Mainnet live log and database audit (2026-12-10): `MAINNET-LOG-AUDIT-2026-12-10.md` — 24-hour Mainnet Supabase log review, Vercel Production status, live RPC/migration drift, Supabase advisor findings, and remaining release gates.
 - `backend/RUN666-BACKEND-AUDIT-AND-HARDENING-2026-12-09.md` — Backend hardening findings, corrected source issues and verification limitations.
 - `backend/PHASE-2-MIGRATION-STRUCTURAL-AUDIT-2026-12-09.md` and `backend/MIGRATION-STRUCTURAL-INVENTORY-2026-12-09.csv` — Current source-only structural inventory of all 274 migration files; not evidence of remote application.
 - `RUN661-COMPREHENSIVE-AUDIT-FOLLOW-UP-2026-12-09.md` — Stale-hold financial RPC boundary hardening, migration-inventory drift repair, verification results and outstanding release blockers.
