@@ -74,7 +74,7 @@ The current advisor checks completed:
 
 The two policies on `ghc_global_emission_demand` were inspected. Both are identical deny-all policies (`roles={public}`, `cmd=ALL`, `qual=false`, `with_check=false`). The source migration defines `ghc_global_demand_no_client`; the additional `ghc_global_emission_demand_no_client` policy is not present in source. This is redundant policy evaluation, not an observed client-access opening. Remove only the redundant policy through a reviewed migration after the Mainnet schema gate is cleared.
 
-Do not automatically drop the 148 unused indexes: low observed usage is not proof that an index is unnecessary. Review workload and query plans before removal. The six foreign-key index recommendations should be reviewed for query impact and added through a reviewed migration if appropriate.
+Do not automatically drop the 148 unused indexes: low observed usage is not proof that an index is unnecessary. Review workload and query plans before removal. The six foreign-key index recommendations are on `gh_call_sessions(conversation_id)`, `gh_marketplace_offers(converted_order_id)`, `gh_marketplace_offers(variant_id)`, `gh_post_comments(parent_id)`, `gh_saves(post_id)`, and `ghc_connection_contexts(request_id)`. Review query plans and write/delete patterns, then add the indexes through a reviewed migration if appropriate.
 
 ## Vercel runtime logs
 
