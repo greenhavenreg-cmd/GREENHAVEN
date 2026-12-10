@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sha256sum --check --strict ARCHIVE-CONTENTS-SHA256.txt
+          sha256sum --check --strict ARCHIVE-CONTENTS-SHA256.txt >/dev/null
           python3 - <<'PY'
           from pathlib import Path
 
@@ -53,10 +53,10 @@ jobs:
           if missing or stale:
               if missing:
                   print("Files missing from ARCHIVE-CONTENTS-SHA256.txt:")
-                  print("\\n".join(missing))
+                  print("\n".join(missing))
               if stale:
                   print("Manifest entries without a source file:")
-                  print("\\n".join(stale))
+                  print("\n".join(stale))
               raise SystemExit(1)
           print(f"PASS: archive manifest covers all {len(actual)} tracked source files")
           PY
