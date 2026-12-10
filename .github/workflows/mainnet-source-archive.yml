@@ -46,7 +46,7 @@ jobs:
               for path in root.rglob("*")
               if path.is_file()
               and path != manifest
-              and not path.relative_to(root).as_posix().startswith(".github/")
+              and not path.relative_to(root).as_posix().startswith(".git/")
           }
           missing = sorted(actual - expected)
           stale = sorted(expected - actual)
