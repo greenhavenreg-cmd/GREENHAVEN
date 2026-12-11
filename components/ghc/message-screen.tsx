@@ -164,6 +164,7 @@ export function MessageScreen() {
   /** Debounced query for filtering — keeps typing responsive on long inboxes */
   const [queryDebounced, setQueryDebounced] = useState("")
   const [filter, setFilter] = useState<InboxFilter>("all")
+  const filterTabRefs = useRef<Partial<Record<InboxFilter, HTMLButtonElement | null>>>({})
   const [inboxRefreshing, setInboxRefreshing] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState("")
@@ -1988,6 +1989,7 @@ export function MessageScreen() {
             if (e.key === "Home") next = 0
             if (e.key === "End") next = order.length - 1
             setFilter(order[next])
+            filterTabRefs.current[order[next]]?.focus()
           }}
         >
           {filters.map((f) => {
@@ -2002,8 +2004,12 @@ export function MessageScreen() {
                 key={f.id}
                 type="button"
                 role="tab"
+                id={`gh-messages-filter-${f.id}`}
+                aria-controls="gh-messages-inbox-panel"
                 aria-selected={filter === f.id}
                 aria-label={`${f.label}${typeof f.count === "number" && f.count > 0 ? `, ${f.count}` : ""}`}
+                tabIndex={filter === f.id ? 0 : -1}
+                ref={(node) => { filterTabRefs.current[f.id] = node }}
                 onClick={() => setFilter(f.id)}
                 className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 ${
                   filter === f.id
@@ -2034,6 +2040,10 @@ export function MessageScreen() {
       </header>
 
       <div
+        id="gh-messages-inbox-panel"
+        role="tabpanel"
+        aria-labelledby={`gh-messages-filter-${filter}`}
+        tabIndex={0}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2"
         style={{ WebkitOverflowScrolling: "touch" }}
         onTouchStart={(e) => {

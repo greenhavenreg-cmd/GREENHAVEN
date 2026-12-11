@@ -6,7 +6,7 @@ RUN685 (`gh-connect@0.338.269`) is the current local experience candidate, deriv
 
 The supplied `584715.mp4` is a Testnet-style preview: it shows `ven-mauve.vercel.app` and both GHC and Pi wallet rails. It is not proof of the RUN684 Mainnet-only wallet experience, and it may not have been built from the RUN684 archive. Verify preview source/commit parity before visual acceptance.
 
-RUN547 (`0.338.200`) remains the user's accepted baseline. RUN685 is not accepted or production-certified. The original RUN607 regression now passes 10/10; the RUN686 follow-up refinement contract passes 13/13; wallet focus contracts pass 9/9 and 19/19. Full Node 24.15.x typecheck, lint, production build, Playwright and real-device/Pi Browser acceptance remain outstanding. No Supabase migration, GitHub push or Vercel deployment occurred. Mainnet remains NOT APPROVED for promotion. See `docs/releases/RUN685-WORLD-CLASS-EXPERIENCE-TRANSFORMATION-2026-12-12.md` and `docs/CURRENT_BUILD_CONTEXT.md`.
+RUN547 (`0.338.200`) remains the user's accepted baseline. RUN685 is not accepted or production-certified. The original RUN607 regression now passes 10/10; the RUN686 follow-up refinement contract passes 19/19; Phase 12 final integration readiness passes 28/28 after recognizing the explicitly held `MAINNET_ONLY` migration classification; wallet focus contracts pass 9/9 and 19/19. Full Node 24.15.x typecheck, lint, production build, Playwright and real-device/Pi Browser acceptance remain outstanding. No Supabase migration, GitHub push or Vercel deployment occurred. Mainnet remains NOT APPROVED for promotion. See `docs/releases/RUN685-WORLD-CLASS-EXPERIENCE-TRANSFORMATION-2026-12-12.md` and `docs/CURRENT_BUILD_CONTEXT.md`.
 
 # SOURCE OF TRUTH — RUN656 review candidate (2026-12-08)
 

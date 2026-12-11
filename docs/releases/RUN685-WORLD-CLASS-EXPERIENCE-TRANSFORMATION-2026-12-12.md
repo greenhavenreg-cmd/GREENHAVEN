@@ -22,6 +22,8 @@ The accompanying 584715.mp4 recording shows a Testnet-style experience (GHC bala
 - Added a focused static contract checker.
 - Follow-up repair: restored the original RUN607 compact-card contract (8.1rem category cards and 6.4rem service cards), removed oversized mobile CSS overrides, and added a dedicated responsive/accessibility regression gate.
 - Follow-up polish: refined Feed media/card surfaces, Discovery horizontal controls, Messages conversation focus treatment, Marketplace and Community card surfaces, and the Wallet Pi selector keyboard-focus state.
+- CI failure repair: Phase 12 final integration readiness now parses the `MAINNET_ONLY` migration class as part of the canonical source manifest and verifies its class count alongside the other four classes. This fixes the 27/28 failure without changing migration status or treating the Mainnet-only SQL as applied.
+- Messages accessibility: inbox filters now use roving tab focus, arrow-key navigation moves actual focus, and the selected filter is programmatically associated with its inbox panel.
 - Package version remains `0.338.269` to preserve existing release-integrity contracts; the deployed shell marker remains RUN685. The RUN686-named follow-up checker is a quality gate, not a semver/package release bump.
 
 ## Explicitly unchanged
@@ -32,7 +34,8 @@ No database schema, migration, RLS policy, RPC, wallet authority, Pi payment rou
 
 - RUN685 static design contract: `node scripts/check-run685-world-class-experience.mjs` — PASS.
 - Original RUN607 Ecosystem regression: 10/10 passed.
-- RUN686 follow-up premium refinement contract: 13/13 passed.
+- RUN686 follow-up premium refinement contract: 19/19 passed, including inbox filter keyboard focus and tab/panel relationships.
+- Phase 12 final integration/release readiness: 28/28 passed; canonical migration inventory matches all 277 SQL sources, including the single explicitly classified `MAINNET_ONLY` source.
 - Wallet Phase 1 premium-home contract: 9/9 passed; Wallet Phase 5 integration gate: 19/19 passed.
 - Phase 21 migration inventory validator now accepts the explicit `MAINNET_ONLY` classification while keeping the migration held for disposable PostgreSQL 17 rehearsal and approval; Phase 21 gate passes with 277 migrations.
 - A diagnostic run of the 637 declared prebuild checks under Node 22.16.0 (bypassing the engine guard only for diagnosis) passes 634/637. The three local diagnostic failures are two optional checker dependencies unavailable without `npm ci`, plus the deliberate Node 24.15+ engine guard. This is not a valid release prebuild. Full Node 24.15.x dependency-backed typecheck, lint, production build and Playwright visual acceptance: **not certified in this environment**. The local runtime is Node 22.16.0, and the prebuild runner correctly refuses that runtime.
