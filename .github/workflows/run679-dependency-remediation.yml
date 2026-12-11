@@ -10,6 +10,7 @@ on:
       - scripts/check-run679-dependency-remediation.mjs
       - scripts/check-run585-phase1-complete-architecture.mjs
       - scripts/check-doc-hygiene.mjs
+      - scripts/test-run651-cross-service-workflow.mjs
       - docs/INDEX.md
       - docs/releases/RUN679-DEPENDENCY-SECURITY-REMEDIATION-2026-12-11.md
 
