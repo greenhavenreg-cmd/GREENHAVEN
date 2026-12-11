@@ -1,5 +1,5 @@
 /** Explicit public-route policy. Only legal/help documents, referral landing
- * redirects, and the Pi Developer Portal domain-validation file are anonymous.
+ * redirects, the Pi OAuth callback bootstrap, and the Pi Developer Portal domain-validation file are public.
  * Every GreenHaven service surface, including research and field reporting,
  * mounts the Pi authentication shell. API handlers independently verify the
  * durable server session.
@@ -9,6 +9,7 @@ export const PUBLIC_PREFIX_ROUTES = [
   "/terms",
   "/support",
   "/join",
+  "/signin/callback",
   "/validation-key.txt",
 ] as const
 
