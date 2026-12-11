@@ -55,7 +55,7 @@ export function CurationStudio() {
       setCollections(current => current.map(c => c.id === collectionId ? { ...c, items: c.items.filter(i => i.post_id !== postId) } : c))
     } catch { setMessage("Could not reach Curation Studio.") } finally { setBusy(false) }
   }
-  return <main className="mx-auto min-h-[100dvh] w-full max-w-4xl px-4 pb-16 pt-5 sm:px-6">
+  return <main data-gh-experience="atlas-v4" data-gh-module="curation" className="mx-auto min-h-[100dvh] w-full max-w-4xl px-4 pb-16 pt-5 sm:px-6">
     <button type="button" onClick={() => router.back()} className="mb-5 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold"><ArrowLeft size={16}/> Back</button>
     <div className="rounded-3xl border border-border/60 bg-gradient-to-br from-violet-500/10 via-card to-card p-5 sm:p-7">
       <div className="flex items-center gap-2 text-violet-700 dark:text-violet-300"><Sparkles size={18}/><span className="text-xs font-extrabold uppercase tracking-[.16em]">GreenHaven Premium</span></div>

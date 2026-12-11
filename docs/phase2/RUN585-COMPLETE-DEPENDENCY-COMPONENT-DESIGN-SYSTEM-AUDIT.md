@@ -7,13 +7,13 @@
 
 ## Executive summary
 
-- sourceFiles: **2221**
+- sourceFiles: **2224**
 - appRouteEntrypoints: **354**
 - pageFiles: **14**
 - apiRouteHandlers: **334**
 - componentFiles: **234**
-- cssFiles: **10**
-- localImportEdges: **4277**
+- cssFiles: **11**
+- localImportEdges: **4279**
 - unresolvedLocalImports: **0**
 - cyclicComponents: **0**
 - typeCoupledComponents: **1**
@@ -38,6 +38,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `app/field` | 3 |
 | `app/gh-design-system.css` | 1 |
 | `app/gh-executive-premium.css` | 1 |
+| `app/gh-experience-atlas-run681.css` | 1 |
 | `app/gh-experience-elite-run677.css` | 1 |
 | `app/gh-experience-polish.css` | 1 |
 | `app/gh-premium-overhaul.css` | 1 |
@@ -1009,6 +1010,8 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/check-run675-premium-system-v3.mjs` | 1 |
 | `scripts/check-run677-user-experience.mjs` | 1 |
 | `scripts/check-run679-dependency-remediation.mjs` | 1 |
+| `scripts/check-run680-media-storage-experience.mjs` | 1 |
+| `scripts/check-run681-atlas-experience.mjs` | 1 |
 | `scripts/check-scoped-evidence-engine.mjs` | 1 |
 | `scripts/check-secret-patterns.mjs` | 1 |
 | `scripts/check-section-refresh.mjs` | 1 |
@@ -1612,6 +1615,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 |---|---:|---:|---:|---:|---:|---|
 | `app/gh-design-system.css` | 9952 | 39 | 4 | 8 | 6 | Yes |
 | `app/gh-executive-premium.css` | 7976 | 50 | 4 | 7 | 13 | No |
+| `app/gh-experience-atlas-run681.css` | 18602 | 79 | 4 | 16 | 48 | No |
 | `app/gh-experience-elite-run677.css` | 11583 | 66 | 1 | 20 | 30 | No |
 | `app/gh-experience-polish.css` | 5317 | 28 | 5 | 4 | 5 | No |
 | `app/gh-premium-overhaul.css` | 12231 | 94 | 4 | 15 | 2 | No |
@@ -1619,7 +1623,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `app/gh-product-experience-v2.css` | 8336 | 67 | 4 | 11 | 14 | No |
 | `app/gh-success-moment.css` | 17462 | 128 | 2 | 51 | 2 | No |
 | `app/gh-wallet-premium.css` | 8076 | 53 | 18 | 28 | 19 | No |
-| `app/globals.css` | 173277 | 1187 | 431 | 231 | 226 | No |
+| `app/globals.css` | 174307 | 1195 | 431 | 231 | 230 | No |
 
 - Token source: `lib/design-system/tokens.ts`
 - Foundation primitives detected: 10

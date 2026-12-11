@@ -1,6 +1,6 @@
 # Documentation index — GreenHaven release engineering (2026-12-11)
 
-## Current release engineering — RUN673 through RUN680 (package 0.338.269)
+## Current release engineering — RUN673 through RUN682 (package 0.338.269)
 
 These dated release notes record the current Mainnet candidate's user-experience, release-integrity and dependency-security work. They are source/CI evidence, not live Mainnet or Testnet acceptance.
 
@@ -12,9 +12,11 @@ These dated release notes record the current Mainnet candidate's user-experience
 - [RUN678 — Vercel prebuild repair](releases/RUN678-VERCEL-PREBUILD-REPAIR-2026-12-11.md)
 - [RUN679 — Dependency security remediation](releases/RUN679-DEPENDENCY-SECURITY-REMEDIATION-2026-12-11.md)
 - [RUN680 — Storage and whole-project media experience](releases/RUN680-STORAGE-AND-MEDIA-EXPERIENCE-2026-12-11.md)
+- [RUN681 — Atlas premium product-experience transformation](releases/RUN681-ATLAS-PREMIUM-PRODUCT-EXPERIENCE-2026-12-11.md)
+- [RUN682 — Pi Mainnet and Ecosystem listing compliance audit](PI-MAINNET-ECOSYSTEM-COMPLIANCE-AUDIT-2026-12-11.md)
 
-RUN679 removes the reported npm audit findings without disabling the security gate, preserves the official Pi backend SDK package and Stellar SDK API major, and corrects the documentation-hygiene classification for these current release records. Supabase migrations remain unapplied; Mainnet promotion remains gated on the full acceptance evidence.
-The documentation-hygiene gate explicitly inventories RUN673–RUN679 as current release evidence rather than treating them as unclassified historical notes.
+RUN682 records the Pi Mainnet listing and deployment compliance audit, including the GHC/Pi-only policy blocker, missing Mainnet RPCs, media-storage readiness, and Developer Portal acceptance items. `npm run audit:pi-mainnet` provides a repeatable source check. RUN679 removes the reported npm audit findings without disabling the security gate, preserves the official Pi backend SDK package and Stellar SDK API major, and corrects the documentation-hygiene classification for these current release records. Supabase migrations remain unapplied; Mainnet promotion remains gated on the full acceptance evidence.
+The documentation-hygiene gate explicitly inventories RUN673–RUN682 as current release evidence rather than treating them as unclassified historical notes.
 
 ## Current audit and source status — RUN667 comprehensive backend review (2026-12-09)
 - `backend/RUN667-COMPREHENSIVE-BACKEND-REVIEW-2026-12-09.md` — Full source-level backend review, verification results, tooling regression fixes and outstanding live acceptance gates.
@@ -34,7 +36,7 @@ The documentation-hygiene gate explicitly inventories RUN673–RUN679 as current
 - `UPGRADE-WORKLOG-0.338.253.md` — RUN641 implementation and validation record.
 
 ## Source and release status
-- RUN547 (`0.338.200`) remains the accepted user-designated baseline. Later RUN673–RUN680 records are subsequent source/CI candidates and do not independently certify production.
+- RUN547 (`0.338.200`) remains the accepted user-designated baseline. Later RUN673–RUN681 records are subsequent source/CI candidates and do not independently certify production.
 - `CURRENT_BUILD_CONTEXT.md`, `SOURCE_OF_TRUTH.md`, `PROJECT_TRUTH.md` and `README.md` retain the explicit source and production-acceptance boundaries.
 - Scheduler/expiry migrations and other review-required SQL remain unapplied pending review and rehearsal.
 - Production certification requires the supported Node.js build/typecheck, database acceptance, multi-account concurrency and Pi Browser/device acceptance.

@@ -1482,7 +1482,7 @@ export function GHConnectApp() {
         {themeLayer}
         <DirectCallSheet />
         <ConsentGate>
-          <div className="gh-app-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground max-w-[var(--gh-content-max,28rem)] mx-auto relative w-full">
+          <div className="gh-app-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground max-w-[var(--gh-content-max,28rem)] mx-auto relative w-full" data-gh-experience="atlas-v4">
             <ScreenBoundary
               label="GHC Wallet"
               onReset={() => setScreenResetKeys((c) => ({ ...c, wallet: (c.wallet || 0) + 1 }))}
@@ -1509,7 +1509,7 @@ export function GHConnectApp() {
         <DirectCallSheet />
         <ConsentGate>
           {/* Full-viewport shell so h-full children (Wallet / Rewards / Membership / Settings) size correctly */}
-          <div className="gh-app-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground max-w-[var(--gh-content-max,28rem)] mx-auto relative w-full">
+          <div className="gh-app-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground max-w-[var(--gh-content-max,28rem)] mx-auto relative w-full" data-gh-experience="atlas-v4">
             <ScreenBoundary
               label="Settings"
               onReset={() => setScreenResetKeys((c) => ({ ...c, settings: (c.settings || 0) + 1 }))}
@@ -1535,7 +1535,7 @@ export function GHConnectApp() {
         {themeLayer}
         <DirectCallSheet />
         <ConsentGate>
-          <div className="gh-app-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground max-w-[var(--gh-content-max,28rem)] mx-auto relative w-full">
+          <div className="gh-app-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground max-w-[var(--gh-content-max,28rem)] mx-auto relative w-full" data-gh-experience="atlas-v4">
             <ScreenBoundary
               label="Marketplace"
               onDismiss={() => {
@@ -1584,7 +1584,7 @@ export function GHConnectApp() {
         {themeLayer}
         <DirectCallSheet />
         <ConsentGate>
-          <div className="gh-app-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground max-w-[var(--gh-content-max,28rem)] mx-auto relative w-full">
+          <div className="gh-app-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground max-w-[var(--gh-content-max,28rem)] mx-auto relative w-full" data-gh-experience="atlas-v4">
             <ScreenBoundary
               label="GreenHaven Ecosystem"
               onDismiss={() => {
@@ -1623,6 +1623,7 @@ export function GHConnectApp() {
     <div
       className={`gh-app-shell flex h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground max-w-[var(--gh-content-max,28rem)] mx-auto relative w-full${immersiveReading ? " gh-immersive-reading" : ""}`}
       data-nav-in-flow="true"
+      data-gh-experience="atlas-v4"
     >
       <DailyClaimPrompt />
       <DailyWelcomeMoment

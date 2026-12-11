@@ -11,11 +11,11 @@ RUN584 consolidates source-derived platform inventory, navigation authority, ser
 
 ## 1. Repository topology (source inventory)
 
-- App Router source files: **367**
+- App Router source files: **368**
 - Page files: **14**
 - Layout files: **1**
 - API route handlers: **336**
-- CSS files: **10**
+- CSS files: **11**
 - Supabase SQL migrations: **276**
 - Top-level lib domains/modules: **57**
 - Service registry entries detected: **43**
@@ -219,6 +219,7 @@ This is a first-level ownership proposal derived from directory boundaries, not 
 
 - `app/gh-design-system.css`
 - `app/gh-executive-premium.css`
+- `app/gh-experience-atlas-run681.css`
 - `app/gh-experience-elite-run677.css`
 - `app/gh-experience-polish.css`
 - `app/gh-premium-overhaul.css`

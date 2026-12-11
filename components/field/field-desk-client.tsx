@@ -166,7 +166,7 @@ export function FieldDeskClient() {
   }
 
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-lg bg-background px-5 pb-24 pt-[max(1.25rem,env(safe-area-inset-top))] text-foreground">
+    <main data-gh-experience="atlas-v4" data-gh-module="field-research" className="mx-auto min-h-dvh w-full max-w-lg bg-background px-5 pb-24 pt-[max(1.25rem,env(safe-area-inset-top))] text-foreground">
       <nav className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]" aria-label="Field Research navigation">
         <Link href="/" className="font-bold text-emerald-600">
           ← GreenHaven
