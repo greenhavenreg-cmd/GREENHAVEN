@@ -15,7 +15,7 @@ These dated release notes record the current Mainnet candidate's user-experience
 RUN679 removes the reported npm audit findings without disabling the security gate, preserves the official Pi backend SDK package and Stellar SDK API major, and corrects the documentation-hygiene classification for these current release records. Supabase migrations remain unapplied; Mainnet promotion remains gated on the full acceptance evidence.
 The documentation-hygiene gate explicitly inventories RUN673–RUN679 as current release evidence rather than treating them as unclassified historical notes.
 
-## Current audit and source status — RUN667 (2026-12-09)
+## Current audit and source status — RUN667 comprehensive backend review (2026-12-09)
 - `backend/RUN667-COMPREHENSIVE-BACKEND-REVIEW-2026-12-09.md` — Full source-level backend review, verification results, tooling regression fixes and outstanding live acceptance gates.
 - `backend/RUN666-BACKEND-AUDIT-AND-HARDENING-2026-12-09.md` — Backend hardening findings, corrected source issues and verification limitations.
 - `backend/PHASE-2-MIGRATION-STRUCTURAL-AUDIT-2026-12-09.md` and `backend/MIGRATION-STRUCTURAL-INVENTORY-2026-12-09.csv` — Source-only structural inventory; not evidence of remote application.
