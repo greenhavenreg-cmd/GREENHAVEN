@@ -21,7 +21,7 @@ Object.assign(pkg.devDependencies, {
 pkg.overrides = {
   ...(pkg.overrides || {}),
   dompurify: '3.5.0',
-  postcss: '8.5.28',
+  postcss: '$postcss',
   'stellar-sdk': {
     ...((pkg.overrides || {})['stellar-sdk'] || {}),
     axios: '$axios',
