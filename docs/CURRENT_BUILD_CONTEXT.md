@@ -1,3 +1,15 @@
+# Current build context — RUN685 (2026-12-12)
+
+RUN685 (`gh-connect@0.338.269`) is the current local experience candidate, derived from the user-supplied RUN684 archive (`0.338.269`). It adds the world-class experience layer in `app/gh-world-class-run685.css`, release metadata and a focused static contract. It is presentation-only: no SQL migration, Supabase state, authorization, wallet authority, payment route, payout behavior, Testnet/Mainnet environment contract, GitHub branch or Vercel deployment was changed. RUN684 remains the Mainnet-independence and atomic Pi marketplace candidate underneath this experience layer.
+
+The supplied `584715.mp4` recording shows `ven-mauve.vercel.app` and a wallet with both Pi and GHC rails; treat it as a Testnet-style preview, not evidence of the RUN684 Mainnet-only wallet screen. RUN684 source already contains the Ecosystem editorial hero and Mainnet screen hooks, so deployment/source parity must be checked before judging the archive's rendered experience. The connected Vercel team scope `green-haven-s-projects` was not accessible through this session; no deployment inspection or preview was completed.
+
+RUN685 focused design contract: `node scripts/check-run685-world-class-experience.mjs` — PASS. Follow-up refinement gate `node scripts/check-run686-premium-refinement.mjs` — PASS (13/13); the original RUN607 regression gate now passes 10/10. The Pi wallet asset selector now has a distinct violet keyboard-focus indicator and the GHC selector retains emerald focus. Existing RUN675 premium-system checks: 17/17; RUN663 experience-quality checks: 19/19; RUN609 navigation checks: 10/10; RUN535 scroll-stability checks: 11/11; RUN537 immersive navigation checks: 9/9. RUN607 ecosystem directory checks: 10/10 after correcting the real compact-card regression: category cards use 8.1rem and service cards use 6.4rem, matching the original Vercel contract. The RUN685 mobile CSS no longer overrides those compact dimensions.
+
+The 637-check manifest dry-run passes. A diagnostic execution bypassing the Node engine gate under Node 22.16.0 reached 634/637 after the wallet-focus and Mainnet-only classification-validator repairs. The three remaining local diagnostic failures are two checker scripts whose optional parser dependencies are absent because `node_modules` is not installed, and the expected Node 24 engine rejection. This diagnostic does not replace the required Node 24.15.x prebuild. This is not a substitute for the required Node 24.15.x prebuild. Full Node 24.15.x typecheck, lint, production build, Playwright visual acceptance and Android/Pi Browser screenshots remain unverified. The available runtime is Node 22.16.0 and project dependencies are absent. No Supabase migration, GitHub push or Vercel deployment was performed. Mainnet remains NOT APPROVED for promotion.
+
+---
+
 # Current build context — RUN661 comprehensive audit follow-up (2026-12-09)
 
 RUN661 (`0.338.269`) is the latest source-only audit follow-up, derived from RUN660/RUN659/RUN657 (`0.338.269`). RUN547 (`0.338.200`) remains the accepted user baseline.

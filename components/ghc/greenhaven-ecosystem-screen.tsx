@@ -101,7 +101,7 @@ function CategoryCard({
     <button
       type="button"
       onClick={onClick}
-      className="group flex min-h-[9.6rem] min-w-0 flex-col rounded-[1.45rem] border border-[var(--gh-ref-line)] bg-[var(--gh-ref-surface)] p-3.5 text-left shadow-[var(--gh-card-shadow)] transition duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-[var(--gh-ref-shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:min-h-[8.6rem] sm:p-4"
+      className="group flex min-h-[8.1rem] min-w-0 flex-col rounded-[1.45rem] border border-[var(--gh-ref-line)] bg-[var(--gh-ref-surface)] p-3.5 text-left shadow-[var(--gh-card-shadow)] transition duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-[var(--gh-ref-shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:min-h-[8.1rem] sm:p-4"
       aria-label={`Open ${category.label}, ${count} services`}
     >
       <span className="flex w-full items-center justify-between gap-2">

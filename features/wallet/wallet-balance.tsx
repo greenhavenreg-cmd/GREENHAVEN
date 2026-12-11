@@ -379,7 +379,7 @@ export function WalletBalanceCard({
             type="button"
             aria-pressed={piSelected}
             onClick={() => onSelectRail?.("pi")}
-            className={`flex h-10 items-center justify-center gap-2 rounded-full text-[12px] font-extrabold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08251e] ${
+            className={`flex h-10 items-center justify-center gap-2 rounded-full text-[12px] font-extrabold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08251e] ${
               piSelected ? "bg-emerald-600 text-white shadow-lg shadow-emerald-900/50" : "text-white/60 hover:text-white"
             }`}
           >

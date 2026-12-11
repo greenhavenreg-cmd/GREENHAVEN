@@ -42,7 +42,7 @@ const checks = [
   ['mobile and wide desktop layouts are explicitly covered', css.includes('max-width: 390px') && css.includes('min-width: 768px') && css.includes('min-width: 1280px')],
   ['no authentication, entitlement, wallet, payment or database authority added', !/\b(?:SECURITY DEFINER|INSERT INTO|UPDATE\s+public\.|DELETE FROM|transferFunds|issueReward|setWalletBalance)\b/i.test(css)],
   ['focused Atlas checker is registered in package scripts', pkg.scripts['check:run681-atlas-experience'] === 'node scripts/check-run681-atlas-experience.mjs'],
-  ['Atlas checker remains in prebuild and RUN684 Mainnet boundary is the final gate', pkg.scripts['prebuild:checks'].includes('node scripts/check-run681-atlas-experience.mjs') && pkg.scripts['prebuild:checks'].endsWith('node scripts/check-run684-mainnet-boundary.mjs')],
+  ['Atlas checker remains in prebuild, RUN684 Mainnet boundary precedes the presentation-only RUN685 gate followed by the RUN686 refinement gate', pkg.scripts['prebuild:checks'].includes('node scripts/check-run681-atlas-experience.mjs') && pkg.scripts['prebuild:checks'].includes('node scripts/check-run684-mainnet-boundary.mjs && node scripts/check-run685-world-class-experience.mjs') && pkg.scripts['prebuild:checks'].includes('node scripts/check-run685-world-class-experience.mjs') && pkg.scripts['prebuild:checks'].endsWith('node scripts/check-run686-premium-refinement.mjs')],
 ]
 let failed = 0
 for (const [label, ok] of checks) { console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`); if (!ok) failed++ }

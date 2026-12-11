@@ -1,12 +1,12 @@
-# SOURCE OF TRUTH — RUN661 review candidate (2026-12-09)
+# SOURCE OF TRUTH — RUN685 experience candidate (2026-12-12)
 
 **Current source version:** `0.338.269`
 
-RUN547 (`0.338.200`) remains the user's accepted baseline. RUN661 (`gh-connect@0.338.269`) is the latest source-only audit follow-up, derived from RUN660/RUN659/RUN657 (`0.338.269`). It hardens Testnet Pi earnings payout request, execution and automatic execution flags to fail closed unless explicitly configured. The processing endpoint independently requires both payout execution and automatic execution approvals. The Testnet profile leaves all three flags off because the current request endpoint reserves funds immediately; a separately reviewed non-reserving request/approval workflow is required before request intake can be enabled without an active settlement worker. No payout, Pi transfer, GHC transfer or balance mutation was performed.
+RUN685 (`gh-connect@0.338.269`) is the current local experience candidate, derived from the user-supplied RUN684 archive (`0.338.269`). It adds the world-class presentation layer and release marker, plus a follow-up repair of the compact Ecosystem card regression found in the supplied Vercel build log. It does not change Testnet/Mainnet environment contracts, Supabase state, migrations, identity, authorization, wallet authority, Pi/GHC accounting, checkout or payout behavior. RUN684 remains the underlying Mainnet-independence and atomic Pi marketplace candidate.
 
-RUN656 Discovery, Connect and Match integrity remains inherited. Its connection lifecycle migration and RUN655/RUN598 transactional outbox prerequisites are not applied. The connected Testnet history and schema must be reconciled before any migration application.
+The supplied `584715.mp4` is a Testnet-style preview: it shows `ven-mauve.vercel.app` and both GHC and Pi wallet rails. It is not proof of the RUN684 Mainnet-only wallet experience, and it may not have been built from the RUN684 archive. Verify preview source/commit parity before visual acceptance.
 
-RUN547 remains the accepted baseline. RUN661 is not accepted or production-certified. See `docs/RUN661-COMPREHENSIVE-AUDIT-FOLLOW-UP-2026-12-09.md` and `docs/RUN660-COMPREHENSIVE-PROJECT-AUDIT-2026-12-09.md` for audit findings and outstanding release gates. No Mainnet changes, GitHub push or Vercel deployment occurred.
+RUN547 (`0.338.200`) remains the user's accepted baseline. RUN685 is not accepted or production-certified. The original RUN607 regression now passes 10/10; the RUN686 follow-up refinement contract passes 13/13; wallet focus contracts pass 9/9 and 19/19. Full Node 24.15.x typecheck, lint, production build, Playwright and real-device/Pi Browser acceptance remain outstanding. No Supabase migration, GitHub push or Vercel deployment occurred. Mainnet remains NOT APPROVED for promotion. See `docs/releases/RUN685-WORLD-CLASS-EXPERIENCE-TRANSFORMATION-2026-12-12.md` and `docs/CURRENT_BUILD_CONTEXT.md`.
 
 # SOURCE OF TRUTH — RUN656 review candidate (2026-12-08)
 
