@@ -4,11 +4,11 @@ inventory_status=OK
 duplicate_version_prefixes=
 project_version=0.338.269
 manifest_format_version=1
-canonical_migrations=275
+canonical_migrations=276
 classification_required=125
 classification_requires_approval=1
 classification_proposal=2
-classification_review_required=147
+classification_review_required=148
 source=supabase/migrations/*.sql
 
 IMPORTANT: This manifest inventories repository files only. It does NOT prove migrations are applied to any Supabase project.
@@ -297,3 +297,4 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [REVIEW_REQUIRED] size=31038 path=supabase/migrations/20261207210000_run655_atomic_social_domain_outbox_producers.sql
 [REVIEW_REQUIRED] size=19736 path=supabase/migrations/20261208200000_run656_social_graph_atomicity_and_relationship_integrity.sql
 [REVIEW_REQUIRED] size=5384 path=supabase/migrations/20261211030857_gh_auth_control_plane_durable.sql
+[REVIEW_REQUIRED] size=8087 path=supabase/migrations/20261211164113_gh_auth_control_plane_schema_alignment.sql
