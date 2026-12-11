@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sha256sum --check --strict ARCHIVE-CONTENTS-SHA256.txt >/dev/null
+          sha256sum --check --strict ARCHIVE-CONTENTS-SHA256.txt
           python3 - <<'PY'
           from pathlib import Path
 
