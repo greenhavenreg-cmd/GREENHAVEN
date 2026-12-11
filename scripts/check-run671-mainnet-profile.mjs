@@ -20,6 +20,8 @@ const value = (key) => {
 }
 check('Mainnet profile points to the exact dedicated Supabase project', value('SUPABASE_URL') === 'https://zvxymzwahfafeuyxvpzz.supabase.co' && value('NEXT_PUBLIC_SUPABASE_URL') === 'https://zvxymzwahfafeuyxvpzz.supabase.co')
 check('Mainnet Pi network identity is explicit', value('PI_NETWORK') === 'mainnet' && value('NEXT_PUBLIC_PI_SANDBOX') === 'false' && value('PI_ENV') === 'production' && value('GHC_ENV') === 'production')
+check('Mainnet fee rails are explicitly Pi-only in server and client configuration', value('GHC_PI_ONLY_COMMERCE') === '1' && value('NEXT_PUBLIC_GHC_PI_ONLY_COMMERCE') === '1' && value('NEXT_PUBLIC_PI_NETWORK') === 'mainnet')
+check('Pi A2U remains Testnet-only until explicit Mainnet and outgoing-wallet approvals exist', value('PI_A2U_TESTNET_ONLY') === 'true' && value('PI_A2U_MAINNET_APPROVED') === '0' && value('PI_A2U_OUTGOING_WALLET_APPROVED') === '0')
 check('Production in-memory session mode is explicitly disabled', value('GHC_SERVER_MEMORY') === '0' && value('GHC_ALLOW_DEV_AUTH') === 'false')
 check('Pi platform API points to Mainnet', value('PI_PLATFORM_API_URL') === 'https://api.minepi.com')
 check('Private media bucket name is canonical', value('GH_MEDIA_BUCKET') === 'gh-media')
