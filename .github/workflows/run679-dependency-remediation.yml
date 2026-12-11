@@ -1,0 +1,153 @@
+name: RUN679 dependency security remediation
+
+on:
+  push:
+    branches:
+      - fix/run440-vercel-prebuild-isolation-20261211
+    paths:
+      - .github/workflows/run679-dependency-remediation.yml
+      - scripts/apply-run679-dependency-remediation.mjs
+      - scripts/check-run679-dependency-remediation.mjs
+      - scripts/check-run585-phase1-complete-architecture.mjs
+      - docs/releases/RUN679-DEPENDENCY-SECURITY-REMEDIATION-2026-12-11.md
+
+permissions:
+  contents: write
+
+concurrency:
+  group: run679-dependency-remediation
+  cancel-in-progress: false
+
+jobs:
+  remediate-and-verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24.15.0
+          cache: npm
+
+      - name: Assert supported Node runtime
+        run: node -e "if (process.versions.node !== '24.15.0') throw new Error('Expected Node 24.15.0; received ' + process.versions.node)"
+
+      - name: Apply reviewed dependency targets
+        run: node scripts/apply-run679-dependency-remediation.mjs
+
+      - name: Resolve updated lockfile from the npm registry
+        run: |
+          npm update --package-lock-only --legacy-peer-deps --ignore-scripts
+          npm audit fix --package-lock-only --legacy-peer-deps --ignore-scripts || true
+          npm install --package-lock-only --legacy-peer-deps --ignore-scripts
+
+      - name: Regenerate architecture inventory and verify lock integrity
+        run: |
+          node scripts/generate-run585-phase1-complete-architecture-audit.mjs
+          node scripts/check-run585-phase1-complete-architecture.mjs
+          node scripts/check-dependency-lock-integrity.mjs
+
+      - name: Commit dependency and inventory updates to the remediation branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json docs/phase2/RUN585-ARCHITECTURE-AUDIT-MACHINE-REPORT.json docs/phase2/RUN585-COMPLETE-DEPENDENCY-COMPONENT-DESIGN-SYSTEM-AUDIT.md
+          if git diff --cached --quiet; then
+            echo "No dependency or generated inventory changes to commit."
+          else
+            git commit -m "chore(deps): remediate audited dependency findings"
+            git push origin "${GITHUB_REF_NAME}"
+          fi
+
+      - name: Clean install from the regenerated lockfile
+        run: npm ci --legacy-peer-deps
+
+      - name: Verify RUN679 patched dependency floors and SDK boundaries
+        run: node scripts/check-run679-dependency-remediation.mjs
+
+      - name: Smoke-test Pi SDK, TOML, Axios and Zod imports
+        run: |
+          node --input-type=module <<'NODE'
+          import PiBackend from 'pi-backend'
+          import axios from 'axios'
+          import toml from 'toml'
+          import { z } from 'zod'
+          if (typeof PiBackend !== 'function') throw new Error('Pi backend SDK export unavailable')
+          if (typeof axios.request !== 'function') throw new Error('Axios request API unavailable')
+          if (typeof toml.parse !== 'function' || toml.parse('safe = true').safe !== true) throw new Error('TOML parser compatibility failed')
+          if (!z.object({ safe: z.boolean() }).safeParse({ safe: true }).success) throw new Error('Zod v4 route-schema compatibility failed')
+          console.log('PASS Pi backend import; Axios API; TOML parse; Zod v4 schema smoke tests')
+          NODE
+
+      - name: Generate complete npm audit report
+        shell: bash
+        run: |
+          set +e
+          npm audit --json > npm-audit-run679.json
+          audit_exit=$?
+          set -e
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs'
+          const report = JSON.parse(readFileSync('npm-audit-run679.json', 'utf8'))
+          const counts = report.metadata?.vulnerabilities
+          console.log('RUN679 npm audit:', JSON.stringify(counts))
+          if (report.error || !counts || !Number.isSafeInteger(counts.total)) throw new Error('npm audit did not return a valid report')
+          if (counts.total !== 0) {
+            for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+              console.error(name, item.severity, item.range, JSON.stringify(item.fixAvailable))
+            }
+            process.exit(1)
+          }
+          console.log('PASS: zero known dependency vulnerabilities')
+          NODE
+          if [ "$audit_exit" -ne 0 ]; then
+            echo "npm audit exited $audit_exit despite its report; investigate the registry response."
+            exit "$audit_exit"
+          fi
+
+      - name: Full static verification
+        run: npm run verify:static
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Production safety scan
+        run: npm run test:safety
+
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+      - name: Package source archive
+        if: success()
+        run: |
+          mkdir -p "$RUNNER_TEMP/run679/greenhaven-mainnet-run676"
+          rsync -a --delete --exclude='.git' --exclude='node_modules' --exclude='.next' --exclude='.vercel' ./ "$RUNNER_TEMP/run679/greenhaven-mainnet-run676/"
+          cd "$RUNNER_TEMP/run679"
+          zip -qr "$RUNNER_TEMP/GREENHAVEN-0.338.269-RUN679-MAINNET-DEPENDENCY-SECURITY-2026-12-11.zip" greenhaven-mainnet-run676
+
+      - name: Upload RUN679 source archive
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: GREENHAVEN-RUN679-source
+          path: ${{ runner.temp }}/GREENHAVEN-0.338.269-RUN679-MAINNET-DEPENDENCY-SECURITY-2026-12-11.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Preserve npm audit report
+        if: always() && hashFiles('npm-audit-run679.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: RUN679-npm-audit-report
+          path: npm-audit-run679.json
+          if-no-files-found: error
+          retention-days: 30
