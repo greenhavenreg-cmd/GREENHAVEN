@@ -43,19 +43,21 @@ Run separately against the intended Testnet and Mainnet projects. Supply credent
 Read-only verification:
 
 ```bash
-SUPABASE_URL="https://<project-ref>.supabase.co" \
-SUPABASE_SERVICE_ROLE_KEY="<server-only-key>" \
-GH_MEDIA_BUCKET="gh-media" \
-node scripts/audit-supabase-storage.mjs
+read -rsp "Supabase service-role key: " SUPABASE_SERVICE_ROLE_KEY
+printf '\n'
+export SUPABASE_SERVICE_ROLE_KEY
+SUPABASE_URL="https://<project-ref>.supabase.co" GH_MEDIA_BUCKET="gh-media" node scripts/audit-supabase-storage.mjs
+unset SUPABASE_SERVICE_ROLE_KEY
 ```
 
 Create only when the configured bucket is absent, then read it back and verify:
 
 ```bash
-SUPABASE_URL="https://<project-ref>.supabase.co" \
-SUPABASE_SERVICE_ROLE_KEY="<server-only-key>" \
-GH_MEDIA_BUCKET="gh-media" \
-node scripts/audit-supabase-storage.mjs --provision
+read -rsp "Supabase service-role key: " SUPABASE_SERVICE_ROLE_KEY
+printf '\n'
+export SUPABASE_SERVICE_ROLE_KEY
+SUPABASE_URL="https://<project-ref>.supabase.co" GH_MEDIA_BUCKET="gh-media" node scripts/audit-supabase-storage.mjs --provision
+unset SUPABASE_SERVICE_ROLE_KEY
 ```
 
 The script first lists the live bucket inventory, then checks the configured application bucket. It never updates an existing bucket. If an existing bucket is public or has a different size/MIME policy, it reports a mismatch and stops. Operators must audit all existing objects, media references, signed URL consumers and policies before making any manual change.
@@ -110,10 +112,11 @@ The shared download helper supports images, video, audio, and PDF/file attachmen
 Before enabling Mainnet media uploads, run the existing operator audit with the Mainnet URL and server-only service-role key in a trusted operator environment:
 
 ```bash
-SUPABASE_URL="https://zvxymzwahfafeuyxvpzz.supabase.co" \
-SUPABASE_SERVICE_ROLE_KEY="<server-only-mainnet-key>" \
-GH_MEDIA_BUCKET="gh-media" \
-node scripts/audit-supabase-storage.mjs --provision
+read -rsp "Mainnet service-role key: " SUPABASE_SERVICE_ROLE_KEY
+printf '\n'
+export SUPABASE_SERVICE_ROLE_KEY
+SUPABASE_URL="https://zvxymzwahfafeuyxvpzz.supabase.co" GH_MEDIA_BUCKET="gh-media" node scripts/audit-supabase-storage.mjs --provision
+unset SUPABASE_SERVICE_ROLE_KEY
 ```
 
 The command creates only a missing bucket, then reads it back and verifies `public=false`, the 50 MiB ceiling, and the exact MIME allowlist. It does not update an existing bucket. Never put the key in a browser variable, source file, chat message, or repository. Re-run without `--provision` for the final read-only verification. This provisioning step is Storage API configuration, not a SQL migration; the Phase 10 migration hold remains unchanged.
