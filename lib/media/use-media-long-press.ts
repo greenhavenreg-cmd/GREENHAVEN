@@ -6,11 +6,11 @@
  */
 
 import { useCallback, useRef } from "react"
-import { downloadMedia, shareMediaUrl } from "@/lib/media/download-media"
+import { downloadMedia, shareMediaUrl, type DownloadMediaKind } from "@/lib/media/download-media"
 
 export type MediaLongPressOptions = {
   url?: string | null
-  kind?: "image" | "video"
+  kind?: DownloadMediaKind
   filename?: string
   /** ms before tools fire; default 480 */
   delayMs?: number

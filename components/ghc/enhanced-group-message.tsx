@@ -104,25 +104,22 @@ function MediaAttachment({
       )
     case "voice":
       return (
-        <div className="mt-2 flex items-center gap-2 bg-muted p-2 rounded-lg max-w-xs">
+        <div className="gh-media-attachment-card mt-2 flex items-center gap-2 rounded-lg p-2 max-w-xs">
           <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
             <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
               <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
             </svg>
           </div>
-          <div className="flex-1 min-w-0">
-            <div className="h-1 bg-muted-foreground/30 rounded-full">
-              <div className="h-full w-1/3 bg-primary rounded-full" />
-            </div>
-            <div className="text-xs text-muted-foreground mt-1">
-              {attachment.duration ? `${Math.round(attachment.duration)}s` : "Voice note"}
-            </div>
+          <div className="min-w-0 flex-1">
+            {attachment.url ? <audio className="h-9 w-full" controls preload="none" src={attachment.url} aria-label="Play voice note" /> : <div className="text-xs text-muted-foreground">Voice note unavailable</div>}
+            <div className="mt-1 text-xs text-muted-foreground">{attachment.duration ? `${Math.round(attachment.duration)}s` : "Voice note"}</div>
           </div>
+          <button type="button" className="rounded-lg p-2 transition-colors hover:bg-background" title="Download voice note" aria-label="Download voice note" onClick={() => attachment.url && void downloadMedia(attachment.url, { kind: "audio", filename: attachment.fileName })}><Download size={16}/></button>
         </div>
       )
     case "file":
       return (
-        <div className="mt-2 flex items-center gap-2 bg-muted p-2 rounded-lg max-w-xs">
+        <div className="gh-media-attachment-card mt-2 flex items-center gap-2 rounded-lg p-2 max-w-xs">
           <div className="w-8 h-8 rounded bg-primary flex items-center justify-center flex-shrink-0">
             <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
               <path d="M8 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM15 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z" />
@@ -142,7 +139,7 @@ function MediaAttachment({
             className="flex-shrink-0 rounded p-1 transition-colors hover:bg-background"
             aria-label="Download file"
             onClick={() => {
-              if (attachment.url) void downloadMedia(attachment.url, { filename: attachment.fileName })
+              if (attachment.url) void downloadMedia(attachment.url, { kind: "file", filename: attachment.fileName })
             }}
           >
             <Download size={16} className="text-muted-foreground" />

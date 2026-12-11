@@ -2,7 +2,7 @@
 
 import { GHCSearchField } from "./filtering/ghc-search-field"
 import { useState, useMemo, useRef, useCallback, useEffect, memo, type KeyboardEvent } from "react"
-import { Send, Smile, Paperclip, X, Search, MessageCircle, Pin, Archive, VolumeX, AudioLines, FileText, Play, Phone, Video, Images, Info , Mic } from "lucide-react"
+import { Send, Smile, Paperclip, X, Search, MessageCircle, Pin, Archive, VolumeX, AudioLines, FileText, Play, Phone, Video, Images, Info, Mic, Download } from "lucide-react"
 import type { Conversation } from "@/lib/ghc-types"
 import { timeAgo } from "@/lib/ghc-data"
 import { LazyImage } from "./lazy-image"
@@ -580,7 +580,7 @@ function MessageBubbleBase({
           {message.mediaAttachments?.length ? (
             <div className="mb-2 space-y-2">
               {message.mediaAttachments.map((media) => (
-                <div key={media.id} className="overflow-hidden rounded-xl bg-black/5">
+                <div key={media.id} className="gh-media-attachment-card overflow-hidden rounded-xl">
                   {media.type === "image" || media.type === "video" ? (
                     <div className="relative">
                       <button
@@ -608,7 +608,7 @@ function MessageBubbleBase({
                       {media.type === "video" && <span className="absolute inset-0 flex items-center justify-center"><span className="rounded-full bg-black/55 p-2 text-white"><Play size={16} fill="currentColor" /></span></span>}
                     </div>
                   ) : media.type === "file" ? (
-                    <div className="flex items-center gap-2 px-3 py-2 text-xs"><FileText size={16} /><span className="truncate">{media.fileName || "Attached file"}</span></div>
+                    <div className="flex items-center gap-2 px-3 py-2 text-xs"><FileText size={16} /><span className="min-w-0 flex-1 truncate">{media.fileName || "Attached file"}</span><button type="button" className="rounded-lg p-2 text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label={`Download ${media.fileName || "attachment"}`} onClick={() => media.url && void downloadMedia(media.url, { kind: "file", filename: media.fileName, mimeType: media.mimeType })}><Download size={16}/></button></div>
                   ) : media.type === "voice" ? (
                     <div className="min-w-[220px] max-w-full px-3 py-2">
                       <div className="mb-1 flex items-center gap-2 text-xs font-semibold text-foreground">
@@ -621,16 +621,11 @@ function MessageBubbleBase({
                         ) : null}
                       </div>
                       {media.url ? (
-                        <audio
-                          className="h-9 w-full max-w-[280px]"
-                          controls
-                          preload="none"
-                          src={media.url}
-                          aria-label="Play voice message"
-                        />
-                      ) : (
-                        <p className="text-xs text-muted-foreground">Audio is unavailable.</p>
-                      )}
+                        <div className="flex items-center gap-2">
+                          <audio className="h-9 min-w-0 flex-1" controls preload="none" src={media.url} aria-label="Play voice message" />
+                          <button type="button" className="rounded-lg p-2 text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label="Download voice message" onClick={() => void downloadMedia(media.url, { kind: "audio", filename: media.fileName, mimeType: media.mimeType })}><Download size={16}/></button>
+                        </div>
+                      ) : <p className="text-xs text-muted-foreground">Audio is unavailable.</p>}
                     </div>
                   ) : (
                     <div className="flex items-center gap-2 px-3 py-2 text-xs"><FileText size={16} /><span>{media.fileName || "Attachment"}</span></div>

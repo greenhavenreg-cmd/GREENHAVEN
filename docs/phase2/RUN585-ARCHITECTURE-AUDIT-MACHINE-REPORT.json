@@ -1,12 +1,12 @@
 {
   "summary": {
-    "sourceFiles": 2208,
+    "sourceFiles": 2221,
     "appRouteEntrypoints": 354,
     "pageFiles": 14,
     "apiRouteHandlers": 334,
     "componentFiles": 234,
-    "cssFiles": 6,
-    "localImportEdges": 4271,
+    "cssFiles": 10,
+    "localImportEdges": 4277,
     "unresolvedLocalImports": 0,
     "cyclicComponents": 0,
     "typeCoupledComponents": 1,
@@ -15,7 +15,7 @@
     "designTokenSourcePresent": true,
     "foundationPrimitiveExports": 10,
     "componentExportSymbols": 373,
-    "duplicateSelectorGroups": 19,
+    "duplicateSelectorGroups": 24,
     "designTokenCssVariables": 80
   },
   "topDirs": {
@@ -26,7 +26,11 @@
     "app/field": 3,
     "app/gh-design-system.css": 1,
     "app/gh-executive-premium.css": 1,
+    "app/gh-experience-elite-run677.css": 1,
+    "app/gh-experience-polish.css": 1,
     "app/gh-premium-overhaul.css": 1,
+    "app/gh-premium-system-v3.css": 1,
+    "app/gh-product-experience-v2.css": 1,
     "app/gh-success-moment.css": 1,
     "app/gh-wallet-premium.css": 1,
     "app/global-error.tsx": 1,
@@ -281,6 +285,7 @@
     "contexts/pi-auth-context.tsx": 1,
     "contexts/regional-context.tsx": 1,
     "contexts/session-lock-context.tsx": 1,
+    "scripts/apply-run679-dependency-remediation.mjs": 1,
     "scripts/audit-migration-structure.mjs": 1,
     "scripts/audit-phase3-architecture-boundaries.mjs": 1,
     "scripts/audit-run434-phase3-authority-boundaries.mjs": 1,
@@ -984,6 +989,14 @@
     "scripts/check-run665-report-intake-fail-closed.mjs": 1,
     "scripts/check-run666-backend-audit.mjs": 1,
     "scripts/check-run667-backend-review.mjs": 1,
+    "scripts/check-run668-social-outbox-rpc-binding.mjs": 1,
+    "scripts/check-run669-social-outbox-result-narrowing.mjs": 1,
+    "scripts/check-run671-mainnet-profile.mjs": 1,
+    "scripts/check-run673-five-section-experience-polish.mjs": 1,
+    "scripts/check-run674-product-experience-v2.mjs": 1,
+    "scripts/check-run675-premium-system-v3.mjs": 1,
+    "scripts/check-run677-user-experience.mjs": 1,
+    "scripts/check-run679-dependency-remediation.mjs": 1,
     "scripts/check-scoped-evidence-engine.mjs": 1,
     "scripts/check-secret-patterns.mjs": 1,
     "scripts/check-section-refresh.mjs": 1,
@@ -3569,6 +3582,8 @@
       "owners": [
         "app/gh-design-system.css",
         "app/gh-executive-premium.css",
+        "app/gh-experience-elite-run677.css",
+        "app/gh-premium-system-v3.css",
         "app/gh-wallet-premium.css",
         "app/globals.css",
         "app/globals.css",
@@ -3661,6 +3676,39 @@
       ]
     },
     {
+      "selector": ".gh-world-feed .gh-post-card",
+      "owners": [
+        "app/gh-experience-elite-run677.css",
+        "app/gh-premium-overhaul.css",
+        "app/gh-premium-overhaul.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell :where(input,textarea,select):focus-visible",
+      "owners": [
+        "app/gh-experience-elite-run677.css",
+        "app/gh-premium-system-v3.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell",
+      "owners": [
+        "app/gh-experience-elite-run677.css",
+        "app/gh-experience-elite-run677.css",
+        "app/globals.css",
+        "app/globals.css",
+        "app/globals.css",
+        "app/globals.css",
+        "app/globals.css",
+        "app/globals.css",
+        "app/globals.css",
+        "app/globals.css",
+        "app/globals.css",
+        "app/globals.css",
+        "app/globals.css"
+      ]
+    },
+    {
       "selector": ".gh-world-feed .gh-skeleton",
       "owners": [
         "app/gh-premium-overhaul.css",
@@ -3671,6 +3719,26 @@
       "selector": ".gh-world-profile .gh-scroll-root",
       "owners": [
         "app/gh-premium-overhaul.css",
+        "app/globals.css",
+        "app/globals.css",
+        "app/globals.css",
+        "app/globals.css",
+        "app/globals.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell *, .gh-app-shell *::before, .gh-app-shell *::after",
+      "owners": [
+        "app/gh-premium-system-v3.css",
+        "app/globals.css",
+        "app/globals.css",
+        "app/globals.css"
+      ]
+    },
+    {
+      "selector": ".gh-world-messages [role=\"log\"]",
+      "owners": [
+        "app/gh-product-experience-v2.css",
         "app/globals.css",
         "app/globals.css",
         "app/globals.css",
@@ -3844,12 +3912,52 @@
       "semanticTokenDefinitions": 0
     },
     {
+      "file": "app/gh-experience-elite-run677.css",
+      "bytes": 11583,
+      "selectors": 66,
+      "important": 1,
+      "hardcodedStyleDeclarations": 20,
+      "uniqueLiteralColors": 30,
+      "foundationScoped": false,
+      "semanticTokenDefinitions": 0
+    },
+    {
+      "file": "app/gh-experience-polish.css",
+      "bytes": 5317,
+      "selectors": 28,
+      "important": 5,
+      "hardcodedStyleDeclarations": 4,
+      "uniqueLiteralColors": 5,
+      "foundationScoped": false,
+      "semanticTokenDefinitions": 0
+    },
+    {
       "file": "app/gh-premium-overhaul.css",
       "bytes": 12231,
       "selectors": 94,
       "important": 4,
       "hardcodedStyleDeclarations": 15,
       "uniqueLiteralColors": 2,
+      "foundationScoped": false,
+      "semanticTokenDefinitions": 0
+    },
+    {
+      "file": "app/gh-premium-system-v3.css",
+      "bytes": 5612,
+      "selectors": 32,
+      "important": 4,
+      "hardcodedStyleDeclarations": 8,
+      "uniqueLiteralColors": 13,
+      "foundationScoped": false,
+      "semanticTokenDefinitions": 0
+    },
+    {
+      "file": "app/gh-product-experience-v2.css",
+      "bytes": 8336,
+      "selectors": 67,
+      "important": 4,
+      "hardcodedStyleDeclarations": 11,
+      "uniqueLiteralColors": 14,
       "foundationScoped": false,
       "semanticTokenDefinitions": 0
     },
