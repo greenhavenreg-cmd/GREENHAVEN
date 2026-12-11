@@ -12,6 +12,7 @@ import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-li
 import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 import { feesRequireSettlement, quoteCommunityCreateFee } from "@/lib/server/fees/pilot-fee-policy"
 import { settlePilotFee } from "@/lib/server/fees/settle-pilot-fee"
+import { isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -159,9 +160,8 @@ export async function POST(request: Request) {
   }
 
   // Stage 5: community create fee — collection only when env rates approved.
-  const feeQuote = quoteCommunityCreateFee(
-    String(body.feeCurrency || "").toUpperCase() === "PI" ? "PI" : "GHC"
-  )
+  const requestedFeeCurrency = String(body.feeCurrency || "").toUpperCase() === "PI" ? "PI" : "GHC"
+  const feeQuote = quoteCommunityCreateFee(isPiOnlyCommerceEnabled() ? "PI" : requestedFeeCurrency)
   const feePaymentIdEarly = String(body.feePaymentId || body.feeIntentId || "").trim()
   if (feesRequireSettlement(feeQuote) && feeQuote.feeCurrency === "PI" && !feePaymentIdEarly) {
     return NextResponse.json(
