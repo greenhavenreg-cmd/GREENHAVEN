@@ -22,7 +22,7 @@ No Testnet project, branch, database, or environment was changed.
 - The baseline dependency audit for commit `560f04329bf76261183ff90169059934621729ef` reported **23 findings** (2 critical, 14 high, 6 moderate, 1 low).
 - Mainnet dependency-remediation PR #2 was merged to `main` as commit `73c145525e5c004fce2853c11c1bc5b92e2c76ae`. The final audit on the merged change set reports **zero known vulnerabilities**.
 - The merged PR passed reproducible npm audit, static verification, database RLS coverage, security-definer ACL checks, typecheck, lint, production safety scan, and production build.
-- The Vercel Production deployment for merge commit `73c1455` is currently `QUEUED`; the dependency upgrades are not considered live until the official `greenhaven` deployment reaches `READY`.
+- The official Vercel Mainnet Production deployment for commit `81e639fdcb0039d296d13c135ec5ce922386c619` reached `READY` and owns the `greenhaven-mauve.vercel.app` alias. The dependency-remediated Mainnet source is therefore deployed to the verified production alias.
 
 ## Dependency-maintenance warnings
 
@@ -102,7 +102,7 @@ Do not automatically drop the 148 unused indexes: low observed usage is not proo
 
 ## Outstanding Mainnet acceptance gates
 
-1. Verify the Vercel Production deployment for merge commit `73c1455` reaches `READY` and the production alias serves the upgraded dependency set.
+1. Continue monitoring the verified Production alias `greenhaven-mauve.vercel.app` for runtime regressions after the dependency deployment.
 2. Review and rehearse the REQUIRED durable security-control-plane migration; keep the retention migration separate until its REVIEW_REQUIRED gate is satisfied.
 3. Remove the unsupported GoTrue environment settings at the Supabase Auth configuration layer, if confirmed present.
 4. Prepare a reviewed cleanup migration for the duplicate deny-all policy and assess the six foreign-key indexes.
