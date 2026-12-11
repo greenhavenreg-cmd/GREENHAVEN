@@ -129,6 +129,12 @@ async function handle(request: Request) {
   if (auth === "unconfigured") return reply({ ok: false, error: "CRON_SECRET_NOT_CONFIGURED" }, 503)
   if (auth === "denied") return reply({ ok: false, error: "UNAUTHORIZED" }, 401)
 
+  // Mainnet has no approved outgoing-wallet payout or GHC settlement rail.
+  // Do not call Testnet-era reaper RPCs from the Mainnet cron endpoint.
+  if (String(process.env.PI_NETWORK || "").trim().toLowerCase() === "mainnet") {
+    return reply({ ok: true, skipped: true, reason: "MAINNET_FINANCIAL_EXECUTION_DISABLED", detail: "Mainnet stale-hold automation is disabled until the relevant Pi wallet and payout approvals are recorded. No financial RPCs were called." })
+  }
+
   const env = readGhcServerEnv()
   if (!env.supabaseUrl || !env.supabaseServiceRoleKey) {
     return reply({ ok: false, error: "DATABASE_NOT_CONFIGURED" }, 503)

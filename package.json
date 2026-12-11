@@ -2,7 +2,7 @@
   "name": "gh-connect",
   "version": "0.338.269",
   "private": true,
-  "description": "GreenHaven \u2014 social, matching, community, messaging, marketplace and GHC utility platform",
+  "description": "GreenHaven — social, matching, community, messaging, marketplace and GHC utility platform",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -415,7 +415,8 @@
     "check:run673-five-section-experience-polish": "node scripts/check-run673-five-section-experience-polish.mjs",
     "check:run674-product-experience-v2": "node scripts/check-run674-product-experience-v2.mjs",
     "check:run675-premium-system-v3": "node scripts/check-run675-premium-system-v3.mjs",
-    "check:run677-user-experience": "node scripts/check-run677-user-experience.mjs"
+    "check:run677-user-experience": "node scripts/check-run677-user-experience.mjs",
+    "check:run679-mainnet-compliance": "node scripts/check-run671-mainnet-profile.mjs"
   },
   "dependencies": {
     "@simplewebauthn/browser": "13.2.2",

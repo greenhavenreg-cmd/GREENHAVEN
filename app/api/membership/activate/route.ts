@@ -23,6 +23,7 @@ import { readGhcServerEnv as readEnv } from "@/lib/server/economy/env"
 import { getRequestContext } from "@/lib/server/foundation/request-context"
 import { z } from "zod"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
+import { isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
 import { addCalendarMonths, getMembershipGhcPrice, getMembershipPiPrice, membershipPeriodForPaidMonths, paidMonthsForMembershipPeriod, type PaidMembershipMonths } from "@/lib/membership-pricing"
 import { queueReferralReward } from "@/lib/server/referral/referral-service"
 import { isVerifiedPiMembershipIntent } from "@/lib/server/membership/renewal-policy"
@@ -197,6 +198,9 @@ export async function POST(request: Request) {
   const paidMonths = requestedMonths as PaidMembershipMonths
   const period = membershipPeriodForPaidMonths(paidMonths)
   const method = parsed.data.method
+  if (method === "ghc" && isPiOnlyCommerceEnabled()) {
+    return NextResponse.json({ ok: false, error: "PI_ONLY_COMMERCE", message: "Mainnet membership purchases must be completed in Pi." }, { status: 409, headers: { "x-request-id": reqCtx.requestId, "Cache-Control": "no-store" } })
+  }
   const body = { ...raw, ...parsed.data, period, paidMonths, tier, method }
 
 

@@ -1,6 +1,7 @@
 # GreenHaven / GH-CONNECT
 
 **Current source version:** `0.338.269`  
+**Latest working candidate:** RUN679 Mainnet compliance candidate — PR #7 (not merged or deployed).  
 **Working candidate:** RUN677 — Mainnet user-experience elite upgrade, layered on RUN676 Mainnet reconciliation  
 **Accepted user baseline:** RUN547 (`0.338.200`)
 production status: **NOT APPROVED**

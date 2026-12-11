@@ -178,6 +178,15 @@ async function probeSupabaseConnectivity(): Promise<WithdrawalsHealthComponent> 
 
 async function probeWalletAuthorizationRpc(): Promise<WithdrawalsHealthComponent> {
   const checkedAt = nowIso()
+  if (String(process.env.PI_NETWORK || "").trim().toLowerCase() === "mainnet") {
+    return {
+      id: "wallet_authorization_rpc",
+      status: "skipped",
+      code: "MAINNET_PAYOUTS_DISABLED",
+      detail: "Pi wallet-authorization payout diagnostics are not applicable while Mainnet outgoing payouts remain disabled. No Testnet-only wallet-authorization RPC was called.",
+      checkedAt,
+    }
+  }
   const env = readGhcServerEnv()
   if (!hasPrivilegedDatabase() || !env.supabaseUrl || !env.supabaseServiceRoleKey) {
     return {
@@ -273,6 +282,15 @@ async function probeWalletAuthorizationRpc(): Promise<WithdrawalsHealthComponent
 
 async function probeWalletAuthorizationTable(): Promise<WithdrawalsHealthComponent> {
   const checkedAt = nowIso()
+  if (String(process.env.PI_NETWORK || "").trim().toLowerCase() === "mainnet") {
+    return {
+      id: "wallet_authorization_table",
+      status: "skipped",
+      code: "MAINNET_PAYOUTS_DISABLED",
+      detail: "The Testnet-only wallet-authorization table is not required while Mainnet outgoing payouts remain disabled. No missing-table probe was issued.",
+      checkedAt,
+    }
+  }
   const env = readGhcServerEnv()
   if (!hasPrivilegedDatabase() || !env.supabaseUrl || !env.supabaseServiceRoleKey) {
     return {

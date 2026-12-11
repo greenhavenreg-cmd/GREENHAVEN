@@ -28,6 +28,7 @@ import { attachLedgerCorrelation, buildCorrelationEnvelope } from "@/lib/server/
 import { executePlatformInternalSpend } from "@/lib/server/payments/platform-checkout"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
 import { notifyMarketplaceOrderPaid } from "@/lib/server/notifications/unified"
+import { isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -186,6 +187,9 @@ export async function POST(
   const body = parsed.value
   const method = typeof body.method === "string" ? body.method.toLowerCase() : ""
   const orderCurrency = String(order.currency || "GHC").toUpperCase()
+  if (isPiOnlyCommerceEnabled() && orderCurrency !== "PI") {
+    return NextResponse.json({ ok: false, error: "PI_ONLY_COMMERCE", message: "Mainnet marketplace orders must be paid in Pi." }, { status: 409 })
+  }
   if (!(["GHC", "PI"].includes(orderCurrency)) || method !== orderCurrency.toLowerCase()) {
     return NextResponse.json(
       { ok: false, error: "PAYMENT_CURRENCY_MISMATCH", expected: orderCurrency },

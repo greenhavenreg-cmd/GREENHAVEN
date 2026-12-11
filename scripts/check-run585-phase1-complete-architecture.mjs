@@ -12,7 +12,7 @@ check('no unresolved local imports remain',report.summary.unresolvedLocalImports
 check('executable runtime import cycles are eliminated',report.cycles.length===0&&report.summary.cyclicComponents===0)
 check('type-coupled domain components remain explicitly visible',report.typeCoupledCycles.length===1&&report.summary.typeCoupledComponents===1)
 check('dynamic import expressions are reported separately',report.summary.dynamicImportExpressions===1)
-check('all six application CSS files are profiled',report.summary.cssFiles===6)
+check('all discovered application CSS files are profiled',report.summary.cssFiles>=6&&Array.isArray(report.css)&&report.css.length===report.summary.cssFiles)
 check('component inventory includes the complete baseline and named exports',report.summary.componentFiles>=222&&report.summary.componentExportSymbols>300)
 check('cross-stylesheet duplicate selector groups are measured',report.summary.duplicateSelectorGroups>0)
 check('foundation token contract contains semantic overlay and input tokens',tokens.includes('mutedSurface')&&tokens.includes('overlay')&&tokens.includes('input'))

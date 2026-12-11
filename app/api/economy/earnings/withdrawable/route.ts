@@ -17,6 +17,9 @@ export async function GET(request: Request) {
   if (!auth) {
     return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401, headers: noStore })
   }
+  if (String(process.env.PI_NETWORK || "").trim().toLowerCase() === "mainnet") {
+    return NextResponse.json({ ok: true, enabled: false, status: "disabled", currency: "PI", reason: "MAINNET_OUTGOING_WALLET_NOT_APPROVED", message: "Pi earnings withdrawals are unavailable until Pi approves the Mainnet app outgoing wallet. No earnings or wallet-authorization RPC was called." }, { headers: noStore })
+  }
   const limit = await checkDurableRateLimit(`earnings-withdrawable:${auth.userId}`, 60, 60_000, { onUnavailable: "deny" })
   if (!limit.ok) {
     return NextResponse.json({ ok: false, error: durableRateLimitCode(limit) }, { status: durableRateLimitStatus(limit), headers: noStore })
