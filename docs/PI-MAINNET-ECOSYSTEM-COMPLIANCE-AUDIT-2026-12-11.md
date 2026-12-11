@@ -26,7 +26,7 @@ The latest Vercel production build also failed because the secret-pattern scanne
 | Incomplete-payment recovery | `lib/pi-runtime.ts`, `lib/pi-incomplete-payment.ts` | Implemented; live recovery unverified |
 | Server API key remains server-side | Pi server helpers and secret-pattern gate | Source controls present; inspect actual Vercel scopes |
 | A2U outgoing wallet approval | Mainnet payout execution flags are fail-closed | Correctly held disabled; portal approval/funding unverified |
-| Pi-only transactions | Marketplace and GHC transfer/payment rails support GHC and Pi | **Listing blocker / policy decision required** |
+| Pi-only transactions | Marketplace and GHC transfer/payment rails support GHC and Pi | **Listing blocker / incomplete server enforcement** |
 | Avoid unnecessary external redirects | WhatsApp support/share, Facebook share, and user-supplied post links exist | Case-by-case review required |
 | Distinct branding | GreenHaven assets and non-Pi-prefixed Vercel host | Preliminary source review; final visual/trademark review required |
 | Minimize personal data | Pi UID/username/wallet scopes and profile/onboarding fields | Review each optional field and privacy notice for necessity; do not expose or share access tokens, UIDs or developer credentials with unrelated third parties |
@@ -36,7 +36,7 @@ The latest Vercel production build also failed because the secret-pattern scanne
 
 The source contains GHC and Pi marketplace currencies (`app/api/marketplace/listings/route.ts`, `components/ghc/marketplace-screen.tsx`), GHC marketplace order settlement (`app/api/marketplace/orders/[orderId]/pay/route.ts`), GHC user transfers (`app/api/economy/transfers/route.ts`), and other GHC-denominated payment/fee flows.
 
-Pi's listing rule explicitly requires Pi-only transactions. We cannot assume an internal, non-blockchain GHC ledger is exempt when users can spend and transfer it. Obtain written Pi guidance. If GHC is not exempt, implement a server-enforced Mainnet Pi-only transactional mode across all APIs and UI surfaces; hiding buttons is insufficient. Preserve Testnet behavior separately. No economy change is made in this audit because it materially changes GreenHaven's product and user balances.
+Pi's listing rule explicitly requires Pi-only transactions. We cannot assume an internal, non-blockchain GHC ledger is exempt when users can spend and transfer it. Obtain written Pi guidance. If GHC is not exempt, complete server-enforced Mainnet Pi-only restrictions across all APIs and UI surfaces; hiding buttons is insufficient. The existing `GHC_PI_ONLY_COMMERCE=1` setting is not enough until the routes listed above enforce it. Preserve Testnet behavior separately. No economy change is made in this audit because it materially changes GreenHaven's product and user balances.
 
 ## Vercel deployment and runtime findings
 
