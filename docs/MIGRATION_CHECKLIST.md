@@ -324,6 +324,8 @@ The earlier audit recorded sixteen missing applied source files and restored thr
 
 | 275 | `20261211030857_gh_auth_control_plane_durable.sql` | REVIEW_REQUIRED | Initial Mainnet auth-control-plane migration applied under remote version 20261211030857. Its initial table shape was subsequently reconciled to the canonical repository contract by 20261211164113_gh_auth_control_plane_schema_alignment.sql. Keep this as a historical Mainnet migration record; do not replay or infer Testnet application. |
 
+| 276 | `20261211164113_gh_auth_control_plane_schema_alignment.sql` | REVIEW_REQUIRED | Mainnet auth-control-plane schema alignment and bounded retention. Applied to Mainnet Supabase project zvxymzwahfafeuyxvpzz under remote version 20261211164113 after verifying both prior tables were empty. Recreates the canonical window_ms/hit_count rate-limit schema and bigint event IDs, pins SECURITY DEFINER search_path, adds bounded expiry cleanup, and preserves service_role-only access. Rate-limit allow/deny, event append, and sampled expired-event cleanup smoke tests passed. Not applied to Testnet; do not replay on Mainnet. |
+
 ## Release-readiness notes
 
 - The current inventory contains **276** migration files. Counts and row order are generated from the canonical directory.
