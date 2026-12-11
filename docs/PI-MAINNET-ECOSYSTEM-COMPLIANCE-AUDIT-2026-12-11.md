@@ -36,7 +36,7 @@ The latest Vercel production build also failed because the secret-pattern scanne
 
 The source contains GHC and Pi marketplace currencies (`app/api/marketplace/listings/route.ts`, `components/ghc/marketplace-screen.tsx`), GHC marketplace order settlement (`app/api/marketplace/orders/[orderId]/pay/route.ts`), GHC user transfers (`app/api/economy/transfers/route.ts`), and other GHC-denominated payment/fee flows.
 
-Pi's listing rule explicitly requires Pi-only transactions. We cannot assume an internal, non-blockchain GHC ledger is exempt when users can spend and transfer it. Obtain written Pi guidance. If GHC is not exempt, complete server-enforced Mainnet Pi-only restrictions across all APIs and UI surfaces; hiding buttons is insufficient. The existing `GHC_PI_ONLY_COMMERCE=1` setting is not enough until the routes listed above enforce it. Preserve Testnet behavior separately. No economy change is made in this audit because it materially changes GreenHaven's product and user balances.
+Pi's listing rule explicitly requires Pi-only transactions. We cannot assume an internal, non-blockchain GHC ledger is exempt when users can spend and transfer it. Obtain written Pi guidance. If GHC is not exempt, complete server-enforced Mainnet Pi-only restrictions across all APIs and UI surfaces; hiding buttons is insufficient. The existing `GHC_PI_ONLY_COMMERCE=1` setting is not enough until the spend, transfer, marketplace, membership, utility and payout routes listed above enforce it. Preserve Testnet behavior separately. No economy change is made in this audit because it materially changes GreenHaven's product and user balances.
 
 ## Vercel deployment and runtime findings
 
