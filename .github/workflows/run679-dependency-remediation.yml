@@ -69,20 +69,6 @@ jobs:
       - name: Verify RUN679 patched dependency floors and SDK boundaries
         run: node scripts/check-run679-dependency-remediation.mjs
 
-      - name: Smoke-test Pi SDK, TOML, Axios and Zod imports
-        run: |
-          node --input-type=module <<'NODE'
-          import PiBackend from 'pi-backend'
-          import axios from 'axios'
-          import toml from 'toml'
-          import { z } from 'zod'
-          if (typeof PiBackend !== 'function') throw new Error('Pi backend SDK export unavailable')
-          if (typeof axios.request !== 'function') throw new Error('Axios request API unavailable')
-          if (typeof toml.parse !== 'function' || toml.parse('safe = true').safe !== true) throw new Error('TOML parser compatibility failed')
-          if (!z.object({ safe: z.boolean() }).safeParse({ safe: true }).success) throw new Error('Zod v4 route-schema compatibility failed')
-          console.log('PASS Pi backend import; Axios API; TOML parse; Zod v4 schema smoke tests')
-          NODE
-
       - name: Generate complete npm audit report
         shell: bash
         run: |
@@ -108,6 +94,33 @@ jobs:
             echo "npm audit exited $audit_exit despite its report; investigate the registry response."
             exit "$audit_exit"
           fi
+
+      - name: Smoke-test Pi SDK, TOML, Axios and Zod compatibility
+        run: |
+          node --input-type=module <<'NODE'
+          import { createRequire } from 'node:module'
+          import axios from 'axios'
+          import toml from 'toml'
+          import { z } from 'zod'
+          const require = createRequire(import.meta.url)
+          const esm = await import('pi-backend')
+          const cjs = require('pi-backend')
+          console.log('Pi SDK ESM exports:', Object.keys(esm), 'default:', typeof esm.default)
+          console.log('Pi SDK CJS export:', typeof cjs, 'keys:', Object.keys(cjs || {}))
+          const candidates = [esm.default, esm.default?.default, esm.PiNetwork, cjs, cjs?.default, cjs?.PiNetwork]
+          const PiBackend = candidates.find((candidate) => typeof candidate === 'function')
+          if (!PiBackend) throw new Error('Pi backend constructor export unavailable in ESM and CJS entrypoints')
+          if (typeof axios.request !== 'function') throw new Error('Axios request API unavailable')
+          if (typeof toml.parse !== 'function' || toml.parse('safe = true').safe !== true) throw new Error('TOML parser compatibility failed')
+          if (!z.object({ safe: z.boolean() }).safeParse({ safe: true }).success) throw new Error('Zod v4 route-schema compatibility failed')
+          const StellarSdk = require('stellar-sdk')
+          const walletSeed = StellarSdk.Keypair.random().secret()
+          const sdk = new PiBackend('run679-smoke-test-key', walletSeed)
+          for (const method of ['createPayment', 'submitPayment', 'completePayment', 'getPayment', 'cancelPayment', 'getIncompleteServerPayments']) {
+            if (typeof sdk[method] !== 'function') throw new Error('Pi SDK method unavailable: ' + method)
+          }
+          console.log('PASS Pi backend constructor/methods without network calls; Axios API; TOML parse; Zod v4 schema')
+          NODE
 
       - name: Full static verification
         run: npm run verify:static
