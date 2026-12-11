@@ -1,5 +1,11 @@
 # SOURCE OF TRUTH — RUN661 review candidate (2026-12-09)
 
+
+## Latest working candidate — RUN679 Mainnet compliance and deployment stabilisation (11 December 2026)
+
+RUN679 is the current GitHub review candidate on `fix/run679-mainnet-compliance-readiness-20261211` and is tracked in PR #7. It preserves package version `0.338.269` because historical release-contract checks pin that version. It hardens Pi-only Mainnet marketplace, community and membership transaction rails; prevents Testnet-only payout health/cron RPCs from running on Mainnet while outgoing payments remain disabled; fixes the stale CSS inventory check; and records the applied Mainnet-only policy/index cleanup. It is **not merged, deployed or production-certified**. Dependency audit findings (23 total, including 2 critical and 14 high), Mainnet Storage buckets (zero found), Pi Developer Portal verification, app-wallet approvals, real Pi U2A acceptance, and Node 24.15.x build/typecheck/lint remain outstanding. RUN547 (`0.338.200`) remains the user's previously accepted baseline until explicitly superseded.
+
+
 **Current source version:** `0.338.269`
 
 RUN547 (`0.338.200`) remains the user's accepted baseline. RUN661 (`gh-connect@0.338.269`) is the latest source-only audit follow-up, derived from RUN660/RUN659/RUN657 (`0.338.269`). It hardens Testnet Pi earnings payout request, execution and automatic execution flags to fail closed unless explicitly configured. The processing endpoint independently requires both payout execution and automatic execution approvals. The Testnet profile leaves all three flags off because the current request endpoint reserves funds immediately; a separately reviewed non-reserving request/approval workflow is required before request intake can be enabled without an active settlement worker. No payout, Pi transfer, GHC transfer or balance mutation was performed.
