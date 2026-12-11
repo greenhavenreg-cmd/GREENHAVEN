@@ -1,3 +1,4 @@
+- RUN679 (11 December 2026): Mainnet Pi-only commerce and deployment stabilisation; open draft PR #7, not merged/deployed. See `docs/releases/RUN679-MAINNET-COMPLIANCE-READINESS-2026-12-11.md`.
 # Documentation index — RUN667 comprehensive backend review (2026-12-09)
 
 ## Current audit and source status — RUN667 (2026-12-09)
