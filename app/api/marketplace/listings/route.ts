@@ -31,6 +31,7 @@ import { normalizeProductOptions } from "@/lib/marketplace/product-options"
 import { normalizeProductVariants } from "@/lib/marketplace/product-variants"
 import { parseFilterQuery } from "@/lib/filtering/filter-contract"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
+import { isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -81,6 +82,9 @@ export async function POST(request: Request) {
   const title = String(body.title || "").trim().slice(0, 200)
   const price = Number(body.price)
   const currency = String(body.currency || "GHC").toUpperCase().slice(0, 8)
+  if (isPiOnlyCommerceEnabled() && currency !== "PI") {
+    return NextResponse.json({ ok: false, error: "PI_ONLY_COMMERCE", message: "Mainnet marketplace listings must be priced and paid in Pi." }, { status: 409 })
+  }
   let status = String(body.status || "draft")
   const kind = String(body.kind || "product").slice(0, 64)
   const location = String(body.location || "").trim().slice(0, 120)
