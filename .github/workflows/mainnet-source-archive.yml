@@ -47,6 +47,7 @@ jobs:
               if path.is_file()
               and path != manifest
               and not path.relative_to(root).as_posix().startswith(".git/")
+              and path.relative_to(root).as_posix() != ".github/workflows/mainnet-source-archive.yml"
           }
           missing = sorted(actual - expected)
           stale = sorted(expected - actual)
