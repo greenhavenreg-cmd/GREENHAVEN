@@ -176,7 +176,7 @@ The earlier audit recorded sixteen missing applied source files and restored thr
 | 127 | `20261023030001_gh_community_platform_v2.sql` | REQUIRED |  |
 | 128 | `20261023030002_gh_reputation_curation_intelligence_v2.sql` | REQUIRED |  |
 | 129 | `20261023040001_gh_pulse_media_platform_v2.sql` | REQUIRED |  |
-| 130 | `20261023040002_gh_security_control_plane_v2.sql` | REQUIRED |  |
+| 130 | `20261023040002_gh_security_control_plane_v2.sql` | REQUIRED | Mainnet canonical security-control-plane contract is satisfied by the Mainnet-only reconciliation migrations 20261211030857 and 20261211164113. Do not apply this historical source migration on Mainnet or run bulk db push. Retain this source for fresh targets; Testnet and other targets require independent migration-history and schema validation. |
 | 131 | `20261023040003_gh_feed_engagement_batch_v2.sql` | REQUIRED |  |
 | 132 | `20261025010001_gh_community_create_idempotency_guard.sql` | REVIEW_REQUIRED | Review community ID-conflict behavior and verify same-owner retries plus cross-owner rejection on disposable PostgreSQL/Testnet before applying; reconcile remote migration history first. |
 | 133 | `20261025090001_backfill_daily_claim_48h_metadata.sql` | REVIEW_REQUIRED | Review exact pending DAILY_CLAIM_V12 rows and metadata before applying on Testnet. Backfill does not change amounts/status, but unlocks strict claim RPC eligibility after the original 48-hour timestamp; reconcile remote history first. |
@@ -217,7 +217,7 @@ The earlier audit recorded sixteen missing applied source files and restored thr
 | 168 | `20261030010015_phase26_operational_execution_paths.sql` | REQUIRED |  |
 | 169 | `20261031010001_gh_community_chat_governance.sql` | REQUIRED |  |
 | 170 | `20261031010002_gh_community_chat_review_membership_order.sql` | REVIEW_REQUIRED | Security-sensitive Community Chat approval ordering fix. Validate owner-only approval, active-membership requirement, idempotent retries, request-state preservation on rejected approval, and conversation membership on disposable PostgreSQL/Testnet before applying. |
-| 171 | `20261101010001_gh_security_control_plane_retention.sql` | REVIEW_REQUIRED | Security-control-plane retention and bounded cleanup. Validate cleanup query plans, sampled invocation frequency, event expiry behavior, row-lock/concurrency behavior, and service_role-only RPC execution on disposable PostgreSQL before applying; do not infer remote migration status. |
+| 171 | `20261101010001_gh_security_control_plane_retention.sql` | REVIEW_REQUIRED | Mainnet bounded rate-limit bucket and expired-event cleanup is incorporated in the Mainnet-only schema alignment migration 20261211164113. Do not replay this historical source on Mainnet. Testnet and other targets require independent migration-history, schema, and retention validation. |
 | 172 | `20261101090001_pi_wallet_authorization_get_hasmapping_fix.sql` | REQUIRED |  |
 | 173 | `20261101140001_ensure_earnings_payout_policy_fee_bps.sql` | REQUIRED |  |
 | 174 | `20261101150001_fix_notification_list_createdAt_order.sql` | REQUIRED |  |
