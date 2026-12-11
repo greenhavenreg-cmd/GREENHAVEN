@@ -15,6 +15,15 @@ const marketplaceApi = read('app/api/marketplace/listings/route.ts')
 const marketplacePayApi = read('app/api/marketplace/orders/[orderId]/pay/route.ts')
 const transferApi = read('app/api/economy/transfers/route.ts')
 const marketplaceUi = read('components/ghc/marketplace-screen.tsx')
+const spendRpc = read('lib/server/economy/execute-spend-rpc.ts')
+const transfers = read('app/api/economy/transfers/route.ts')
+const transferRequests = read('app/api/economy/transfer-requests/route.ts')
+const listings = read('app/api/marketplace/listings/route.ts')
+const orders = read('app/api/marketplace/orders/route.ts')
+const orderPay = read('app/api/marketplace/orders/[orderId]/pay/route.ts')
+const membership = read('app/api/membership/activate/route.ts')
+const utility = read('app/api/economy/utility/route.ts')
+const payouts = read('app/api/marketplace/payouts/route.ts')
 const pass = [], blockers = [], manual = []
 const check = (label, ok) => (ok ? pass : blockers).push(label)
 
@@ -29,6 +38,12 @@ check('Mainnet profile keeps A2U and withdrawal execution fail-closed', /PI_NETW
 if (/GHC/.test(marketplaceApi) && /GHC/.test(marketplacePayApi) && /GHC/.test(marketplaceUi) && /GHC/.test(transferApi)) {
   blockers.push('GHC remains a spendable/transferable Mainnet-capable transaction rail; obtain written Pi exemption or implement server-enforced Mainnet Pi-only transactions')
 }
+check('Canonical GHC spend RPC blocks GHC debits when Pi-only mode is enabled', /isPiOnlyCommerceEnabled/.test(spendRpc))
+check('GHC peer transfers and transfer requests are blocked in Pi-only mode', /isPiOnlyCommerceEnabled/.test(transfers) && /isPiOnlyCommerceEnabled/.test(transferRequests))
+check('Marketplace listing create and public browse enforce Pi-only currency', /isPiOnlyCommerceEnabled/.test(listings))
+check('Marketplace order creation and payment enforce Pi-only currency', /isPiOnlyCommerceEnabled/.test(orders) && /isPiOnlyCommerceEnabled/.test(orderPay))
+check('GHC membership and utility spend are blocked in Pi-only mode', /isPiOnlyCommerceEnabled/.test(membership) && /isPiOnlyCommerceEnabled/.test(utility))
+check('Seller payout intake enforces Pi-only currency', /isPiOnlyCommerceEnabled/.test(payouts))
 manual.push('Developer Portal: verify separate Mainnet app, App Configuration, KYC, HTTPS domain and validation-key continuity')
 manual.push('Developer Portal: verify Mainnet API key, connected app wallet, Incoming Multisig approval and any Outgoing Wallet approval')
 manual.push('Pi Browser: complete real Mainnet U2A, receipt/entitlement verification, incomplete-payment recovery, two-account and mobile acceptance')
