@@ -1658,7 +1658,7 @@ export function CommunitiesScreen() {
   }
 
   return (
-    <div className="gh-communities-shell gh-world-community flex h-full min-h-0 flex-col overflow-hidden bg-background" data-gh-design-system="v3" data-gh-module="communities" role="region" aria-label={msg("communityTitle")}>
+    <div className="gh-communities-shell gh-world-community flex h-full min-h-0 flex-col overflow-hidden bg-background" data-gh-design-system="v3" data-gh-module="communities" data-gh-experience="mainnet-run684" role="region" aria-label={msg("communityTitle")}>
       <CollapsingAppHeader
         title={msg("communityTitle")}
         className="gh-experience-section-header gh-experience-section-header--communities"

@@ -47,3 +47,14 @@ The documentation-hygiene gate explicitly inventories RUN673–RUN682 as current
 ## Latest backend fixes
 - RUN668 social outbox RPC build fix: `backend/RUN668-SOCIAL-OUTBOX-RPC-BUILD-FIX-2026-12-09.md`
 - [RUN669 — Social Outbox RPC Result Narrowing Fix](backend/RUN669-SOCIAL-OUTBOX-RESULT-NARROWING-2026-12-09.md)
+
+## Latest Mainnet isolation and UX work — RUN683
+- `releases/RUN683-MAINNET-ISOLATION-AND-MOBILE-SHELL-2026-12-11.md` — Mainnet-only deployment profile, Pi network fence, independent Portal/Vercel/Supabase boundaries, migration policy and shared mobile navigation refinement.
+- `config/mainnet-release-contract.json` and `supabase/mainnet/README.md` define the Mainnet release and database boundary; neither authorizes automatic migration execution.
+
+## 2026-12-11
+
+- [RUN684 Mainnet independence, atomic Pi checkout and screen redesign](releases/RUN684-MAINNET-INDEPENDENCE-ATOMIC-CHECKOUT-AND-SCREEN-REDESIGN-2026-12-11.md)
+
+- [RUN684 Mainnet release boundary](../release/mainnet/README.md)
+- [Testnet release boundary](../release/testnet/README.md)

@@ -1,3 +1,15 @@
+# RUN684 — Dedicated Pi Mainnet source candidate
+
+RUN684 extends the supplied RUN683 archive with a Mainnet-specific environment contract, an explicitly classified Mainnet-only atomic Pi marketplace reservation migration, Mainnet order/payment/listing enforcement, a Pi-first wallet surface, and screen-level redesign work based on the supplied mobile preview recording.
+
+**Important:** This remains a shared source repository with historical Testnet code and migrations. The Mainnet deployment must use its own Pi Developer Portal app, Vercel project, Supabase project, credentials, Storage and migration history. The root `.env.example` remains the Testnet project template; the Mainnet project uses `config/mainnet.env.example`. Do not copy Testnet values into Mainnet.
+
+The live Mainnet migration history contains 126 rows; only two rows currently map to exact source migrations in this archive. 124 rows remain unmatched. The migration release is blocked until the source-to-live mapping is complete. No SQL was applied. The RUN684 Mainnet-only migration is explicitly excluded from Testnet apply order.
+
+See `docs/releases/RUN684-MAINNET-INDEPENDENCE-ATOMIC-CHECKOUT-AND-SCREEN-REDESIGN-2026-12-11.md` and `supabase/MAINNET-MIGRATION-PLAN-RUN684.json`.
+
+---
+
 # RUN677 user-experience addendum (2026-12-11)
 
 RUN677 is now layered on this RUN676 Mainnet source candidate. It adds 30 presentation refinements across the feed, discovery, profiles, messaging, communities, marketplace, wallet, rewards, membership, onboarding, typography, navigation, cards, forms, dialogs, responsive spacing and accessibility. It does not change authentication, APIs, database schema, migrations, wallet authority, payments or financial execution flags. See `docs/releases/RUN677-USER-EXPERIENCE-ELITE-UPGRADE-2026-12-11.md`.

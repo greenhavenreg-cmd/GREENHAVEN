@@ -5,7 +5,7 @@ import { DurableSellerReviews } from "./marketplace/durable-seller-reviews"
 import { MarketplaceOperationsPanel } from "./marketplace-operations-panel"
 import { DurableImage } from "./durable-image"
 import { secureUUID } from "@/lib/secure-id"
-import { isPiOnlyCommerceClient } from "@/lib/client/pi-only-commerce"
+import { isMainnetClient, isPiOnlyCommerceClient } from "@/lib/client/pi-only-commerce"
 import { useRegionalContext } from "@/contexts/regional-context"
 import { getProductMessage } from "@/lib/i18n/product"
 import { getWorkflowMessage } from "@/lib/i18n/workflows"
@@ -1747,17 +1747,26 @@ function CartPanel({
 
   if (!items.length) {
     return (
-      <div data-gh-module="cart" className="mx-auto max-w-2xl px-1 py-8">
-        <div className="rounded-[1.5rem] border border-border/60 bg-card p-7 text-center shadow-[var(--gh-card-shadow)]">
-          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-            <ShoppingCart size={28} aria-hidden />
+      <div data-gh-module="cart" className="gh-mainnet-cart-empty mx-auto max-w-2xl px-1 py-6">
+        <div className="relative overflow-hidden rounded-[1.8rem] border border-emerald-900/10 bg-[linear-gradient(145deg,#063c2c,#087557_58%,#0b9474)] p-6 text-center text-white shadow-[0_24px_55px_rgba(3,48,35,.18)] sm:p-9">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full border border-white/10" />
+          <div className="pointer-events-none absolute -right-7 -top-7 h-36 w-36 rounded-full border border-white/10" />
+          <span className="relative mx-auto flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-[1.45rem] border border-white/15 bg-white/10 text-emerald-50 shadow-lg backdrop-blur">
+            <ShoppingCart size={30} aria-hidden />
           </span>
-          <h2 className="mt-4 text-xl font-bold">Your cart is ready for your next find</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-            Save products here while you compare sellers, quantities, delivery details and payment options. Checkout revalidates inventory and payment on the server.
+          <p className="relative mt-5 text-[10px] font-extrabold uppercase tracking-[.2em] text-emerald-100/80">Your next great find starts here</p>
+          <h2 className="relative mx-auto mt-2 max-w-md text-[clamp(1.45rem,5vw,2rem)] font-black leading-tight tracking-[-.04em]">Build a basket worth coming back for.</h2>
+          <p className="relative mx-auto mt-3 max-w-md text-sm leading-6 text-white/75">
+            Compare trusted sellers, check delivery options and review every order before you pay. Your cart keeps each seller and currency separate.
           </p>
-          <button type="button" onClick={onContinueShopping} className="mt-5 min-h-11 rounded-full bg-[var(--gh-green)] px-5 text-sm font-bold text-white">
-            Continue shopping
+          <div className="relative mx-auto mt-6 grid max-w-lg grid-cols-3 gap-2 text-left">
+            <div className="rounded-2xl border border-white/15 bg-white/[.08] p-3"><span className="text-[10px] font-bold text-emerald-100/70">01</span><p className="mt-1 text-[11px] font-bold">Discover</p><p className="mt-1 text-[10px] leading-4 text-white/60">Explore products</p></div>
+            <div className="rounded-2xl border border-white/15 bg-white/[.08] p-3"><span className="text-[10px] font-bold text-emerald-100/70">02</span><p className="mt-1 text-[11px] font-bold">Compare</p><p className="mt-1 text-[10px] leading-4 text-white/60">Seller and delivery</p></div>
+            <div className="rounded-2xl border border-white/15 bg-white/[.08] p-3"><span className="text-[10px] font-bold text-emerald-100/70">03</span><p className="mt-1 text-[11px] font-bold">Checkout</p><p className="mt-1 text-[10px] leading-4 text-white/60">Secure Pi payment</p></div>
+          </div>
+          {isMainnetClient() && isPiOnlyCommerceClient() ? <p className="relative mx-auto mt-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold text-emerald-50"><span aria-hidden>π</span> Pi payments on Mainnet</p> : null}
+          <button type="button" onClick={onContinueShopping} className="relative mt-6 min-h-12 w-full max-w-xs rounded-full bg-white px-6 text-sm font-extrabold text-emerald-900 shadow-lg transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-900">
+            Explore the marketplace
           </button>
         </div>
       </div>
@@ -2924,7 +2933,7 @@ export function MarketplaceScreen({
   }
 
   return (
-    <div className="gh-marketplace-shell gh-world-marketplace flex h-full min-h-0 flex-col bg-background text-foreground" data-gh-design-system="v3" data-gh-module="marketplace" role="region" aria-label={msg("marketplaceTitle")}>
+    <div className="gh-marketplace-shell gh-world-marketplace flex h-full min-h-0 flex-col bg-background text-foreground" data-gh-experience="mainnet-run684" data-gh-design-system="v3" data-gh-module="marketplace" role="region" aria-label={msg("marketplaceTitle")}>
       <header data-gh-section-header="marketplace" className="gh-experience-section-header gh-experience-section-header--marketplace gh-marketplace-header flex shrink-0 flex-col gap-1 border-b border-border/50 px-3 pb-1 pt-[max(0.25rem,env(safe-area-inset-top,0px))]">
         <div className="flex items-center gap-2">
           <button

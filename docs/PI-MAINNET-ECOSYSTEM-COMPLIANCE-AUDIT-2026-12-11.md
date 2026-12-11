@@ -140,3 +140,28 @@ Run `npm run audit:pi-mainnet` for a repeatable static source review. It current
 - Pi Developer Portal update (App Configuration): https://minepi.com/blog/developer-platform-updates/
 - Supabase current API security guide: https://supabase.com/docs/guides/api/securing-your-api.md
 - Supabase changelog: https://supabase.com/changelog?types=breaking-change
+
+
+## RUN684 follow-up — 2026-12-11
+
+RUN684 adds a separate Mainnet release-boundary directory at `release/mainnet/` with a Mainnet-only `.env.example`, release contract, migration review and migration plan. The repository root `.env.example` remains the Testnet project's template. The app source tree is still shared, and the 276 historical SQL files remain in the canonical source directory; this is not yet a fully split Mainnet repository. The 124 unmatched live Mainnet migration-history records prevent safe pruning or reconstruction of a standalone Mainnet migration directory.
+
+### Atomic marketplace enforcement
+
+- Mainnet order creation now calls `gh_marketplace_order_create_pi_reserved`.
+- The new Mainnet-only SQL function locks the authoritative listing row with `FOR UPDATE`, requires `currency='PI'`, rejects idempotent replay of legacy non-Pi orders, and delegates to existing reservation RPCs while retaining the transaction lock.
+- If the optional variant reservation RPC is absent, the Mainnet wrapper returns `VARIANT_CHECKOUT_NOT_READY`; it does not fall back to an unsafe legacy stock path.
+- Mainnet listing creation, public listing reads, listing-fee selection and payment/recovery are Pi-only.
+- The new SQL migration is not applied. It is classified `MAINNET_ONLY` and `HOLD_FOR_DISPOSABLE_PG17_REHEARSAL`; the generated Testnet apply order explicitly excludes it.
+
+### Remaining Pi listing blockers
+
+This change addresses the marketplace order reservation race only. It does **not** prove the entire app is Pi-only: other GHC transfer, request, utility, membership, rewards, payout and internal-ledger paths still require an end-to-end source review and explicit policy decision. The RUN682 Pi audit remains non-zero until every transactional path is verified and any prohibited GHC rail is server-disabled or Pi has provided a written exemption.
+
+### Live migration history
+
+A read-only query on the dedicated Mainnet project returned 126 history rows. Two versions map to exact auth-control-plane source migrations in this package (`20261211030857`, `20261211164113`); 124 remain unmatched. Do not replay, repair or bulk-apply migration history. The RUN684 migration remains pending until all history rows are reconciled and the new SQL passes PostgreSQL 17 concurrency and ACL acceptance.
+
+### Verification boundary
+
+RUN684 focused static checks pass. The Node 24.15.x full dependency-backed typecheck, lint and production build, disposable PostgreSQL concurrency rehearsal, real Pi Browser acceptance, and Developer Portal checks are not certified by this addendum.

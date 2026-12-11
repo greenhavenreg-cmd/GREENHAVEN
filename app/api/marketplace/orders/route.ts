@@ -1,3 +1,4 @@
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 /**
  * POST /api/marketplace/orders — create order (payment_pending)
  * Client may only send: listingId, quantity
@@ -43,6 +44,15 @@ export async function POST(request: Request) {
   const rawQuantity = body.quantity
   const quantity = rawQuantity === undefined ? 1 : typeof rawQuantity === "number" ? rawQuantity : Number.NaN
   const idempotencyKey = String(request.headers.get("Idempotency-Key") || body.idempotencyKey || "").trim()
+
+  // Mainnet: negotiated/offer flows remain disabled. Currency authority is
+  // enforced atomically by gh_marketplace_order_create_pi_reserved while it
+  // holds the listing row lock through inventory reservation.
+  if (isMainnetDeployment()) {
+    if (offerId || !listingId) {
+      return NextResponse.json({ ok: false, error: "PI_ONLY_ORDER_FLOW_REQUIRED", message: "This Mainnet order flow requires a Pi-priced listing; negotiated GHC offers are unavailable." }, { status: 403, headers: { "Cache-Control": "no-store" } })
+    }
+  }
 
   // Ignore client price/seller/title/currency — never trust for financial totals
   // An accepted offer is converted only by a locked server RPC. The client cannot

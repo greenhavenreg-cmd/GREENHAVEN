@@ -249,3 +249,88 @@
 [data-gh-experience="atlas-v4"]:not(.gh-app-shell) :where(button:not(:disabled),[role="button"]:not([aria-disabled="true"])):active { scale: .985; }
 
 [data-gh-experience="atlas-v4"][data-gh-module="evidence-review"] { --gh-atlas-accent: #0b9a70; --gh-atlas-accent-2: #52d5a7; }
+
+
+/* RUN683 — mobile-first product shell refinement.
+   Make the six real destinations legible and deliberate without changing routes. */
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav {
+  min-height: max(4.65rem, var(--gh-bottom-nav-height));
+  padding-inline: clamp(.35rem, 2vw, .85rem);
+  padding-top: .45rem;
+  padding-bottom: max(.4rem, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid color-mix(in srgb, var(--gh-atlas-accent) 16%, var(--border));
+  background: color-mix(in srgb, var(--card) 94%, var(--background));
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav > div {
+  max-width: 46rem;
+  margin-inline: auto;
+  gap: clamp(.15rem, 1vw, .55rem);
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav button {
+  min-height: 3.7rem;
+  min-width: 0;
+  gap: .28rem;
+  padding: .38rem .2rem .28rem;
+  border-radius: 1.05rem;
+  color: var(--gh-atlas-muted);
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav button[aria-current="page"] {
+  color: var(--gh-atlas-accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gh-atlas-accent) 11%, var(--card)), color-mix(in srgb, var(--gh-atlas-accent) 4%, var(--card)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gh-atlas-accent) 13%, transparent);
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav button > span:nth-of-type(2) {
+  width: 2.25rem;
+  height: 1.9rem;
+  border-radius: .78rem;
+  display: grid;
+  place-items: center;
+  transition: background .2s ease, transform .2s var(--gh-atlas-ease);
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav button[aria-current="page"] > span:nth-of-type(2) {
+  background: color-mix(in srgb, var(--gh-atlas-accent) 12%, var(--card));
+  transform: translateY(-1px);
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav button :where(svg) {
+  width: 1.22rem;
+  height: 1.22rem;
+  stroke-width: 1.9;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav button :where(span:last-child) {
+  font-size: .66rem;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+@media (min-width: 720px) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav {
+    min-height: 4.9rem;
+    padding-inline: 1.25rem;
+  }
+  .gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav button {
+    flex-direction: row;
+    justify-content: center;
+    gap: .55rem;
+    min-height: 3.2rem;
+    padding-inline: .9rem;
+  }
+  .gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav button > span:nth-of-type(2) {
+    width: 2rem;
+    height: 2rem;
+  }
+  .gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav button :where(span:last-child) {
+    font-size: .78rem;
+  }
+}
+@media (max-width: 360px) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav button :where(span:last-child) {
+    font-size: .59rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav button,
+  .gh-app-shell[data-gh-experience="atlas-v4"] .gh-bottom-nav button > span:nth-of-type(2) {
+    transition: none;
+  }
+}

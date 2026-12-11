@@ -29,6 +29,24 @@ export function resolvePiSandbox(opts?: {
   vercelEnv?: string | null
 }): boolean {
   const explicit = process.env.NEXT_PUBLIC_PI_SANDBOX
+  const deploymentProfile = (
+    process.env.NEXT_PUBLIC_GH_DEPLOYMENT_PROFILE ||
+    process.env.GH_DEPLOYMENT_PROFILE ||
+    ""
+  ).trim().toLowerCase()
+
+  // A dedicated Mainnet project is never allowed to infer or inherit Testnet
+  // from Preview/local defaults. Misconfiguration must fail closed rather than
+  // silently initialize the wrong Pi network.
+  if (deploymentProfile === "mainnet") {
+    const network = (process.env.NEXT_PUBLIC_GH_PI_NETWORK || process.env.PI_NETWORK || "").trim().toLowerCase()
+    const vercel = (opts?.vercelEnv ?? process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV ?? "").trim().toLowerCase()
+    if (explicit === "true" || network !== "mainnet" || (vercel && vercel !== "production")) {
+      throw new Error("GH_MAINNET_DEPLOYMENT_PROFILE_MISCONFIGURED")
+    }
+    return false
+  }
+
   if (explicit === "true") return true
   if (explicit === "false") return false
 

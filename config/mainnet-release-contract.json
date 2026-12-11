@@ -1,0 +1,44 @@
+{
+  "profile": "mainnet",
+  "piNetwork": "mainnet",
+  "piSdkSandbox": false,
+  "vercelEnvironment": "production",
+  "projectSeparation": {
+    "piDeveloperPortal": "A separately registered Mainnet app; network selection is immutable",
+    "vercel": "Dedicated Mainnet project; production only; no Preview deployments",
+    "supabase": "Dedicated Mainnet Supabase project with its own credentials, storage and migration history",
+    "testnet": "Separate Developer Portal app, Vercel project, Supabase project, secrets and migration history"
+  },
+  "mainnetRestrictions": {
+    "requirePiBrowser": true,
+    "requirePiAuthentication": true,
+    "piOnlyTransactions": true,
+    "a2uExecutionDefault": false,
+    "ghcSpendAndTransfers": false,
+    "testnetUnlock": false,
+    "automaticMigrationApplication": false,
+    "previewDeployments": false,
+    "piOnlyMarketplaceReservation": "Database row-lock enforced by RUN684 migration"
+  },
+  "migrationPolicy": {
+    "sourceOfTruth": "supabase/MAINNET-MIGRATION-REVIEW-RUN676-2026-12-11.csv",
+    "automaticApply": false,
+    "testnetOnlyMigrations": "EXCLUDE_FROM_MAINNET_CANDIDATE",
+    "appliedMigrations": "Must be reconciled against the dedicated Mainnet database before any migration run",
+    "reviewManifest": "supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv",
+    "run684Migration": "20261211220000",
+    "run684Status": "REVIEW_REQUIRED_NOT_APPROVED",
+    "liveHistoryRowsObserved": 126,
+    "sourceMappedAppliedRows": 2,
+    "unmatchedLiveHistoryRows": 124,
+    "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_RECONCILED"
+  },
+  "releaseId": "RUN684",
+  "sourceBoundary": {
+    "mainnetEnvironmentTemplate": "config/mainnet.env.example",
+    "rootEnvironmentTemplate": "Testnet project only; never copy into Mainnet project",
+    "mainnetOnlyMigration": "supabase/migrations/20261211220000_run684_mainnet_atomic_pi_marketplace.sql",
+    "testnetMigrations": "Never run against Mainnet; retain only in shared historical source tree",
+    "productionDomain": "https://greenhaven-mauve.vercel.app"
+  }
+}

@@ -1,3 +1,4 @@
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { createTransferRequest, getProcessGhcStore } from "@/lib/server/economy/store"
@@ -6,6 +7,7 @@ import { allowMemoryServer, isDatabaseConfigured, jsonErr, jsonOk } from "@/lib/
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
 
 export async function POST(request: Request) {
+  if (isMainnetDeployment()) return jsonErr("GHC_TRANSFER_REQUESTS_DISABLED_ON_MAINNET", "GHC transfer requests are disabled on Mainnet.", 403)
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return jsonErr("AUTH_REQUIRED", "Authentication required", 401)
   const __rateLimited = await enforceUserMutationRateLimit(auth.userId, "economy/transfer-requests:POST", 12, 60_000, { failClosed: true })

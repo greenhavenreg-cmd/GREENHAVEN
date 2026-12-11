@@ -1231,7 +1231,7 @@ export function MessageScreen() {
     const canDirectCall = !isCommunity && !isGroup
 
     return (
-      <div className="gh-world-messages gh-messages-shell relative flex h-full min-h-0 flex-col bg-background text-foreground contain-content" data-gh-design-system="v3" role="region" aria-label="Conversation thread">
+      <div className="gh-world-messages gh-messages-shell relative flex h-full min-h-0 flex-col bg-background text-foreground contain-content" data-gh-experience="mainnet-run684" data-gh-design-system="v3" role="region" aria-label="Conversation thread">
         <ChatHeader
           participantName={selected.groupName || selected.participantName || "Chat"}
           participantPhoto={selected.groupPhoto || selected.participantPhoto || ""}

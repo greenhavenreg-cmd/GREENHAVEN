@@ -1,0 +1,139 @@
+/* RUN684 — screen-level redesign for the dedicated Pi Mainnet product */
+[data-gh-experience="mainnet-run684"] .gh-ecosystem-hero {
+  position: relative;
+  isolation: isolate;
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  background:
+    radial-gradient(circle at 86% 12%, rgba(167,243,208,.25), transparent 28%),
+    radial-gradient(circle at 72% 100%, rgba(45,212,191,.28), transparent 36%),
+    linear-gradient(118deg, #063b2b 0%, #075d43 48%, #087e65 100%);
+  box-shadow: 0 22px 48px rgba(3, 48, 35, .2);
+}
+[data-gh-experience="mainnet-run684"] .gh-ecosystem-orbit {
+  position: absolute;
+  z-index: 0;
+  width: 240px;
+  height: 240px;
+  right: -46px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 50%;
+  pointer-events: none;
+}
+[data-gh-experience="mainnet-run684"] .gh-ecosystem-orbit::before,
+[data-gh-experience="mainnet-run684"] .gh-ecosystem-orbit::after {
+  content: "";
+  position: absolute;
+  inset: 23px;
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 50%;
+}
+[data-gh-experience="mainnet-run684"] .gh-ecosystem-orbit::after { inset: 52px; }
+[data-gh-experience="mainnet-run684"] .gh-ecosystem-orbit span {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #a7f3d0;
+  box-shadow: 0 0 24px rgba(167,243,208,.8);
+}
+[data-gh-experience="mainnet-run684"] .gh-ecosystem-orbit span:nth-child(1) { top: 26px; left: 70px; }
+[data-gh-experience="mainnet-run684"] .gh-ecosystem-orbit span:nth-child(2) { right: 31px; top: 115px; background: #5eead4; }
+[data-gh-experience="mainnet-run684"] .gh-ecosystem-orbit span:nth-child(3) { bottom: 32px; left: 83px; background: #d1fae5; }
+[data-gh-experience="mainnet-run684"] .gh-ecosystem-category-grid > button {
+  min-height: 154px;
+  padding: 17px;
+  border-radius: 23px;
+  background: linear-gradient(160deg, var(--gh-ref-surface), color-mix(in srgb, var(--gh-ref-surface) 88%, var(--gh-green) 12%));
+  box-shadow: 0 8px 24px rgba(8, 35, 27, .055);
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+[data-gh-experience="mainnet-run684"] .gh-ecosystem-category-grid > button:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 32px rgba(8, 35, 27, .12);
+}
+[data-gh-experience="mainnet-run684"] .gh-ecosystem-category-grid > button > span:first-child > span:first-child {
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+}
+[data-gh-experience="mainnet-run684"] .gh-world-profile-cover {
+  height: clamp(170px, 29vw, 245px);
+  background:
+    radial-gradient(ellipse at 76% 12%, rgba(167,243,208,.55), transparent 25%),
+    radial-gradient(ellipse at 16% 100%, rgba(20,184,166,.38), transparent 40%),
+    linear-gradient(125deg, #073e2d, #08785a 58%, #0c9272);
+}
+[data-gh-experience="mainnet-run684"] .gh-world-profile-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(3,28,21,.02) 25%, rgba(3,28,21,.34));
+}
+[data-gh-experience="mainnet-run684"] .gh-profile-shell {
+  --gh-profile-section-gap: 18px;
+}
+[data-gh-experience="mainnet-run684"] .gh-world-messages,
+[data-gh-experience="mainnet-run684"] .gh-world-marketplace,
+[data-gh-experience="mainnet-run684"] .gh-world-profile {
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(16,185,129,.055), transparent 32%),
+    var(--background);
+}
+[data-gh-experience="mainnet-run684"] .gh-marketplace-listing-grid {
+  gap: 14px;
+}
+[data-gh-experience="mainnet-run684"] .gh-marketplace-listing-grid > * {
+  border-radius: 22px;
+  overflow: clip;
+  box-shadow: 0 8px 26px rgba(8,35,27,.07);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+[data-gh-experience="mainnet-run684"] .gh-marketplace-listing-grid > *:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 15px 34px rgba(8,35,27,.12);
+}
+[data-gh-experience="mainnet-run684"] .gh-wallet-shell .gh-premium-wallet-content {
+  padding-top: 12px;
+}
+[data-gh-experience="mainnet-run684"] .gh-wallet-shell .gh-premium-wallet-metrics {
+  margin-inline: 12px;
+}
+[data-gh-experience="mainnet-run684"] .gh-wallet-shell [aria-label="Wallet balances"] {
+  border-radius: 26px;
+}
+@media (max-width: 480px) {
+  [data-gh-experience="mainnet-run684"] .gh-ecosystem-hero { min-height: 205px; padding: 18px; }
+  [data-gh-experience="mainnet-run684"] .gh-ecosystem-orbit { width: 178px; height: 178px; right: -72px; opacity: .75; }
+  [data-gh-experience="mainnet-run684"] .gh-ecosystem-category-grid { gap: 10px; }
+  [data-gh-experience="mainnet-run684"] .gh-ecosystem-category-grid > button { min-height: 142px; padding: 13px; border-radius: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-gh-experience="mainnet-run684"] .gh-ecosystem-category-grid > button,
+  [data-gh-experience="mainnet-run684"] .gh-marketplace-listing-grid > * { transition: none; }
+}
+
+[data-gh-experience="mainnet-run684"] .gh-community-directory-grid {
+  gap: 14px;
+}
+[data-gh-experience="mainnet-run684"] .gh-community-directory-grid > * {
+  border-radius: 22px;
+  box-shadow: 0 8px 26px rgba(8,35,27,.065);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+[data-gh-experience="mainnet-run684"] .gh-community-directory-grid > *:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px rgba(8,35,27,.12);
+}
+[data-gh-experience="mainnet-run684"] .gh-world-matches .gh-card-enter {
+  border-radius: 23px;
+  box-shadow: 0 9px 28px rgba(8,35,27,.07);
+}
+[data-gh-experience="mainnet-run684"] .gh-world-matches .gh-card-enter:focus-within {
+  outline: 2px solid color-mix(in srgb, var(--gh-green) 55%, transparent);
+  outline-offset: 2px;
+}

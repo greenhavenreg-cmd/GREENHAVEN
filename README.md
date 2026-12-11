@@ -1,7 +1,15 @@
 # GreenHaven / GH-CONNECT
 
 **Current source version:** `0.338.269`  
-**Working candidate:** RUN677 — Mainnet user-experience elite upgrade, layered on RUN676 Mainnet reconciliation  
+**Working candidate:** RUN684 — Mainnet independence, atomic Pi marketplace reservation and screen redesign  
+**Status:** Mainnet candidate — **NOT production-certified / NOT APPROVED for migration application**
+
+RUN684 extends the supplied RUN683 archive. The Mainnet environment template is `release/mainnet/.env.example`; the repository-root `.env.example` remains the Testnet template for the separate Testnet project. Mainnet and Testnet have separate release boundaries under `release/mainnet/` and `release/testnet/`.
+
+Mainnet migration history was read-only queried and returned 126 rows. Only two rows map to source migrations in this archive; 124 remain unmatched. The Mainnet migration release is blocked until every live version is reconciled. The new `20261211220000_run684_mainnet_atomic_pi_marketplace.sql` is `MAINNET_ONLY`, un-applied and excluded from Testnet. It adds a service-role-only transaction that locks the listing row and requires PI before inventory reservation.
+
+RUN684 also makes Mainnet marketplace listing and order creation Pi-only, blocks legacy GHC order payment/recovery, starts the Mainnet wallet on its Pi rail, and adds screen-level design changes based on the supplied recording. See `docs/releases/RUN684-MAINNET-INDEPENDENCE-ATOMIC-CHECKOUT-AND-SCREEN-REDESIGN-2026-12-11.md`.
+
 **Accepted user baseline:** RUN547 (`0.338.200`)
 production status: **NOT APPROVED**
 
