@@ -25,6 +25,7 @@ const reviewRequired = new Set([
   '20261207190000_run650_marketplace_offers_returns_storefront.sql',
   '20261207210000_run655_atomic_social_domain_outbox_producers.sql',
   '20261208200000_run656_social_graph_atomicity_and_relationship_integrity.sql',
+  '20261211030857_gh_auth_control_plane_durable.sql',
   '20261207180000_run649_verified_marketplace_reviews.sql',
   '20261207170000_run648_marketplace_seller_relationships.sql',
   '20261107120001_withdrawal_pin_recovery_questions.sql',
