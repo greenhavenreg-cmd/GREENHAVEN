@@ -7,7 +7,6 @@ const pkg = JSON.parse(readFileSync(packagePath, 'utf8'))
 
 Object.assign(pkg.dependencies, {
   axios: '1.22.0',
-  '@simplewebauthn/browser': '13.3.3',
   '@simplewebauthn/server': '13.3.3',
   next: '15.5.29',
   zod: '4.6.7',
