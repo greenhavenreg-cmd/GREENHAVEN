@@ -12,6 +12,9 @@ const staleHoldRoute = read('app/api/economy/maintenance/release-stale-holds/rou
 const withdrawalsHealth = read('lib/server/health/withdrawals-health.ts')
 const piOnlyServer = read('lib/server/economy/pi-only-commerce.ts')
 const piOnlyClient = read('lib/client/pi-only-commerce.ts')
+const walletAuthorizationRoute = read('app/api/identity/wallet-authorization/route.ts')
+const withdrawableRoute = read('app/api/economy/earnings/withdrawable/route.ts')
+const identityMeRoute = read('app/api/identity/me/route.ts')
 const csv = read('supabase/MAINNET-MIGRATION-REVIEW-RUN676-2026-12-11.csv')
 const checks = []
 const check = (name, ok) => {
@@ -31,6 +34,7 @@ check('Pi platform API points to Mainnet', value('PI_PLATFORM_API_URL') === 'htt
 check('Mainnet server and client commerce guards default to Pi-only', piOnlyServer.includes('GHC_PI_ONLY_COMMERCE ?? "1"') && piOnlyClient.includes('NEXT_PUBLIC_GHC_PI_ONLY_COMMERCE ?? "1"'))
 check('Mainnet stale-hold cron exits before financial RPCs', staleHoldRoute.indexOf('MAINNET_FINANCIAL_EXECUTION_DISABLED') < staleHoldRoute.indexOf('gh_financial_release_stale_holds') && staleHoldRoute.includes('PI_NETWORK'))
 check('Mainnet wallet-authorization health probes are explicitly skipped', (withdrawalsHealth.match(/MAINNET_PAYOUTS_DISABLED/g) || []).length === 2 && withdrawalsHealth.includes('No Testnet-only wallet-authorization RPC was called.'))
+check('Mainnet identity and wallet authorization endpoints skip disabled payout RPCs', walletAuthorizationRoute.includes('MAINNET_OUTGOING_WALLET_NOT_APPROVED') && withdrawableRoute.includes('MAINNET_OUTGOING_WALLET_NOT_APPROVED') && identityMeRoute.includes('mainnetPayoutsDisabled') && walletAuthorizationRoute.includes('No wallet-authorization RPC was called.'))
 check('Private media bucket name is canonical', value('GH_MEDIA_BUCKET') === 'gh-media')
 check('All payout, withdrawal, reward and settlement execution flags remain fail-closed', [
   'PI_A2U_ENABLED=0',
