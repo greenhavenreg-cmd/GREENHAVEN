@@ -1,11 +1,13 @@
 # GreenHaven / GH-CONNECT
 
 **Current source version:** `0.338.269`  
-**Working candidate:** RUN673 — Vercel deployment-marker test isolation and current deployment-target reconciliation  
+**Working candidate:** RUN677 — Mainnet user-experience elite upgrade, layered on RUN676 Mainnet reconciliation  
 **Accepted user baseline:** RUN547 (`0.338.200`)
 production status: **NOT APPROVED**
 
-RUN661 is the latest source-only audit follow-up on RUN660/RUN659/RUN657 (`0.338.269`). It hardens the privileged stale-hold maintenance RPC boundary with runtime JSON validation, bounded identifiers, exact safe-integer atomic amounts and response-size limits. It also regenerates the source migration manifests from the canonical 274-file migration directory after the project-truth gate detected drift. RUN660 transfer error normalization and explicit Marketplace RPC revocations remain inherited. RUN657 fail-closed Testnet payout controls and RUN656 Discovery/Connect/Match integrity remain unchanged. See `docs/RUN661-COMPREHENSIVE-AUDIT-FOLLOW-UP-2026-12-09.md` and `docs/RUN660-COMPREHENSIVE-PROJECT-AUDIT-2026-12-09.md`. RUN661 is not production-certified; RUN547 remains the accepted baseline.
+RUN676 reconciles the RUN675 Premium System V3 source archive with the newer Mainnet authentication-control-plane work already recorded on GitHub and applied to Mainnet Supabase. The canonical source inventory now contains 276 migrations, including `20261211030857_gh_auth_control_plane_durable.sql` and `20261211164113_gh_auth_control_plane_schema_alignment.sql`. Those two migrations are already recorded on Mainnet; they are included for source completeness and must not be replayed. RUN677 is the latest user-facing experience layer, adding 30 presentation refinements on top of RUN675. The package version remains `0.338.269` because existing release contracts pin it. This is a source-reconciled candidate, not a production certification; RUN547 remains the accepted user baseline until explicitly superseded.
+
+RUN677 adds 30 user-facing visual refinements across feed, discovery, profiles, messaging, communities, marketplace, wallet, rewards, membership, onboarding, cards, typography, navigation, responsive spacing and accessibility. It is a presentation-only layer and does not alter authentication, database, wallet, payment, rewards or settlement behaviour. See `docs/releases/RUN677-USER-EXPERIENCE-ELITE-UPGRADE-2026-12-11.md`. RUN677 is a local source candidate; GitHub `main` and Vercel Production have not been updated.
 
 The accepted-offer checkout reads the approved amount from a locked offer row, verifies the listing or SKU price snapshot, reserves inventory through the existing stock lifecycle and creates the canonical order. It does not accept a client discount. GHC and PI remain separate, each order keeps its existing payment flow, and the recovery group does not authorize a pooled payment. Return approval does not issue a refund.
 
@@ -19,6 +21,7 @@ RUN547 remains the accepted baseline. RUN660 is not production-certified. No Git
 
 ## Source validation
 
+- RUN676 Mainnet source reconciliation: 276/276 migration manifest; Mainnet profile/overlay 11/11; project truth 11/11; Phase 4 authentication 17/17; RUN673 12/12; RUN674 14/14; RUN675 17/17; release hygiene 17/17; Pi-only route boundary 17/17 and policy 12/12. Full Node 24.15.x build/typecheck/lint and Production deployment remain unverified.
 - RUN651 cross-service integration: 20/20; runtime: 52/52.
 - RUN650 marketplace negotiation/protection checks: 67/67.
 - RUN649 reviews: 38/38; RUN648 relationships/Q&A: 39/39; RUN647 economic operations: 22/22.
@@ -28,11 +31,11 @@ RUN547 remains the accepted baseline. RUN660 is not production-certified. No Git
 - Existing focused regression checks passed: RUN547 52/52; RUN548 8/8; RUN589 22/22; RUN575 24/24; RUN284 10/10; RUN648 39/39; RUN649 38/38; RUN651 20/20; RUN653 16/16; RUN654 30/30; RUN655 48/48.
 - TypeScript transpile diagnostics passed for 21 modified TS/TSX files. A full `tsc` attempt could not be certified because project dependencies/framework type packages are not installed; lint and Next.js production build were not run.
 - PostgreSQL transaction acceptance and pgbench block/accept concurrency scripts are supplied but not executed because PostgreSQL/psql/pgbench are unavailable.
-- Migration inventory: 274 canonical migration files synchronized (125 REQUIRED, 1 REQUIRES_APPROVAL, 2 PROPOSAL, 146 REVIEW_REQUIRED). This is source inventory only, not proof of database application.
+- Migration inventory: 276 canonical migration files synchronized (125 REQUIRED, 1 REQUIRES_APPROVAL, 2 PROPOSAL, 148 REVIEW_REQUIRED). This is source inventory only, not proof of database application.
 
 ---
 
 ## Mainnet candidate note (2026-12-10)
 
-This tree is also packaged as a **Mainnet candidate**. Root `.env.example` remains Testnet-fenced (RUN449). Mainnet network identity lives in `config/mainnet.env.example` with all money-moving flags fail-closed. See `MAINNET-CANDIDATE-README.md`. Production domain: `https://greenhaven-mauve.vercel.app`.
+This tree is also packaged as a **Mainnet candidate**. Root `.env.example` remains Testnet-fenced (RUN449). Mainnet network identity lives in `config/mainnet.env.example` with all money-moving flags fail-closed. See `MAINNET-CANDIDATE-README.md`. Production domain: `https://greenhaven-mauve.vercel.app`. Mainnet currently records 126 migration-history rows and 104 public tables with RLS enabled; see `docs/releases/RUN676-MAINNET-SOURCE-RECONCILIATION-2026-12-11.md`.
 

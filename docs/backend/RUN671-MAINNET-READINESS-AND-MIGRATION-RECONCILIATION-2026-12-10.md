@@ -1,3 +1,5 @@
+> **SUPERSEDED BY RUN676 (2026-12-11):** This document is a historical snapshot and must not be used as the current Mainnet state. The live Mainnet project now records 126 migration-history rows and 104 public tables with RLS enabled. See `docs/releases/RUN676-MAINNET-SOURCE-RECONCILIATION-2026-12-11.md` and `MAINNET-CANDIDATE-README.md` for the current read-only reconciliation.
+
 # RUN671 — GreenHaven Mainnet preparation and migration reconciliation
 
 **Date:** 10 December 2026  

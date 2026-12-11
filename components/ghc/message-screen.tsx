@@ -1231,7 +1231,7 @@ export function MessageScreen() {
     const canDirectCall = !isCommunity && !isGroup
 
     return (
-      <div className="gh-world-messages gh-messages-shell relative flex h-full min-h-0 flex-col bg-background text-foreground contain-content" role="region" aria-label="Conversation thread">
+      <div className="gh-world-messages gh-messages-shell relative flex h-full min-h-0 flex-col bg-background text-foreground contain-content" data-gh-design-system="v3" role="region" aria-label="Conversation thread">
         <ChatHeader
           participantName={selected.groupName || selected.participantName || "Chat"}
           participantPhoto={selected.groupPhoto || selected.participantPhoto || ""}
@@ -1922,7 +1922,7 @@ export function MessageScreen() {
 
 
   return (
-    <div className="gh-world-messages gh-world-inbox flex h-full min-h-0 flex-col bg-background text-foreground contain-content" data-gh-module="messages" role="region" aria-label={msg("messagesTitle")}>
+    <div className="gh-world-messages gh-world-inbox flex h-full min-h-0 flex-col bg-background text-foreground contain-content" data-gh-design-system="v3" data-gh-module="messages" role="region" aria-label={msg("messagesTitle")}>
       {isOffline ? (
         <div className="px-3 pt-2" role="status">
           <p className="rounded-[1.25rem] border border-amber-200/80 bg-amber-50/90 px-3.5 py-2 text-xs leading-snug text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
@@ -1930,7 +1930,7 @@ export function MessageScreen() {
           </p>
         </div>
       ) : null}
-      <header className="shrink-0 border-b border-border/50 bg-card px-3 pb-1 pt-[max(0.2rem,env(safe-area-inset-top))]">
+      <header data-gh-section-header="messages" className="gh-experience-section-header gh-experience-section-header--messages shrink-0 border-b border-border/50 bg-card px-3 pb-1 pt-[max(0.2rem,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h1 className="gh-type-title text-[15px] font-bold leading-tight tracking-tight text-foreground sm:text-lg">{msg("messagesTitle")}</h1>

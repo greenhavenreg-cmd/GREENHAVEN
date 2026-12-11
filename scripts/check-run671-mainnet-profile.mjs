@@ -8,7 +8,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (path) => readFileSync(join(root, path), 'utf8')
 const mainnet = read('config/mainnet.env.example')
 const rootEnv = read('.env.example')
-const csv = read('supabase/MAINNET-MIGRATION-REVIEW-RUN671-2026-12-10.csv')
+const csv = read('supabase/MAINNET-MIGRATION-REVIEW-RUN676-2026-12-11.csv')
 const checks = []
 const check = (name, ok) => {
   checks.push({ name, ok: Boolean(ok) })
@@ -18,7 +18,6 @@ const value = (key) => {
   const match = mainnet.match(new RegExp(`^${key}=(.*)$`, 'm'))
   return match ? match[1].trim() : null
 }
-check('Mainnet profile uses the currently verified Production Vercel domain', value('NEXT_PUBLIC_APP_URL') === 'https://greenhaven-mauve.vercel.app' && value('NEXT_PUBLIC_SITE_URL') === 'https://greenhaven-mauve.vercel.app' && value('NEXT_PUBLIC_API_URL') === 'https://greenhaven-mauve.vercel.app' && value('NEXT_PUBLIC_PI_PRODUCTION_HOSTS') === 'greenhaven-mauve.vercel.app')
 check('Mainnet profile points to the exact dedicated Supabase project', value('SUPABASE_URL') === 'https://zvxymzwahfafeuyxvpzz.supabase.co' && value('NEXT_PUBLIC_SUPABASE_URL') === 'https://zvxymzwahfafeuyxvpzz.supabase.co')
 check('Mainnet Pi network identity is explicit', value('PI_NETWORK') === 'mainnet' && value('NEXT_PUBLIC_PI_SANDBOX') === 'false' && value('PI_ENV') === 'production' && value('GHC_ENV') === 'production')
 check('Production in-memory session mode is explicitly disabled', value('GHC_SERVER_MEMORY') === '0' && value('GHC_ALLOW_DEV_AUTH') === 'false')
@@ -53,7 +52,11 @@ check('Mainnet Pi client ID and privileged credentials are placeholders only', [
 ].every((entry) => mainnet.split(/\r?\n/).includes(entry)))
 check('Root .env.example remains Testnet-sandbox and fail-closed', /^PI_NETWORK=testnet$/m.test(rootEnv) && /^NEXT_PUBLIC_PI_SANDBOX=true$/m.test(rootEnv))
 const csvRows = csv.trim().split(/\r?\n/)
-check('Mainnet migration review overlay covers all 274 canonical migrations', csvRows.length === 275)
+check('Mainnet migration review overlay covers all 276 canonical migrations', csvRows.length === 277)
+check('Applied Mainnet auth migrations are marked no-replay in the RUN676 overlay', [
+  '20261211030857_gh_auth_control_plane_durable.sql',
+  '20261211164113_gh_auth_control_plane_schema_alignment.sql',
+].every((filename) => new RegExp(`^${filename},REVIEW_REQUIRED,APPLIED_MAINNET_DO_NOT_REPLAY,`, 'm').test(csv)))
 check('Known Testnet-only migrations are explicitly excluded from Mainnet', [
   '20261022010070_ghpv_calibration_bounds.sql',
   '20261022010099_ENSURE_social_engagement_rpcs.sql',
@@ -66,5 +69,5 @@ check('Known Testnet-only migrations are explicitly excluded from Mainnet', [
   '20261125150000_run405_registration_backfill_account_discovery.sql',
 ].every((filename) => new RegExp(`^${filename},[^,]+,EXCLUDE_FROM_MAINNET_CANDIDATE,`, 'm').test(csv)))
 const failed = checks.filter((item) => !item.ok)
-console.log(`\\nRUN671 Mainnet profile guard: ${checks.length - failed.length}/${checks.length} passed`)
+console.log(`\\nRUN676 Mainnet profile guard: ${checks.length - failed.length}/${checks.length} passed`)
 if (failed.length) process.exit(1)

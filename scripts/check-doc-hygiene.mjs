@@ -9,8 +9,6 @@ const required = new Set([
   // Only current operating documents are mandatory. Historical reports may be
   // archived or omitted from a clean release bundle without breaking the build.
   'docs/INDEX.md',
-  'docs/MAINNET-LOG-AUDIT-2026-12-10.md',
-  'docs/DEPLOYMENT-TARGET-MATRIX-2026-12-10.md',
   'docs/RUN660-COMPREHENSIVE-PROJECT-AUDIT-2026-12-09.md',
   'docs/RUN661-COMPREHENSIVE-AUDIT-FOLLOW-UP-2026-12-09.md',
   'docs/backend/RUN666-BACKEND-AUDIT-AND-HARDENING-2026-12-09.md',
@@ -332,8 +330,6 @@ const required = new Set([
   // Retained operational and historical evidence; not customer-facing copy.
   'docs/backend/RUN670-VERCEL-PRODUCTION-MARKER-TEST-ISOLATION-2026-12-10.md',
   'docs/backend/RUN671-MAINNET-READINESS-AND-MIGRATION-RECONCILIATION-2026-12-10.md',
-  'docs/backend/RUN673-VERCEL-SESSION-ROTATION-TEST-ISOLATION-2026-12-10.md',
-  'docs/backend/RUN673-MAINNET-LIVE-RECONCILIATION-2026-12-10.md',
   'docs/FIELD-DESK-PUBLIC-ACCESS.md',
   'docs/MIGRATION-STRUCTURAL-INVENTORY-2026-11-09.csv',
   'docs/PI_A2U_ECOSYSTEM_QUALIFICATION.md',

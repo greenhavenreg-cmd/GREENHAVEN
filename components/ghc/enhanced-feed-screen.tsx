@@ -1041,7 +1041,7 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
   const hasRealPosts = useMemo(() => posts.some((post) => !seedPostIds.has(post.id)), [posts, seedPostIds])
 
   return (
-    <div className="gh-world-feed gh-feed-shell relative flex h-full min-h-0 flex-col bg-background text-foreground" data-gh-module="feed" role="region" aria-label={t("feed")}>
+    <div className="gh-world-feed gh-feed-shell relative flex h-full min-h-0 flex-col bg-background text-foreground" data-gh-design-system="v3" data-gh-module="feed" role="region" aria-label={t("feed")}>
       {/* Pull-to-refresh indicator */}
       {pullDistance > 0 && (
         <div className="absolute top-0 left-0 right-0 h-20 flex items-center justify-center z-30">
@@ -1244,7 +1244,7 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
           {pullDistance > 0 ? <div className="px-4 py-1 text-center text-[10px] text-muted-foreground">{isRefreshing ? "Refreshing…" : pullDistance > 80 ? "Release to refresh" : "Pull to refresh"}</div> : null}
           <div className="mx-auto w-full max-w-3xl px-2 pt-2 sm:px-3">
             <FoundationPageHeader
-              className="mb-3 px-1 pt-1"
+              className="gh-experience-section-intro gh-experience-section-intro--feed mb-3 px-1 pt-1"
               eyebrow="YOUR GREENHAVEN"
               title="Your world, in one place"
               description="Catch up with people, communities and ideas that matter to you."

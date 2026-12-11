@@ -1,126 +1,67 @@
+# RUN677 user-experience addendum (2026-12-11)
+
+RUN677 is now layered on this RUN676 Mainnet source candidate. It adds 30 presentation refinements across the feed, discovery, profiles, messaging, communities, marketplace, wallet, rewards, membership, onboarding, typography, navigation, cards, forms, dialogs, responsive spacing and accessibility. It does not change authentication, APIs, database schema, migrations, wallet authority, payments or financial execution flags. See `docs/releases/RUN677-USER-EXPERIENCE-ELITE-UPGRADE-2026-12-11.md`.
+
+The RUN677 tree remains local only: GitHub `main` and Vercel Production have not been updated. Full Node 24.15.x build/typecheck/lint and Pi Browser/device acceptance remain release gates.
+
+---
+
 # GreenHaven — Mainnet Candidate Source Package
 
-**Package version:** `0.338.269` (RUN669 baseline)  
-**Candidate label:** MAINNET-CANDIDATE-2026-12-10  
-**Production domain:** `https://greenhaven-mauve.vercel.app`  
-**Status:** Mainnet *candidate* — **NOT production-certified / NOT APPROVED for live money movement**
+**Package version:** `0.338.269` (release contracts intentionally unchanged)  
+**Source reconciliation:** RUN676 (2026-12-11), incorporating RUN675 Premium System V3 and the latest Mainnet auth-control-plane source  
+**Production domain:** `https://greenhaven-mauve.vercel.app` (verified on Vercel project `greenhaven`)  
+**Status:** Mainnet candidate — **NOT production-certified / NOT APPROVED for live money movement**
 
-**Current Mainnet Supabase target:** `zvxymzwahfafeuyxvpzz` (`https://zvxymzwahfafeuyxvpzz.supabase.co`, `eu-west-1`, PostgreSQL 17.12).  
-**Latest Mainnet reconciliation:** `docs/backend/RUN673-MAINNET-LIVE-RECONCILIATION-2026-12-10.md` (124 live migration records; 102 public tables, all with RLS; 199 source migrations remain unapplied; 36 overwrite-risk functions require rewrite)  
-**Per-file Mainnet migration overlay:** `supabase/MAINNET-MIGRATION-REVIEW-RUN671-2026-12-10.csv`
+**Mainnet Supabase target:** `zvxymzwahfafeuyxvpzz` (`eu-west-1`, PostgreSQL `17.12.0.002`).  
+**Live migration history:** 126 rows; latest version `20261211164113`.  
+**Live public schema:** 104 base tables; all 104 have RLS enabled; zero public tables without RLS.  
+**Auth control plane:** `gh_security_rate_limit_buckets` and `gh_security_events` are present. Their functions use `search_path=pg_catalog, public`, and EXECUTE is granted to `service_role` only. The two source migrations are included in this package but are already applied to Mainnet; **do not replay them**.  
+**Storage:** zero buckets currently exist. `GH_MEDIA_BUCKET=gh-media` is only a configured name; the private bucket and its owner-scoped policies are not yet provisioned.
 
+## Source and GitHub reconciliation
 
-**Latest review patch:** RUN673 isolates the RUN440 session-rotation regression from inherited Vercel production markers (the same fix RUN670 applied to RUN441) and adds a guard so every `NODE_ENV=test` runtime test clears `VERCEL_ENV`/`GHC_ENV`. Test-harness only; no production safeguard changed and no Mainnet blocker cleared. See `docs/backend/RUN673-VERCEL-SESSION-ROTATION-TEST-ISOLATION-2026-12-10.md`.
+- The attached RUN675 archive contained 274 migration files and did not contain the two Mainnet auth-control-plane migrations.
+- GitHub branch `fix/mainnet-auth-completion-2026-12-11` is 22 commits ahead of `main` and zero commits behind it. It contains the two Mainnet auth migrations, auth-route policy/check updates and the regenerated 276-file migration inventory.
+- GitHub `main` currently points to `bef589ae6aa2503e797556c48b3e3cce90d073f4`. Its latest Vercel Production build failed at `scripts/check-project-truth.mjs` because the migration files and generated inventory were out of sync (275 SQL files on disk versus a 274-file manifest at that commit). The branch check currently visible is `Vercel – greenhaven-testnet` success; it is not a Mainnet Production build or Pi Browser acceptance.
+- This reconciled source tree now includes 276 SQL migrations, the Mainnet auth-control-plane source, the updated route-policy/authentication contracts, and the RUN675 experience changes. `scripts/check-project-truth.mjs` passes locally against this 276-file tree.
+- The uploaded RUN675 source UI is not yet present on GitHub `main`. GitHub `main` and this reconciled local source package are therefore **not yet byte-for-byte identical**. Do not claim synchronization until the reconciled source is committed to GitHub and compared again.
 
----
+## Mainnet security posture — read-only verification
 
-## Build contract (RUN449)
+- All 104 public base tables have RLS enabled.
+- The three informational `rls_enabled_no_policy` advisor findings concern `gh_company_revenue_events`, `gh_security_events` and `gh_security_rate_limit_buckets`. The two auth control-plane tables deny direct `anon` and `authenticated` SELECT/INSERT; the service role has the expected table access. These are intentional server-only tables, not missing public policies.
+- `gh_security_rate_limit_consume` and `gh_security_event_append` deny EXECUTE to `anon` and `authenticated`, grant EXECUTE to `service_role`, and pin `search_path=pg_catalog, public`.
+- No Mainnet storage bucket exists yet. Do not create a public bucket or broad client storage policy.
 
-The root `.env.example` **must remain Testnet-sandbox and fail-closed**.  
-RUN449 (`scripts/check-run449-env-template-restoration.mjs`) asserts:
+## Vercel Production status — read-only verification
 
-- `PI_NETWORK=testnet`
-- `NEXT_PUBLIC_PI_SANDBOX=true`
-- `PI_A2U_ENABLED=0` (and other payout flags disabled)
-- Privileged credential placeholders blank
-- Activation profile lives only in `config/testnet-payments.env.example` (Preview-only)
+- Project: `greenhaven` (`prj_Pl1B1Ho0ltvqIfC65sHpzRQPDhti`), linked to `greenhavenreg-cmd/GREENHAVEN`.
+- Production domain `greenhaven-mauve.vercel.app` is verified.
+- Project Node runtime: `24.x`.
+- Latest Production deployment is `ERROR` on `main` commit `bef589ae6aa2503e797556c48b3e3cce90d073f4`.
+- Build stopped at prebuild check 133/628: generated migration inventory drift. The failure reports drift in `docs/MIGRATION_CHECKLIST.md`, `VERIFIED_MANIFEST.txt`, `MIGRATION-SOURCE-MANIFEST.csv` and `supabase/TESTNET_APPLY_ORDER.md`.
+- The preceding READY Production deployment used commit `120337048f65149e7fde220caa39a7b1b2806f53`; it predates the current Mainnet auth-control-plane commit.
+- The Production environment contains 56 variables. Mainnet Supabase URL/service-role key names and Pi Mainnet key/client-ID names are present and scoped to Production. Secret values were not decrypted or exposed.
+- Safe Production selectors are confirmed: `PI_NETWORK=mainnet`, `NEXT_PUBLIC_PI_SANDBOX=false`, `PI_ENV=production`, `GHC_ENV=production`, and `PI_A2U_TESTNET_ONLY=false`.
+- All observed money-moving controls remain fail-closed: A2U, payout request/execution/auto-execution, GHC withdrawal, GHC Buy-with-Pi, activity rewards, referral settlement, registration bonus, curation redistribution, tips and Paystack live transfers are disabled.
 
-**Do not put Mainnet network defaults in the root `.env.example`.**  
-Doing so fails prebuild (exactly the failure seen on Vercel).
+## Required completion gates
 
----
+1. Integrate this reconciled source tree with GitHub `main`; preserve the 22-commit Mainnet auth branch and the RUN675 UI changes. Re-run the project-truth and full prebuild checks on the resulting commit.
+2. Run Node `24.15.x` full typecheck, lint, dependency audit and Next.js Production build. The current local environment is Node `22.16.0` without installed dependencies; focused checks only are certified here.
+3. Reconcile all Mainnet migration source/history mappings. Never replay the two auth migrations already recorded as `20261211030857` and `20261211164113`; do not run bulk `supabase db push`.
+4. Provision private `gh-media` only after the complete storage-object policy and signed-upload/authorized-delivery plan passes review and owner-isolation tests.
+5. After GitHub source synchronization, obtain a successful Vercel **Production** deployment and verify Pi Browser authentication, session durability, route protection and storage behavior.
+6. Keep A2U, withdrawals, GHC payouts, reward/referral settlement, Buy-with-Pi and Paystack live transfers disabled until provider approvals, wallet funding, receipt evidence, reconciliation and dual-control sign-off are complete.
 
-## Where Mainnet configuration lives
+## Actions not performed in RUN676
 
-| File | Role |
-|------|------|
-| `.env.example` | Canonical **Testnet-fenced** root template (RUN449 / CI / prebuild) |
-| `config/testnet-payments.env.example` | Testnet Preview activation profile only — never Production |
-| `config/mainnet.env.example` | **Mainnet candidate profile** — network identity + fail-closed execution |
+- No Supabase migration or SQL mutation.
+- No storage bucket or storage policy created.
+- No Vercel environment variable changed.
+- No GitHub branch moved, commit pushed or pull request merged.
+- No Vercel deployment created or promoted.
+- No Pi payment, wallet transfer, GHC mint, payout, settlement or backfill executed.
 
-Copy values from `config/mainnet.env.example` into **Vercel Production** only after the checklist below is complete.
-
----
-
-## Mainnet network identity (from `config/mainnet.env.example`)
-
-```text
-PI_NETWORK=mainnet
-NEXT_PUBLIC_PI_SANDBOX=false
-PI_ENV=production
-GHC_ENV=production
-PI_A2U_TESTNET_ONLY=false
-NEXT_PUBLIC_APP_URL=https://greenhaven-mauve.vercel.app
-NEXT_PUBLIC_SITE_URL=https://greenhaven-mauve.vercel.app
-```
-
-## Fail-closed flags (must stay OFF until approvals)
-
-```text
-PI_A2U_ENABLED=0
-PI_EARNINGS_PAYOUT_REQUESTS_ENABLED=0
-PI_EARNINGS_PAYOUT_EXECUTION_ENABLED=0
-PI_EARNINGS_AUTO_EXECUTE=false
-PI_EARNINGS_ADAPTERS_ENABLED=0
-GHC_WITHDRAWALS_ENABLED=false
-GHC_BUY_WITH_PI_ENABLED=false
-GHC_ACTIVITY_REWARDS_ENABLED=0
-GHC_REFERRAL_SETTLEMENT_ENABLED=0
-GHC_REGISTRATION_BONUS_ENABLED=0
-GHC_CURATION_REDISTRIBUTE_ENABLED=0
-GHC_TIPS_ENABLED=false
-GHC_MARKETPLACE_GHC_PAYOUTS_ENABLED=false
-PAYSTACK_TRANSFERS_ENABLED=false
-PAYSTACK_LIVE_TRANSFERS_APPROVED=false
-GHC_ALLOW_DEV_AUTH=false
-NEXT_PUBLIC_GHC_TESTNET_UNLOCK=false
-```
-
----
-
-## Current Mainnet database state — RUN673 (2026-12-10)
-
-The Mainnet database is **partially populated, not empty and not fully migrated**. The live reconciliation records 124 migration-history rows, 102 public tables (all with RLS), 287 public functions and no storage buckets. Of 274 source migration files, 75 are source-derived/covered, 199 remain unapplied, and 9 Testnet-only files are excluded. Thirty-six unapplied migrations could overwrite live Mainnet-hardened functions and must be rewritten after the live-only SQL is recovered. Do not run a bulk migration push.
-
-## What is still required before enabling Mainnet money paths
-
-| Step | Status |
-|------|--------|
-| Pi Developer Portal Mainnet app created | Operator |
-| Incoming Multisig Wallet (U2A) approved | Operator |
-| Outgoing Wallet (A2U) approved + funded | Operator |
-| ≥5 provider-verified Testnet A2U receipts archived | Operator |
-| Dedicated Mainnet Supabase project provisioned | Partially complete: 124 live migration records, 102 public tables with RLS; 199 source migrations remain unapplied, 36 can overwrite live Mainnet safeguards if applied unchanged; 0 storage buckets |
-| All Production secrets generated (never reuse Testnet) | Operator |
-| Remaining held Testnet migrations accepted (RUN644, 648–650, 655, 656) | Recommended |
-| Node 24.15.x full typecheck + production build | Outstanding |
-| Fresh `npm audit` + critical/high remediation | Outstanding |
-| Operator dual-control sign-off to flip execution flags | Required |
-
----
-
-## How to push to GitHub
-
-```bash
-unzip GREENHAVEN-0.338.269-MAINNET-CANDIDATE-FULL-2026-12-10.zip -d greenhaven
-cd greenhaven
-git checkout -b mainnet-candidate
-git add .
-git commit -m "chore: Mainnet candidate 0.338.269
-
-- Root .env.example remains Testnet-fenced (RUN449 contract)
-- config/mainnet.env.example added for Mainnet network identity
-- All A2U/withdrawal/payout execution flags remain OFF
-- Production domain: greenhaven-mauve.vercel.app
-- NOT production-certified"
-git push -u origin mainnet-candidate
-```
-
----
-
-## Explicit non-claims
-
-- This package does **not** prove Mainnet readiness.
-- Root `.env.example` stays Testnet by design so CI/prebuild pass.
-- Network identity in `config/mainnet.env.example` ≠ authorized money movement.
-- RUN547 remains the accepted user baseline until you explicitly approve a newer release.
+**Decision:** Source reconciliation candidate; production build currently blocked on GitHub `main` inventory drift; Mainnet remains **NOT APPROVED** for live money movement.

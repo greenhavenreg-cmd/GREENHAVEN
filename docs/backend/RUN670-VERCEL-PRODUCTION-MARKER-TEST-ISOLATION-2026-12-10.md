@@ -1,4 +1,4 @@
-> **Superseded database-state note (2026-12-10):** This RUN670 report predates the live Mainnet migration work. Its statement that Mainnet had 0 migrations / 0 tables is no longer current. RUN673 records 124 live migration-history rows, 102 public tables with RLS, 287 public functions, 0 storage buckets, 199 source migrations still unapplied, and 36 overwrite-risk migrations. See `RUN673-MAINNET-LIVE-RECONCILIATION-2026-12-10.md`.
+> **SUPERSEDED BY RUN676 (2026-12-11):** This document is a historical snapshot and must not be used as the current Mainnet state. The live Mainnet project now records 126 migration-history rows and 104 public tables with RLS enabled. See `docs/releases/RUN676-MAINNET-SOURCE-RECONCILIATION-2026-12-11.md` and `MAINNET-CANDIDATE-README.md` for the current read-only reconciliation.
 
 # RUN670 — Vercel production-marker isolation for RUN441 regression
 

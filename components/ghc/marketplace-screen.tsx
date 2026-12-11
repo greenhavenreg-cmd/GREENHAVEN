@@ -597,7 +597,7 @@ function ListingDetail({
   }
 
   return (
-    <div className="gh-world-marketplace flex h-full min-h-0 flex-col bg-background">
+    <div className="gh-world-marketplace flex h-full min-h-0 flex-col bg-background" data-gh-design-system="v3">
       <header className="gh-marketplace-header gh-marketplace-detail-header flex shrink-0 flex-col gap-1.5 border-b border-border/50 px-3 pb-1 pt-[max(0.25rem,env(safe-area-inset-top,0px))]">
         <button
           type="button"
@@ -2924,8 +2924,8 @@ export function MarketplaceScreen({
   }
 
   return (
-    <div className="gh-marketplace-shell gh-world-marketplace flex h-full min-h-0 flex-col bg-background text-foreground" data-gh-module="marketplace" role="region" aria-label={msg("marketplaceTitle")}>
-      <header className="gh-marketplace-header flex shrink-0 flex-col gap-1 border-b border-border/50 px-3 pb-1 pt-[max(0.25rem,env(safe-area-inset-top,0px))]">
+    <div className="gh-marketplace-shell gh-world-marketplace flex h-full min-h-0 flex-col bg-background text-foreground" data-gh-design-system="v3" data-gh-module="marketplace" role="region" aria-label={msg("marketplaceTitle")}>
+      <header data-gh-section-header="marketplace" className="gh-experience-section-header gh-experience-section-header--marketplace gh-marketplace-header flex shrink-0 flex-col gap-1 border-b border-border/50 px-3 pb-1 pt-[max(0.25rem,env(safe-area-inset-top,0px))]">
         <div className="flex items-center gap-2">
           <button
             type="button"
