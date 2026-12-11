@@ -1,5 +1,8 @@
 # Documentation index — GreenHaven release engineering (2026-12-11)
 
+## Pi Mainnet compliance
+- [Pi Mainnet and Ecosystem listing compliance audit](PI-MAINNET-ECOSYSTEM-COMPLIANCE-AUDIT-2026-12-11.md) — source-level Pi requirements, live deployment/runtime blockers, and Developer Portal acceptance checklist.
+
 ## Current release engineering — RUN673 through RUN680 (package 0.338.269)
 
 These dated release notes record the current Mainnet candidate's user-experience, release-integrity and dependency-security work. They are source/CI evidence, not live Mainnet or Testnet acceptance.
