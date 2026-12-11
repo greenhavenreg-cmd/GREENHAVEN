@@ -25,6 +25,7 @@ export async function GET(request: Request) {
 
   const pi = await getByGhUserId(auth.userId)
   const serverVerified = Boolean(pi?.piAppUid && pi.verifiedAt)
+  const mainnetPayoutsDisabled = String(process.env.PI_NETWORK || "").trim().toLowerCase() === "mainnet"
 
   let greenHavenId = deriveGreenHavenId(auth.userId)
   try {
@@ -46,7 +47,9 @@ export async function GET(request: Request) {
       verifiedAt: pi?.verifiedAt || null,
       onboardingCompleted: pi?.onboardingCompleted === true,
       /** Pi-only fee posture — informational for UI copy */
-      walletAuthorization: await getWalletAuthorization(auth.userId),
+      walletAuthorization: mainnetPayoutsDisabled
+        ? { ok: true, enabled: false, status: "disabled", authorizationActive: false, uidMatchesAuthorization: false, reason: "MAINNET_OUTGOING_WALLET_NOT_APPROVED" }
+        : await getWalletAuthorization(auth.userId),
       piOnlyCommerce: isPiOnlyCommerceEnabled(),
       /** Explicit separation: GHC is not a payment rail when pi-only commerce is on */
       ghcPaymentRailEnabled: !isPiOnlyCommerceEnabled(),
