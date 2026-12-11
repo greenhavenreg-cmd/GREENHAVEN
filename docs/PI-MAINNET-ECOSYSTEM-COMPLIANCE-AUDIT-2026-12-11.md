@@ -82,6 +82,10 @@ The Developer Portal is account-scoped and cannot be read from the repository. V
 9. Complete a real U2A payment in Pi Browser; verify backend approval, blockchain transaction, backend completion, and entitlement delivery from provider evidence.
 10. Submit for Ecosystem review only after the GHC policy issue, privacy review, external-link review and live functional checks are resolved.
 
+## Repeatable source audit
+
+Run `npm run audit:pi-mainnet` for a repeatable static source review. It exits non-zero while the GHC transaction-rail blocker remains and separately prints portal/device checks that cannot be verified from source. It is intentionally not part of `prebuild:checks`: a product-policy blocker should be visible and explicit, not silently turned into a compile failure or hidden behind a passing build.
+
 ## Release gates
 
 - [ ] PR #8 CI passes and the secret-scan fix is merged through normal review.
@@ -104,5 +108,7 @@ The Developer Portal is account-scoped and cannot be read from the repository. V
 - Launching on Mainnet: https://developers.minepi.com/docs/build-first-app/Launch
 - Mainnet Listing Requirements: https://developers.minepi.com/docs/build-first-app/MainnetListing
 - Pi Trademark usage and guidelines: https://minepi.com/blog/pi-trademark-usage/ and https://minepi.com/pi-trademark-guidelines
+- Pi Developer Terms of Use: https://socialchain.app/developer_terms
+- Pi Developer Portal update (App Configuration): https://minepi.com/blog/developer-platform-updates/
 - Supabase API security: https://supabase.com/docs/guides/api/securing-your-api.md
 - Supabase breaking-change changelog: https://supabase.com/changelog?types=breaking-change
