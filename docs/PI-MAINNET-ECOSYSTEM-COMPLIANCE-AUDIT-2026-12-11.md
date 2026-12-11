@@ -29,7 +29,7 @@ The latest Vercel production build also failed because the secret-pattern scanne
 | Pi-only transactions | Marketplace and GHC transfer/payment rails support GHC and Pi | **Listing blocker / policy decision required** |
 | Avoid unnecessary external redirects | WhatsApp support/share, Facebook share, and user-supplied post links exist | Case-by-case review required |
 | Distinct branding | GreenHaven assets and non-Pi-prefixed Vercel host | Preliminary source review; final visual/trademark review required |
-| Minimize personal data | Pi UID/username/wallet scopes and profile/onboarding fields | Review each optional field and privacy notice for necessity |
+| Minimize personal data | Pi UID/username/wallet scopes and profile/onboarding fields | Review each optional field and privacy notice for necessity; do not expose or share access tokens, UIDs or developer credentials with unrelated third parties |
 | Fully functional professional app | RUN681 design system and module checks | Static checks pass; browser/device acceptance outstanding |
 
 ## Critical issue: GHC transaction rails
