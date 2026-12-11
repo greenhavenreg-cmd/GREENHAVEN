@@ -22,7 +22,8 @@
 
 ## Validation performed
 
-- RUN671 Mainnet profile contract: 14/14 passed locally after RUN679 additions.
+- RUN671 Mainnet profile contract: 15/15 passed locally after RUN679 additions.
+- Migration inventory: 277 canonical files; generated manifests and Testnet apply order pass `--check`. RUN679 is marked Mainnet-applied and held from Testnet replay.
 - RUN585 architecture gate: 17/17 passed locally after the CSS count fix.
 - Full Node 24 dependency-backed install, TypeScript, ESLint, Next production build, and Pi Browser device acceptance have not yet run for this branch.
 - GitHub Actions / Vercel Preview validation is pending.
@@ -34,7 +35,7 @@
 - Production domain: `greenhaven-mauve.vercel.app`; Vercel reports the project domain as verified. This is not proof that Pi Developer Portal domain validation is complete.
 - Mainnet Supabase project `zvxymzwahfafeuyxvpzz` is ACTIVE_HEALTHY (PostgreSQL 17.12). All 104 public tables observed had RLS enabled.
 - The Mainnet Supabase database initially reported no Storage buckets and no Edge Functions. The `gh-media` bucket is named in configuration but was not present in the live storage catalog at audit time. Media storage acceptance is therefore blocked.
-- The database advisor reported 20 duplicate permissive-policy warnings for two deny-all policies on `ghc_global_emission_demand`, six unindexed foreign keys, three RLS-enabled tables with no client policies, and unused-index notices. The three no-policy tables are service-only tables and are not automatically vulnerabilities.
+- The database advisor initially reported 20 duplicate permissive-policy warnings for two deny-all policies on `ghc_global_emission_demand` and 12 unindexed FK columns. After RUN679, the duplicate-policy count is zero, all 12 expected indexes are present, and the Supabase advisor reports no warning-severity issues. Three RLS-enabled tables still have no client policies (INFO; service-only tables), and 144 unused-index notices remain (INFO; low-traffic database, do not drop without workload evidence).
 - RUN679 migration `20261211215020_run679_mainnet_policy_index_cleanup` was applied to the dedicated Mainnet Supabase project. It removed only one duplicate deny-all policy and added 12 non-unique FK indexes. The matching SQL is stored in `supabase/migrations/20261211215020_run679_mainnet_policy_index_cleanup.sql`. Do not replay it on Mainnet.
 - A prior 24-hour runtime-error aggregation identified six `PGRST202` failures for `gh_pi_wallet_authorization_get` and one missing stale-hold RPC on an earlier deployment. The RUN679 branch adds explicit Mainnet short-circuits for these paths; they are not yet deployed or runtime-verified.
 
