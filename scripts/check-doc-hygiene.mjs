@@ -9,6 +9,13 @@ const required = new Set([
   // Only current operating documents are mandatory. Historical reports may be
   // archived or omitted from a clean release bundle without breaking the build.
   'docs/INDEX.md',
+  'docs/releases/RUN673-FIVE-SECTION-EXPERIENCE-POLISH-2026-12-11.md',
+  'docs/releases/RUN674-PRODUCT-WIDE-EXPERIENCE-UPGRADE-2026-12-11.md',
+  'docs/releases/RUN675-PREMIUM-SYSTEM-V3-2026-12-11.md',
+  'docs/releases/RUN676-MAINNET-SOURCE-RECONCILIATION-2026-12-11.md',
+  'docs/releases/RUN677-USER-EXPERIENCE-ELITE-UPGRADE-2026-12-11.md',
+  'docs/releases/RUN678-VERCEL-PREBUILD-REPAIR-2026-12-11.md',
+  'docs/releases/RUN679-DEPENDENCY-SECURITY-REMEDIATION-2026-12-11.md',
   'docs/RUN660-COMPREHENSIVE-PROJECT-AUDIT-2026-12-09.md',
   'docs/RUN661-COMPREHENSIVE-AUDIT-FOLLOW-UP-2026-12-09.md',
   'docs/backend/RUN666-BACKEND-AUDIT-AND-HARDENING-2026-12-09.md',
