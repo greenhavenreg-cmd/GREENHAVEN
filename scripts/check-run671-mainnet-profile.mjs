@@ -61,7 +61,8 @@ check('Mainnet Pi client ID and privileged credentials are placeholders only', [
 ].every((entry) => mainnet.split(/\r?\n/).includes(entry)))
 check('Root .env.example remains Testnet-sandbox and fail-closed', /^PI_NETWORK=testnet$/m.test(rootEnv) && /^NEXT_PUBLIC_PI_SANDBOX=true$/m.test(rootEnv))
 const csvRows = csv.trim().split(/\r?\n/)
-check('Mainnet migration review overlay covers all 276 canonical migrations', csvRows.length === 277)
+check('Mainnet migration review overlay covers all 277 canonical migrations', csvRows.length === 278)
+check('RUN679 Mainnet-only migration is marked applied and excluded from Testnet replay', /^20261211215020_run679_mainnet_policy_index_cleanup.sql,REVIEW_REQUIRED,APPLIED_MAINNET_DO_NOT_REPLAY,/m.test(csv) && read('scripts/generate-migration-inventory.mjs').includes('APPLIED_MAINNET_DO_NOT_REPLAY_TESTNET'))
 check('Applied Mainnet auth migrations are marked no-replay in the RUN676 overlay', [
   '20261211030857_gh_auth_control_plane_durable.sql',
   '20261211164113_gh_auth_control_plane_schema_alignment.sql',
