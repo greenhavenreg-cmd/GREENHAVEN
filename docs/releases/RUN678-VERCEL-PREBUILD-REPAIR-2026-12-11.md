@@ -24,7 +24,7 @@ Correct the RUN440 session-rotation regression test so that Vercel Production de
 - `node scripts/generate-migration-inventory.mjs --check`: 276 migrations; all four generated files synchronized.
 - `node scripts/check-project-truth.mjs`: 11/11 passed.
 - `node scripts/check-run440-session-rotation-cas.mjs`: 14/14 passed.
-- RUN440 runtime test: 8 assertions passed locally on Node 22.16.0.
+- RUN440 runtime test: 8 assertions passed locally on Node 22.16.0, including a rerun with inherited `VERCEL_ENV=production`, `GHC_ENV=production`, and `NODE_ENV=production` set before invocation.
 - RUN677 user-experience contract: 39/39 passed.
 - Prebuild manifest: 630 checks discovered; dry-run only.
 - Full 630-check Node 24 prebuild, Next.js build, typecheck, lint, and Pi Browser acceptance remain pending the Vercel Preview result and subsequent device acceptance.
