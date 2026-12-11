@@ -22,7 +22,7 @@
 
 ## Validation performed
 
-- RUN671 Mainnet profile contract: 15/15 passed locally after RUN679 additions.
+- RUN671 Mainnet profile contract: 16/16 passed locally after RUN679 additions.
 - Migration inventory: 277 canonical files; generated manifests and Testnet apply order pass `--check`. RUN679 is marked Mainnet-applied and held from Testnet replay.
 - RUN585 architecture gate: 17/17 passed locally after the CSS count fix.
 - Full Node 24 dependency-backed install, TypeScript, ESLint, Next production build, and Pi Browser device acceptance have not yet run for this branch.
@@ -37,7 +37,7 @@
 - The Mainnet Supabase database initially reported no Storage buckets and no Edge Functions. The `gh-media` bucket is named in configuration but was not present in the live storage catalog at audit time. Media storage acceptance is therefore blocked.
 - The database advisor initially reported 20 duplicate permissive-policy warnings for two deny-all policies on `ghc_global_emission_demand` and 12 unindexed FK columns. After RUN679, the duplicate-policy count is zero, all 12 expected indexes are present, and the Supabase advisor reports no warning-severity issues. Three RLS-enabled tables still have no client policies (INFO; service-only tables), and 144 unused-index notices remain (INFO; low-traffic database, do not drop without workload evidence).
 - RUN679 migration `20261211215020_run679_mainnet_policy_index_cleanup` was applied to the dedicated Mainnet Supabase project. It removed only one duplicate deny-all policy and added 12 non-unique FK indexes. The matching SQL is stored in `supabase/migrations/20261211215020_run679_mainnet_policy_index_cleanup.sql`. Do not replay it on Mainnet.
-- A prior 24-hour runtime-error aggregation identified six `PGRST202` failures for `gh_pi_wallet_authorization_get` and one missing stale-hold RPC on an earlier deployment. The RUN679 branch adds explicit Mainnet short-circuits for these paths; they are not yet deployed or runtime-verified.
+- A seven-day Vercel runtime-error aggregation identified 16 `PGRST202` failures for `gh_pi_wallet_authorization_get` across `/api/identity/wallet-authorization`, `/api/identity/me`, and `/api/economy/earnings/withdrawable`, plus one missing stale-hold RPC on an earlier deployment. RUN679 now short-circuits all three Mainnet request paths and the cron before those Testnet-only financial RPCs. These fixes are not yet deployed or runtime-verified.
 
 ## Dependency security hold
 
