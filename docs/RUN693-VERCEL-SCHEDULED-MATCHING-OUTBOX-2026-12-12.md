@@ -7,34 +7,26 @@
 
 ## Scheduler decision
 
-The original Vercel Schedules declaration preserved a five-minute cadence but Vercel rejected the Preview deployment because the project's observed schedule jitter window was 15 minutes. Changing matching notification delivery to every 15 minutes would degrade the product, so the cadence was not changed. RUN693 instead uses GitHub Actions scheduled workflows, which support a five-minute cron cadence.
+Vercel rejected the five-minute Preview Schedule because the project's observed schedule jitter window is 15 minutes. The previous GitHub Actions scheduler also had no configured repository secrets and its scheduled runs did not provide dependable five-minute execution. Matching notification delivery must not be relaxed to 15 minutes. RUN693 therefore uses Supabase Cron (`pg_cron`) plus `pg_net`, which supports the required five-minute cadence and can securely read request credentials from Supabase Vault.
 
 ## Changes
 
-- Keep `GET /api/internal/matching/outbox-worker` and the existing bounded outbox batch.
-- Invoke the worker from `.github/workflows/matching-outbox-worker.yml` on `*/5 * * * *`, with a manual dispatch path for operator testing.
-- Keep the worker's timing-safe bearer `CRON_SECRET` authorization unchanged.
-- Keep Vercel Preview deployment protection enabled; the workflow supplies the configured protection-bypass header using a GitHub Actions secret.
-- Remove the Matching outbox from Vercel Schedules. The existing daily financial stale-hold Vercel Cron remains unchanged.
+- Keep `GET /api/internal/matching/outbox-worker`, bounded outbox batches, and timing-safe bearer `CRON_SECRET` authorization unchanged.
+- Schedule `gh-testnet-matching-outbox-worker` with Supabase Cron at `*/5 * * * *`, targeting only the verified Testnet Preview alias.
+- Store the Testnet `CRON_SECRET` and Vercel automation-bypass secret in Supabase Vault; the operational SQL reads them at execution time and contains no credential values.
+- Keep Vercel Preview deployment protection enabled; requests use the dedicated automation-bypass header.
+- Remove the Matching worker from Vercel Schedules and GitHub Actions. The existing daily financial stale-hold Vercel Cron remains unchanged.
 
-## Required GitHub configuration
+## Operational requirements
 
-The repository must have the following Actions secrets configured; values must never be committed or printed:
+The Testnet Supabase project must have `pg_cron`, `pg_net`, and Supabase Vault enabled. The required Vault secret names are `gh_testnet_matching_outbox_cron_secret` and `gh_testnet_vercel_preview_bypass`. The operational SQL is `supabase/ops/testnet_matching_outbox_cron.sql`. Verify the named job in `cron.job`, scheduled executions in `cron.job_run_details`, and HTTP outcomes in `net._http_response`. No secrets belong in GitHub, source control, or user-visible logs.
 
-- `CRON_SECRET` — the same secret configured for the Testnet Preview worker.
-- `VERCEL_PROTECTION_BYPASS` — the Vercel Preview deployment-protection bypass secret.
-
-The optional repository variable `GREENHAVEN_APP_URL` may point to the verified Testnet branch alias. The workflow validates that it is the expected HTTPS Preview alias. GitHub scheduled workflows are best-effort and may be delayed during platform load; the configured schedule remains five minutes. No 15-minute delivery interval was introduced.
+The Vercel Preview requires the server-only `SUPABASE_SERVICE_ROLE_KEY` for the worker's privileged Supabase REST/RPC calls. The Preview URL, Supabase URL, and `CRON_SECRET` are configured separately; a missing service-role key causes the worker to fail closed until the project owner adds the Testnet key to Vercel Preview for branch `testnet`. The worker schedule must not be considered operational until an HTTP 2xx response is observed after this credential is configured.
 
 ## Security and release boundary
 
-No public worker route, auth bypass, or protection disablement was added. The worker still rejects requests without the matching bearer `CRON_SECRET`. The workflow fails closed if either Actions secret is absent. No Supabase migration, database mutation, payout, wallet operation, or Mainnet promotion is part of this scheduler correction.
+No public worker route, auth bypass, or protection disablement was added. No Supabase migration, database mutation, payout, wallet operation, or Mainnet promotion is part of the scheduler correction. Only the scheduler extensions, Vault secrets, and Testnet cron job are configured; Mainnet remains untouched.
 
 ## Verification status
 
-RUN598 and RUN605 regression checks now require the five-minute GitHub Actions workflow, its two secrets, the canonical worker path, and the absence of a Vercel matching Cron/Schedule. GitHub CI and the Testnet Preview deployment must pass on the consolidated branch commit. The workflow must then be observed completing successfully; source declaration alone does not prove the worker ran. The RUN598 outbox migration must be reviewed and safely applied on Testnet before enabling production-like event delivery. RUN693 remains a review candidate until those gates, PostgreSQL 17 integration/concurrency, and browser/device/Pi Browser acceptance pass.
-
-
-## Testnet schema follow-up
-
-A live read-only schema inspection found that the deployed Testnet block table is `public.ghc_user_blocks` (columns `blocker_id`, `blocked_id`, `created_at`), not `public.gh_user_blocks`. The Matching worker's bilateral-block revalidation query is aligned to the canonical table, and RUN598 regression coverage now asserts the exact name. The Testnet table has RLS enabled, service-role SELECT access, and no direct SELECT grant to `anon` or `authenticated`. No database change was required.
+RUN598 and RUN605 regression checks require the five-minute Supabase Cron SQL, Vault-backed secrets, canonical worker path, and absence of Vercel/GitHub matching schedules. GitHub CI and Vercel Preview must pass on the consolidated branch commit. The job must then be observed with a successful HTTP response; source declaration alone does not prove the worker ran. RUN693 remains a review candidate until Testnet health/readiness, PostgreSQL 17 integration/concurrency, and browser/device/Pi Browser acceptance pass.
