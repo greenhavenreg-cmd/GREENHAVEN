@@ -22,3 +22,7 @@ The Phase 26 wallet-ledger resilience gate passes 17/17 after adding explicit cu
 The authoritative GitHub repository is `greenhavenreg-cmd/GREENHAVEN`, branch `testnet`, whose pre-reconciliation head was `451e92e0495bdd451dbbcb44d2180b91da433509`. The connected GitHub App installation reports repository admin and push permissions. RUN692 source code and version were already present on that branch; this synchronization corrects the Phase 26 current-build-context precedence documentation and aligns release records with the actual repository. No force push or history rewrite was used.
 
 No Vercel deployment, Supabase mutation, migration application, Pi transfer, wallet funding, payout or Mainnet promotion was performed. Testnet-first release validation remains required; production approval remains **NOT APPROVED**.
+
+## Follow-up: Phase 26 build-context assertion
+
+The Vercel prebuild later reported Phase 26 at 16/17 because the current build context did not explicitly state that earlier prompts and worklogs are historical records. Updated `docs/CURRENT_BUILD_CONTEXT.md` to establish current-source precedence and prevent archived notes from being mistaken for active release instructions. No wallet implementation, timeout, cancellation, sequencing, balance-source, Pi/GHC rail or financial behavior was changed. The Phase 26 checker is rerun against this documentation correction; full Node 24 prebuild and production acceptance remain separate release gates.
