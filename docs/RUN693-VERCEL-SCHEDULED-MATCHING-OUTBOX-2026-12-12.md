@@ -33,3 +33,8 @@ No public worker route, auth bypass, or protection disablement was added. The wo
 ## Verification status
 
 RUN598 and RUN605 regression checks now require the five-minute GitHub Actions workflow, its two secrets, the canonical worker path, and the absence of a Vercel matching Cron/Schedule. GitHub CI and the Testnet Preview deployment must pass on the consolidated branch commit. The workflow must then be observed completing successfully; source declaration alone does not prove the worker ran. The RUN598 outbox migration must be reviewed and safely applied on Testnet before enabling production-like event delivery. RUN693 remains a review candidate until those gates, PostgreSQL 17 integration/concurrency, and browser/device/Pi Browser acceptance pass.
+
+
+## Testnet schema follow-up
+
+A live read-only schema inspection found that the deployed Testnet block table is `public.ghc_user_blocks` (columns `blocker_id`, `blocked_id`, `created_at`), not `public.gh_user_blocks`. The Matching worker's bilateral-block revalidation query is aligned to the canonical table, and RUN598 regression coverage now asserts the exact name. The Testnet table has RLS enabled, service-role SELECT access, and no direct SELECT grant to `anon` or `authenticated`. No database change was required.

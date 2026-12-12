@@ -15,6 +15,7 @@ const checks = [
   ['worker validates cron secret with timing-safe comparison', /CRON_SECRET/.test(worker) && /timingSafeEqual/.test(worker)],
   ['worker retries failures through outbox transport', /runOutboxBatch/.test(worker) && /MATCH_STATE_UNAVAILABLE/.test(worker)],
   ['worker revalidates current signal and bilateral blocks before delivery', /const \[current, reverse, blocks\] = await Promise\.all/.test(worker) && /blocks\.data\.length > 0/.test(worker) && /current\.data\[0\]/.test(worker)],
+  ['worker queries the canonical public.ghc_user_blocks table from Testnet schema', worker.includes('ghc_user_blocks?or=') && !worker.includes('gh_user_blocks?or=')],
   ['outbox idempotency distinguishes signal transitions', /matching\.signal:'\|\|p_from_user_id\|\|':'\|\|p_to_user_id\|\|':'\|\|p_signal/.test(migration)],
   ['mutual match notifies both participants', /recipientUserId: targetUserId/.test(worker) && /recipientUserId: actorUserId/.test(worker)],
   ['matching outbox uses the five-minute GitHub Actions schedule', workflow.includes('cron: "*/5 * * * *"')],

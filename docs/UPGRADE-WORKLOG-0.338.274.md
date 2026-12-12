@@ -24,3 +24,8 @@ The focused RUN300 release-integrity check passes 22/22; RUN598 matching outbox 
 The local container provides Node 22.16.0, while this project requires Node 24.15.0 or newer within Node 24. This local environment therefore does not certify Node 24.15.0 typecheck, lint or production build. GitHub CI and Vercel Preview are the authoritative Node 24 build checks and must complete successfully. PostgreSQL 17 integration/concurrency, safe Testnet migration review/application, schedule activation and observed execution, and browser/mobile/Pi Browser acceptance remain outstanding.
 
 The GitHub Actions worker schedule must remain operationally gated until the RUN598 outbox migration is reviewed and safely applied on Testnet. No database mutation, migration application, payout, wallet operation, or Mainnet promotion was performed. RUN547 (`0.338.200`) remains the accepted user baseline; Mainnet promotion remains **NOT APPROVED**.
+
+
+## Testnet schema follow-up — matching worker
+
+Read-only inspection of the connected Testnet PostgreSQL 17 schema found the canonical block relation is `public.ghc_user_blocks`, with `blocker_id` and `blocked_id`; the worker had referenced a non-existent `public.gh_user_blocks`. The worker now queries `ghc_user_blocks`, and the RUN598 regression checker asserts this exact relation. Testnet RLS is enabled; service-role SELECT is granted, while `anon` and `authenticated` have no direct SELECT. No SQL was applied and no ledger or user data was changed.
