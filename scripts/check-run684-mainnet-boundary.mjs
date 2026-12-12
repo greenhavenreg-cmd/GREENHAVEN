@@ -56,7 +56,7 @@ check("new RPC is service-role only", /REVOKE ALL ON FUNCTION public\.gh_marketp
 check("Mainnet order store uses atomic RPC", /gh_marketplace_order_create_pi_reserved/.test(orderStore) && /isMainnetDeployment\(\)/.test(orderStore))
 check("order route delegates currency authority to locked RPC", !orderRoute.includes("getListing(listingId)") && orderRoute.includes("gh_marketplace_order_create_pi_reserved"))
 check("legacy GHC orders cannot be paid or recovered on Mainnet", /PI_ONLY_PAYMENT_REQUIRED_ON_MAINNET/.test(payRoute) && /order\.currency/.test(payRoute))
-check("Mainnet listing create and browse require Pi", /currency !== "PI"/.test(listingRoute) && /isMainnetDeployment\(\) \? "PI"/.test(listingRoute))
+check("Mainnet listing create and browse require Pi", /currency !== "PI"/.test(listingRoute) && /isPiOnlyCommerceEnabled\(\) \? "PI"/.test(listingRoute))
 check("Mainnet wallet is Pi-first and hides GHC selector", /isMainnetClient\(\)/.test(wallet) && /mainnetOnly=\{isMainnetClient\(\)\}/.test(wallet) && /!mainnetOnly/.test(balance))
 check("recording screens receive RUN684 redesign layer", /gh-ecosystem-hero/.test(css) && /gh-world-profile-cover/.test(css) && /gh-marketplace-listing-grid/.test(css))
 check("Communities and Matches screens use the RUN684 visual layer", communities.includes('data-gh-experience="mainnet-run684"') && matches.includes('data-gh-experience="mainnet-run684"') && /gh-community-directory-grid/.test(css) && /gh-world-matches/.test(css))

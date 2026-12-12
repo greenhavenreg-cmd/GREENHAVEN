@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "releaseTrain": "RUN690",
+  "product": "GreenHaven",
+  "productVersion": "0.338.271",
+  "releasePolicy": "testnet-first-mainnet-gated",
+  "sourceOfTruth": "single-shared-source-tree",
+  "sourceCommit": "resolved-by-ci-from-immutable-commit",
+  "environments": {
+    "testnet": {
+      "role": "first-to-live",
+      "piNetwork": "testnet",
+      "piSandbox": true,
+      "deploymentProfile": "testnet",
+      "featureActivation": "broad-exercise-subject-to-testnet-safety-gates"
+    },
+    "mainnet": {
+      "role": "production-promotion",
+      "piNetwork": "mainnet",
+      "piSandbox": false,
+      "deploymentProfile": "mainnet",
+      "featureActivation": "staged-human-approved"
+    }
+  },
+  "sharedFeatureSet": [
+    "authentication-and-identity",
+    "profiles-and-privacy",
+    "feed-and-publishing",
+    "communities-and-curation",
+    "discovery-and-matching",
+    "messaging-and-calls",
+    "notifications",
+    "wallet-and-transaction-history",
+    "pi-user-to-app-payments",
+    "pi-app-to-user-payouts",
+    "registration-rewards",
+    "daily-and-activity-rewards",
+    "marketplace-listings-and-checkout",
+    "membership-upgrades",
+    "refunds-and-payment-recovery",
+    "operator-audit-and-reconciliation"
+  ],
+  "environmentGates": {
+    "testnet": {
+      "piRegistrationBonus": "enabled-after-testnet-migration-and-campaign-verification",
+      "ghcCurationRewards": "enabled",
+      "ghcMembershipUtilitySpend": "enabled",
+      "piA2u": "manual-request-and-guarded-operator-execution; automatic-execution-off",
+      "marketplaceAndListingFees": "pi-only",
+      "ghcTransfersWithdrawalsAndSellerPayouts": "disabled"
+    },
+    "mainnet": {
+      "piRegistrationBonus": "disabled-until-separately-funded-and-approved",
+      "ghcCurationRewards": "disabled-until-compliance-and-reward-funding-approval",
+      "ghcMembershipUtilitySpend": "disabled-until-pi-compliance-approval",
+      "piA2u": "disabled-until-pi-mainnet-app-and-wallet-approval",
+      "marketplaceAndListingFees": "pi-only",
+      "ghcTransfersWithdrawalsAndSellerPayouts": "disabled"
+    }
+  },
+  "promotionGates": [
+    "testnet-functional-acceptance",
+    "testnet-security-and-authorization",
+    "ledger-and-financial-invariants",
+    "payment-completion-refund-and-payout-recovery",
+    "postgresql-17-migration-rehearsal",
+    "concurrency-and-idempotency",
+    "privacy-and-data-minimization",
+    "pi-network-policy-and-app-review",
+    "monitoring-alerting-and-operator-readiness",
+    "explicit-mainnet-human-approval"
+  ],
+  "nonNegotiable": {
+    "sameProductVersion": true,
+    "sameSourceCommit": true,
+    "sameFeatureDefinitions": true,
+    "separatePiDeveloperPortalApps": true,
+    "separateVercelProjects": true,
+    "separateSupabaseProjectsAndMigrationHistory": true,
+    "noAutomaticMainnetPromotion": true,
+    "noAutomaticPayoutExecution": true,
+    "noMainnetSecretsInTestnet": true,
+    "noTestnetSecretsInMainnet": true
+  }
+}

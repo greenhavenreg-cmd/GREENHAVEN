@@ -1,4 +1,4 @@
-import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
+import { isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
 /**
  * POST /api/marketplace/orders/[orderId]/pay
  * Body: { method: "ghc" | "pi", intentId?, paymentId?, txid? }
@@ -113,7 +113,7 @@ export async function POST(
   }
   // Legacy GHC-denominated orders are not payable or recoverable through the
   // Mainnet transaction surface. Their records remain intact for audit/history.
-  if (isMainnetDeployment() && String(order.currency || "").toUpperCase() !== "PI") {
+  if (isPiOnlyCommerceEnabled() && String(order.currency || "").toUpperCase() !== "PI") {
     return NextResponse.json({ ok: false, error: "PI_ONLY_PAYMENT_REQUIRED_ON_MAINNET" }, { status: 403, headers: { "Cache-Control": "no-store" } })
   }
 
@@ -192,8 +192,8 @@ export async function POST(
   const body = parsed.value
   const method = typeof body.method === "string" ? body.method.toLowerCase() : ""
   const orderCurrency = String(order.currency || "GHC").toUpperCase()
-  if (isMainnetDeployment() && (orderCurrency !== "PI" || method !== "pi")) {
-    return NextResponse.json({ ok: false, error: "PI_ONLY_PAYMENT_REQUIRED_ON_MAINNET" }, { status: 403, headers: { "Cache-Control": "no-store" } })
+  if (isPiOnlyCommerceEnabled() && (orderCurrency !== "PI" || method !== "pi")) {
+    return NextResponse.json({ ok: false, error: "PI_ONLY_PAYMENT_REQUIRED" }, { status: 403, headers: { "Cache-Control": "no-store" } })
   }
   if (!(["GHC", "PI"].includes(orderCurrency)) || method !== orderCurrency.toLowerCase()) {
     return NextResponse.json(

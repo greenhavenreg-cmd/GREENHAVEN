@@ -1,8 +1,12 @@
-# SOURCE OF TRUTH — RUN685 experience candidate (2026-12-12)
+# SOURCE OF TRUTH — RUN690 shared release candidate (2026-12-12)
 
-**Current source version:** `0.338.269`
+**Current source version:** `0.338.271`
 
-RUN685 (`gh-connect@0.338.269`) is the current local experience candidate, derived from the user-supplied RUN684 archive (`0.338.269`). It adds the world-class presentation layer and release marker, plus a follow-up repair of the compact Ecosystem card regression found in the supplied Vercel build log. It does not change Testnet/Mainnet environment contracts, Supabase state, migrations, identity, authorization, wallet authority, Pi/GHC accounting, checkout or payout behavior. RUN684 remains the underlying Mainnet-independence and atomic Pi marketplace candidate.
+**Current release:** RUN690 — shared Testnet-first / Mainnet-gated source candidate. The supplied RUN685 and RUN688 archives are historical inputs; RUN690 is the current canonical candidate.
+
+Historical notes below are retained for release lineage and are superseded wherever they conflict with RUN690.
+
+RUN690 (`gh-connect@0.338.271`) is the current shared Testnet-first / Mainnet-gated candidate. It consolidates the user-supplied RUN685 Mainnet and RUN688 Testnet inputs, corrects release identity drift, and adds Testnet deployment preflight and parity gates. The original RUN685/RUN688 archives remain preserved as inputs.
 
 The supplied `584715.mp4` is a Testnet-style preview: it shows `ven-mauve.vercel.app` and both GHC and Pi wallet rails. It is not proof of the RUN684 Mainnet-only wallet experience, and it may not have been built from the RUN684 archive. Verify preview source/commit parity before visual acceptance.
 

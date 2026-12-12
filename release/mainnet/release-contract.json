@@ -18,7 +18,11 @@
     "testnetUnlock": false,
     "automaticMigrationApplication": false,
     "previewDeployments": false,
-    "piOnlyMarketplaceReservation": "Database row-lock enforced by RUN684 migration"
+    "piOnlyMarketplaceReservation": "Database row-lock enforced by RUN684 migration",
+    "ghcMembershipUtilitySpend": false,
+    "registrationBonus": false,
+    "piA2uExecutionDefault": false,
+    "testnetFirstPromotionRequired": true
   },
   "migrationPolicy": {
     "sourceOfTruth": "supabase/MAINNET-MIGRATION-REVIEW-RUN676-2026-12-11.csv",
@@ -33,12 +37,15 @@
     "unmatchedLiveHistoryRows": 124,
     "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_RECONCILED"
   },
-  "releaseId": "RUN684",
+  "releaseId": "RUN690",
   "sourceBoundary": {
     "mainnetEnvironmentTemplate": "config/mainnet.env.example",
     "rootEnvironmentTemplate": "Testnet project only; never copy into Mainnet project",
     "mainnetOnlyMigration": "supabase/migrations/20261211220000_run684_mainnet_atomic_pi_marketplace.sql",
     "testnetMigrations": "Never run against Mainnet; retain only in shared historical source tree",
-    "productionDomain": "https://greenhaven-mauve.vercel.app"
-  }
+    "productionDomain": "https://greenhaven-mauve.vercel.app",
+    "testnetFirst": "The exact same source commit and product version must first pass the dedicated Testnet release gates."
+  },
+  "productVersion": "0.338.271",
+  "releasePolicy": "same-shared-source-as-testnet; promote-only-after-testnet-acceptance-and-explicit-approval"
 }

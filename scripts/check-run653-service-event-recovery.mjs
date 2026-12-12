@@ -28,7 +28,7 @@ const checks = [
   ['Pi completion uses verified payment intent notification bridge', /notifyVerifiedPaymentIntent/.test(paymentComplete) && /completedIntent\.userId === auth\.userId/.test(paymentComplete)],
   ['operator renewal notification follows verified renewal workflow success', membershipRenew.indexOf('renewMembershipFromVerifiedIntent') < membershipRenew.lastIndexOf('recordGhcNotification') && /if \(result\.ok !== true\)/.test(membershipRenew) && /membership-renewed:\$\{paymentIntentId\}/.test(membershipRenew)],
   ['GHC notification records have stable per-event dedupe support', /const dedupeKey = buildDedupe/.test(notif) && /ghc_record_notification_event/.test(notif)],
-  ['new release version is aligned', pkg.version === '0.338.269' && pkg.scripts['prebuild:checks'].includes('check-run653-service-event-recovery.mjs') && pkg.scripts.pretypecheck.includes('check-run653-service-event-recovery.mjs') && pkg.scripts['verify:static'].includes('check-run653-service-event-recovery.mjs')],
+  ['new release version is aligned', pkg.version === JSON.parse(read('config/release-parity.json')).productVersion && pkg.scripts['prebuild:checks'].includes('check-run653-service-event-recovery.mjs') && pkg.scripts.pretypecheck.includes('check-run653-service-event-recovery.mjs') && pkg.scripts['verify:static'].includes('check-run653-service-event-recovery.mjs')],
 ]
 for (const [name, ok] of checks) { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); assert.ok(ok, name) }
 console.log(`RUN653 service event checks: ${checks.length}/${checks.length} passed`)

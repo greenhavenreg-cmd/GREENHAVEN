@@ -1,16 +1,52 @@
-# GreenHaven Mainnet release boundary — RUN684
+# GreenHaven Mainnet release boundary — RUN690
 
-This directory is the canonical deployment contract for the dedicated Mainnet project. Copy its `.env.example` to the Mainnet project's environment template; do not use the repository-root `.env.example`, which remains Testnet-fenced for the separate Testnet project.
+Mainnet is the production promotion target for the same GreenHaven product release `0.338.271`
+and the same source commit tested first on Testnet. Do not maintain a separate Mainnet feature
+branch or independently implement product functionality.
 
-**Mainnet project resources must be independently provisioned:**
-- A separately registered Pi Developer Portal Mainnet app.
-- A dedicated Vercel Production project and Mainnet domain.
-- The dedicated Mainnet Supabase project `zvxymzwahfafeuyxvpzz`.
-- New Mainnet-only credentials and private Storage configuration.
-- Independent backup and migration history.
+## Required isolation
+- A separately registered Pi Developer Portal Mainnet app and app ID.
+- The current candidate's recorded Mainnet Supabase project is `zvxymzwahfafeuyxvpzz`.
+- The recorded Mainnet production domain is `https://greenhaven-mauve.vercel.app`.
+- Dedicated Vercel Production project and Mainnet domain.
+- Dedicated Mainnet Supabase project, Storage, service-role credentials, database URL and
+  independent migration history.
+- New Mainnet-only secrets and wallets. Never reuse Testnet credentials.
+- `GH_DEPLOYMENT_PROFILE=mainnet`, `PI_NETWORK=mainnet`,
+  `NEXT_PUBLIC_PI_SANDBOX=false`, and `VERCEL_ENV=production` must agree.
 
-The app source is shared in this repository. The migration source history is not yet safe to prune into a smaller Mainnet-only SQL folder: the live Mainnet database has 126 migration-history rows, only two are mapped to exact source files in this package, and 124 remain unmatched. The complete source review is in `migration-review.csv`; all 277 SQL files are individually classified in the canonical manifest. Never apply the entire directory or run `supabase db push`.
+## Promotion requirements
+A Mainnet deployment is permitted only after the exact candidate source commit and product
+version have passed the Testnet release gates, including functional acceptance, authorization
+and security checks, financial ledger invariants, concurrency/idempotency, payment completion,
+refunds, payout recovery, PostgreSQL 17 migration rehearsal, monitoring, privacy review and
+operator readiness. A named human approver must authorize the promotion. There is no automatic
+Testnet-to-Mainnet deployment or automatic feature unlock.
 
-`20261211220000_run684_mainnet_atomic_pi_marketplace.sql` is classified `MAINNET_ONLY`, is not applied, and is excluded from the Testnet apply order. It returns `VARIANT_CHECKOUT_NOT_READY` when the optional variant reservation RPC is absent. It requires PostgreSQL 17 rehearsal, concurrency testing and explicit approval.
+## Staged feature activation
+All product capabilities exist in the shared source tree, but Mainnet capabilities remain
+individually gated:
+- Pi authentication and read-oriented/social services can be promoted after their gates pass.
+- Pi U2A commerce is enabled only after payment approval/completion, refund and reconciliation
+  tests, and Pi ecosystem review.
+- Pi A2U remains disabled until the separate Mainnet app and outgoing wallet are approved,
+  funded and verified. Testnet A2U success is not Mainnet authorization.
+- The Testnet 100 Pi registration campaign is disabled on Mainnet. Any Mainnet reward campaign
+  requires its own funding, policy, budget, abuse controls and explicit approval.
+- GHC Curation rewards and GHC membership utility spending remain disabled until their specific
+  Mainnet policy/compliance and funding approvals are recorded. Mainnet's Pi-only transaction
+  requirement must be assessed against the actual transaction semantics; calling GHC an
+  in-app utility does not itself establish compliance.
+- Marketplace listings, listing fees, purchases and seller settlement use Pi only.
+- GHC transfer, tip, withdrawal and seller-payout rails remain disabled.
 
-This is a Mainnet deployment boundary, not proof of production readiness. Do not promote until the source/history mapping, typecheck, lint, production build, SQL rehearsal, Pi Browser tests and Portal review pass.
+## Migration boundary
+The live Mainnet migration history must be reconciled to exact source files before any migration
+is applied. The supplied release review records 126 history rows, only two exact source mappings
+and 124 unmatched rows. The RUN684 Mainnet-only atomic checkout migration remains
+REVIEW_REQUIRED_NOT_APPROVED and must not be applied until PostgreSQL 17 rehearsal, concurrency
+testing and explicit approval pass. Never run `supabase db push` or bulk replay migrations.
+
+## Release status
+This is a source/configuration candidate, not proof of Pi Portal approval, Mainnet wallet
+approval, Vercel deployment, database readiness, or production release authorization.

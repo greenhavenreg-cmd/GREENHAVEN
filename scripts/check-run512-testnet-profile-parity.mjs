@@ -31,7 +31,6 @@ const codeComparesToTrue = (name) =>
 
 // Compared to the exact string "true" in code.
 const strictTrue = [
-  "GHC_WITHDRAWALS_ENABLED",
   "PI_A2U_ENABLED",
   "PI_A2U_TESTNET_ONLY",
     "PI_EARNINGS_ADAPTERS_ENABLED",
@@ -56,11 +55,12 @@ const checks = [
   ...strictTrue.map((k) => [`code still gates on ${k}`, codeMentions(k)]),
   // RUN513: operator flags resolve through the shared Testnet gate (explicit value wins; unset = on only in a Testnet runtime).
   ...strictTrue.filter((k) => k !== "NEXT_PUBLIC_PI_SANDBOX" && k !== "GHC_WITHDRAWALS_ENABLED").map((k) => [`code gates ${k} ("true" or the shared Testnet gate)`, codeComparesToTrue(k) || (guard("lib/server/economy/testnet-unlock.ts").includes(`"${k}"`) && /testnetOperatorFlag|a2uTestnetGate/.test(guard("lib/server/economy/testnet-unlock.ts")))]),
-  ["GHC_WITHDRAWALS_ENABLED is still compared to exactly \"true\"", codeComparesToTrue("GHC_WITHDRAWALS_ENABLED")],
   ...truthy.map((k) => [`${k} is enabled in the Testnet profile`, ["1", "true", "yes", "on"].includes((env.get(k) || "").toLowerCase())]),
   ...truthy.map((k) => [`code still gates on ${k}`, codeMentions(k)]),
   ["NEXT_PUBLIC curation and referral flags mirror the server flags", env.get("NEXT_PUBLIC_GHC_CURATION_REDISTRIBUTE_ENABLED") === "true" && env.get("NEXT_PUBLIC_GHC_REFERRAL_SETTLEMENT_ENABLED") === "true"],
-  ["Pi payout request intake and execution remain disabled pending explicit approval", env.get("PI_EARNINGS_PAYOUT_REQUESTS_ENABLED") === "false" && env.get("PI_EARNINGS_PAYOUT_EXECUTION_ENABLED") === "false"],
+  ["Pi payout request intake and guarded execution are enabled while auto-execution remains off", env.get("PI_EARNINGS_PAYOUT_REQUESTS_ENABLED") === "true" && env.get("PI_EARNINGS_PAYOUT_EXECUTION_ENABLED") === "true" && env.get("PI_EARNINGS_AUTO_EXECUTE") === "false"],
+  ["GHC purchase, tips, withdrawal and seller payouts are disabled", env.get("GHC_BUY_WITH_PI_ENABLED") === "false" && env.get("GHC_TIPS_ENABLED") === "false" && env.get("GHC_WITHDRAWALS_ENABLED") === "false" && env.get("GHC_MARKETPLACE_GHC_PAYOUTS_ENABLED") === "false"],
+  ["GHC is earn-only and commerce is Pi-only", env.get("GHC_PI_ONLY_COMMERCE") === "1"],
   ["PI_EARNINGS_AUTO_EXECUTE remains disabled pending explicit approval", env.get("PI_EARNINGS_AUTO_EXECUTE") === "false"],
   ["PI_NETWORK is testnet", env.get("PI_NETWORK") === "testnet"],
   ["PI_ENV is production (A2U routes require it)", env.get("PI_ENV") === "production" && sources.some(([, t]) => /(PI_ENV|piEnv)\s*!==\s*"production"/.test(t))],

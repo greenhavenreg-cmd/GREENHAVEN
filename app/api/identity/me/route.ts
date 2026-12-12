@@ -9,7 +9,8 @@ import { getByGhUserId } from "@/lib/server/identity/pi-identity-store"
 import { getWalletAuthorization } from "@/lib/server/identity/wallet-authorization"
 import { ensurePublicIdentity } from "@/lib/server/economy/public-id"
 import { deriveGreenHavenId } from "@/lib/domains/greenhaven-id"
-import { isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
+import { isGhcMembershipUpgradeEnabled, isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
+import { isPiSandboxEnv } from "@/lib/server/economy/testnet-unlock"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -48,8 +49,9 @@ export async function GET(request: Request) {
       /** Pi-only fee posture — informational for UI copy */
       walletAuthorization: await getWalletAuthorization(auth.userId),
       piOnlyCommerce: isPiOnlyCommerceEnabled(),
-      /** Explicit separation: GHC is not a payment rail when pi-only commerce is on */
+      /** GHC remains off general commerce rails; Testnet may explicitly allow membership utility spend. */
       ghcPaymentRailEnabled: !isPiOnlyCommerceEnabled(),
+      ghcMembershipUpgradeEnabled: isPiSandboxEnv() && String(process.env.GHC_TESTNET_MEMBERSHIP_UPGRADES_ENABLED || "").trim().toLowerCase() === "true",
     },
     { headers: { "Cache-Control": "no-store" } },
   )

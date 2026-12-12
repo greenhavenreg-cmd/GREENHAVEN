@@ -1,4 +1,4 @@
-import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
+import { isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
 /**
  * POST /api/marketplace/listings — seller registers/updates authoritative listing.
  *
@@ -81,9 +81,9 @@ export async function POST(request: Request) {
 
   const title = String(body.title || "").trim().slice(0, 200)
   const price = Number(body.price)
-  const currency = String(body.currency || "GHC").toUpperCase().slice(0, 8)
-  if (isMainnetDeployment() && currency !== "PI") {
-    return NextResponse.json({ ok: false, error: "PI_CURRENCY_REQUIRED_ON_MAINNET", message: "Mainnet listings must be priced and settled in Pi." }, { status: 400, headers: { "Cache-Control": "no-store" } })
+  const currency = String(body.currency || "PI").toUpperCase().slice(0, 8)
+  if (isPiOnlyCommerceEnabled() && currency !== "PI") {
+    return NextResponse.json({ ok: false, error: "PI_CURRENCY_REQUIRED", message: "Listings must be priced and settled in Pi. GHC is an earn-only in-app utility balance." }, { status: 400, headers: { "Cache-Control": "no-store" } })
   }
   let status = String(body.status || "draft")
   const kind = String(body.kind || "product").slice(0, 64)
@@ -197,7 +197,7 @@ export async function POST(request: Request) {
   }
 
   // Server listing fee (display + gate). Never accept client fee.
-  const preferredFee = isMainnetDeployment()
+  const preferredFee = isPiOnlyCommerceEnabled()
     ? "PI"
     : String(body.feeCurrency || body.preferredFeeCurrency || "").toUpperCase() === "PI"
       ? "PI"
@@ -381,14 +381,14 @@ export async function GET(request: Request) {
   const offsetRaw = url.searchParams.get("offset") || "0"
   if (!/^\d{1,5}$/.test(offsetRaw) || Number(offsetRaw) > 10000) return NextResponse.json({ ok: false, error: "INVALID_OFFSET" }, { status: 400, headers: { "Cache-Control": "no-store" } })
   const rawKind = url.searchParams.get("kind") || ""
-  const rawCurrency = isMainnetDeployment() ? "PI" : (url.searchParams.get("currency") || "")
+  const rawCurrency = isPiOnlyCommerceEnabled() ? "PI" : (url.searchParams.get("currency") || "")
   if (rawKind && !["product", "service", "opportunity"].includes(rawKind)) return NextResponse.json({ ok: false, error: "INVALID_KIND_FILTER" }, { status: 400, headers: { "Cache-Control": "no-store" } })
   if (rawCurrency && !["GHC", "PI"].includes(rawCurrency)) return NextResponse.json({ ok: false, error: "INVALID_CURRENCY_FILTER" }, { status: 400, headers: { "Cache-Control": "no-store" } })
   if ((parsedFilters.min != null || parsedFilters.max != null) && !rawCurrency) return NextResponse.json({ ok: false, error: "PRICE_CURRENCY_REQUIRED", message: "Select GHC or PI before applying a numeric price range." }, { status: 400, headers: { "Cache-Control": "no-store" } })
 
   if (id) {
     const listing = await getListing(id)
-    if (!listing || (isMainnetDeployment() && String(listing.currency || "").toUpperCase() !== "PI")) {
+    if (!listing || (isPiOnlyCommerceEnabled() && String(listing.currency || "").toUpperCase() !== "PI")) {
       return NextResponse.json(
         { ok: false, error: "NOT_FOUND" },
         { status: 404, headers: { "Cache-Control": "no-store" } }

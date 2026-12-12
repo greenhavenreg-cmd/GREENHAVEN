@@ -23,10 +23,10 @@ for (const selector of ['.gh-world-feed .gh-post-card', '.gh-world-discovery', '
 }
 assert.match(checker, /min-h-\\\[8\\\.1rem\\\]/, 'legacy RUN607 regression checker must assert compact category cards')
 assert.match(checker, /min-h-\\\[6\\\.4rem\\\]/, 'legacy RUN607 regression checker must assert compact service cards')
-assert.equal(pkg.version, '0.338.269', 'package version must remain aligned with the RUN685 source baseline')
+assert.equal(pkg.version, JSON.parse(read('config/release-parity.json')).productVersion, 'package version must match the shared release contract')
 assert.equal(lock.version, pkg.version, 'lockfile root version must match package version')
 assert.match(layout, /gh-experience-release.*RUN685/, 'deployed build must expose RUN686 release identity')
-assert.ok(pkg.scripts['prebuild:checks'].endsWith('node scripts/check-run686-premium-refinement.mjs'), 'RUN686 regression gate must run in prebuild')
+assert.ok(pkg.scripts['prebuild:checks'].includes('check-run689-release-parity.mjs') && pkg.scripts['prebuild:checks'].includes('check-run690-testnet-release-readiness.mjs'), 'shared release gates must run in prebuild')
 assert.doesNotMatch(css, /\.gh-app-shell\s*\{[^}]*display\s*:\s*none/s, 'experience CSS must not hide the app shell')
 assert.match(messages, /filterTabRefs = useRef/, 'message filter tabs must have managed focus targets')
 assert.match(messages, /tabIndex={filter === f\.id \? 0 : -1}/, 'message filter tabs must use roving tabindex')

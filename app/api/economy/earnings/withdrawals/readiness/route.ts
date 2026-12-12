@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   if (!auth) return reply({ ok: false, ready: false, error: "AUTH_REQUIRED" }, 401)
 
   const env = readGhcServerEnv()
-  const gate = a2uTestnetGate(resolvePiSandbox())
+  const gate = a2uTestnetGate(resolvePiSandbox(), ["PI_A2U_ENABLED", "PI_A2U_TESTNET_ONLY", "PI_EARNINGS_PAYOUT_REQUESTS_ENABLED", "PI_EARNINGS_PAYOUT_EXECUTION_ENABLED"])
   if (!gate.open) {
     return reply({ ok: true, ready: false, error: "PI_EARNINGS_PAYOUT_EXECUTION_DISABLED", missing: gate.missing })
   }

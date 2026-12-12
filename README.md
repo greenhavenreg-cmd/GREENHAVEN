@@ -1,10 +1,10 @@
 # GreenHaven / GH-CONNECT
 
-**Current source version:** `0.338.269`  
-**Working candidate:** RUN685 — World-Class Experience Transformation (presentation-only follow-up to RUN684)  
-**Status:** Mainnet candidate — **NOT production-certified / NOT APPROVED for migration application**
+**Current source version:** `0.338.271`
+**Working candidate:** RUN690 — Unified Testnet-first / Mainnet-gated release
+**Status:** Source-only Testnet candidate — ready for Testnet branch CI and controlled Preview setup; full build, database reconciliation and live acceptance outstanding; Mainnet promotion NOT APPROVED
 
-RUN685 extends the supplied RUN684 archive with a coordinated experience layer. RUN684 extends the supplied RUN683 archive. The Mainnet environment template is `release/mainnet/.env.example`; the repository-root `.env.example` remains the Testnet template for the separate Testnet project. Mainnet and Testnet have separate release boundaries under `release/mainnet/` and `release/testnet/`.
+RUN690 is the current shared source candidate, reconciled from the supplied RUN685 Mainnet and RUN688 Testnet archives. The Mainnet environment template is `config/mainnet.env.example`; the repository-root `.env.example` remains Testnet-oriented. Mainnet and Testnet have separate release boundaries under `release/mainnet/` and `release/testnet/`. Use the exact same source commit and product version in both environments, deploying Testnet first.
 
 Mainnet migration history was read-only queried and returned 126 rows. Only two rows map to source migrations in this archive; 124 remain unmatched. The Mainnet migration release is blocked until every live version is reconciled. The new `20261211220000_run684_mainnet_atomic_pi_marketplace.sql` is `MAINNET_ONLY`, un-applied and excluded from Testnet. It adds a service-role-only transaction that locks the listing row and requires PI before inventory reservation.
 
@@ -47,3 +47,13 @@ RUN547 remains the accepted baseline. RUN660 is not production-certified. No Git
 
 This tree is also packaged as a **Mainnet candidate**. Root `.env.example` remains Testnet-fenced (RUN449). Mainnet network identity lives in `config/mainnet.env.example` with all money-moving flags fail-closed. See `MAINNET-CANDIDATE-README.md`. Production domain: `https://greenhaven-mauve.vercel.app`. Mainnet currently records 126 migration-history rows and 104 public tables with RLS enabled; see `docs/releases/RUN676-MAINNET-SOURCE-RECONCILIATION-2026-12-11.md`.
 
+
+## RUN688 Testnet economy policy
+
+RUN688 preserves Pi as the only marketplace/external exchange rail, automatically reconciles the one-time 100 PI Testnet registration reward after successful server-verified Pi authentication, and explicitly permits GHC utility spending for Testnet membership upgrades only. GHC remains unavailable for marketplace payment, seller settlement, transfers, tips, or withdrawals. Pi A2U request/execution gates remain Testnet-only and require the configured Testnet executor credentials, explicit wallet authorization, withdrawal PIN proof, and durable payout ledger. Automatic payout execution remains disabled. See `config/testnet-payments.env.example` and `scripts/check-run688-testnet-pi-bonus-ghc-membership.mjs`.
+
+## Unified Testnet-first / Mainnet-gated release policy
+
+GreenHaven is maintained as one shared product release. Testnet is deployed first; Mainnet must use the exact same source commit and product version after Testnet acceptance and explicit human approval. Environment-specific network, credentials, databases and staged feature gates remain separate. See `config/release-parity.json`, `release/testnet/README.md`, `release/mainnet/README.md`, and `docs/releases/RUN690-UNIFIED-TESTNET-FIRST-MAINNET-GATED-2026-12-12.md`.
+
+Release verification evidence: `release/RUN690-VERIFICATION-REPORT.md`.

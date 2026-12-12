@@ -18,7 +18,7 @@ const modules = [
   ['membership','features/membership/index.ts'],
 ]
 const checks = [
-  ['package version advanced for RUN656', packageJson.version === '0.338.269'],
+  ['package version advanced for RUN656', packageJson.version === JSON.parse(read('config/release-parity.json')).productVersion],
   ['canonical eleven active workflow modules', /ACTIVE_WORKFLOW_MODULES = \[/.test(helper) && modules.every(([id]) => helper.includes(`"${id}"`))],
   ['module action allowlists are explicit', /const MODULE_ACTIONS: Record<ActiveWorkflowModule, readonly string\[]>/.test(helper)],
   ['workflow references are bounded and control-safe', /SAFE_REFERENCE/.test(helper) && /normalizeWorkflowReference/.test(helper)],

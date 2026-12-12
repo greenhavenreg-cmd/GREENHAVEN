@@ -1,6 +1,6 @@
 # RUN582 — Financial API Boundary Audit
 
-**Baseline:** RUN581 / `gh-connect@0.338.224`.
+**Baseline:** shared source release / `gh-connect@0.338.271` (RUN690).
 **Scope:** six high-risk wallet, withdrawal, reward and payment handlers.
 **Method:** source-level contract assertions. This is not a penetration test, SQL/RLS audit, provider sandbox test, or proof of deployed configuration.
 
@@ -17,7 +17,7 @@
 | Pi earnings payout request | bounded request body | PASS |
 | Pi earnings payout request | server-side PIN proof | PASS |
 | Pi earnings payout request | wallet payout authorization | PASS |
-| Pi earnings payout request | testnet-only payout gate | PASS |
+| Pi earnings payout request | testnet-only payout gate with explicit request and execution flags | PASS |
 | Pi earnings payout request | stable idempotency key | PASS |
 | Pending reward claim | session identity | PASS |
 | Pending reward claim | fail-closed durable rate limit | PASS |

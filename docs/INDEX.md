@@ -1,4 +1,13 @@
-# Documentation index — GreenHaven release engineering (2026-12-11)
+# Documentation index — GreenHaven release engineering (2026-12-12)
+
+## Current shared release — RUN690 (`0.338.271`)
+
+- [RUN690 — Testnet push-readiness and 30 upgrades](releases/RUN690-TESTNET-PUSH-READINESS-AND-30-UPGRADES-2026-12-12.md)
+- [RUN690 verification report](../release/RUN690-VERIFICATION-REPORT.md)
+- [Testnet release boundary](../release/testnet/README.md)
+- [Mainnet release boundary](../release/mainnet/README.md)
+
+RUN690 is the current shared source candidate. Testnet is first-to-live; Mainnet promotion remains gated. Historical release notes below are retained for lineage and must not override the current source-of-truth documents.
 
 ## Current release engineering — RUN673 through RUN682 (package 0.338.269)
 

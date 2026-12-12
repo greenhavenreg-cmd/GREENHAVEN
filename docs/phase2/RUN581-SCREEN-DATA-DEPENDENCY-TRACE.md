@@ -24,7 +24,7 @@
 | Profile | 278 | 62 | 0 | 0 |
 | Communities | 270 | 55 | 0 | 0 |
 | Settings | 203 | 36 | 0 | 0 |
-| Wallet | 267 | 84 | 0 | 0 |
+| Wallet | 268 | 84 | 0 | 0 |
 | Marketplace | 154 | 51 | 0 | 0 |
 | Ecosystem | 14 | 1 | 0 | 0 |
 
@@ -95,7 +95,7 @@ Entry: `components/ghc/settings.tsx`
 
 Entry: `features/wallet/index.ts`
 
-- Reachable source files: 267
+- Reachable source files: 268
 - API paths: `/api/auth/logout`, `/api/auth/onboarding-complete`, `/api/auth/pi`, `/api/auth/session`, `/api/communities`, `/api/communities/create-fee?currency=PI`, `/api/communities/invitations`, `/api/connections/accept`, `/api/connections/decline`, `/api/connections/request`, `/api/economy/...`, `/api/economy/account`, `/api/economy/catalog?utility=1`, `/api/economy/earnings/charity`, `/api/economy/earnings/quote`, `/api/economy/earnings/registration-bonus`, `/api/economy/earnings/withdrawable`, `/api/economy/earnings/withdrawals`, `/api/economy/earnings/withdrawals/cancel`, `/api/economy/earnings/withdrawals/process`, `/api/economy/earnings/withdrawals/readiness`, `/api/economy/earnings?limit=20`, `/api/economy/overview?limit=20`, `/api/economy/packs/intent`, `/api/economy/policy`, `/api/economy/public-id/me`, `/api/economy/purchase-ghc`, `/api/economy/rewards/claim`, `/api/economy/rewards/claim-matured`, `/api/economy/rewards/pi-cashback`, `/api/economy/rewards/pi-cashback/claim`, `/api/economy/statement?limit=50`, `/api/economy/supply`, `/api/economy/utility`, `/api/economy/wallet/cross-reconcile`, `/api/economy/wallet/summary`, `/api/economy/withdrawals`, `/api/governance/moderation-log`, `/api/governance/reports`, `/api/identity/pin-recovery`, `/api/identity/wallet-authorization`, `/api/identity/withdrawal-pin`, `/api/marketplace/listing-fee`, `/api/marketplace/listings`, `/api/marketplace/orders`, `/api/matching/inbox`, `/api/matching/signal`, `/api/media`, `/api/media/:dynamic/content`, `/api/media/direct-upload-complete`, `/api/media/direct-upload-intent`, `/api/membership/activate`, `/api/membership/reconcile`, `/api/messaging/conversations`, `/api/messaging/conversations?limit=:dynamic`, `/api/messaging/preferences`, `/api/messaging/presence`, `/api/notifications/preferences`, `/api/notifications/push/config`, `/api/notifications/push/subscriptions`, `/api/payments/approve`, `/api/payments/complete`, `/api/payments/fulfill`, `/api/payments/incomplete`, `/api/payments/intents`, `/api/payments/reconciliation`, `/api/payments/recovery/status`, `/api/payments/utility-status`, `/api/profile/achievements`, `/api/profile/me`, `/api/realtime/events?afterSequence=:dynamic&limit=80`, `/api/reports`, `/api/social/blocks`, `/api/social/economy/status`, `/api/social/follows`, `/api/social/mutes`, `/api/social/mutes/list`, `/api/social/people/discover?limit=:dynamic`, `/api/social/posts`, `/api/social/reputation`, `/api/social/restricts`, `/api/social/saves`, `/api/social/saves?limit=`, `/api/social/stories`
 - Tables: No direct .from() reference found.
 - RPCs: No direct .rpc() reference found.

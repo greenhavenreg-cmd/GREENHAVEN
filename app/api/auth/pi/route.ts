@@ -24,6 +24,7 @@ import {
 import { ensurePublicIdentity } from "@/lib/server/economy/public-id"
 import { getServerProfile, upsertServerProfile } from "@/lib/server/identity/profile-store"
 import { recordPioneerActivity } from "@/lib/server/engagement/pioneer-activity"
+import { claimRegistrationBonus } from "@/lib/server/earnings/registration-bonus"
 import {
   createSession,
   buildSessionCookieHeader,
@@ -263,6 +264,26 @@ export async function POST(request: Request) {
         ? "IDENTITY_OR_SESSION_NOT_DURABLE: configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY and apply gh_pi_identities / gh_sessions migrations."
         : undefined
 
+    // Testnet registration reward is reconciled automatically after the Pi
+    // identity is verified and durably resolved. The database RPC is serialized
+    // and idempotent, so repeat sign-ins cannot mint repeated 100 PI bonuses.
+    // Reward failure must never invalidate an otherwise successful Pi login.
+    let registrationBonus: Record<string, unknown> = { status: "unavailable" }
+    try {
+      const bonus = await claimRegistrationBonus(record.ghUserId)
+      registrationBonus = {
+        status: bonus.ok ? (bonus.claimed ? (bonus.duplicate ? "already_credited" : "credited") : "not_claimable") : "pending",
+        amountPi: bonus.amountPi,
+        totalTargetPi: bonus.totalTargetPi,
+        claimed: bonus.claimed,
+        claimable: bonus.claimable,
+        ...(bonus.error ? { error: bonus.error } : {}),
+        message: bonus.message,
+      }
+    } catch {
+      registrationBonus = { status: "pending", message: "Your Pi registration reward could not be reconciled yet. Your sign-in succeeded; check again later." }
+    }
+
     const res = NextResponse.json(
       {
         ok: true,
@@ -279,6 +300,7 @@ export async function POST(request: Request) {
           expiresAt: issued.record.expiresAt,
           absoluteExpiresAt: issued.record.absoluteExpiresAt,
         },
+        registrationBonus,
         identity: {
           ghUserId: record.ghUserId,
           piAppUid: record.piAppUid,

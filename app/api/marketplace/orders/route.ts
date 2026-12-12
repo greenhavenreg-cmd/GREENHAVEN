@@ -1,4 +1,4 @@
-import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
+import { isMainnetDeployment, isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
 /**
  * POST /api/marketplace/orders — create order (payment_pending)
  * Client may only send: listingId, quantity
@@ -110,7 +110,7 @@ export async function POST(request: Request) {
     sellerId: "",
     quantity,
     unitPrice: 0,
-    currency: "GHC",
+    currency: "PI",
     totalAmount: 0,
     status: "payment_pending",
     paymentMethod: "none",

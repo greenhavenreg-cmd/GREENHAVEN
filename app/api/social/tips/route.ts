@@ -12,6 +12,7 @@ import {
 } from "@/lib/server/creator/store"
 import { createPaymentIntent, assertDurableWrite, loadPaymentIntent } from "@/lib/server/payments/intent-store"
 import { readGhcServerEnv } from "@/lib/server/economy/env"
+import { isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
 import { attachLedgerCorrelation, buildCorrelationEnvelope } from "@/lib/server/economy/correlation"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { buildCreatorTipIdempotencyKey } from "@/lib/server/creator/tip-idempotency"
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
   }
   // The atomic GHC path is implemented but remains off by default until its migration,
   // ledger concurrency suite, and Testnet verification have all passed.
-  if (currency === "GHC" && process.env.GHC_TIPS_ENABLED !== "true") {
+  if (currency === "GHC" && (isPiOnlyCommerceEnabled() || process.env.GHC_TIPS_ENABLED !== "true")) {
     return NextResponse.json({ ok: false, error: "GHC_TIP_RAIL_NOT_ENABLED", message: "GHC tips remain disabled until the atomic transfer migration is applied and verified on Testnet. No GHC balance was changed." }, { status: 409 })
   }
   const amountInput = body.amount
