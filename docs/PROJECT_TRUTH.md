@@ -1,7 +1,7 @@
-# Current project truth — 0.338.280 RUN700 (2026-12-12)
+# Current project truth — 0.338.282 RUN700 (2026-12-12)
 
-**Current package candidate:** `gh-connect@0.338.280`  
-**Current source version:** `0.338.280`  
+**Current package candidate:** `gh-connect@0.338.282`  
+**Current source version:** `0.338.282`  
 **Current working candidate:** RUN700 — six-plan implementation continuation (building on RUN699 Plan 6 and RUN698 Plan 5)  
 **Accepted user baseline:** RUN547 (`0.338.200`)
 

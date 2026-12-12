@@ -13,6 +13,8 @@ const truth = read('docs/PROJECT_TRUTH.md')
 const checklist = read('docs/MIGRATION_CHECKLIST.md')
 const manifest = read('VERIFIED_MANIFEST.txt')
 const migrationCount = readdirSync(join(root, 'supabase/migrations')).filter((name) => name.endsWith('.sql')).length
+const mainnetMigrationCount = readdirSync(join(root, 'supabase/migrations-mainnet')).filter((name) => name.endsWith('.sql')).length
+const totalSourceMigrationCount = migrationCount + mainnetMigrationCount
 const errors = []
 let total = 0
 function check(condition, label) {
@@ -25,8 +27,8 @@ check(release.includes(`APP_RELEASE_VERSION = "${pkg.version}"`), 'in-app releas
 check(readme.includes(`Current source version:** \`${pkg.version}\``), 'README baseline matches package version')
 check(truth.includes(`**Current source version:** \`${pkg.version}\``), 'project-truth document matches package version')
 check(manifest.includes(`project_version=${pkg.version}`), 'verified manifest matches package version')
-check(manifest.includes(`canonical_migrations=${migrationCount}`), 'verified manifest migration count matches disk')
-check(checklist.includes(`**On-disk count:** **${migrationCount}**`), 'migration checklist count matches disk')
+check(manifest.includes(`canonical_migrations=${migrationCount}`) && manifest.includes(`mainnet_only_migrations=${mainnetMigrationCount}`) && manifest.includes(`source_migrations_total=${totalSourceMigrationCount}`), 'verified manifest records separate Testnet, Mainnet-only and total source counts')
+check(checklist.includes(`**Testnet on-disk count:** **${migrationCount}**`) && checklist.includes(`**Total source SQL count (including isolated Mainnet):** **${totalSourceMigrationCount}**`), 'migration checklist counts match both environment source directories')
 check(truth.includes('NOT APPROVED') && truth.includes('does not establish'), 'release status and verification limits are explicit')
 check(pkg.engines?.node === '^24.15.0' && read('.nvmrc').trim() === '24.15.0', 'runtime pin and package engine agree')
 check(pkg.scripts?.['check:project-truth'] === 'node scripts/check-project-truth.mjs', 'project-truth check is registered')

@@ -25,7 +25,7 @@
     "testnetFirstPromotionRequired": true
   },
   "migrationPolicy": {
-    "sourceOfTruth": "supabase/MAINNET-MIGRATION-REVIEW-RUN676-2026-12-11.csv",
+    "sourceOfTruth": "supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv",
     "automaticApply": false,
     "testnetOnlyMigrations": "EXCLUDE_FROM_MAINNET_CANDIDATE",
     "appliedMigrations": "Must be reconciled against the dedicated Mainnet database before any migration run",
@@ -42,11 +42,11 @@
     "mainnetEnvironmentTemplate": "config/mainnet.env.example",
     "rootEnvironmentTemplate": "Testnet project only; never copy into Mainnet project",
     "mainnetOnlyMigration": "supabase/migrations/20261211220000_run684_mainnet_atomic_pi_marketplace.sql",
-    "testnetMigrations": "Never run against Mainnet; retain only in shared historical source tree",
+    "testnetMigrations": "Canonical Testnet migration directory and explicitly classified Testnet-only source files; never run against Mainnet.",
     "productionDomain": "https://greenhaven-mauve.vercel.app",
     "testnetFirst": "The exact same source commit and product version must first pass the dedicated Testnet release gates."
   },
-  "productVersion": "0.338.280",
+  "productVersion": "0.338.282",
   "releasePolicy": "same-shared-source-as-testnet; promote-only-after-testnet-acceptance-and-explicit-approval",
   "releaseTrain": "RUN700"
 }

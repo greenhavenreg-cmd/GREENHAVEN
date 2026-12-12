@@ -48,7 +48,7 @@ add('phase-10 closure uses case-insensitive no-go assertion', /NOT APPROVED/i.te
 // 8–14: CI must remain static, least-privilege and migration-safe.
 add('P10-B contract checks the production no-go case-insensitively', /\/NOT APPROVED\/i\.test\(releaseClosure\)/.test(phasePack))
 add('GitHub CI workflow exists and is readable', existsSync(ciPath) && workflows.length > 0 && workflows.every(([, body]) => body.length > 0))
-add('no workflow applies Supabase migrations', !/supabase\s+db\s+push/i.test(allWorkflows))
+add('no workflow pushes or repairs Supabase migrations', !/supabase\s+db\s+push/i.test(allWorkflows) && !/supabase\s+migration\s+repair/i.test(allWorkflows) && !/supabase\s+db\s+reset\s+--remote/i.test(allWorkflows))
 add('no workflow applies Prisma migrations', !/prisma\s+migrate\s+deploy/i.test(allWorkflows))
 add('no workflow pushes Drizzle schema changes', !/drizzle-kit\s+push/i.test(allWorkflows))
 add('no workflow automatically deploys Vercel production', !/vercel\s+(?:deploy\s+)?--prod\b/i.test(allWorkflows))

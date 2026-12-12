@@ -43,6 +43,7 @@ import { FilterPanel } from "@/components/ghc/filtering/filter-panel"
 import { FilterSummary } from "@/components/ghc/filtering/filter-summary"
 import { matchesFilterQuery } from "@/lib/filtering/filter-utils"
 import { celebrate } from "@/lib/success-moment"
+import { PiPremiumSubscriptionCard } from "@/components/ghc/premium/pi-premium-subscription-card"
 
 function emitMembershipActivated(tier: string, method: "pi" | "ghc" | "external") {
   // RUN524: callers reach this only after the authoritative status read confirmed the tier.
@@ -965,6 +966,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
         className="gh-premium-membership-content min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-3 scrollbar-hide [-webkit-overflow-scrolling:touch] touch-pan-y"
         style={{ paddingBottom: "var(--gh-screen-bottom-inset)" }}
       >
+      <PiPremiumSubscriptionCard />
       {recoverHint ? (
         <div className="mx-3 mt-2 rounded-[1.25rem] border border-border/60 bg-card px-3.5 py-2.5 shadow-sm">
           <p className="text-[11px] leading-snug text-muted-foreground">

@@ -1,0 +1,39 @@
+name: Supabase Mainnet migration release gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      acknowledge_read_only:
+        description: 'Confirm this workflow is source-only and will not connect to or modify Mainnet.'
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: greenhaven-supabase-mainnet-source-gate
+  cancel-in-progress: false
+
+jobs:
+  mainnet-source-gate:
+    name: Verify isolated Mainnet source and release holds
+    if: inputs.acknowledge_read_only == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24.15.0
+      - name: Validate source layout and environment isolation
+        run: node scripts/check-supabase-migration-layout.mjs
+      - name: Validate Mainnet source and approval holds
+        run: node scripts/check-supabase-mainnet-release-gate.mjs
+      - name: Run migration layout regression tests
+        run: node scripts/test-supabase-migration-layout.mjs
+      - name: Run migration reconciler regression tests
+        run: node scripts/test-run700-migration-reconciler.mjs

@@ -17,6 +17,8 @@ const currentCandidate = acceptance.match(/\*{0,2}Current review candidate:\*{0,
 const sourceCandidate = phase12.match(/^# SOURCE OF TRUTH \u2014 (RUN\d+) shared release candidate/im)
 const migrationDir = path.join(process.cwd(), 'supabase/migrations')
 const migrations = fs.readdirSync(migrationDir).filter((name) => name.endsWith('.sql')).sort()
+const mainnetMigrations = fs.readdirSync(path.join(process.cwd(), 'supabase/migrations-mainnet')).filter((name) => name.endsWith('.sql')).sort()
+const sourceMigrationTotal = migrations.length + mainnetMigrations.length
 const migrationVersions = new Map()
 for (const name of migrations) {
   const version = (name.match(/^(\d+)_/) || [])[1]
@@ -24,10 +26,10 @@ for (const name of migrations) {
 }
 const duplicateVersions = [...migrationVersions].filter(([, names]) => names.length > 1)
 const migrationClasses = ['REQUIRED','REQUIRES_APPROVAL','PROPOSAL','REVIEW_REQUIRED','MAINNET_ONLY']
-const manifestRows = [...manifest.matchAll(/^\[(REQUIRED|REQUIRES_APPROVAL|PROPOSAL|REVIEW_REQUIRED|MAINNET_ONLY)\] size=\d+ path=supabase\/migrations\/([^\r\n]+)$/gm)]
+const manifestRows = [...manifest.matchAll(/^\[(REQUIRED|REQUIRES_APPROVAL|PROPOSAL|REVIEW_REQUIRED|MAINNET_ONLY)\] size=\d+ path=supabase\/(migrations|migrations-mainnet)\/([^\r\n]+)$/gm)]
 const manifestCounts = Object.fromEntries(migrationClasses.map((kind) => [kind, manifestRows.filter((row) => row[1] === kind).length]))
-const manifestPaths = manifestRows.map((row) => row[2]).sort()
-const diskPaths = migrations.map((name) => name).sort()
+const manifestPaths = manifestRows.map((row) => `${row[2]}/${row[3]}`).sort()
+const diskPaths = [...migrations.map((name) => `migrations/${name}`), ...mainnetMigrations.map((name) => `migrations-mainnet/${name}`)].sort()
 const checks = [
   ['package, lockfile root, and app release versions agree', /^\d+\.\d+\.\d+$/.test(pkg.version) && lock.version === pkg.version && lock.packages?.['']?.version === pkg.version && release.includes(`APP_RELEASE_VERSION = "${pkg.version}"`)],
   ['verified manifest version matches package', manifest.includes(`project_version=${pkg.version}`)],
@@ -50,7 +52,7 @@ const checks = [
   ['audit-UX regression check is independently registered in static suite', runner.includes('["check-phase1-12-audit-ux.mjs", "Phase 1–12 audit UX regression audit"]')],
   ['static verification includes recovery, payment, marketplace and reconciliation gates', ['check-phase3-database-recovery.mjs','check-phase4-recovery-release-gate.mjs','check-phase10-marketplace-integrity.mjs','check-phase11-wallet-cross-feature-reconciliation.mjs','check-phase15-payment-recovery.mjs','check-phase16-payment-timeline.mjs'].every(s => runner.includes(s))],
   ['canonical migration inventory matches manifest exactly', migrations.length > 0 && JSON.stringify(diskPaths) === JSON.stringify(manifestPaths)],
-  ['manifest migration total and class totals match actual rows', Number((manifest.match(/^canonical_migrations=(\d+)$/m) || [])[1]) === migrations.length && migrationClasses.every((kind) => Number((manifest.match(new RegExp(`^classification_${kind.toLowerCase()}=(\\d+)$`, 'm')) || [])[1]) === manifestCounts[kind])],
+  ['manifest migration total and class totals match actual rows', Number((manifest.match(/^canonical_migrations=(\d+)$/m) || [])[1]) === migrations.length && Number((manifest.match(/^mainnet_only_migrations=(\d+)$/m) || [])[1]) === mainnetMigrations.length && Number((manifest.match(/^source_migrations_total=(\d+)$/m) || [])[1]) === sourceMigrationTotal && migrationClasses.every((kind) => Number((manifest.match(new RegExp(`^classification_${kind.toLowerCase()}=(\\d+)$`, 'm')) || [])[1]) === manifestCounts[kind])],
   ['migration versions have no duplicates', duplicateVersions.length === 0],
   ['migration inventory is clearly source-only and not applied-state evidence', /does NOT prove migrations are applied to any Supabase project/i.test(manifest) && /source migration inventory is not evidence of applied migrations/i.test(truth)],
   ['project truth retains supported runtime requirement', /\^24\.15\.0/.test(truth) && /TypeScript, lint, and Next\.js production build/.test(truth)],

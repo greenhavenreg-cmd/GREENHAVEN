@@ -6,9 +6,9 @@
   "automaticApply": false,
   "productionMigrationExecution": "BLOCKED_PENDING_OWNER_APPROVAL_AND_REHEARSAL",
   "observedLiveHistory": {
-    "rows": 126,
+    "rows": 127,
     "mappedToCurrentSourceManifest": 2,
-    "unmatchedRows": 124,
+    "unmatchedRows": 125,
     "knownAppliedSourceMigrations": [
       "20261211030857_gh_auth_control_plane_durable.sql",
       "20261211164113_gh_auth_control_plane_schema_alignment.sql"
@@ -16,11 +16,11 @@
     "unmatchedHistoryAction": "Do not generate replay SQL or infer filenames. Reconcile each live version to exact source hash and deployed commit."
   },
   "sourceInventory": {
-    "total": 277,
+    "total": 279,
     "mainnetReviewRequiredNotApproved": 119,
     "holdForExplicitApproval": 1,
     "doNotApplyWithoutWrittenApproval": 2,
-    "excludeFromMainnetCandidate": 9,
+    "excludeFromMainnetCandidate": 11,
     "holdForDisposablePostgres17Rehearsal": 143,
     "appliedMainnetDoNotReplay": 2,
     "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1

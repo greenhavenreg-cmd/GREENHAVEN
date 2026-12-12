@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "releaseTrain": "RUN700",
   "product": "GreenHaven",
-  "productVersion": "0.338.280",
+  "productVersion": "0.338.282",
   "releasePolicy": "testnet-first-mainnet-gated",
   "sourceOfTruth": "single-shared-source-tree",
   "sourceCommit": "resolved-by-ci-from-immutable-commit",

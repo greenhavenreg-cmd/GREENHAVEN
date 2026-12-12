@@ -1,6 +1,6 @@
 # RUN700 — Six-plan implementation continuation
 
-**Candidate:** `gh-connect@0.338.280`  
+**Candidate:** `gh-connect@0.338.282`  
 **Parent:** RUN699 / `0.338.279`  
 **Repository target:** `greenhavenreg-cmd/GREENHAVEN`, branch `testnet`  
 **Status:** Local review candidate; Plan 2 integrated into the candidate; Plans 1, 3, 4 and 5 remain open; Plan 6 packaging is implemented but held.
@@ -20,7 +20,7 @@ The machine-readable scope and acceptance criteria are in `config/release-plan-d
 
 ### Plan 1 — Project truth and release control
 
-- Advanced the candidate to `0.338.280` / RUN700 and synchronized `package.json`, `package-lock.json`, `lib/app-release.ts`, `config/release-parity.json`, `config/mainnet-release-contract.json`, and `VERIFIED_MANIFEST.txt`.
+- Advanced the candidate to `0.338.282` / RUN700 and synchronized `package.json`, `package-lock.json`, `lib/app-release.ts`, `config/release-parity.json`, `config/mainnet-release-contract.json`, and `VERIFIED_MANIFEST.txt`.
 - Confirmed `.nvmrc` and GitHub Actions CI/security workflows pin exact Node `24.15.0`; CI uses read-only `contents: read`, `persist-credentials: false`, and `npm ci --legacy-peer-deps`.
 - Added a machine-readable six-plan definition and a RUN700 source reconciliation checker/regression to static verification and prebuild.
 - Still open: exact-candidate CI, full supported-runtime checks, production build, fresh online audit, and a reviewed/rehearsed rollback.
@@ -47,9 +47,9 @@ Plan 3 remains open. No Vercel variable was changed, no deployment was triggered
 
 ### Plan 4 — Migration and database compatibility
 
-- Fresh read-only migration snapshots: Testnet **268** rows; Mainnet **127** rows; no duplicate version keys were returned.
+- Fresh read-only migration snapshots: Testnet **270** rows; Mainnet **127** rows; no duplicate version keys were returned.
 - Mainnet history contains RUN679 at remote version `20261211215020`; do not replay it. The current source inventory and connected GitHub `main` path lookup do not contain `20261211215020_run679_mainnet_policy_index_cleanup.sql`. Its exact SQL source and checksum remain missing; the reconciliation policy explicitly records this as `SOURCE_SQL_MISSING_DO_NOT_REPLAY`.
-- Source inventory remains **277** SQL files. Testnet and Mainnet histories are separate and must not be combined into one assumed apply list.
+- Source inventory remains **279** SQL files. Testnet and Mainnet histories are separate and must not be combined into one assumed apply list.
 - Mainnet missing storage/schema dependencies are recorded under Plan 3 and are also a migration compatibility blocker.
 - Added `npm run migrations:reconcile:live`, a read-only migration reconciliation engine and regression suite. Supply exported snapshots with `{ environment, projectRef, migrations: [{ version, name }] }` using `--testnet path --mainnet path`. It maps only exact filenames, exact timestamp-prefix aliases or explicitly reviewed aliases; it rejects unknown remote records, duplicate versions, ambiguous/composite names, wrong project refs and Mainnet-only migrations found in Testnet. It reports pending source migrations separately and never applies SQL.
 - Full source-to-history SQL/checksum/alias/dependency/effect reconciliation and disposable PostgreSQL 17 bootstrap/upgrade/rollback/concurrency rehearsals remain outstanding. RUN684 Mainnet-only SQL remains held for rehearsal and must not be silently applied or promoted to Testnet.

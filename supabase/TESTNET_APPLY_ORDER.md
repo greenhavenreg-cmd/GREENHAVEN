@@ -1,7 +1,7 @@
 # GreenHaven Testnet migration review order
 
-**Generated from:** `supabase/migrations/*.sql` and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
-**Current source inventory:** 277 migrations.
+**Generated from:** `supabase/migrations/*.sql`, `supabase/migrations-mainnet/*.sql`, and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
+**Current source inventory:** 279 migrations.
 
 > **This is a review order, not permission to apply.** It does not prove remote migration history, database compatibility, or Testnet/Mainnet readiness. Never run `supabase db push` while any pending migration is held for review, approval, validation, or marked proposal. Supabase CLI does not enforce these classifications.
 
@@ -12,6 +12,10 @@ Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. Seven operations were applied 
 ## Current Testnet application overlay — RUN657 (8 December 2026)
 
 Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. The initial RUN657 overlay applied eleven post-RUN572 migrations (see `docs/testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md`). A subsequent Testnet-only follow-up applied RUN641 under remote migration version `20261208051559`; do not replay the local source timestamp or edit migration history. Twelve post-RUN572 migrations are therefore recorded as applied across the initial overlay and follow-up. Six migrations remain held: RUN644, RUN648, RUN649, RUN650, RUN655 and RUN656. RUN655/RUN656 still require PostgreSQL 17 integration and concurrency acceptance. Reconcile source-to-remote version/name/effect mappings before any further application. Mainnet was not accessed; payout execution remains disabled.
+
+## Current Testnet follow-up — RUN701 / RUN702 (12 December 2026)
+
+RUN701 is recorded in the live Testnet history as remote version 20261212172733 / run701_pi_subscription_service_631, mapped to source 20261212170000_run701_pi_subscription_service_631.sql. RUN702 is recorded as remote version 20261212172826 / run702_testnet_schema_reconciliation, mapped to source 20261212180000_run702_testnet_schema_reconciliation.sql. These exact aliases are stored in config/migration-reconciliation-policy.json; do not replay either migration or repair their history. The aliases reconcile identity only and do not replace SQL checksum/effect review.
 
 ## Required operator procedure
 
@@ -305,6 +309,8 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 275 | `20261211030857_gh_auth_control_plane_durable.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 276 | `20261211164113_gh_auth_control_plane_schema_alignment.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 277 | `20261211220000_run684_mainnet_atomic_pi_marketplace.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+| 278 | `20261212170000_run701_pi_subscription_service_631.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 279 | `20261212180000_run702_testnet_schema_reconciliation.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 
 ## Classification meanings
 

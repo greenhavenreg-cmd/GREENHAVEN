@@ -20,7 +20,7 @@ const mainnetLines = new Set(mainnet.split(/\r?\n/))
 const testnetLines = new Set(testnet.split(/\r?\n/))
 const hasMainnet = (value) => mainnetLines.has(value)
 const hasTestnet = (value) => testnetLines.has(value)
-const migrationFiles = readdirSync('supabase/migrations').filter((name) => name.endsWith('.sql'))
+const migrationFiles = [...readdirSync('supabase/migrations').filter((name) => name.endsWith('.sql')), ...readdirSync('supabase/migrations-mainnet').filter((name) => name.endsWith('.sql'))]
 const migrationManifest = read('MIGRATION-SOURCE-MANIFEST.csv').trim().split(/\r?\n/)
 const verifyScript = pkg.scripts['verify:static'] || ''
 const prebuildScript = pkg.scripts['prebuild:checks'] || ''
@@ -37,7 +37,7 @@ check('Mainnet templates exclude Testnet-only network and A2U switches', ![...ma
 check('Mainnet A2U, approval, withdrawal and payout execution remain fail-closed', ['PI_A2U_MAINNET_APPROVED=0','PI_A2U_OUTGOING_WALLET_APPROVED=0','PI_A2U_ENABLED=0','PI_EARNINGS_PAYOUT_REQUESTS_ENABLED=0','PI_EARNINGS_PAYOUT_EXECUTION_ENABLED=0','PI_EARNINGS_AUTO_EXECUTE=false','PI_EARNINGS_ADAPTERS_ENABLED=0','GHC_WITHDRAWALS_ENABLED=false','GHC_MARKETPLACE_GHC_PAYOUTS_ENABLED=false','PAYSTACK_TRANSFERS_ENABLED=false','PAYSTACK_LIVE_TRANSFERS_APPROVED=false'].every(hasMainnet))
 check('Testnet four-flag A2U gate is explicit and unattended execution is off', ['PI_A2U_TESTNET_ONLY=true','PI_A2U_ENABLED=true','PI_EARNINGS_PAYOUT_REQUESTS_ENABLED=true','PI_EARNINGS_PAYOUT_EXECUTION_ENABLED=true','PI_EARNINGS_AUTO_EXECUTE=false'].every(hasTestnet))
 check('Mainnet secrets in the example remain blank and non-public', mainnet.split(/\r?\n/).filter((line) => /^(PI_API_KEY|PI_SERVER_API_KEY|PI_WALLET_PRIVATE_SEED|PI_EARNINGS_EXECUTOR_KEY|SUPABASE_SERVICE_ROLE_KEY|DATABASE_URL|SUPABASE_DB_URL|SUPABASE_JWT_SECRET|GHC_AUTH_JWT_SECRET|CRON_SECRET|GH_PIN_PROOF_SECRET)=/.test(line)).every((line) => line.endsWith('=')))
-check('source migration manifest and disk inventory both contain 277 SQL files', migrationFiles.length === 277 && migrationManifest.length === migrationFiles.length + 1)
+check('source migration manifest and disk inventory both contain 279 SQL files', migrationFiles.length === 279 && migrationManifest.length === migrationFiles.length + 1)
 check('migration checklist explicitly states that source inventory is not remote application proof', /does \*\*not\*\* prove that any migration is applied/i.test(read('docs/MIGRATION_CHECKLIST.md')))
 check('RUN695 real route regression is wired into static verification and prebuild', verifyScript.includes('test-run695-mainnet-route-rpc-isolation.mjs') && prebuildScript.includes('test-run695-mainnet-route-rpc-isolation.mjs'))
 check('RUN696 release evidence report preserves all four plan headings and no-apply boundary', ['Plan 1 — Environment and financial isolation','Plan 2 — Migration and database compatibility','Plan 3 — Full verification','Plan 4 — Release packaging'].every((heading) => report.includes(heading)) && /No Supabase migrations were applied/.test(report))

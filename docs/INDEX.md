@@ -1,6 +1,8 @@
 # Documentation index — GreenHaven release engineering (2026-12-12)
 
-## Current shared release — RUN700 (`0.338.280`)
+## Current shared release — RUN700 (`0.338.282`)
+- [RUN700 migration automation and live Testnet/Mainnet reconciliation](backend/SUPABASE-MIGRATION-AUTOMATION-AND-LIVE-RECONCILIATION-2026-12-12.md)
+- [0.338.282 implementation worklog](UPGRADE-WORKLOG-0.338.282.md)
 
 - [RUN700 — Six-plan implementation continuation](releases/RUN700-PLANS1-6-CONTINUATION-2026-12-12.md)
 - [RUN699 — Plan 6 Release Packaging](releases/RUN699-PLAN6-RELEASE-PACKAGING-2026-12-12.md)

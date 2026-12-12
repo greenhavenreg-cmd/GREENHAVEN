@@ -11,12 +11,12 @@ RUN584 consolidates source-derived platform inventory, navigation authority, ser
 
 ## 1. Repository topology (source inventory)
 
-- App Router source files: **370**
+- App Router source files: **371**
 - Page files: **14**
 - Layout files: **1**
-- API route handlers: **336**
+- API route handlers: **337**
 - CSS files: **13**
-- Supabase SQL migrations: **277**
+- Supabase SQL migrations: **278**
 - Top-level lib domains/modules: **57**
 - Service registry entries detected: **43**
 
@@ -53,7 +53,7 @@ These counts describe the checked-out source tree. They do not establish runtime
 | operator | 7 |
 | payments | 17 |
 | pi | 2 |
-| premium | 3 |
+| premium | 4 |
 | productivity | 14 |
 | profile | 2 |
 | public | 2 |

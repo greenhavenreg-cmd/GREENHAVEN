@@ -1,7 +1,7 @@
 {
   "product": "GREENHAVEN",
   "releaseTrain": "RUN700",
-  "packageVersion": "0.338.280",
+  "packageVersion": "0.338.282",
   "status": "RELEASE_BLOCKED",
   "plans": [
     {
@@ -9,7 +9,7 @@
       "name": "Project truth and release control",
       "status": "IN_PROGRESS",
       "closureEvidence": [
-        "RUN700 source identity reconciliation: package.json, package-lock.json, app release version, release parity and Mainnet release contract synchronized to 0.338.280",
+        "RUN701 source identity reconciliation: package.json, package-lock.json, app release version, release parity and Mainnet release contract synchronized to 0.338.282",
         "Node runtime pin verified: .nvmrc and GitHub Actions workflows require exact Node 24.15.0",
         "CI workflow contract reviewed: read-only contents permission, non-persisted checkout credentials, npm ci --legacy-peer-deps, static and build jobs"
       ],
@@ -45,7 +45,8 @@
         "Latest Mainnet Production deployment is ERROR; an earlier READY deployment exists but does not establish current health.",
         "Latest Testnet deployment found for branch testnet is CANCELED; deploy/verify the exact candidate only after user-controlled push and CI.",
         "Mainnet lacks gh-media bucket, public.gh_pi_wallet_authorizations, public.gh_pi_wallet_authorization_get(text), and public.gh_financial_release_stale_holds(integer,boolean,integer); keep dependent routes fail-closed until separately reviewed schema/storage provisioning.",
-        "The observed Mainnet Production prebuild failure must be resolved on its own deployment source branch; the current RUN700 local checker passing does not certify the deployed Mainnet branch."
+        "The observed Mainnet Production prebuild failure must be resolved on its own deployment source branch; the current RUN700 local checker passing does not certify the deployed Mainnet branch.",
+        "Testnet has pg_cron 1.6.4 and pg_net 0.20.4 installed; Mainnet has neither. Any Mainnet scheduled HTTP/outbox worker must receive an explicit extension, Vault-secret, job-ownership and rollback review rather than assuming Testnet parity."
       ]
     },
     {
@@ -53,16 +54,20 @@
       "name": "Migration and database compatibility",
       "status": "IN_PROGRESS",
       "closureEvidence": [
-        "Read-only live migration snapshots: Testnet 268 rows; Mainnet 127 rows; no duplicate version keys in either returned history.",
+        "Read-only live migration snapshots: Testnet 270 rows; Mainnet 127 rows; no duplicate version keys in either returned history.",
         "Mainnet history contains RUN679 migration version 20261211215020; it must not be replayed.",
-        "Source migration inventory remains 277 SQL files; the live histories are independent and no migration was applied or repaired.",
+        "Source inventory contains 278 Testnet migrations plus one isolated Mainnet-only candidate (279 SQL files total); the live histories are independent and no migration was applied or repaired.",
         "Read-only catalog inspection confirms required wallet authorization and stale-hold functions exist on Testnet but are absent on Mainnet; gh-media exists on Testnet and is absent on Mainnet.",
-        "RUN700 migration reconciler regression passes 13/13; the read-only CLI accepts separate Testnet/Mainnet migration snapshots and rejects unverified aliases, duplicate versions and cross-environment contamination."
+        "RUN700 migration reconciler regression passes 13/13; the read-only CLI accepts separate Testnet/Mainnet migration snapshots and rejects unverified aliases, duplicate versions and cross-environment contamination.",
+        "Read-only schema comparison: 180 Testnet and 104 Mainnet public tables, all with RLS enabled; 92 table names shared, 88 Testnet-only, 12 Mainnet-only, and eight shared tables with catalog definition differences. These are classified for review, not automatically synchronized."
       ],
       "blockers": [
         "Full source-to-history reconciliation must compare SQL content, checksums, aliases, dependencies and effects for every migration; literal filename matching is insufficient.",
         "Disposable PostgreSQL 17 Testnet and Mainnet bootstrap/upgrade rehearsals, rollback checks and financial concurrency tests remain outstanding.",
-        "RUN684 Mainnet-only atomic Pi marketplace migration remains held for disposable PostgreSQL 17 rehearsal; do not replay RUN679 or promote held SQL automatically."
+        "RUN684 Mainnet-only atomic Pi marketplace migration remains held for disposable PostgreSQL 17 rehearsal; do not replay RUN679 or promote held SQL automatically.",
+        "The RUN679 Mainnet source SQL remains missing from this archive; its live history record is explicitly marked SOURCE_SQL_MISSING_DO_NOT_REPLAY. Recover the exact original source and hash before declaring Mainnet source provenance complete.",
+        "Eight shared tables have live definition differences; gh_tip_intents and gh_social_notifications have materially different field/status/type contracts. Trace route/RPC usage and classify each difference before writing any environment-specific reconciliation migration.",
+        "Testnet advisor reports one unindexed foreign key on premium_curation_collection_items.post_id. Review query plans and add a separately tested additive index migration if warranted; do not make a live DDL change during this reconciliation pass."
       ]
     },
     {

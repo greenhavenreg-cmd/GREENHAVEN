@@ -1,22 +1,42 @@
 {
   "product": "GREENHAVEN",
-  "sourceInventory": "supabase/migrations",
+  "sourceInventory": "supabase/migrations + supabase/migrations-mainnet",
   "sourceManifest": "MIGRATION-SOURCE-MANIFEST.csv",
   "environments": {
-    "testnet": { "projectRef": "jhlsjnmfpakvibuuoygx" },
-    "mainnet": { "projectRef": "zvxymzwahfafeuyxvpzz" }
+    "testnet": {
+      "projectRef": "jhlsjnmfpakvibuuoygx"
+    },
+    "mainnet": {
+      "projectRef": "zvxymzwahfafeuyxvpzz"
+    }
   },
   "mainnetOnlyFiles": [
     "20261211220000_run684_mainnet_atomic_pi_marketplace.sql"
   ],
   "knownRemoteRecords": [
     {
+      "environment": "testnet",
+      "version": "20261212172733",
+      "name": "run701_pi_subscription_service_631",
+      "sourceFile": "20261212170000_run701_pi_subscription_service_631.sql",
+      "disposition": "EXPLICIT_TESTNET_SOURCE_ALIAS",
+      "reason": "Live Testnet migration history records RUN701 under a generated remote timestamp; map only this exact version/name pair to the matching source file. The source SQL still requires independent checksum/effect reconciliation before any new apply."
+    },
+    {
+      "environment": "testnet",
+      "version": "20261212172826",
+      "name": "run702_testnet_schema_reconciliation",
+      "sourceFile": "20261212180000_run702_testnet_schema_reconciliation.sql",
+      "disposition": "EXPLICIT_TESTNET_SOURCE_ALIAS",
+      "reason": "Live Testnet migration history records RUN702 under a generated remote timestamp; map only this exact version/name pair to the matching source file. This alias does not assert that all schema effects are equivalent."
+    },
+    {
       "environment": "mainnet",
       "version": "20261211215020",
       "name": "run679_mainnet_policy_index_cleanup",
       "sourceFile": null,
       "disposition": "SOURCE_SQL_MISSING_DO_NOT_REPLAY",
-      "reason": "Confirmed in live Mainnet migration history, but its SQL source is absent from the current 277-file source inventory. Recover and hash the exact original SQL before any future source reconciliation; never replay this record."
+      "reason": "Confirmed in live Mainnet migration history, but its SQL source is absent from the current 279-file source inventory. Recover and hash the exact original SQL before any future source reconciliation; never replay this record."
     }
   ]
 }

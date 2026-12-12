@@ -1,7 +1,7 @@
 # CURRENT BUILD CONTEXT — RUN700
 
-**Current source version:** `0.338.280`  
-**Current review candidate:** RUN700 (`0.338.280`)  
+**Current source version:** `0.338.282`  
+**Current review candidate:** RUN700 (`0.338.282`)  
 **Accepted user baseline:** RUN547 (`0.338.200`)
 
 RUN700 advances the six-plan implementation register and candidate identity on top of RUN699 Plan 6 packaging and RUN698 Plan 5 verification. It carries forward the RUN695 Testnet four-flag A2U payout gate and route-level Mainnet RPC-isolation regression. The Matching transactional-outbox worker retains its five-minute Supabase Cron cadence using `pg_cron` and `pg_net`. The Testnet-only operational SQL is versioned at `supabase/ops/testnet_matching_outbox_cron.sql`; it calls `GET /api/internal/matching/outbox-worker` on the verified Testnet Preview alias every five minutes. Request authentication remains timing-safe bearer `CRON_SECRET`; Vercel Preview protection remains enabled and is bypassed only by a dedicated automation-bypass header. Both values are stored encrypted in Supabase Vault under `gh_testnet_matching_outbox_cron_secret` and `gh_testnet_vercel_preview_bypass`; no secret values are committed. The cron job and HTTP responses must be monitored through `cron.job_run_details` and `net._http_response`.

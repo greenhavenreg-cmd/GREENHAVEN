@@ -6,6 +6,8 @@ const base={environment:'testnet',projectRef:'test-ref',expectedProjectRef:'test
 let r=reconcileMigrationHistory(base)
 check('exact source filename mapping is accepted',r.readyForReview&&r.mappedCount===1)
 check('unapplied source migrations are reported separately from unknown remote history',r.pendingSourceCount===1&&r.unresolvedRemote.length===0)
+r=reconcileMigrationHistory({...base,sourceFiles:[...base.sourceFiles,'20261211220000_run684_mainnet_atomic_pi_marketplace.sql']})
+check('Mainnet-only source is excluded from the Testnet pending migration queue',r.readyForReview&&r.pendingSourceCount===1&&!r.pendingSource.some(x=>x.includes('run684'))) 
 r=reconcileMigrationHistory({...base,rows:[{version:'20260101000000',name:'alpha'},{version:'20990101000000',name:'mystery'}]})
 check('unknown remote migration is a hard unresolved mapping',!r.readyForReview&&r.unresolvedRemote.length===1)
 r=reconcileMigrationHistory({...base,rows:[{version:'20260101000000',name:'alpha'},{version:'20260101000000',name:'beta'}]})

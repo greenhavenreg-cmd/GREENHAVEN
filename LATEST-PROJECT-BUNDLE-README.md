@@ -12,3 +12,6 @@ Focused RUN685 design contract: PASS. Existing RUN675 premium system: 17/17; RUN
 Node 24.15.x typecheck, lint, production build, Playwright visual acceptance, device/Pi Browser acceptance and Vercel preview parity remain outstanding. No Supabase migrations, GitHub pushes or Vercel deployments were performed. Production remains NOT APPROVED.
 
 See `docs/releases/RUN685-WORLD-CLASS-EXPERIENCE-TRANSFORMATION-2026-12-12.md` and `docs/CURRENT_BUILD_CONTEXT.md`.
+
+
+RUN701 adds the Pi Testnet GreenHaven Premium subscription integration for Service 631. See `RUN701-PI-PREMIUM-SUBSCRIPTION-IMPLEMENTATION-2026-12-12.md`.

@@ -64,7 +64,7 @@ const checks = [
   ['phase gate is registered in prebuild and verify:static', (pkg.scripts['prebuild:checks'] || '').includes('check-phase26-wallet-ledger-resilience.mjs') && (pkg.scripts['verify:static'] || '').includes('check-phase26-wallet-ledger-resilience.mjs')],
   ['package and lockfile versions match', pkg.version === lock.version && pkg.version === lock.packages?.['']?.version],
   ['wallet release gate remains registered', (pkg.scripts['verify:static'] || '').includes('check-wallet-phase5-release-gate.mjs')],
-  ['migration source manifest contains every canonical migration', existsSync(join(root, 'MIGRATION-SOURCE-MANIFEST.csv')) && read('MIGRATION-SOURCE-MANIFEST.csv').trim().split(/\r?\n/).length === Number((read('VERIFIED_MANIFEST.txt').match(/^canonical_migrations=(\d+)$/m) || [])[1]) + 1],
+  ['migration source manifest contains every Testnet and Mainnet source migration', existsSync(join(root, 'MIGRATION-SOURCE-MANIFEST.csv')) && read('MIGRATION-SOURCE-MANIFEST.csv').trim().split(/\r?\n/).length === Number((read('VERIFIED_MANIFEST.txt').match(/^source_migrations_total=(\d+)$/m) || [])[1]) + 1],
   ['incremental build cache is excluded from source releases', cachePolicyValid],
   ['local secrets remain ignored while the example template is retained', gitignore.includes('.env.*') && gitignore.includes('!.env.example') && existsSync(join(root, '.env.example'))],
 ]

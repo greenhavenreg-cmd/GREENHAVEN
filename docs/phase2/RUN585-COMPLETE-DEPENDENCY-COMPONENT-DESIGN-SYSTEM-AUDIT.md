@@ -7,13 +7,13 @@
 
 ## Executive summary
 
-- sourceFiles: **2265**
-- appRouteEntrypoints: **354**
+- sourceFiles: **2281**
+- appRouteEntrypoints: **355**
 - pageFiles: **14**
-- apiRouteHandlers: **334**
-- componentFiles: **234**
+- apiRouteHandlers: **335**
+- componentFiles: **235**
 - cssFiles: **13**
-- localImportEdges: **4322**
+- localImportEdges: **4335**
 - unresolvedLocalImports: **0**
 - cyclicComponents: **0**
 - typeCoupledComponents: **1**
@@ -21,7 +21,7 @@
 - dynamicImportExpressions: **1**
 - designTokenSourcePresent: **true**
 - foundationPrimitiveExports: **10**
-- componentExportSymbols: **373**
+- componentExportSymbols: **374**
 - duplicateSelectorGroups: **24**
 - designTokenCssVariables: **80**
 
@@ -32,7 +32,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | Area | Files |
 |---|---:|
 | `app/admin` | 2 |
-| `app/api` | 334 |
+| `app/api` | 335 |
 | `app/curation-studio` | 1 |
 | `app/error.tsx` | 1 |
 | `app/field` | 3 |
@@ -69,7 +69,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `components/auth` | 1 |
 | `components/auth-loading-screen.tsx` | 1 |
 | `components/field` | 6 |
-| `components/ghc` | 223 |
+| `components/ghc` | 224 |
 | `components/legal-page.tsx` | 1 |
 | `components/theme-provider.tsx` | 1 |
 | `contexts/domains` | 7 |
@@ -1027,6 +1027,9 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/check-run696-plans1-4.mjs` | 1 |
 | `scripts/check-run697-production-env-purity.mjs` | 1 |
 | `scripts/check-run698-plan5-verification.mjs` | 1 |
+| `scripts/check-run699-plan6-release-gate.mjs` | 1 |
+| `scripts/check-run700-plan1-4-reconciliation.mjs` | 1 |
+| `scripts/check-run701-pi-subscription-service-631.mjs` | 1 |
 | `scripts/check-scoped-evidence-engine.mjs` | 1 |
 | `scripts/check-secret-patterns.mjs` | 1 |
 | `scripts/check-section-refresh.mjs` | 1 |
@@ -1040,6 +1043,8 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/check-spend-bounded-json-import.mjs` | 1 |
 | `scripts/check-sql-lexical-integrity.mjs` | 1 |
 | `scripts/check-stories-rail-v2.mjs` | 1 |
+| `scripts/check-supabase-mainnet-release-gate.mjs` | 1 |
+| `scripts/check-supabase-migration-layout.mjs` | 1 |
 | `scripts/check-transfer-request-hardening.mjs` | 1 |
 | `scripts/check-ui-navigation-responsive-audit-20261109.mjs` | 1 |
 | `scripts/check-unified-wallet-card.mjs` | 1 |
@@ -1065,7 +1070,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/generate-run584-phase1-architecture-authority.mjs` | 1 |
 | `scripts/generate-run585-phase1-complete-architecture-audit.mjs` | 1 |
 | `scripts/generate-web-push-keys.mjs` | 1 |
-| `scripts/lib` | 2 |
+| `scripts/lib` | 5 |
 | `scripts/operator-live-e2e-media-dm.mjs` | 1 |
 | `scripts/operator-live-e2e-pi-earnings.mjs` | 1 |
 | `scripts/operator-live-e2e-product.mjs` | 1 |
@@ -1078,9 +1083,11 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/operator-phase7-runtime-hardening.mjs` | 1 |
 | `scripts/operator-stage2-financial-gates.mjs` | 1 |
 | `scripts/operator-verify-migration-defs.mjs` | 1 |
+| `scripts/package-run699-release.mjs` | 1 |
 | `scripts/preflight-testnet-deployment.mjs` | 1 |
 | `scripts/prepare-vercel-build.mjs` | 1 |
 | `scripts/print-migration-checklist.mjs` | 1 |
+| `scripts/reconcile-run700-migration-history.mjs` | 1 |
 | `scripts/report-build-footprint.mjs` | 1 |
 | `scripts/run-prebuild-checks.mjs` | 1 |
 | `scripts/run695-route-loader.mjs` | 1 |
@@ -1207,9 +1214,13 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/test-run695-mainnet-route-rpc-isolation.mjs` | 1 |
 | `scripts/test-run697-production-env-purity.mjs` | 1 |
 | `scripts/test-run698-plan5-verification.mjs` | 1 |
+| `scripts/test-run699-plan6-release-gate.mjs` | 1 |
+| `scripts/test-run700-migration-reconciler.mjs` | 1 |
+| `scripts/test-run700-plan1-4-reconciliation.mjs` | 1 |
 | `scripts/test-services-directory.mjs` | 1 |
 | `scripts/test-social-events-contract.mjs` | 1 |
 | `scripts/test-social-target-id-sanitizer.mjs` | 1 |
+| `scripts/test-supabase-migration-layout.mjs` | 1 |
 | `scripts/test-wallet-amount-helpers.mjs` | 1 |
 | `scripts/test-wallet-csv-safety.mjs` | 1 |
 | `scripts/ts-alias-loader.mjs` | 1 |
@@ -1229,8 +1240,8 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 ## App Router coverage
 
 - Page entrypoints: 14
-- App Router route/layout/loading/error/template entrypoints: 354
-- API route handlers: 334
+- App Router route/layout/loading/error/template entrypoints: 355
+- API route handlers: 335
 
 ### All route entrypoints
 
@@ -1466,6 +1477,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 - `app/api/premium/access/route.ts`
 - `app/api/premium/curation/collections/[collectionId]/items/route.ts`
 - `app/api/premium/curation/collections/route.ts`
+- `app/api/premium/subscriptions/verify/route.ts`
 - `app/api/productivity/analytics/route.ts`
 - `app/api/productivity/approvals/route.ts`
 - `app/api/productivity/collaboration/route.ts`
@@ -1591,8 +1603,8 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 
 ## Component inventory
 
-- Component source files: 234
-- Named exported component/module symbols: 373
+- Component source files: 235
+- Named exported component/module symbols: 374
 
 | Component area | Source files |
 |---|---:|
@@ -1600,7 +1612,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `auth` | 1 |
 | `auth-loading-screen.tsx` | 1 |
 | `field` | 6 |
-| `ghc` | 223 |
+| `ghc` | 224 |
 | `legal-page.tsx` | 1 |
 | `theme-provider.tsx` | 1 |
 

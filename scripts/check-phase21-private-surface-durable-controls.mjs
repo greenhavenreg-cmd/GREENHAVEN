@@ -30,10 +30,17 @@ for (const pipeline of ['prebuild:checks', 'verify:static']) {
   const script = packageJson.scripts?.[pipeline] || ''
   if (!script.includes('check-phase21-private-surface-durable-controls.mjs')) failures.push(`${pipeline}: Phase 21 durable-control gate is not registered`)
 }
-const migrationDir = path.join(root, 'supabase/migrations')
-const migrationFiles = fs.readdirSync(migrationDir).filter(name => /^\d+.*\.sql$/.test(name)).sort()
-const prefixes = migrationFiles.map(name => name.match(/^\d+/)?.[0])
-if (new Set(prefixes).size !== prefixes.length) failures.push('duplicate migration numeric prefixes detected')
+const migrationDirs = [
+  { path: 'supabase/migrations', absolute: path.join(root, 'supabase/migrations') },
+  { path: 'supabase/migrations-mainnet', absolute: path.join(root, 'supabase/migrations-mainnet') },
+]
+const migrationFiles = migrationDirs.flatMap(dir => fs.readdirSync(dir.absolute)
+  .filter(name => /^\d+.*\.sql$/.test(name))
+  .map(name => ({ name, path: `${dir.path}/${name}`, absolute: path.join(dir.absolute, name) })))
+const prefixes = migrationFiles.map(item => item.name.match(/^\d+/)?.[0])
+if (new Set(prefixes).size !== prefixes.length) failures.push('duplicate migration numeric prefixes detected across environment source directories')
+const duplicateNames = migrationFiles.map(item => item.name).filter((name, index, all) => all.indexOf(name) !== index)
+if (duplicateNames.length) failures.push(`migration filenames appear in multiple environment directories: ${[...new Set(duplicateNames)].join(', ')}`)
 const manifestPath = path.join(root, 'MIGRATION-SOURCE-MANIFEST.csv')
 if (!fs.existsSync(manifestPath)) failures.push('migration source manifest missing')
 else {
@@ -42,20 +49,21 @@ else {
     const [filename, classification, bytes] = line.split(',')
     return { filename, classification, bytes: Number(bytes) }
   })
-  if (rows.length !== migrationFiles.length) failures.push(`migration manifest row count ${rows.length} does not match SQL count ${migrationFiles.length}`)
+  if (rows.length !== migrationFiles.length) failures.push(`migration manifest row count ${rows.length} does not match combined Testnet/Mainnet SQL count ${migrationFiles.length}`)
   const manifestNames = new Set(rows.map(row => row.filename))
   if (manifestNames.size !== rows.length) failures.push('duplicate migration manifest filenames detected')
-  for (const name of migrationFiles) {
-    if (!manifestNames.has(name)) failures.push(`migration absent from manifest: ${name}`)
-    const row = rows.find(item => item.filename === name)
-    if (row && row.bytes !== fs.statSync(path.join(migrationDir, name)).size) failures.push(`migration byte count mismatch: ${name}`)
-    if (row && !['REQUIRED', 'REVIEW_REQUIRED', 'REQUIRES_APPROVAL', 'PROPOSAL', 'MAINNET_ONLY'].includes(row.classification)) failures.push(`invalid migration classification: ${name}`)
+  for (const item of migrationFiles) {
+    if (!manifestNames.has(item.name)) failures.push(`migration absent from manifest: ${item.name}`)
+    const row = rows.find(candidate => candidate.filename === item.name)
+    if (row && row.bytes !== fs.statSync(item.absolute).size) failures.push(`migration byte count mismatch: ${item.name}`)
+    if (row && !['REQUIRED', 'REVIEW_REQUIRED', 'REQUIRES_APPROVAL', 'PROPOSAL', 'MAINNET_ONLY'].includes(row.classification)) failures.push(`invalid migration classification: ${item.name}`)
+    if (item.path.startsWith('supabase/migrations-mainnet/') && row?.classification !== 'MAINNET_ONLY') failures.push(`isolated Mainnet migration is not classified MAINNET_ONLY: ${item.name}`)
   }
-  for (const row of rows) if (!migrationFiles.includes(row.filename)) failures.push(`manifest references missing migration: ${row.filename}`)
+  for (const row of rows) if (!migrationFiles.some(item => item.name === row.filename)) failures.push(`manifest references missing migration: ${row.filename}`)
 }
 if (failures.length) {
   console.error(`Phase 21 private-surface durable-control gate: ${failures.length} failure(s)`)
   for (const failure of failures) console.error(` - ${failure}`)
   process.exit(1)
 }
-console.log(`Phase 21 private-surface durable-control gate: PASS (${criticalRoutes.reduce((n, route) => n + route.count, 0)} durable boundaries; ${migrationFiles.length} migrations and manifest synchronized)`)
+console.log(`Phase 21 private-surface durable-control gate: PASS (${criticalRoutes.reduce((n, route) => n + route.count, 0)} durable boundaries; ${migrationFiles.length} Testnet/Mainnet source migrations and manifest synchronized)`)

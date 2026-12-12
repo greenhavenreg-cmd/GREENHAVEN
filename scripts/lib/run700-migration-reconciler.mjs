@@ -5,7 +5,9 @@ export function reconcileMigrationHistory({ environment, projectRef, expectedPro
   if (!['testnet', 'mainnet'].includes(environment)) errors.push('environment must be testnet or mainnet')
   if (projectRef !== expectedProjectRef) errors.push('snapshot projectRef does not match the configured environment project')
   if (!Array.isArray(sourceFiles) || !Array.isArray(rows)) errors.push('sourceFiles and rows must be arrays')
+  const mainnetOnly = new Set((Array.isArray(mainnetOnlyFiles) ? mainnetOnlyFiles : []).map(stem))
   const sources = Array.isArray(sourceFiles) ? sourceFiles.map(stem) : []
+  const candidateSources = sources.filter((source) => environment !== 'testnet' || !mainnetOnly.has(source))
   const duplicateSources = sources.filter((name, index) => sources.indexOf(name) !== index)
   if (duplicateSources.length) errors.push(`duplicate source migration names: ${[...new Set(duplicateSources)].join(', ')}`)
   const versions = (Array.isArray(rows) ? rows : []).map((row) => row?.version).filter(Boolean)
@@ -49,14 +51,16 @@ export function reconcileMigrationHistory({ environment, projectRef, expectedPro
       unresolvedRemote.push({ version: row.version, name: row.name, reason: candidates.length > 1 ? 'ambiguous source mapping' : candidates.length === 1 ? 'source file is already mapped to another remote record' : 'no exact source filename/alias match; semantic equivalence must be reviewed manually' })
     }
   }
-  const pendingSource = sources.filter((source) => !usedSources.has(source)).map((source) => `${source}.sql`)
-  const forbiddenTestnet = environment === 'testnet' ? mapped.filter((item) => mainnetOnlyFiles.includes(item.sourceFile)) : []
+  // Keep Mainnet-only SQL visible for forbidden-history detection, but never show it
+  // as an unapplied Testnet candidate.
+  const pendingSource = candidateSources.filter((source) => !usedSources.has(source)).map((source) => `${source}.sql`)
+  const forbiddenTestnet = environment === 'testnet' ? mapped.filter((item) => mainnetOnly.has(stem(item.sourceFile))) : []
   if (forbiddenTestnet.length) errors.push(`Mainnet-only migrations are present in Testnet history: ${forbiddenTestnet.map((item) => item.sourceFile).join(', ')}`)
   if (unresolvedRemote.length) errors.push(`${unresolvedRemote.length} remote history record(s) do not have a verified source mapping`)
   return {
     environment,
     projectRef,
-    sourceCount: sources.length,
+    sourceCount: candidateSources.length,
     remoteCount: Array.isArray(rows) ? rows.length : 0,
     mappedCount: mapped.length,
     pendingSourceCount: pendingSource.length,
