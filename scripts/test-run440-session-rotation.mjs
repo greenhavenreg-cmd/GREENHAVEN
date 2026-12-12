@@ -1,26 +1,44 @@
 #!/usr/bin/env node
 /** RUN440 runtime regression: concurrent session rotation and durable-read fail-closed behavior. */
 import assert from 'node:assert/strict'
-import {
+
+// Vercel injects VERCEL_ENV=production into Production builds. This test must
+// exercise the non-production in-memory test adapter, not inherit deployment
+// markers from the build worker. Production durability is asserted separately.
+for (const name of [
+  'VERCEL_ENV',
+  'GHC_ENV',
+  'SUPABASE_URL',
+  'NEXT_PUBLIC_SUPABASE_URL',
+  'SUPABASE_SERVICE_ROLE_KEY',
+  'DATABASE_URL',
+  'SUPABASE_DB_URL',
+]) {
+  delete process.env[name]
+}
+
+const sessionStore = await import('../lib/server/identity/session-store.ts')
+const {
   _resetSessionStoreForTests,
   createSession,
   listSessionsForUser,
   revokeSessionByIdForUser,
   rotateSession,
   validateSession,
-} from '../lib/server/identity/session-store.ts'
+} = sessionStore
 
-process.env.NODE_ENV = 'test'
-// RUN673: isolate this in-memory regression from inherited deployment markers.
-// Vercel Production builds export VERCEL_ENV=production (and may export GHC_ENV=production);
-// the session store correctly refuses memory-only sessions when it sees them.
-delete process.env.VERCEL_ENV
-delete process.env.GHC_ENV
-delete process.env.SUPABASE_URL
-delete process.env.NEXT_PUBLIC_SUPABASE_URL
-delete process.env.SUPABASE_SERVICE_ROLE_KEY
+// Keep the production fail-closed boundary covered: no in-memory session may
+// be issued when a production process has no privileged durable database.
+process.env.NODE_ENV = 'production'
 _resetSessionStoreForTests()
+await assert.rejects(
+  createSession({ ghUserId: 'gh-run440-production-no-db', userAgent: 'GreenHaven Test Browser' }),
+  { message: 'SESSION_DURABILITY_UNAVAILABLE' },
+)
 
+// Test mode is explicitly isolated from Vercel/GHC production deployment flags.
+process.env.NODE_ENV = 'test'
+_resetSessionStoreForTests()
 const issued = await createSession({ ghUserId: 'gh-run440-race', userAgent: 'GreenHaven Test Browser' })
 const rotations = await Promise.all([
   rotateSession({ rawToken: issued.rawToken, userAgent: 'GreenHaven Test Browser' }),
@@ -43,4 +61,4 @@ await assert.rejects(revokeSessionByIdForUser('gh-run440-outage', 'missing-sessi
 if (originalFetch) globalThis.fetch = originalFetch
 else delete globalThis.fetch
 _resetSessionStoreForTests()
-console.log('PASS — RUN440 session rotation and durable-read failure runtime (7 assertions)')
+console.log('PASS — RUN440 session rotation, production durability boundary and durable-read failure runtime (8 assertions)')

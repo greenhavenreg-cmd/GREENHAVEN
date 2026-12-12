@@ -164,6 +164,7 @@ export function MessageScreen() {
   /** Debounced query for filtering — keeps typing responsive on long inboxes */
   const [queryDebounced, setQueryDebounced] = useState("")
   const [filter, setFilter] = useState<InboxFilter>("all")
+  const filterTabRefs = useRef<Partial<Record<InboxFilter, HTMLButtonElement | null>>>({})
   const [inboxRefreshing, setInboxRefreshing] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState("")
@@ -1231,7 +1232,7 @@ export function MessageScreen() {
     const canDirectCall = !isCommunity && !isGroup
 
     return (
-      <div className="gh-world-messages gh-messages-shell relative flex h-full min-h-0 flex-col bg-background text-foreground contain-content" role="region" aria-label="Conversation thread">
+      <div className="gh-world-messages gh-messages-shell relative flex h-full min-h-0 flex-col bg-background text-foreground contain-content" data-gh-experience="mainnet-run684" data-gh-design-system="v3" role="region" aria-label="Conversation thread">
         <ChatHeader
           participantName={selected.groupName || selected.participantName || "Chat"}
           participantPhoto={selected.groupPhoto || selected.participantPhoto || ""}
@@ -1922,7 +1923,7 @@ export function MessageScreen() {
 
 
   return (
-    <div className="gh-world-messages gh-world-inbox flex h-full min-h-0 flex-col bg-background text-foreground contain-content" data-gh-module="messages" role="region" aria-label={msg("messagesTitle")}>
+    <div className="gh-world-messages gh-world-inbox flex h-full min-h-0 flex-col bg-background text-foreground contain-content" data-gh-design-system="v3" data-gh-module="messages" role="region" aria-label={msg("messagesTitle")}>
       {isOffline ? (
         <div className="px-3 pt-2" role="status">
           <p className="rounded-[1.25rem] border border-amber-200/80 bg-amber-50/90 px-3.5 py-2 text-xs leading-snug text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
@@ -1930,7 +1931,7 @@ export function MessageScreen() {
           </p>
         </div>
       ) : null}
-      <header className="shrink-0 border-b border-border/50 bg-card px-3 pb-1 pt-[max(0.2rem,env(safe-area-inset-top))]">
+      <header data-gh-section-header="messages" className="gh-experience-section-header gh-experience-section-header--messages shrink-0 border-b border-border/50 bg-card px-3 pb-1 pt-[max(0.2rem,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h1 className="gh-type-title text-[15px] font-bold leading-tight tracking-tight text-foreground sm:text-lg">{msg("messagesTitle")}</h1>
@@ -1988,6 +1989,7 @@ export function MessageScreen() {
             if (e.key === "Home") next = 0
             if (e.key === "End") next = order.length - 1
             setFilter(order[next])
+            filterTabRefs.current[order[next]]?.focus()
           }}
         >
           {filters.map((f) => {
@@ -2002,8 +2004,12 @@ export function MessageScreen() {
                 key={f.id}
                 type="button"
                 role="tab"
+                id={`gh-messages-filter-${f.id}`}
+                aria-controls="gh-messages-inbox-panel"
                 aria-selected={filter === f.id}
                 aria-label={`${f.label}${typeof f.count === "number" && f.count > 0 ? `, ${f.count}` : ""}`}
+                tabIndex={filter === f.id ? 0 : -1}
+                ref={(node) => { filterTabRefs.current[f.id] = node }}
                 onClick={() => setFilter(f.id)}
                 className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 ${
                   filter === f.id
@@ -2034,6 +2040,10 @@ export function MessageScreen() {
       </header>
 
       <div
+        id="gh-messages-inbox-panel"
+        role="tabpanel"
+        aria-labelledby={`gh-messages-filter-${filter}`}
+        tabIndex={0}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2"
         style={{ WebkitOverflowScrolling: "touch" }}
         onTouchStart={(e) => {

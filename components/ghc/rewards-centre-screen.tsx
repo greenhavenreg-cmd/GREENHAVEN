@@ -19,6 +19,20 @@ import {
   Info,
   Search,
   X,
+  FileText,
+  MessageCircle,
+  Users,
+  UserPlus,
+  UserRound,
+  ShoppingBag,
+  ShieldCheck,
+  Sprout,
+  GraduationCap,
+  Trophy,
+  BadgeCheck,
+  PenLine,
+  Library,
+  CircleCheck,
 } from "lucide-react"
 import { GhcCoinIcon } from "./ghc-coin-icon"
 import { GhcSocialFuelNote } from "./ghc-social-fuel-note"
@@ -876,7 +890,7 @@ const claimPendingReward = useCallback(
   )
 
   return (
-    <div className="gh-world-rewards gh-rewards-shell flex h-full min-w-0 max-w-full min-h-0 flex-col bg-background text-foreground" data-gh-module="rewards" role="region" aria-label={msg("rewardsTitle")}>
+    <div className="gh-world-rewards gh-rewards-shell flex h-full min-w-0 max-w-full min-h-0 flex-col bg-background text-foreground" data-gh-design-system="v3" data-gh-module="rewards" data-gh-experience="rewards-v2" role="region" aria-label={msg("rewardsTitle")}>
 
       <header className="flex shrink-0 items-center gap-2 border-b border-border/50 bg-card/95 px-2.5 py-1 backdrop-blur-md">
         <button
@@ -943,7 +957,7 @@ const claimPendingReward = useCallback(
         {(displayEconomy.status === "loading" && displayEconomy.available == null) ? (
           <RewardsBalanceSkeleton />
         ) : (
-        <section className="gh-rewards-balance-panel mx-3 mt-3 rounded-[1.25rem] border border-border/60 bg-card px-3.5 py-3 shadow-sm" aria-labelledby="rewards-balance-summary-title">
+        <section data-gh-reward-surface="balance" className="gh-rewards-balance-panel mx-3 mt-3 rounded-[1.25rem] border border-border/60 bg-card px-3.5 py-3 shadow-sm" aria-labelledby="rewards-balance-summary-title">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p id="rewards-balance-summary-title" className="text-[10px] font-black uppercase tracking-[0.12em] text-muted-foreground">Rewards at a glance</p>
@@ -1001,7 +1015,7 @@ const claimPendingReward = useCallback(
         </section>
         )}
 
-        <section className="mx-3 mt-3 rounded-[1.25rem] border border-emerald-200/70 bg-gradient-to-br from-emerald-50/90 to-card px-3.5 py-3.5 shadow-sm dark:border-emerald-900 dark:from-emerald-950/40 dark:to-card" aria-label="Recommended next action">
+        <section data-gh-reward-surface="next-action" className="mx-3 mt-3 rounded-[1.25rem] border border-emerald-200/70 bg-gradient-to-br from-emerald-50/90 to-card px-3.5 py-3.5 shadow-sm dark:border-emerald-900 dark:from-emerald-950/40 dark:to-card" aria-label="Recommended next action">
           <p className="text-[10px] font-black uppercase tracking-[0.12em] text-emerald-800 dark:text-emerald-300">Best next action</p>
           <p className="mt-1 text-[13px] font-bold text-foreground">{recommended.length > 0 ? recommended[0].challenge.title : snapshot.pending.length > 0 ? "Review reward statuses" : "Keep building quality participation"}</p>
           <p className="mt-1 text-[11px] text-muted-foreground">{recommended.length > 0 ? "Suggested mission for you right now." : snapshot.pending.length > 0 ? "You have rewards waiting for review." : "Post, comment, and join communities to progress."}</p>
@@ -1484,15 +1498,18 @@ const claimPendingReward = useCallback(
                 snapshot.achievements.map((a) => (
                   <div
                     key={a.id}
-                    className="flex items-center gap-3 rounded-[1.25rem] border border-border/60 bg-card px-3.5 py-3.5 shadow-[var(--gh-card-shadow)]"
+                    data-gh-achievement="unlocked"
+                    className="gh-reward-achievement flex items-center gap-3 rounded-[1.25rem] border border-border/60 bg-card px-3.5 py-3.5 shadow-[var(--gh-card-shadow)]"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-50 ring-1 ring-amber-100 dark:bg-amber-950/40 dark:ring-amber-900/40">
-                      <Award size={18} className="text-amber-600" aria-hidden />
+                    <span className="gh-achievement-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-50 ring-1 ring-amber-100 dark:bg-amber-950/40 dark:ring-amber-900/40">
+                      <AchievementIcon achievementId={a.id} />
                     </span>
-                    <div className="min-w-0">
-                      <p className="text-[14px] font-semibold text-foreground">
-                        {a.title || a.id}
-                      </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-[14px] font-semibold text-foreground">{a.title || a.id}</p>
+                        <AchievementRarity rarity={a.rarity} />
+                      </div>
+                      <p className="mt-0.5 text-[10px] text-muted-foreground">Unlocked {formatWhen(a.unlockedAt)}</p>
                       {a.description ? (
                         <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
                           {a.description}
@@ -1508,6 +1525,42 @@ const claimPendingReward = useCallback(
       </div>
     </div>
   )
+}
+
+function AchievementIcon({ achievementId }: { achievementId: string }) {
+  const iconProps = { size: 18, "aria-hidden": true as const }
+  switch (achievementId) {
+    case "profile_builder": return <UserRound {...iconProps} />
+    case "community_builder": return <Users {...iconProps} />
+    case "helpful_contributor": return <MessageCircle {...iconProps} />
+    case "trusted_seller": return <ShieldCheck {...iconProps} />
+    case "creator": return <PenLine {...iconProps} />
+    case "early_member": return <Sprout {...iconProps} />
+    case "mentor": return <GraduationCap {...iconProps} />
+    case "top_contributor": return <Trophy {...iconProps} />
+    case "marketplace_milestone": return <ShoppingBag {...iconProps} />
+    case "profile_complete": return <CircleCheck {...iconProps} />
+    case "first_post": return <FileText {...iconProps} />
+    case "10_posts": return <Library {...iconProps} />
+    case "verified": return <BadgeCheck {...iconProps} />
+    default: return <Award {...iconProps} />
+  }
+}
+
+function AchievementRarity({ rarity }: { rarity: AchievementDefinition["rarity"] }) {
+  const label = rarity.charAt(0).toUpperCase() + rarity.slice(1)
+  return <span data-rarity={rarity} className="gh-achievement-rarity">{label} milestone</span>
+}
+
+function ChallengeIcon({ challengeId }: { challengeId: string }) {
+  const iconProps = { size: 16, "aria-hidden": true as const }
+  if (challengeId.includes("profile")) return <UserRound {...iconProps} />
+  if (challengeId.includes("community")) return <Users {...iconProps} />
+  if (challengeId.includes("post")) return <FileText {...iconProps} />
+  if (challengeId.includes("comment")) return <MessageCircle {...iconProps} />
+  if (challengeId.includes("connection")) return <UserPlus {...iconProps} />
+  if (challengeId.includes("marketplace")) return <ShoppingBag {...iconProps} />
+  return <Target {...iconProps} />
 }
 
 function ChallengeCardView({
@@ -1530,7 +1583,9 @@ function ChallengeCardView({
 
   return (
     <div
-      className={`rounded-[1.25rem] border bg-card px-3.5 py-3.5 shadow-[var(--gh-card-shadow)] ${
+      data-gh-challenge-status={status}
+      data-gh-recommended={card.recommended ? "true" : "false"}
+      className={`gh-reward-challenge rounded-[1.25rem] border bg-card px-3.5 py-3.5 shadow-[var(--gh-card-shadow)] ${
         card.recommended && status !== "completed"
           ? "border-emerald-200/90 dark:border-emerald-800/60"
           : "border-border/60"
@@ -1539,7 +1594,7 @@ function ChallengeCardView({
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-start gap-2.5">
           <span className="gh-icon-tile mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center">
-            <Target size={16} aria-hidden />
+            <ChallengeIcon challengeId={challenge.id} />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">

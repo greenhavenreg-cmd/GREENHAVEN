@@ -1,13 +1,14 @@
-# GreenHaven current source bundle — RUN673
+# GreenHaven current source bundle — RUN685
 
 Release: `0.338.269`  
-Date: `2026-12-10`  
-Candidate: RUN673 deployment-marker test isolation, building on RUN669 source fixes and RUN661 backend audit follow-up.
+Parent: user-supplied `GREENHAVEN-0.338.269-RUN684-MAINNET-INDEPENDENCE-ATOMIC-CHECKOUT-2026-12-11-2.zip`.
 
-This archive contains the complete source tree for its designated deployment lane. The Testnet archive targets GitHub `testnet` → Vercel `greenhaven-testnet` Preview → Supabase Testnet. The Mainnet archive targets GitHub `main` → Vercel `greenhaven` Production → Supabase Mainnet. See `docs/DEPLOYMENT-TARGET-MATRIX-2026-12-10.md` for the current, read-only verified project and domain identifiers.
+RUN685 adds a coordinated premium experience layer across Ecosystem, Profile, Wallet, Messages, Marketplace, Communities, Matches and Feed. It introduces the RUN685 release marker and static design contract. The layer is presentation-only and does not change the financial, identity, authorization, wallet, Pi payment or database authorities.
 
-RUN673 isolates runtime tests from inherited `VERCEL_ENV=production` and `GHC_ENV=production` markers when they intentionally exercise in-memory test adapters. Production session durability remains fail-closed. No production session, authentication, wallet, ledger, payout, or authorization safeguard was weakened.
+The RUN684 Mainnet release boundary and migration reconciliation remain underneath this candidate. Mainnet and Testnet remain separate. The supplied recording `584715.mp4` shows a Testnet-style GHC/Pi wallet at `ven-mauve.vercel.app`; do not treat it as evidence of the Mainnet Pi-only wallet screen or assume it was built from the RUN684 archive.
 
-Release status: **source candidate only; not certified for deployment**. Node `24.15.x` is required. The available review runtime was Node `22.16.0`, so the full prebuild, typecheck, ESLint, dependency audit and Next.js build could not be certified. Do not infer deployment readiness from the focused source checks.
+Focused RUN685 design contract: PASS. Existing RUN675 premium system: 17/17; RUN663 experience quality: 19/19; RUN609 navigation: 10/10; RUN535 scroll stability: 11/11; RUN537 immersive navigation: 9/9. RUN607 ecosystem directory contract: 10/10 after its stale dimension assertion was synchronized with the current category-card source.
 
-No GitHub push, Vercel deployment, migration application, payment, payout, wallet transfer, or environment-secret mutation is performed by this archive preparation.
+Node 24.15.x typecheck, lint, production build, Playwright visual acceptance, device/Pi Browser acceptance and Vercel preview parity remain outstanding. No Supabase migrations, GitHub pushes or Vercel deployments were performed. Production remains NOT APPROVED.
+
+See `docs/releases/RUN685-WORLD-CLASS-EXPERIENCE-TRANSFORMATION-2026-12-12.md` and `docs/CURRENT_BUILD_CONTEXT.md`.

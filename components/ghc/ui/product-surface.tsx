@@ -2,9 +2,25 @@
 
 /**
  * Shared product chrome for Home, Profile, Wallet, Rewards, Membership, Marketplace.
- * Visual hierarchy only — no financial authority.
+ * Presentation only — never grants entitlements or changes financial authority.
  */
 import type { ReactNode } from "react"
+import type { LucideIcon } from "lucide-react"
+import { Sparkles } from "lucide-react"
+
+const TONE_CLASS = {
+  default: "border-border/70 bg-card",
+  emerald: "border-emerald-200/70 bg-emerald-50/55 dark:border-emerald-900/70 dark:bg-emerald-950/25",
+  violet: "border-violet-200/70 bg-violet-50/55 dark:border-violet-900/70 dark:bg-violet-950/25",
+  amber: "border-amber-200/70 bg-amber-50/55 dark:border-amber-900/70 dark:bg-amber-950/25",
+} as const
+
+const ICON_TONE_CLASS = {
+  default: "bg-muted text-foreground",
+  emerald: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200",
+  violet: "bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200",
+  amber: "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-100",
+} as const
 
 export function SurfaceIntro({
   kicker,
@@ -12,31 +28,34 @@ export function SurfaceIntro({
   body,
   action,
   tone = "default",
+  icon: Icon = Sparkles,
 }: {
   kicker?: string
   title: string
   body?: string
   action?: ReactNode
-  tone?: "default" | "emerald" | "violet" | "amber"
+  tone?: keyof typeof TONE_CLASS
+  icon?: LucideIcon
 }) {
-  const toneCls =
-    tone === "emerald"
-      ? "border-emerald-200/70 bg-emerald-50/45 dark:border-emerald-900/70 dark:bg-emerald-950/20"
-      : tone === "violet"
-        ? "border-primary/20 bg-primary/5 dark:border-primary/25 dark:bg-primary/10"
-        : tone === "amber"
-          ? "border-amber-200/70 bg-amber-50/45 dark:border-amber-900/70 dark:bg-amber-950/20"
-          : "border-border/70 bg-card"
-
   return (
-    <div className={`mx-3 mt-3 rounded-[1.2rem] border p-4 shadow-[var(--gh-card-shadow)] ${toneCls}`}>
-      {kicker ? (
-        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{kicker}</p>
-      ) : null}
-      <p className="mt-0.5 text-sm font-bold text-foreground">{title}</p>
-      {body ? <p className="mt-1 text-xs leading-5 text-muted-foreground">{body}</p> : null}
-      {action ? <div className="mt-2.5 flex flex-wrap gap-2">{action}</div> : null}
-    </div>
+    <section
+      data-gh-card="surface-intro"
+      data-gh-surface="card"
+      className={`relative mx-3 mt-3 overflow-hidden rounded-[1.35rem] border p-4 shadow-[var(--gh-card-shadow)] ${TONE_CLASS[tone]}`}
+      aria-label={title}
+    >
+      <div className="flex items-start gap-3">
+        <span className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${ICON_TONE_CLASS[tone]}`} aria-hidden="true">
+          <Icon size={17} strokeWidth={2.1} />
+        </span>
+        <div className="min-w-0 flex-1">
+          {kicker ? <p className="text-[10px] font-bold uppercase tracking-[.14em] text-muted-foreground">{kicker}</p> : null}
+          <h2 className="mt-0.5 text-[15px] font-extrabold leading-snug tracking-[-.025em] text-foreground">{title}</h2>
+          {body ? <p className="mt-1.5 max-w-2xl text-xs leading-[1.65] text-muted-foreground">{body}</p> : null}
+          {action ? <div className="mt-3 flex flex-wrap items-center gap-2">{action}</div> : null}
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -59,21 +78,16 @@ export function EconomyActionStrip({
   } as const
 
   return (
-    <div
-      className="mx-3 mt-3 grid grid-cols-3 gap-2"
-      role="group"
-      aria-label="Account economy"
-    >
+    <div className="mx-3 mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Account economy">
       {items.map((item) => (
         <button
           key={item.id}
           type="button"
           onClick={item.onClick}
-          className="gh-card-interactive flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl border border-border/70 bg-card px-1.5 py-2.5 text-center shadow-[var(--gh-card-shadow)] transition hover:border-emerald-300/70 hover:shadow-[var(--gh-card-shadow-lg)] active:scale-[0.98]"
+          data-gh-interactive="card"
+          className="gh-card-interactive flex min-h-[4.75rem] flex-col items-center justify-center gap-1 rounded-2xl border border-border/70 bg-card px-1.5 py-2.5 text-center shadow-[var(--gh-card-shadow)] transition active:scale-[0.98]"
         >
-          <span
-            className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-black ${accentMap[item.accent || "slate"]}`}
-          >
+          <span className={`inline-flex h-8 w-8 items-center justify-center rounded-xl text-[11px] font-black ${accentMap[item.accent || "slate"]}`} aria-hidden="true">
             {item.label.slice(0, 1)}
           </span>
           <span className="text-[11px] font-bold text-foreground">{item.label}</span>

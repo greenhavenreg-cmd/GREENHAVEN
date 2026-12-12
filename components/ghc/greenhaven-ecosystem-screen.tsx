@@ -67,7 +67,7 @@ const CATEGORY_TONES: Record<ServiceCategoryId, string> = {
   ai: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300",
 }
 
-const CATEGORY_GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+const CATEGORY_GRID = "gh-ecosystem-category-grid grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
 const SERVICE_GRID = "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4"
 
 function ServiceIcon({ name, size = 20 }: { name: string; size?: number }) {
@@ -101,11 +101,11 @@ function CategoryCard({
     <button
       type="button"
       onClick={onClick}
-      className="group flex min-h-[8.1rem] min-w-0 flex-col rounded-[1.25rem] border border-[var(--gh-ref-line)] bg-[var(--gh-ref-surface)] p-3.5 text-left shadow-[var(--gh-card-shadow)] transition duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-[var(--gh-ref-shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:min-h-[8.6rem] sm:p-4"
+      className="group flex min-h-[8.1rem] min-w-0 flex-col rounded-[1.45rem] border border-[var(--gh-ref-line)] bg-[var(--gh-ref-surface)] p-3.5 text-left shadow-[var(--gh-card-shadow)] transition duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-[var(--gh-ref-shadow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:min-h-[8.1rem] sm:p-4"
       aria-label={`Open ${category.label}, ${count} services`}
     >
       <span className="flex w-full items-center justify-between gap-2">
-        <span className={`flex h-10 w-10 items-center justify-center rounded-[0.95rem] ${CATEGORY_TONES[category.id]}`}>
+        <span className={`flex h-11 w-11 items-center justify-center rounded-[1.05rem] ${CATEGORY_TONES[category.id]}`}>
           <Icon size={19} strokeWidth={2.1} aria-hidden />
         </span>
         <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-muted px-2 text-[10px] font-bold tabular-nums text-muted-foreground">{count}</span>
@@ -273,7 +273,7 @@ export function GreenHavenEcosystemScreen({
   const showFolders = !searchingAcrossDirectory && !activeCategory
 
   return (
-    <div className="gh-ecosystem-directory flex h-full min-h-0 w-full max-w-full flex-col overflow-x-hidden bg-[var(--gh-ref-canvas)] text-foreground" data-gh-module="ecosystem">
+    <div className="gh-ecosystem-directory flex h-full min-h-0 w-full max-w-full flex-col overflow-x-hidden bg-[var(--gh-ref-canvas)] text-foreground" data-gh-module="ecosystem" data-gh-experience="mainnet-run684">
       <header className="flex shrink-0 flex-col gap-3 border-b border-[var(--gh-ref-line)] bg-[var(--gh-ref-surface)]/95 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] backdrop-blur-xl sm:px-6">
         <div className="flex min-h-11 items-center gap-2">
           <button type="button" onClick={() => activeCategory ? setActiveCategory(null) : onBack()} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label={activeCategory ? "Back to categories" : "Back"}>
@@ -293,9 +293,23 @@ export function GreenHavenEcosystemScreen({
         {activeCategory && isSearching ? <button type="button" onClick={() => { setActiveCategory(null); setQuery("") }} className="self-start text-xs font-semibold text-primary">Clear search and browse all categories</button> : null}
       </header>
 
-      <div ref={listRef} className="min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain scrollbar-hide" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom, 0px))" }}>
+      <div ref={listRef} className="gh-ecosystem-scroll min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain scrollbar-hide" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom, 0px))" }}>
         {showFolders ? (
           <section className="mx-auto w-full max-w-[90rem] px-3 pb-6 pt-4 sm:px-5 sm:pt-5" aria-label="Service categories">
+            <div className="gh-ecosystem-hero mb-5 overflow-hidden rounded-[1.7rem] p-5 sm:p-7">
+              <div className="relative z-[1] max-w-2xl">
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/90">
+                  <Sparkles size={12} aria-hidden /> One connected ecosystem
+                </span>
+                <h2 className="mt-3 text-[clamp(1.45rem,5vw,2.4rem)] font-black leading-[1.05] tracking-[-0.045em] text-white">Everything you need to move forward.</h2>
+                <p className="mt-2 max-w-lg text-xs leading-5 text-white/75 sm:text-sm">Discover people, useful services, opportunities and trusted ways to participate across GreenHaven.</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-semibold text-white/90">{SERVICE_CATEGORIES.length} spaces to explore</span>
+                  <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-semibold text-white/90">{filtered.filter((service) => isInteractiveStatus(service.status)).length} available services</span>
+                </div>
+              </div>
+              <div className="gh-ecosystem-orbit" aria-hidden="true"><span /><span /><span /></div>
+            </div>
             <div className="mb-3 flex items-end justify-between gap-3">
               <div>
                 <h2 className="text-sm font-bold tracking-tight text-foreground">Browse categories</h2>

@@ -7,13 +7,13 @@
 
 ## Executive summary
 
-- sourceFiles: **2208**
+- sourceFiles: **2237**
 - appRouteEntrypoints: **354**
 - pageFiles: **14**
 - apiRouteHandlers: **334**
 - componentFiles: **234**
-- cssFiles: **6**
-- localImportEdges: **4271**
+- cssFiles: **13**
+- localImportEdges: **4293**
 - unresolvedLocalImports: **0**
 - cyclicComponents: **0**
 - typeCoupledComponents: **1**
@@ -22,7 +22,7 @@
 - designTokenSourcePresent: **true**
 - foundationPrimitiveExports: **10**
 - componentExportSymbols: **373**
-- duplicateSelectorGroups: **19**
+- duplicateSelectorGroups: **24**
 - designTokenCssVariables: **80**
 
 This audit expands beyond the ten mounted screen roots in RUN581. It inventories all source files in the selected application, component, domain, hook, provider, context, worker and script roots; resolves relative and configured TypeScript alias imports; records unresolved local edges; and computes strongly connected import components. It also profiles every discovered CSS file for selector volume, `!important`, literal styling values and foundation scoping.
@@ -38,9 +38,16 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `app/field` | 3 |
 | `app/gh-design-system.css` | 1 |
 | `app/gh-executive-premium.css` | 1 |
+| `app/gh-experience-atlas-run681.css` | 1 |
+| `app/gh-experience-elite-run677.css` | 1 |
+| `app/gh-experience-polish.css` | 1 |
+| `app/gh-mainnet-experience-run684.css` | 1 |
 | `app/gh-premium-overhaul.css` | 1 |
+| `app/gh-premium-system-v3.css` | 1 |
+| `app/gh-product-experience-v2.css` | 1 |
 | `app/gh-success-moment.css` | 1 |
 | `app/gh-wallet-premium.css` | 1 |
+| `app/gh-world-class-run685.css` | 1 |
 | `app/global-error.tsx` | 1 |
 | `app/globals.css` | 1 |
 | `app/join` | 1 |
@@ -293,6 +300,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `lib/web-vitals-collector.ts` | 1 |
 | `lib/workflow-experience.ts` | 1 |
 | `lib/workflow-paths.ts` | 1 |
+| `scripts/apply-run679-dependency-remediation.mjs` | 1 |
 | `scripts/audit-migration-structure.mjs` | 1 |
 | `scripts/audit-phase3-architecture-boundaries.mjs` | 1 |
 | `scripts/audit-run434-phase3-authority-boundaries.mjs` | 1 |
@@ -996,6 +1004,25 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/check-run665-report-intake-fail-closed.mjs` | 1 |
 | `scripts/check-run666-backend-audit.mjs` | 1 |
 | `scripts/check-run667-backend-review.mjs` | 1 |
+| `scripts/check-run668-social-outbox-rpc-binding.mjs` | 1 |
+| `scripts/check-run669-social-outbox-result-narrowing.mjs` | 1 |
+| `scripts/check-run671-mainnet-profile.mjs` | 1 |
+| `scripts/check-run673-five-section-experience-polish.mjs` | 1 |
+| `scripts/check-run674-product-experience-v2.mjs` | 1 |
+| `scripts/check-run675-premium-system-v3.mjs` | 1 |
+| `scripts/check-run677-user-experience.mjs` | 1 |
+| `scripts/check-run679-dependency-remediation.mjs` | 1 |
+| `scripts/check-run680-media-storage-experience.mjs` | 1 |
+| `scripts/check-run681-atlas-experience.mjs` | 1 |
+| `scripts/check-run682-pi-mainnet-compliance.mjs` | 1 |
+| `scripts/check-run683-mainnet-isolation.mjs` | 1 |
+| `scripts/check-run684-mainnet-boundary.mjs` | 1 |
+| `scripts/check-run685-world-class-experience.mjs` | 1 |
+| `scripts/check-run686-premium-refinement.mjs` | 1 |
+| `scripts/check-run686-testnet-full-feature-profile.mjs` | 1 |
+| `scripts/check-run688-testnet-pi-bonus-ghc-membership.mjs` | 1 |
+| `scripts/check-run689-release-parity.mjs` | 1 |
+| `scripts/check-run690-testnet-release-readiness.mjs` | 1 |
 | `scripts/check-scoped-evidence-engine.mjs` | 1 |
 | `scripts/check-secret-patterns.mjs` | 1 |
 | `scripts/check-section-refresh.mjs` | 1 |
@@ -1046,6 +1073,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/operator-phase7-runtime-hardening.mjs` | 1 |
 | `scripts/operator-stage2-financial-gates.mjs` | 1 |
 | `scripts/operator-verify-migration-defs.mjs` | 1 |
+| `scripts/preflight-testnet-deployment.mjs` | 1 |
 | `scripts/prepare-vercel-build.mjs` | 1 |
 | `scripts/print-migration-checklist.mjs` | 1 |
 | `scripts/report-build-footprint.mjs` | 1 |
@@ -1168,6 +1196,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/test-run657-payout-execution-defaults.mjs` | 1 |
 | `scripts/test-run660-transfer-error-normalization.mjs` | 1 |
 | `scripts/test-run661-stale-hold-contract.mjs` | 1 |
+| `scripts/test-run690-testnet-preflight.mjs` | 1 |
 | `scripts/test-services-directory.mjs` | 1 |
 | `scripts/test-social-events-contract.mjs` | 1 |
 | `scripts/test-social-target-id-sanitizer.mjs` | 1 |
@@ -1591,7 +1620,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 
 ## Design-system and CSS inventory
 
-- Duplicate selector groups across stylesheets: 19
+- Duplicate selector groups across stylesheets: 24
 
 ### CSS profile
 
@@ -1599,10 +1628,17 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 |---|---:|---:|---:|---:|---:|---|
 | `app/gh-design-system.css` | 9952 | 39 | 4 | 8 | 6 | Yes |
 | `app/gh-executive-premium.css` | 7976 | 50 | 4 | 7 | 13 | No |
+| `app/gh-experience-atlas-run681.css` | 22918 | 98 | 4 | 19 | 47 | No |
+| `app/gh-experience-elite-run677.css` | 11583 | 66 | 1 | 20 | 30 | No |
+| `app/gh-experience-polish.css` | 5317 | 28 | 5 | 4 | 5 | No |
+| `app/gh-mainnet-experience-run684.css` | 5638 | 31 | 0 | 27 | 26 | No |
 | `app/gh-premium-overhaul.css` | 12231 | 94 | 4 | 15 | 2 | No |
+| `app/gh-premium-system-v3.css` | 5612 | 32 | 4 | 8 | 13 | No |
+| `app/gh-product-experience-v2.css` | 8336 | 67 | 4 | 11 | 14 | No |
 | `app/gh-success-moment.css` | 17462 | 128 | 2 | 51 | 2 | No |
 | `app/gh-wallet-premium.css` | 8076 | 53 | 18 | 28 | 19 | No |
-| `app/globals.css` | 173277 | 1187 | 431 | 231 | 226 | No |
+| `app/gh-world-class-run685.css` | 17373 | 76 | 5 | 41 | 59 | No |
+| `app/globals.css` | 174307 | 1195 | 431 | 231 | 230 | No |
 
 - Token source: `lib/design-system/tokens.ts`
 - Foundation primitives detected: 10

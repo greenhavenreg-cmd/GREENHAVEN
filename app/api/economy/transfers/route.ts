@@ -1,3 +1,4 @@
+import { isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
 /**
  * POST /api/economy/transfers — Phase C.1 / D6
  * Intent only. Sender from verified session. Atomic money move via ghc_execute_transfer RPC.
@@ -28,6 +29,7 @@ const MAX_TRANSFER_REFERENCE_CHARS = 200
 const MAX_TRANSFER_REQUEST_ID_CHARS = 128
 
 export async function POST(request: Request) {
+  if (isPiOnlyCommerceEnabled()) return jsonErr("GHC_TRANSFERS_DISABLED", "GHC is an earn-only in-app utility balance and cannot be transferred. Use Pi for payments.", 403)
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return jsonErr("AUTH_REQUIRED", "Authentication required", 401)
 

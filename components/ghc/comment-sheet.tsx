@@ -438,15 +438,10 @@ useEffect(() => {
                               )
                             }
                             return (
-                              <a
-                                key={m.id || m.url}
-                                href={m.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-xs text-primary underline"
-                              >
-                                {(m as { fileName?: string }).fileName || (kind === "voice" ? "Voice note" : "Attachment")}
-                              </a>
+                              <div key={m.id || m.url} className="flex max-w-full items-center gap-2 rounded-xl gh-media-attachment-card border border-border/70 px-3 py-2 shadow-sm">
+                                <span className="min-w-0 flex-1 truncate text-xs font-semibold">{(m as { fileName?: string }).fileName || (kind === "voice" ? "Voice note" : "Attachment")}</span>
+                                <button type="button" className="shrink-0 rounded-lg bg-primary/10 px-3 py-2 text-[11px] font-bold text-primary transition hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" onClick={() => m.url && void downloadMedia(m.url, { kind: kind === "voice" ? "audio" : "file", filename: (m as { fileName?: string }).fileName, mimeType: (m as { mimeType?: string }).mimeType })}>Download</button>
+                              </div>
                             )
                           })}
                         </div>

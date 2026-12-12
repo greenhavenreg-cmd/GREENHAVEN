@@ -1,3 +1,21 @@
+# RUN677 user-experience addendum (2026-12-11)
+
+RUN677 layers 30 presentation upgrades onto the RUN676 Mainnet-reconciled candidate. The scope covers typography, premium card language, feed composition, composer affordance, media, section headers, bottom navigation, active-tab feedback, profile identity/navigation, conversation rows and bubbles, message composer, community cards, marketplace grid/listings/prices, wallet and rewards balance presentation, achievements, membership panels, onboarding, form controls, buttons, status chips, dialogs/sheets, responsive spacing, safe areas, reduced motion and high contrast.
+
+The new stylesheet is `app/gh-experience-elite-run677.css`, imported after RUN675. Its contract is `npm run check:run677-user-experience` (39/39). RUN673 12/12, RUN674 14/14, RUN675 17/17, RUN676 Mainnet profile/overlay 11/11, project truth 11/11 and migration source manifest 276/276 also pass. This remains a source-only candidate: full Node 24.15.x build/typecheck/lint and Pi Browser/device acceptance are outstanding. No Supabase, Vercel, GitHub, migration, wallet or financial mutation was performed.
+
+---
+
+# RUN676 Mainnet reconciliation addendum (2026-12-11)
+
+The historical 274-migration count below is superseded. The current reconciled source contains 276 canonical SQL migrations, including the two Mainnet auth-control-plane migrations already recorded in Mainnet history as `20261211030857` and `20261211164113`; do not replay either migration. The live Mainnet Supabase project `zvxymzwahfafeuyxvpzz` now records 126 migration rows and 104 public tables, all with RLS enabled. The Mainnet storage catalog currently has zero buckets.
+
+GitHub `main` at `bef589ae6aa2503e797556c48b3e3cce90d073f4` is behind `fix/mainnet-auth-completion-2026-12-11` by 22 commits. Its latest Vercel Production build failed on generated migration inventory drift (275 SQL files vs 274 manifest rows). RUN676 regenerates the 276-file source inventory, refreshes the Mainnet overlay, and incorporates the RUN675 UI work with the newer Mainnet auth-route contracts in this local candidate. The uploaded RUN675 UI is still not present on GitHub `main`; this local bundle and GitHub are not yet byte-identical.
+
+RUN676 focused checks: RUN673 12/12; RUN674 14/14; RUN675 17/17; Mainnet profile/overlay 11/11; Phase 4 authentication 17/17; project truth 11/11; migration manifest 276/276; release hygiene 17/17; public-route boundary 17/17; Pi-only route policy 12/12. Full Node 24.15.x typecheck/lint/production build remain outstanding. No Supabase, Vercel, GitHub or financial mutation was performed.
+
+---
+
 # Upgrade worklog — RUN657 (`0.338.269`)
 
 **Date:** 2026-12-08  

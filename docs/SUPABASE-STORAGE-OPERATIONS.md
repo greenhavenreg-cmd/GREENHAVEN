@@ -43,19 +43,21 @@ Run separately against the intended Testnet and Mainnet projects. Supply credent
 Read-only verification:
 
 ```bash
-SUPABASE_URL="https://<project-ref>.supabase.co" \
-SUPABASE_SERVICE_ROLE_KEY="<server-only-key>" \
-GH_MEDIA_BUCKET="gh-media" \
-node scripts/audit-supabase-storage.mjs
+read -rsp "Supabase service-role key: " SUPABASE_SERVICE_ROLE_KEY
+printf '\n'
+export SUPABASE_SERVICE_ROLE_KEY
+SUPABASE_URL="https://<project-ref>.supabase.co" GH_MEDIA_BUCKET="gh-media" node scripts/audit-supabase-storage.mjs
+unset SUPABASE_SERVICE_ROLE_KEY
 ```
 
 Create only when the configured bucket is absent, then read it back and verify:
 
 ```bash
-SUPABASE_URL="https://<project-ref>.supabase.co" \
-SUPABASE_SERVICE_ROLE_KEY="<server-only-key>" \
-GH_MEDIA_BUCKET="gh-media" \
-node scripts/audit-supabase-storage.mjs --provision
+read -rsp "Supabase service-role key: " SUPABASE_SERVICE_ROLE_KEY
+printf '\n'
+export SUPABASE_SERVICE_ROLE_KEY
+SUPABASE_URL="https://<project-ref>.supabase.co" GH_MEDIA_BUCKET="gh-media" node scripts/audit-supabase-storage.mjs
+unset SUPABASE_SERVICE_ROLE_KEY --provision
 ```
 
 The script first lists the live bucket inventory, then checks the configured application bucket. It never updates an existing bucket. If an existing bucket is public or has a different size/MIME policy, it reports a mismatch and stops. Operators must audit all existing objects, media references, signed URL consumers and policies before making any manual change.
@@ -97,3 +99,26 @@ The expected app architecture is server-mediated object access, with no broad cl
 ## Deployment readiness
 
 A successful script run verifies only the bucket metadata. It does not prove live RLS/policy state, all object references, actual upload/download behavior, or Testnet/Mainnet parity. Those require live read-only catalog checks and controlled authenticated smoke tests on each target project. No production configuration is changed by the script unless `--provision` is explicitly supplied, and even then it creates only a missing bucket.
+
+
+## RUN680 whole-project media experience and Mainnet preflight
+
+RUN680 keeps the single private `gh-media` bucket and routes every application upload entry point through the identity-bound durable media service. Small uploads use the bounded same-origin proxy; larger uploads use a server-issued signed URL, owner-scoped upload session, byte-level browser progress, and server-side completion verification. The signed Storage request is sent without browser cookies. Upload cancellation and account-switch checks remain active through the upload lifecycle.
+
+The shared download helper supports images, video, audio, and PDF/file attachments. It resolves the current viewer's private media facade, fetches once for the native share/download path, preserves the supplied filename, and derives a safe extension from the returned MIME type when needed. Messaging file and voice attachments expose explicit download controls; audio attachments also expose native playback controls.
+
+**Mainnet provisioning is a release prerequisite.** The live read-only audit on 2026-12-11 found the Testnet project `jhlsjnmfpakvibuuoygx` has the canonical private `gh-media` bucket, while the Mainnet project `zvxymzwahfafeuyxvpzz` returned an empty `storage.buckets` inventory. Mainnet media metadata tables had RLS enabled; neither project returned broad `storage.objects` policies, which is consistent with the server-mediated service-role architecture. Do not make the bucket public or add broad client Storage policies to compensate.
+
+Before enabling Mainnet media uploads, run the existing operator audit with the Mainnet URL and server-only service-role key in a trusted operator environment:
+
+```bash
+read -rsp "Mainnet service-role key: " SUPABASE_SERVICE_ROLE_KEY
+printf '\n'
+export SUPABASE_SERVICE_ROLE_KEY
+SUPABASE_URL="https://zvxymzwahfafeuyxvpzz.supabase.co" GH_MEDIA_BUCKET="gh-media" node scripts/audit-supabase-storage.mjs --provision
+unset SUPABASE_SERVICE_ROLE_KEY
+```
+
+The command creates only a missing bucket, then reads it back and verifies `public=false`, the 50 MiB ceiling, and the exact MIME allowlist. It does not update an existing bucket. Never put the key in a browser variable, source file, chat message, or repository. Re-run without `--provision` for the final read-only verification. This provisioning step is Storage API configuration, not a SQL migration; the Phase 10 migration hold remains unchanged.
+
+Live project evidence is not a substitute for end-to-end acceptance. After provisioning, test with two distinct Pi-authenticated accounts and verify upload, preview, playback, download, cross-account denial, expired-session denial, retry, and cancellation on Pi Browser and mobile. Keep Mainnet production release blocked until those tests pass.

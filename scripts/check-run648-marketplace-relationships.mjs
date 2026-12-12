@@ -31,7 +31,7 @@ const checks = [
   ['UI changes relationship through explicit POST/DELETE', ui.includes('method: following ? "DELETE" : "POST"')],
   ['UI withholds unavailable state instead of false unfollow', ui.includes('Follow unavailable') && ui.includes('setAvailable(false)')],
   ['listing detail exposes follow action only to non-owner', screen.includes('<SellerFollowButton sellerId={listing.sellerId} />') && /!isOwner \? <div[\s\S]{0,500}<SellerFollowButton/.test(screen)],
-  ['release version is advanced', pkg.version === '0.338.269'],
+  ['release version is advanced', pkg.version === JSON.parse(read('config/release-parity.json')).productVersion],
   ['migration is held for review, not auto-applied', manifest.includes('20261207170000_run648_marketplace_seller_relationships.sql,REVIEW_REQUIRED')],
   ['listing Q&A is linked to canonical listing', sql.includes('REFERENCES public.gh_marketplace_listings(id) ON DELETE RESTRICT')],
   ['question author and seller cannot be the same account', sql.includes('CHECK (buyer_id <> seller_id)')],

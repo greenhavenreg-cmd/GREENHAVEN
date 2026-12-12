@@ -12,6 +12,7 @@ const test = (name, ok) => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`)
 }
 
+const publicPolicy = read('lib/routing/public-route-policy.ts')
 const session = read('lib/server/identity/session-store.ts')
 const integrity = read('lib/server/identity/auth-integrity.ts')
 const stepUp = read('app/api/auth/step-up/route.ts')
@@ -23,6 +24,7 @@ const pkg = JSON.parse(read('package.json'))
 const release = read('lib/app-release.ts')
 const sessionProposal = read('supabase/proposals/20261118_phase4_identity_group_contact.sql')
 
+test('Pi OAuth callback bootstrap route is public before a GH session exists', /\/signin\/callback/.test(publicPolicy) && /PUBLIC_PREFIX_ROUTES/.test(publicPolicy))
 test('session max concurrent cap is defined', /SESSION_MAX_ACTIVE_PER_USER\s*=\s*8/.test(session))
 test('session create enforces concurrent session ceiling', /SESSION_CAP_ENFORCED/.test(session) && /gh_session_issue_with_cap/.test(session) && /pg_advisory_xact_lock/.test(sessionProposal))
 test('session tokens are hashed; raw tokens are not logged', /hashToken/.test(session) && /Never log raw tokens/.test(session))

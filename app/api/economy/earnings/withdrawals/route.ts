@@ -63,9 +63,9 @@ export async function POST(request: Request) {
   const rate = await checkDurableRateLimit(`pi-earnings-payout-request:${auth.userId}`, 5, 60_000, { onUnavailable: "deny" })
   if (!rate.ok) return reply({ ok: false, error: durableRateLimitCode(rate), retryAfterSec: rate.retryAfterSec }, durableRateLimitStatus(rate))
 
-  // Request creation is intentionally disabled until the reviewed migration is applied
-  // and the operator has explicitly enabled Testnet request intake.
-  const gate = a2uTestnetGate(resolvePiSandbox())
+  // Request creation stays fail-closed until the reviewed migration is installed,
+  // the Testnet request/execution switches are enabled, and executor readiness is proven.
+  const gate = a2uTestnetGate(resolvePiSandbox(), ["PI_A2U_ENABLED", "PI_A2U_TESTNET_ONLY", "PI_EARNINGS_PAYOUT_REQUESTS_ENABLED", "PI_EARNINGS_PAYOUT_EXECUTION_ENABLED"])
   if (!testnetOperatorFlag("PI_EARNINGS_PAYOUT_REQUESTS_ENABLED") || process.env.PI_NETWORK !== "testnet") {
     return reply({ ok: false, error: "PI_EARNINGS_PAYOUT_REQUESTS_DISABLED", missing: gate.missing }, 503)
   }

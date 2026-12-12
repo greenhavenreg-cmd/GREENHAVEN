@@ -32,7 +32,7 @@ check('architecture report includes route and migration inventory', report.inclu
 check('architecture report records navigation and service status authority', report.includes('Navigation authority decision') && report.includes('Ecosystem service availability'))
 check('architecture report records remaining Phase 1 exit gaps', report.includes('Phase 1 exit gaps') && report.includes('Cross-domain import'))
 check('RUN547 accepted baseline is retained in source authority', source.includes('RUN547') && source.includes('accepted'))
-check('current review candidate is recorded and RUN547 remains accepted', current.includes('RUN657') && current.includes('0.338.269') && current.includes('RUN547') && /review candidate/i.test(current))
+check('current review candidate is recorded and RUN547 remains accepted', current.includes('RUN690') && current.includes('0.338.271') && current.includes('RUN547') && /review candidate/i.test(current))
 check('domain ownership and data classification matrix is present', ownership.includes('Role and capability baseline') && ownership.includes('Data classification and handling') && ownership.includes('Migration and database authority'))
 check('canonical navigation ADR records ownership and compatibility policy', adr.includes('lib/navigation/destinations.ts` is the canonical') && adr.includes('Marketplace and Cart are distinct'))
 check('RUN584 inventory generator is registered', read('package.json').includes('inventory:run584'))

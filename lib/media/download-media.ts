@@ -4,33 +4,42 @@
  * Fail-soft: never throws to the UI layer; returns a result object.
  */
 
-import { isMediaFacadeUrl, resolveDisplayMediaUrl } from "@/lib/media/resolve-display-url"
+import { isMediaFacadeUrl, resolveDisplayMediaUrl, toRelativeMediaFacadeUrl } from "@/lib/media/resolve-display-url"
 
 export type DownloadMediaResult =
   | { ok: true; filename: string; via: "anchor" | "share" | "open" }
   | { ok: false; error: string }
 
-function guessExtension(url: string, kind?: "image" | "video"): string {
+export type DownloadMediaKind = "image" | "video" | "audio" | "file"
+
+function guessExtension(url: string, kind?: DownloadMediaKind, mimeType?: string): string {
+  const mime = String(mimeType || "").toLowerCase().split(";")[0].trim()
+  const mimeExtensions: Record<string, string> = {
+    "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif",
+    "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov",
+    "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/wav": "wav", "audio/webm": "webm", "audio/flac": "flac",
+    "application/pdf": "pdf",
+  }
+  if (mimeExtensions[mime]) return mimeExtensions[mime]
   const lower = url.toLowerCase().split("?")[0]
-  if (/\.jpe?g$/i.test(lower)) return "jpg"
-  if (/\.png$/i.test(lower)) return "png"
-  if (/\.webp$/i.test(lower)) return "webp"
-  if (/\.gif$/i.test(lower)) return "gif"
-  if (/\.mp4$/i.test(lower)) return "mp4"
-  if (/\.webm$/i.test(lower)) return "webm"
-  if (/\.mov$/i.test(lower)) return "mov"
-  return kind === "video" ? "mp4" : "jpg"
+  const match = lower.match(/\.([a-z0-9]{2,5})$/i)
+  if (match) return match[1]
+  if (kind === "video") return "mp4"
+  if (kind === "audio") return "mp3"
+  if (kind === "file") return "pdf"
+  return "jpg"
 }
 
-function buildFilename(opts?: { filename?: string; kind?: "image" | "video"; url?: string }): string {
+function buildFilename(opts?: { filename?: string; kind?: DownloadMediaKind; url?: string; mimeType?: string }): string {
+  const extension = guessExtension(opts?.url || "", opts?.kind, opts?.mimeType)
   if (opts?.filename && opts.filename.trim()) {
     const base = opts.filename.trim().replace(/[^\w.\-]+/g, "_").slice(0, 80)
-    if (/\.\w{2,5}$/.test(base)) return base
-    return `${base}.${guessExtension(opts.url || "", opts.kind)}`
+    if (/\.\w{2,8}$/.test(base)) return base
+    return `${base}.${extension}`
   }
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")
-  const ext = guessExtension(opts?.url || "", opts?.kind)
-  return `greenhaven-${opts?.kind === "video" ? "video" : "photo"}-${stamp}.${ext}`
+  const prefix = opts?.kind === "video" ? "video" : opts?.kind === "audio" ? "audio" : opts?.kind === "file" ? "file" : "photo"
+  return `greenhaven-${prefix}-${stamp}.${extension}`
 }
 
 function toast(message: string, type: "success" | "error" | "info" = "info") {
@@ -62,7 +71,7 @@ export async function resolveDownloadableUrl(src: string): Promise<string | null
  */
 export async function downloadMedia(
   src: string,
-  opts?: { filename?: string; kind?: "image" | "video"; silent?: boolean },
+  opts?: { filename?: string; kind?: DownloadMediaKind; mimeType?: string; silent?: boolean },
 ): Promise<DownloadMediaResult> {
   const resolved = await resolveDownloadableUrl(src)
   if (!resolved) {
@@ -70,58 +79,58 @@ export async function downloadMedia(
     return { ok: false, error: "UNAVAILABLE" }
   }
 
-  const filename = buildFilename({ ...opts, url: resolved })
-
-  // Prefer Web Share with files when available (Pi / mobile)
+  // Fetch once and reuse the same authorized response for sharing or saving.
+  // Private facade URLs are resolved through the current viewer session first.
   try {
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function") {
-      const res = await fetch(resolved, { mode: "cors", credentials: "omit", cache: "no-store" })
-      if (res.ok) {
-        const blob = await res.blob()
-        const file = new File([blob], filename, { type: blob.type || (opts?.kind === "video" ? "video/mp4" : "image/jpeg") })
-        if (navigator.canShare({ files: [file] })) {
+    const response = await fetch(resolved, { mode: "cors", credentials: "omit", cache: "no-store" })
+    if (response.ok) {
+      const blob = await response.blob()
+      const mimeType = blob.type || opts?.mimeType || (opts?.kind === "video" ? "video/mp4" : opts?.kind === "audio" ? "audio/mpeg" : opts?.kind === "file" ? "application/pdf" : "image/jpeg")
+      const filename = buildFilename({ ...opts, url: resolved, mimeType })
+      const file = new File([blob], filename, { type: mimeType })
+
+      // Prefer the native share sheet on Pi Browser and mobile devices.
+      try {
+        if (typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], title: "GreenHaven media" })
           if (!opts?.silent) toast("Shared / saved", "success")
           return { ok: true, filename, via: "share" }
         }
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return { ok: false, error: "CANCELLED" }
+      }
+
+      const objectUrl = URL.createObjectURL(blob)
+      try {
+        const anchor = document.createElement("a")
+        anchor.href = objectUrl
+        anchor.download = filename
+        anchor.rel = "noopener"
+        anchor.style.display = "none"
+        document.body.appendChild(anchor)
+        anchor.click()
+        anchor.remove()
+        if (!opts?.silent) toast("Download started", "success")
+        return { ok: true, filename, via: "anchor" }
+      } finally {
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 4_000)
       }
     }
   } catch {
-    /* fall through to anchor download */
+    // A CORS-limited browser may still open the authorized URL directly below.
   }
 
-  // Classic download via blob URL (better filename support)
+  const filename = buildFilename({ ...opts, url: resolved })
   try {
-    const res = await fetch(resolved, { mode: "cors", credentials: "omit", cache: "no-store" })
-    if (res.ok) {
-      const blob = await res.blob()
-      const objectUrl = URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = objectUrl
-      a.download = filename
-      a.rel = "noopener"
-      a.style.display = "none"
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 4_000)
-      if (!opts?.silent) toast("Download started", "success")
-      return { ok: true, filename, via: "anchor" }
-    }
-  } catch {
-    /* CORS or network — open in new tab as last resort */
-  }
-
-  try {
-    const a = document.createElement("a")
-    a.href = resolved
-    a.download = filename
-    a.target = "_blank"
-    a.rel = "noopener noreferrer"
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    if (!opts?.silent) toast("Save from the system share sheet, or long-press the image", "info")
+    const anchor = document.createElement("a")
+    anchor.href = resolved
+    anchor.download = filename
+    anchor.target = "_blank"
+    anchor.rel = "noopener noreferrer"
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    if (!opts?.silent) toast("Open the file and use your browser’s Save or Download option", "info")
     return { ok: true, filename, via: "open" }
   } catch {
     if (!opts?.silent) toast("Download is not available in this browser", "error")
@@ -131,8 +140,11 @@ export async function downloadMedia(
 
 /** Share media URL via Web Share API or clipboard. */
 export async function shareMediaUrl(src: string, title = "GreenHaven media"): Promise<boolean> {
-  const resolved = await resolveDownloadableUrl(src)
-  const link = resolved || String(src || "").trim()
+  const raw = String(src || "").trim()
+  const resolved = await resolveDownloadableUrl(raw)
+  // Never copy a short-lived signed Storage URL as a bearer credential.
+  // Share the stable GreenHaven facade so each recipient is re-authorized.
+  const link = isMediaFacadeUrl(raw) ? toRelativeMediaFacadeUrl(raw) : (resolved || raw)
   if (!link) {
     toast("Nothing to share", "error")
     return false

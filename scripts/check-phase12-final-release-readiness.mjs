@@ -21,8 +21,9 @@ for (const name of migrations) {
   if (version) migrationVersions.set(version, [...(migrationVersions.get(version) ?? []), name])
 }
 const duplicateVersions = [...migrationVersions].filter(([, names]) => names.length > 1)
-const manifestRows = [...manifest.matchAll(/^\[(REQUIRED|REQUIRES_APPROVAL|PROPOSAL|REVIEW_REQUIRED)\] size=\d+ path=supabase\/migrations\/([^\r\n]+)$/gm)]
-const manifestCounts = Object.fromEntries(['REQUIRED','REQUIRES_APPROVAL','PROPOSAL','REVIEW_REQUIRED'].map((kind) => [kind, manifestRows.filter((row) => row[1] === kind).length]))
+const migrationClasses = ['REQUIRED','REQUIRES_APPROVAL','PROPOSAL','REVIEW_REQUIRED','MAINNET_ONLY']
+const manifestRows = [...manifest.matchAll(/^\[(REQUIRED|REQUIRES_APPROVAL|PROPOSAL|REVIEW_REQUIRED|MAINNET_ONLY)\] size=\d+ path=supabase\/migrations\/([^\r\n]+)$/gm)]
+const manifestCounts = Object.fromEntries(migrationClasses.map((kind) => [kind, manifestRows.filter((row) => row[1] === kind).length]))
 const manifestPaths = manifestRows.map((row) => row[2]).sort()
 const diskPaths = migrations.map((name) => name).sort()
 const checks = [
@@ -47,7 +48,7 @@ const checks = [
   ['audit-UX regression check is independently registered in static suite', runner.includes('["check-phase1-12-audit-ux.mjs", "Phase 1–12 audit UX regression audit"]')],
   ['static verification includes recovery, payment, marketplace and reconciliation gates', ['check-phase3-database-recovery.mjs','check-phase4-recovery-release-gate.mjs','check-phase10-marketplace-integrity.mjs','check-phase11-wallet-cross-feature-reconciliation.mjs','check-phase15-payment-recovery.mjs','check-phase16-payment-timeline.mjs'].every(s => runner.includes(s))],
   ['canonical migration inventory matches manifest exactly', migrations.length > 0 && JSON.stringify(diskPaths) === JSON.stringify(manifestPaths)],
-  ['manifest migration total and class totals match actual rows', Number((manifest.match(/^canonical_migrations=(\d+)$/m) || [])[1]) === migrations.length && ['REQUIRED','REQUIRES_APPROVAL','PROPOSAL','REVIEW_REQUIRED'].every((kind) => Number((manifest.match(new RegExp(`^classification_${kind.toLowerCase()}=(\\d+)$`, 'm')) || [])[1]) === manifestCounts[kind])],
+  ['manifest migration total and class totals match actual rows', Number((manifest.match(/^canonical_migrations=(\d+)$/m) || [])[1]) === migrations.length && migrationClasses.every((kind) => Number((manifest.match(new RegExp(`^classification_${kind.toLowerCase()}=(\\d+)$`, 'm')) || [])[1]) === manifestCounts[kind])],
   ['migration versions have no duplicates', duplicateVersions.length === 0],
   ['migration inventory is clearly source-only and not applied-state evidence', /does NOT prove migrations are applied to any Supabase project/i.test(manifest) && /source migration inventory is not evidence of applied migrations/i.test(truth)],
   ['project truth retains supported runtime requirement', /\^24\.15\.0/.test(truth) && /TypeScript, lint, and Next\.js production build/.test(truth)],

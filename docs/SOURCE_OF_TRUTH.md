@@ -1,12 +1,16 @@
-# SOURCE OF TRUTH — RUN661 review candidate (2026-12-09)
+# SOURCE OF TRUTH — RUN690 shared release candidate (2026-12-12)
 
-**Current source version:** `0.338.269`
+**Current source version:** `0.338.271`
 
-RUN547 (`0.338.200`) remains the user's accepted baseline. RUN661 (`gh-connect@0.338.269`) is the latest source-only audit follow-up, derived from RUN660/RUN659/RUN657 (`0.338.269`). It hardens Testnet Pi earnings payout request, execution and automatic execution flags to fail closed unless explicitly configured. The processing endpoint independently requires both payout execution and automatic execution approvals. The Testnet profile leaves all three flags off because the current request endpoint reserves funds immediately; a separately reviewed non-reserving request/approval workflow is required before request intake can be enabled without an active settlement worker. No payout, Pi transfer, GHC transfer or balance mutation was performed.
+**Current release:** RUN690 — shared Testnet-first / Mainnet-gated source candidate. The supplied RUN685 and RUN688 archives are historical inputs; RUN690 is the current canonical candidate.
 
-RUN656 Discovery, Connect and Match integrity remains inherited. Its connection lifecycle migration and RUN655/RUN598 transactional outbox prerequisites are not applied. The connected Testnet history and schema must be reconciled before any migration application.
+Historical notes below are retained for release lineage and are superseded wherever they conflict with RUN690.
 
-RUN547 remains the accepted baseline. RUN661 is not accepted or production-certified. See `docs/RUN661-COMPREHENSIVE-AUDIT-FOLLOW-UP-2026-12-09.md` and `docs/RUN660-COMPREHENSIVE-PROJECT-AUDIT-2026-12-09.md` for audit findings and outstanding release gates. No Mainnet changes, GitHub push or Vercel deployment occurred.
+RUN690 (`gh-connect@0.338.271`) is the current shared Testnet-first / Mainnet-gated candidate. It consolidates the user-supplied RUN685 Mainnet and RUN688 Testnet inputs, corrects release identity drift, and adds Testnet deployment preflight and parity gates. The original RUN685/RUN688 archives remain preserved as inputs.
+
+The supplied `584715.mp4` is a Testnet-style preview: it shows `ven-mauve.vercel.app` and both GHC and Pi wallet rails. It is not proof of the RUN684 Mainnet-only wallet experience, and it may not have been built from the RUN684 archive. Verify preview source/commit parity before visual acceptance.
+
+RUN547 (`0.338.200`) remains the user's accepted baseline. RUN685 is not accepted or production-certified. The original RUN607 regression now passes 10/10; the RUN686 follow-up refinement contract passes 19/19; Phase 12 final integration readiness passes 28/28 after recognizing the explicitly held `MAINNET_ONLY` migration classification; wallet focus contracts pass 9/9 and 19/19. Full Node 24.15.x typecheck, lint, production build, Playwright and real-device/Pi Browser acceptance remain outstanding. No Supabase migration, GitHub push or Vercel deployment occurred. Mainnet remains NOT APPROVED for promotion. See `docs/releases/RUN685-WORLD-CLASS-EXPERIENCE-TRANSFORMATION-2026-12-12.md` and `docs/CURRENT_BUILD_CONTEXT.md`.
 
 # SOURCE OF TRUTH — RUN656 review candidate (2026-12-08)
 

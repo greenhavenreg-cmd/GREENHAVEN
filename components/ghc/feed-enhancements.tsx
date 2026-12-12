@@ -1,10 +1,11 @@
 "use client"
 
 import { DurableImage } from "./durable-image"
+import { downloadMedia } from "@/lib/media/download-media"
 import { ActionSheet, ActionSheetItem, closeAllActionSheets } from "./action-sheet"
 
 import { useState, useEffect } from "react"
-import { Heart, MessageCircle, Share2, MoreVertical, Bookmark, Link as LinkIcon, Eye, X, Flag, Volume2, Slash, ThumbsDown, AtSign, Hash, Smile, Image as ImageIcon, Mic, RotateCw as Repeat2, Reply } from "lucide-react"
+import { Heart, MessageCircle, Share2, MoreVertical, Bookmark, Link as LinkIcon, Eye, X, Flag, Volume2, Slash, ThumbsDown, AtSign, Hash, Smile, Image as ImageIcon, Mic, RotateCw as Repeat2, Reply, Download, FileText } from "lucide-react"
 import type { Post, PostComment } from "@/lib/ghc-types"
 import { isOwnAuthor, canEditComment, canDeleteComment } from "@/lib/ownership"
 import { timeAgo } from "@/lib/ghc-data"
@@ -373,17 +374,13 @@ export function EnhancedComment({
           {comment.mediaAttachments && comment.mediaAttachments.length > 0 && (
             <div className="flex gap-2 mt-2">
               {comment.mediaAttachments.map((media) => (
-                <div
-                  key={media.id}
-                  className="w-16 h-16 rounded overflow-hidden bg-muted flex items-center justify-center text-xs text-muted-foreground"
-                >
-                  {media.type === "image" && media.url ? (
-                    <DurableImage src={media.url} alt="attachment" className="w-full h-full object-cover" />
-                  ) : media.type === "gif" ? (
-                    <span>GIF</span>
-                  ) : media.type === "voice" ? (
-                    <Mic size={12} />
-                  ) : null}
+                <div key={media.id} className="gh-media-attachment-card group relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl text-xs text-muted-foreground">
+                  {media.type === "image" && media.url ? <DurableImage src={media.url} alt="Comment attachment" className="h-full w-full object-cover" /> : null}
+                  {media.type === "gif" && media.url ? <DurableImage src={media.url} alt="GIF attachment" className="h-full w-full object-cover" /> : null}
+                  {media.type === "voice" ? <Mic size={16} /> : null}
+                  {media.type === "video" ? <span className="font-bold">VIDEO</span> : null}
+                  {media.type === "file" ? <FileText size={18} /> : null}
+                  {media.url ? <button type="button" className="absolute bottom-1 right-1 rounded-lg bg-black/70 p-1.5 text-white opacity-100 transition hover:bg-black sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100" aria-label={`Download ${media.fileName || `${media.type} attachment`}`} onClick={() => void downloadMedia(media.url, { kind: media.type === "video" ? "video" : media.type === "voice" ? "audio" : media.type === "file" ? "file" : "image", filename: media.fileName, mimeType: media.mimeType })}><Download size={12}/></button> : null}
                 </div>
               ))}
             </div>

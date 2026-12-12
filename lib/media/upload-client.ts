@@ -212,6 +212,49 @@ async function uploadViaProxy(
   }
 }
 
+type StorageUploadResponse = { ok: boolean; status: number }
+
+/** Upload signed media with byte-level progress and abort support. Cookies are never sent to Storage. */
+function uploadSignedObject(
+  url: string,
+  method: "PUT" | "POST",
+  file: Blob,
+  headers: Record<string, string>,
+  signal?: AbortSignal,
+  onProgress?: (label: string) => void,
+): Promise<StorageUploadResponse> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    let settled = false
+    const finish = (callback: () => void) => {
+      if (settled) return
+      settled = true
+      signal?.removeEventListener("abort", abort)
+      callback()
+    }
+    const abort = () => {
+      try { xhr.abort() } catch { /* already complete */ }
+      finish(() => reject(new DOMException("Upload cancelled", "AbortError")))
+    }
+    if (signal?.aborted) return abort()
+    xhr.open(method, url, true)
+    xhr.withCredentials = false
+    xhr.timeout = 120_000
+    for (const [key, value] of Object.entries(headers)) xhr.setRequestHeader(key, value)
+    xhr.upload.onprogress = (event) => {
+      if (!event.lengthComputable || event.total <= 0) return
+      const percent = Math.min(100, Math.round((event.loaded / event.total) * 100))
+      onProgress?.(`Uploading… ${percent}%`)
+    }
+    xhr.onload = () => finish(() => resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status }))
+    xhr.onerror = () => finish(() => reject(new Error("STORAGE_UNREACHABLE")))
+    xhr.ontimeout = () => finish(() => reject(new Error("STORAGE_TIMEOUT")))
+    xhr.onabort = () => finish(() => reject(new DOMException("Upload cancelled", "AbortError")))
+    signal?.addEventListener("abort", abort, { once: true })
+    xhr.send(file)
+  })
+}
+
 async function uploadViaDirect(
   file: Blob,
   mimeType: string,
@@ -259,49 +302,32 @@ async function uploadViaDirect(
       }
     }
 
-    meta?.onProgress?.("Uploading…")
-    const putHeaders: Record<string, string> = {
-      "Content-Type": mimeType || "application/octet-stream",
-    }
-    if (intent.token) {
-      putHeaders["x-upsert"] = "false"
-    }
+    meta?.onProgress?.("Uploading… 0%")
+    const putHeaders: Record<string, string> = { "Content-Type": mimeType || "application/octet-stream" }
+    if (intent.token) putHeaders["x-upsert"] = "false"
     if (meta?.signal?.aborted) return { ok: false, durable: false, error: "UPLOAD_CANCELLED", userMessage: "Upload cancelled." }
     if (meta?.expectedUserId && IdentityService.getCurrentUserId() !== meta.expectedUserId) return { ok: false, durable: false, error: "AUTH_CONTEXT_CHANGED", userMessage: "Your account changed. Reopen the composer and try again." }
-    let putRes: Response
+    let putRes: StorageUploadResponse
     try {
-      putRes = await fetch(String(intent.uploadUrl), {
-        method: "PUT",
-        headers: putHeaders,
-        body: file,
-        signal: meta?.signal,
-      })
+      putRes = await uploadSignedObject(String(intent.uploadUrl), "PUT", file, putHeaders, meta?.signal, meta?.onProgress)
     } catch (error) {
-      if (meta?.signal?.aborted) return { ok: false, durable: false, error: "UPLOAD_CANCELLED", userMessage: "Upload cancelled." }
-      // A rejected fetch to the storage host (CSP connect-src, CORS, DNS, offline) is not a server answer.
+      if (meta?.signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) return { ok: false, durable: false, error: "UPLOAD_CANCELLED", userMessage: "Upload cancelled." }
       console.warn("[media] storage PUT could not be sent", error instanceof Error ? error.name : "unknown")
-      return { ok: false, durable: false, error: "STORAGE_UNREACHABLE", userMessage: mediaUserMessage("STORAGE_UNREACHABLE") }
+      return { ok: false, durable: false, error: error instanceof Error && error.message === "STORAGE_TIMEOUT" ? "STORAGE_TIMEOUT" : "STORAGE_UNREACHABLE", userMessage: mediaUserMessage(error instanceof Error && error.message === "STORAGE_TIMEOUT" ? "STORAGE_TIMEOUT" : "STORAGE_UNREACHABLE") }
     }
-    // Some Supabase deployments expect POST to signed URL
+    // Some Supabase deployments expect POST to the signed upload URL.
     if (!putRes.ok) {
       if (meta?.signal?.aborted) return { ok: false, durable: false, error: "UPLOAD_CANCELLED", userMessage: "Upload cancelled." }
       if (meta?.expectedUserId && IdentityService.getCurrentUserId() !== meta.expectedUserId) return { ok: false, durable: false, error: "AUTH_CONTEXT_CHANGED", userMessage: "Your account changed. Reopen the composer and try again." }
-      const postRes = await fetch(String(intent.uploadUrl), {
-        method: "POST",
-        headers: putHeaders,
-        body: file,
-        signal: meta?.signal,
-      }).catch(() => null)
-      if (!postRes) return { ok: false, durable: false, error: "STORAGE_UNREACHABLE", userMessage: mediaUserMessage("STORAGE_UNREACHABLE") }
-      if (!postRes.ok) {
-        return {
-          ok: false,
-          durable: false,
-          error: "STORAGE_UPLOAD_FAILED",
-          userMessage: mediaUserMessage("STORAGE_UPLOAD_FAILED"),
-        }
+      let postRes: StorageUploadResponse
+      try { postRes = await uploadSignedObject(String(intent.uploadUrl), "POST", file, putHeaders, meta?.signal, meta?.onProgress) }
+      catch (error) {
+        if (meta?.signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) return { ok: false, durable: false, error: "UPLOAD_CANCELLED", userMessage: "Upload cancelled." }
+        return { ok: false, durable: false, error: "STORAGE_UNREACHABLE", userMessage: mediaUserMessage("STORAGE_UNREACHABLE") }
       }
+      if (!postRes.ok) return { ok: false, durable: false, error: "STORAGE_UPLOAD_FAILED", userMessage: mediaUserMessage("STORAGE_UPLOAD_FAILED") }
     }
+    meta?.onProgress?.("Upload complete · verifying file…")
 
     meta?.onProgress?.("Finalizing…")
     if (meta?.signal?.aborted) return { ok: false, durable: false, error: "UPLOAD_CANCELLED", userMessage: "Upload cancelled." }

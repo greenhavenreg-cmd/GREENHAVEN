@@ -1,46 +1,69 @@
-# Documentation index — RUN673 release candidate (2026-12-10)
+# Documentation index — GreenHaven release engineering (2026-12-12)
 
-## Current audit and source status — RUN673 (2026-12-10)
+## Current shared release — RUN690 (`0.338.271`)
+
+- [RUN690 — Testnet push-readiness and 30 upgrades](releases/RUN690-TESTNET-PUSH-READINESS-AND-30-UPGRADES-2026-12-12.md)
+- [RUN690 verification report](../release/RUN690-VERIFICATION-REPORT.md)
+- [Testnet release boundary](../release/testnet/README.md)
+- [Mainnet release boundary](../release/mainnet/README.md)
+
+RUN690 is the current shared source candidate. Testnet is first-to-live; Mainnet promotion remains gated. Historical release notes below are retained for lineage and must not override the current source-of-truth documents.
+
+## Current release engineering — RUN673 through RUN682 (package 0.338.269)
+
+These dated release notes record the current Mainnet candidate's user-experience, release-integrity and dependency-security work. They are source/CI evidence, not live Mainnet or Testnet acceptance.
+
+- [RUN673 — Five-section experience polish](releases/RUN673-FIVE-SECTION-EXPERIENCE-POLISH-2026-12-11.md)
+- [RUN674 — Product-wide experience upgrade](releases/RUN674-PRODUCT-WIDE-EXPERIENCE-UPGRADE-2026-12-11.md)
+- [RUN675 — Premium system v3](releases/RUN675-PREMIUM-SYSTEM-V3-2026-12-11.md)
+- [RUN676 — Mainnet source reconciliation](releases/RUN676-MAINNET-SOURCE-RECONCILIATION-2026-12-11.md)
+- [RUN677 — User-experience elite upgrade](releases/RUN677-USER-EXPERIENCE-ELITE-UPGRADE-2026-12-11.md)
+- [RUN678 — Vercel prebuild repair](releases/RUN678-VERCEL-PREBUILD-REPAIR-2026-12-11.md)
+- [RUN679 — Dependency security remediation](releases/RUN679-DEPENDENCY-SECURITY-REMEDIATION-2026-12-11.md)
+- [RUN680 — Storage and whole-project media experience](releases/RUN680-STORAGE-AND-MEDIA-EXPERIENCE-2026-12-11.md)
+- [RUN681 — Atlas premium product-experience transformation](releases/RUN681-ATLAS-PREMIUM-PRODUCT-EXPERIENCE-2026-12-11.md)
+- [RUN682 — Pi Mainnet and Ecosystem listing compliance audit](PI-MAINNET-ECOSYSTEM-COMPLIANCE-AUDIT-2026-12-11.md)
+
+RUN682 records the Pi Mainnet listing and deployment compliance audit, including the GHC/Pi-only policy blocker, missing Mainnet RPCs, media-storage readiness, and Developer Portal acceptance items. `npm run audit:pi-mainnet` provides a repeatable source check. RUN679 removes the reported npm audit findings without disabling the security gate, preserves the official Pi backend SDK package and Stellar SDK API major, and corrects the documentation-hygiene classification for these current release records. Supabase migrations remain unapplied; Mainnet promotion remains gated on the full acceptance evidence.
+The documentation-hygiene gate explicitly inventories RUN673–RUN682 as current release evidence rather than treating them as unclassified historical notes.
+
+## Current audit and source status — RUN667 comprehensive backend review (2026-12-09)
 - `backend/RUN667-COMPREHENSIVE-BACKEND-REVIEW-2026-12-09.md` — Full source-level backend review, verification results, tooling regression fixes and outstanding live acceptance gates.
 - `backend/RUN666-BACKEND-AUDIT-AND-HARDENING-2026-12-09.md` — Backend hardening findings, corrected source issues and verification limitations.
-- `backend/PHASE-2-MIGRATION-STRUCTURAL-AUDIT-2026-12-09.md` and `backend/MIGRATION-STRUCTURAL-INVENTORY-2026-12-09.csv` — Current source-only structural inventory of all 274 migration files; not evidence of remote application.
+- `backend/PHASE-2-MIGRATION-STRUCTURAL-AUDIT-2026-12-09.md` and `backend/MIGRATION-STRUCTURAL-INVENTORY-2026-12-09.csv` — Source-only structural inventory; not evidence of remote application.
 - `RUN661-COMPREHENSIVE-AUDIT-FOLLOW-UP-2026-12-09.md` — Stale-hold financial RPC boundary hardening, migration-inventory drift repair, verification results and outstanding release blockers.
 - `RUN660-COMPREHENSIVE-PROJECT-AUDIT-2026-12-09.md` — Project-wide source inventory, dependency/security findings, financial transfer error-code hardening, verification limits and release blockers.
 
-## Current economic integrity and referral hardening — RUN646 (2026-12-07)
+## Economic integrity and referral hardening — RUN646 (2026-12-07)
 - `RUN642-COMMUNITY-AND-SOCIAL-INTEGRITY-2026-12-07.md` — Community membership truth, follow/mute/restrict integrity, notification persistence and validation limits.
 - `UPGRADE-WORKLOG-0.338.258.md` — RUN646 economic integrity implementation and validation record.
 - `UPGRADE-WORKLOG-0.338.255.md` — RUN643 Community RSVP lifecycle.
 
 ## Messaging lifecycle and security — RUN641 (2026-12-07)
-- `RUN641-MESSAGING-LIFECYCLE-AND-SECURITY-2026-12-07.md` — scheduled delivery, expiry redaction, worker lifecycle, test matrix and deployment gates.
+- `RUN641-MESSAGING-LIFECYCLE-AND-SECURITY-2026-12-07.md` — Scheduled delivery, expiry redaction, worker lifecycle, test matrix and deployment gates.
 - `RUN641-ENCRYPTION-AND-GROUP-CALL-ARCHITECTURE.md` — E2EE key-management and multiparty SFU architecture decisions.
 - `UPGRADE-WORKLOG-0.338.253.md` — RUN641 implementation and validation record.
 
 ## Source and release status
-- RUN673 (`0.338.269`) is the latest source-only release candidate, derived from RUN669/RUN671. It is not production-certified; RUN547 (`0.338.200`) remains the accepted user-designated baseline.
-- Older `CURRENT_BUILD_CONTEXT.md`, `SOURCE_OF_TRUTH.md` and `PROJECT_TRUTH.md` records retain their historical RUN646 references; this RUN673 index and the root README identify the current package candidate. RUN547 (`0.338.200`) remains the accepted user-designated baseline.
-- Testnet RUN641 scheduler/expiry migration was recorded remotely as `20261208051559`; scheduled messaging features remain gated pending worker configuration and acceptance.
-- Production certification remains blocked on Node 24.15.x build/typecheck, database acceptance, multi-account concurrency and browser/device acceptance.
-
-## Latest working candidate — RUN673 (`0.338.269`)
-
-RUN673 adds test-harness deployment-marker isolation without relaxing production fail-closed behavior. It is a source-level candidate; it has not been fully build-certified.
-
-- RUN651 cross-service workflow integrity: `UPGRADE-WORKLOG-0.338.263.md`
+- RUN547 (`0.338.200`) remains the accepted user-designated baseline. Later RUN673–RUN681 records are subsequent source/CI candidates and do not independently certify production.
+- `CURRENT_BUILD_CONTEXT.md`, `SOURCE_OF_TRUTH.md`, `PROJECT_TRUTH.md` and `README.md` retain the explicit source and production-acceptance boundaries.
+- Scheduler/expiry migrations and other review-required SQL remain unapplied pending review and rehearsal.
+- Production certification requires the supported Node.js build/typecheck, database acceptance, multi-account concurrency and Pi Browser/device acceptance.
 
 ## Testnet application record — RUN657 (2026-12-08)
-- `testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md` — Records the Testnet-only migration overlay, remote migration versions, post-application checks, held migrations and required follow-up gates. It does not certify production deployment or Mainnet readiness.
+- `testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md` — Records the Testnet-only migration overlay, remote migration versions, post-application checks, held migrations and follow-up gates. It does not certify Mainnet readiness.
 
 ## Latest backend fixes
-
 - RUN668 social outbox RPC build fix: `backend/RUN668-SOCIAL-OUTBOX-RPC-BUILD-FIX-2026-12-09.md`
-
 - [RUN669 — Social Outbox RPC Result Narrowing Fix](backend/RUN669-SOCIAL-OUTBOX-RESULT-NARROWING-2026-12-09.md)
 
-## Deployment test isolation — RUN673 (2026-12-10)
-- `backend/RUN673-VERCEL-SESSION-ROTATION-TEST-ISOLATION-2026-12-10.md` — Ensures runtime tests that intentionally use in-memory adapters clear inherited Vercel/GHC production markers; production session durability remains fail-closed.
+## Latest Mainnet isolation and UX work — RUN683
+- `releases/RUN683-MAINNET-ISOLATION-AND-MOBILE-SHELL-2026-12-11.md` — Mainnet-only deployment profile, Pi network fence, independent Portal/Vercel/Supabase boundaries, migration policy and shared mobile navigation refinement.
+- `config/mainnet-release-contract.json` and `supabase/mainnet/README.md` define the Mainnet release and database boundary; neither authorizes automatic migration execution.
 
+## 2026-12-11
 
-## Deployment target separation — 2026-12-10
-- `DEPLOYMENT-TARGET-MATRIX-2026-12-10.md` — read-only verified Vercel project/domain and Supabase project mapping for the separate Testnet and Mainnet deployment lanes. Contains no credentials.
+- [RUN684 Mainnet independence, atomic Pi checkout and screen redesign](releases/RUN684-MAINNET-INDEPENDENCE-ATOMIC-CHECKOUT-AND-SCREEN-REDESIGN-2026-12-11.md)
+
+- [RUN684 Mainnet release boundary](../release/mainnet/README.md)
+- [Testnet release boundary](../release/testnet/README.md)

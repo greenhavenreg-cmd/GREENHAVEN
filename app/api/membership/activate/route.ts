@@ -1,3 +1,4 @@
+import { isGhcMembershipUpgradeEnabled, isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
 /**
  * POST /api/membership/activate
  * Server grants VIP/VVIP only after verified Pi intent COMPLETED or GHC catalog spend.
@@ -198,7 +199,10 @@ export async function POST(request: Request) {
   const period = membershipPeriodForPaidMonths(paidMonths)
   const method = parsed.data.method
   const body = { ...raw, ...parsed.data, period, paidMonths, tier, method }
-
+  const ghcMembershipUpgradeEnabled = isGhcMembershipUpgradeEnabled()
+  if (isPiOnlyCommerceEnabled() && method !== "pi" && !(method === "ghc" && ghcMembershipUpgradeEnabled)) {
+    return NextResponse.json({ ok: false, error: "PI_ONLY_MEMBERSHIP_PAYMENT_REQUIRED" }, { status: 403, headers: { "Cache-Control": "no-store" } })
+  }
 
   // Idempotent / already-active: same tier still valid — do not charge again.
   // In database mode an unreadable entitlement store must fail closed before any debit.

@@ -1,11 +1,13 @@
 /**
  * POST /api/economy/earnings/withdrawals/process  { requestId }
  *
- * Opt-in, Testnet-only trigger that lets a signed-in user's OWN reserved withdrawal request be
- * handed to the dedicated payout worker (../execute) without exposing the executor key to the browser.
+ * Opt-in, Testnet-only, user-initiated trigger that hands the signed-in user's OWN
+ * reserved withdrawal request to the dedicated payout worker (../execute).
+ * This is manual execution, not an unattended scheduler.
  *
  * Safety:
- *  - Disabled unless both PI_EARNINGS_PAYOUT_EXECUTION_ENABLED and PI_EARNINGS_AUTO_EXECUTE are explicitly true.
+ *  - Requires PI_EARNINGS_PAYOUT_EXECUTION_ENABLED; AUTO_EXECUTE is deliberately NOT required.
+ *  - Unattended/cron execution must use a separate operator-only worker and its own approval gate.
  *  - The executor key is added server-side only; any client-supplied key header is discarded.
  *  - All real checks (session, ownership of the request, wallet consent, testnet-only flags,
  *    credentials, lease/idempotency, Pi read-after-write verification) stay inside the worker.
@@ -24,9 +26,6 @@ const reply = (body: unknown, status = 200) => NextResponse.json(body, { status,
 export async function POST(request: Request) {
   if (!testnetOperatorFlag("PI_EARNINGS_PAYOUT_EXECUTION_ENABLED")) {
     return reply({ ok: false, error: "PI_EARNINGS_EXECUTION_DISABLED" }, 503)
-  }
-  if (!testnetOperatorFlag("PI_EARNINGS_AUTO_EXECUTE")) {
-    return reply({ ok: false, error: "PI_EARNINGS_AUTO_EXECUTE_DISABLED" }, 503)
   }
   const key = String(process.env.PI_EARNINGS_EXECUTOR_KEY || "").trim()
   if (Buffer.byteLength(key, "utf8") < 32) return reply({ ok: false, error: "EXECUTOR_KEY_NOT_CONFIGURED" }, 503)

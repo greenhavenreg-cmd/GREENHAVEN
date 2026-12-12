@@ -1,3 +1,4 @@
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 /**
  * POST /api/economy/utility — purchase a catalog utility sink with GHC.
  * Body: { purpose, targetId?, clientRequestId? }
@@ -35,6 +36,7 @@ const UTILITY = new Set([
 ])
 
 export async function POST(request: Request) {
+  if (isMainnetDeployment()) return jsonErr("GHC_UTILITY_SPEND_DISABLED_ON_MAINNET", "GHC utility spending is disabled on Mainnet.", 403)
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return jsonErr("AUTH_REQUIRED", "Authentication required", 401)
 

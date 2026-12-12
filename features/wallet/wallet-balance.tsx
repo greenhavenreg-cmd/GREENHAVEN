@@ -31,6 +31,7 @@ export function WalletBalanceCard({
   selectedRail = "ghc",
   onSelectRail,
   ghcVerified = false,
+  mainnetOnly = false,
 }: {
   balance: number
   balanceVisible: boolean
@@ -48,6 +49,8 @@ export function WalletBalanceCard({
   onSelectRail?: (rail: WalletAssetRail) => void
   /** True only for a server-sourced, validated wallet snapshot. */
   ghcVerified?: boolean
+  /** Hides the internal GHC spend rail in the dedicated Pi Mainnet app. */
+  mainnetOnly?: boolean
 }) {
   const [piSnapshot, setPiSnapshot] = useState<{
     available: number
@@ -371,19 +374,19 @@ export function WalletBalanceCard({
         </div>
 
         {/* Rail switcher — a segmented control, not duplicate cards */}
-        <div className="mt-3 grid grid-cols-2 gap-1 rounded-full border border-white/10 bg-black/30 p-1 backdrop-blur" role="group" aria-label="Choose wallet asset">
+        <div className={`mt-3 grid ${mainnetOnly ? "grid-cols-1" : "grid-cols-2"} gap-1 rounded-full border border-white/10 bg-black/30 p-1 backdrop-blur`} role="group" aria-label="Choose wallet asset">
           <button
             type="button"
             aria-pressed={piSelected}
             onClick={() => onSelectRail?.("pi")}
             className={`flex h-10 items-center justify-center gap-2 rounded-full text-[12px] font-extrabold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:ring-offset-2 focus-visible:ring-offset-[#08251e] ${
-              piSelected ? "bg-violet-600 text-white shadow-lg shadow-violet-900/50" : "text-white/60 hover:text-white"
+              piSelected ? "bg-emerald-600 text-white shadow-lg shadow-emerald-900/50" : "text-white/60 hover:text-white"
             }`}
           >
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-[11px] font-black" aria-hidden>π</span>
             Pi
           </button>
-          <button
+          {!mainnetOnly ? <button
             type="button"
             aria-pressed={!piSelected}
             onClick={() => onSelectRail?.("ghc")}
@@ -395,7 +398,7 @@ export function WalletBalanceCard({
               <GhcCoinIcon size={12} className="text-white" title="" />
             </span>
             GHC
-          </button>
+          </button> : null}
         </div>
 
         {/* Balance */}
@@ -474,18 +477,18 @@ export function WalletBalanceCard({
 
         {/* Reserved: one quiet line, details on demand */}
         {piSelected && reservedAmount > 0 ? (
-          <div className="mt-3 rounded-2xl border border-violet-300/20 bg-violet-400/10 px-3 py-2.5" role="note">
+          <div className="mt-3 rounded-2xl border border-emerald-300/20 bg-emerald-400/10 px-3 py-2.5" role="note">
             <button
               type="button"
               onClick={() => setShowReserved((v) => !v)}
               aria-expanded={showReserved}
-              className="flex w-full items-center justify-between gap-2 text-left text-[11px] font-semibold text-violet-100"
+              className="flex w-full items-center justify-between gap-2 text-left text-[11px] font-semibold text-emerald-100"
             >
               <span>{maskPi(reservedAmount)} reserved for withdrawal</span>
-              <span className="text-violet-200/80 underline underline-offset-2">{showReserved ? "Hide" : "Details"}</span>
+              <span className="text-emerald-200/80 underline underline-offset-2">{showReserved ? "Hide" : "Details"}</span>
             </button>
             {showReserved ? (
-              <div className="mt-2 space-y-2 text-[11px] leading-relaxed text-violet-100/90">
+              <div className="mt-2 space-y-2 text-[11px] leading-relaxed text-emerald-100/90">
                 <p>
                   <strong>Reserved {maskPi(reservedAmount)}</strong> is held for incomplete withdrawal requests; it has not disappeared, but it is not spendable while those requests remain active and not spendable while a request is unresolved. The Return action is limited to requests that never started provider execution. Processing or uncertain requests stay reserved until Pi's authoritative outcome is reconciled.
                 </p>
@@ -512,7 +515,7 @@ export function WalletBalanceCard({
                             type="button"
                             onClick={() => void reconcilePiRequest(item.requestId)}
                             disabled={Boolean(reconcilingRequestId)}
-                            className="mt-2 rounded-full border border-violet-200/30 bg-violet-200/10 px-3 py-1.5 text-[10px] font-bold text-violet-100 disabled:opacity-50"
+                            className="mt-2 rounded-full border border-emerald-200/30 bg-emerald-200/10 px-3 py-1.5 text-[10px] font-bold text-emerald-100 disabled:opacity-50"
                           >
                             {reconcilingRequestId === item.requestId ? "Checking exact Pi payment…" : "Reconcile this Pi payout"}
                           </button>
@@ -521,8 +524,8 @@ export function WalletBalanceCard({
                     ))}
                   </ul>
                 ) : null}
-                {reconcileMsg ? <p className="rounded-lg border border-white/10 bg-black/20 p-2 text-[10px] leading-relaxed text-violet-100" role="status">{reconcileMsg}</p> : null}
-                <p className="text-[10px] leading-relaxed text-violet-100/60">
+                {reconcileMsg ? <p className="rounded-lg border border-white/10 bg-black/20 p-2 text-[10px] leading-relaxed text-emerald-100" role="status">{reconcileMsg}</p> : null}
+                <p className="text-[10px] leading-relaxed text-emerald-100/60">
                   Safety rule: this action can release only a never-started request with no Pi payment ID, transaction ID, provider receipt/verification, execution start, lease token/expiry or provider attempt. A processing/uncertain request may have reached Pi before its payment ID was saved, so a missing ID alone is not proof that no payment exists. Those funds remain reserved until authoritative provider reconciliation. A timeout alone never releases or forfeits your earned balance.
                 </p>
               </div>

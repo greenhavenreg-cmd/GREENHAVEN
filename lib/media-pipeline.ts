@@ -13,7 +13,7 @@ import {
   MEDIA_LIMITS,
 } from "./media-validation"
 import { compressImage } from "./ghc-data"
-import { resolveApiBaseUrl } from "./domains/http-repositories"
+import { uploadDurableMedia } from "@/lib/media/upload-client"
 
 export type MediaKind = "image" | "video"
 
@@ -140,44 +140,20 @@ export async function uploadMediaBlob(
     fileName?: string
   }
 ): Promise<{ url: string }> {
-  // Keep every upload entry point below Vercel's 4.5 MB request limit until
-  // signed direct-to-storage/resumable uploads are implemented.
-  if (blob.size > 4 * 1024 * 1024) {
-    throw new Error("MEDIA_DIRECT_UPLOAD_REQUIRED: Large uploads are not enabled yet. Choose a file under 4 MB or compress it first.")
+  // Route every legacy pipeline upload through the canonical identity-bound
+  // uploader. This keeps large media off the Vercel multipart body path and
+  // preserves server-issued owner paths, upload sessions and finalization.
+  if (opts.path && opts.path !== "/api/media") {
+    throw new Error("CUSTOM_MEDIA_UPLOAD_PATH_UNSUPPORTED")
   }
-  // Prefer same-origin durable API. Optional NEXT_PUBLIC_API_URL / __GHC_API_URL__ for remote.
-  const base = resolveApiBaseUrl()
-  const path = opts.path || "/api/media"
-  const endpoint = base
-    ? `${base.replace(/\/$/, "")}${path.startsWith("/") ? path : `/${path}`}`
-    : path
-
-  const form = new FormData()
-  form.append("file", blob, opts.fileName || `media_${Date.now()}.jpg`)
-  form.append("mimeType", opts.mimeType)
-
-  const res = await fetch(endpoint, {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      ...(opts.getAuthHeaders?.() || {}),
-    },
-    body: form,
+  const mimeType = String(opts.mimeType || blob.type || "").toLowerCase()
+  const category = mimeType.startsWith("video/") ? "videos" : mimeType.startsWith("audio/") ? "audio" : mimeType === "application/pdf" ? "documents" : "images"
+  const result = await uploadDurableMedia(blob, {
+    fileName: opts.fileName || `media_${Date.now()}`,
+    category,
   })
-  if (!res.ok) {
-    const text = await res.text().catch(() => "")
-    throw new Error(text || `Upload failed (${res.status})`)
-  }
-  const data = (await res.json()) as {
-    url?: string
-    key?: string
-    mediaId?: string
-    ok?: boolean
-  }
-  // Prefer durable media URL; fall back to key/id only if URL absent
-  const url = data.url || data.key || (data.mediaId ? String(data.mediaId) : "")
-  if (!url) throw new Error("Upload response missing media reference")
-  return { url }
+  if (!result.ok) throw new Error(result.userMessage || result.error || "MEDIA_UPLOAD_FAILED")
+  return { url: result.url }
 }
 
 /**

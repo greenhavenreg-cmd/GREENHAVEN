@@ -18,11 +18,11 @@ import {
 
 assert.equal(ACTIVE_WORKFLOW_MODULES.length, 11)
 assert.equal(new Set(ACTIVE_WORKFLOW_MODULES).size, 11)
-for (const workflowModule of ACTIVE_WORKFLOW_MODULES) {
-  assert.equal(isActiveWorkflowModule(workflowModule), true)
-  assert.ok(supportedWorkflowActions(workflowModule).length >= 4)
-  assert.equal(isSupportedWorkflowAction(workflowModule, supportedWorkflowActions(workflowModule)[0]), true)
-  assert.equal(isSupportedWorkflowAction(workflowModule, 'admin_override'), false)
+for (const moduleName of ACTIVE_WORKFLOW_MODULES) {
+  assert.equal(isActiveWorkflowModule(moduleName), true)
+  assert.ok(supportedWorkflowActions(moduleName).length >= 4)
+  assert.equal(isSupportedWorkflowAction(moduleName, supportedWorkflowActions(moduleName)[0]), true)
+  assert.equal(isSupportedWorkflowAction(moduleName, 'admin_override'), false)
 }
 assert.equal(isActiveWorkflowModule('unknown'), false)
 assert.equal(normalizeWorkflowReference('user_123'), 'user_123')

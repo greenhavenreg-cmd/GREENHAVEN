@@ -43,7 +43,7 @@ const checks = [
   ['seller can respond to review through authenticated PATCH', reviewsUi.includes('method: \"PATCH\"') && reviewsUi.includes('Respond once')],
   ['review UI aborts stale reads and exposes retry state', reviewsUi.includes('AbortController') || reviewsUi.includes('AbortSignal')],
   ['review submit no longer treats local-only domain write as authoritative', !screen.includes('domain?.submitReview?.({')],
-  ['package version advanced for RUN656', pkg.version === '0.338.269'],
+  ['package version advanced for RUN656', pkg.version === JSON.parse(read('config/release-parity.json')).productVersion],
   ['migration is explicitly held for review', migrationInventory.includes('20261207180000_run649_verified_marketplace_reviews.sql,REVIEW_REQUIRED')],
   ['disposable SQL acceptance covers RLS, RPC ACL and eligibility contracts', sqlTest.includes('has_table_privilege') && sqlTest.includes('has_function_privilege') && sqlTest.includes('payment_status')],
   ['new review checker is registered in all source quality gates', ['prebuild:checks','pretypecheck','verify:static'].every((key) => pkg.scripts[key]?.includes('check-run649-marketplace-reviews.mjs'))],

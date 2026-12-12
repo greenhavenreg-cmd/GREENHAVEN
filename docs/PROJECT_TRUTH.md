@@ -1,8 +1,8 @@
-# Current project truth — 0.338.269 RUN661 (2026-12-09)
+# Current project truth — 0.338.271 RUN690 (2026-12-12)
 
-**Current package candidate:** `gh-connect@0.338.269`  
-**Current source version:** `0.338.269`  
-**Current working candidate:** RUN661 (`0.338.269`), derived from RUN660 / RUN659 / RUN657 (`0.338.269`)  
+**Current package candidate:** `gh-connect@0.338.271`  
+**Current source version:** `0.338.271`  
+**Current working candidate:** RUN690 — Testnet-first / Mainnet-gated release hardening, derived from the supplied RUN685 Mainnet and RUN688 Testnet archives  
 **Accepted user baseline:** RUN547 (`0.338.200`)
 
 RUN646 adds serialized immutable referral attribution, exact retry semantics and blocked/reversed reward visibility; it preserves existing server-authoritative bonus, curation, listing-fee and marketplace commission boundaries. RUN644 Community governance is inherited. RUN643 adds server-confirmed three-state Community event RSVP; RUN642 hardens Community membership truth and cross-surface social relationship integrity. Its block/restrict list migration `20261207120000_run642_social_privacy_list_rpcs.sql` is REVIEW_REQUIRED and unapplied; no direct table privileges are widened. Follow reads now fail closed during store outages, use durable rate limits and bounded identifier projections; follow notification persistence is awaited and separately observable. Mute and restrict share strict target validation, restrict writes use durable fail-closed rate limits, and authenticated Community directory membership enrichment fails closed instead of presenting an unknown membership state as false.
@@ -11,11 +11,11 @@ RUN641's scheduled-message queue and disappearing-message lifecycle remain sourc
 
 The canonical six-item primary navigation remains: Feed · Ecosystem · Marketplace · Community · Messages · Profile. RUN554 is historical profile-readiness work and remains a review candidate, not an accepted baseline.
 
-No Supabase migration was applied, no GitHub push or Vercel deployment occurred. Full Node 24.15.x typecheck/build, live PostgreSQL acceptance, multi-account concurrency and browser/mobile/Pi Browser acceptance remain outstanding.
+RUN690 is a shared source-only Testnet-first / Mainnet-gated candidate. No GitHub push, Vercel deployment, Pi Portal change or Supabase mutation was performed. Full Node 24.15.0 CI, live PostgreSQL acceptance, multi-account concurrency, migration reconciliation and browser/mobile/Pi Browser acceptance remain outstanding. See `docs/releases/RUN690-TESTNET-PUSH-READINESS-AND-30-UPGRADES-2026-12-12.md`.
 
 Historical RUN565 notification hardening remains part of the inherited regression baseline.
 
-**Production release status:** NOT APPROVED. RUN661 is a source-only audit follow-up candidate, not production-certified. RUN547 remains the accepted user-designated baseline.
+**Production release status:** NOT APPROVED. RUN690 is a source-only Testnet-first candidate, not yet deployed or production-certified. RUN547 remains the accepted user-designated baseline.
 A static source check does not establish deployed RLS state, live database behavior, runtime correctness or production readiness.
 
 The supported runtime is Node `^24.15.0`; TypeScript, lint, and Next.js production build remain required release gates. The source migration inventory is not evidence of applied migrations.

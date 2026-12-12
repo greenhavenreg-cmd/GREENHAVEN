@@ -1,0 +1,100 @@
+/* RUN675 — unified premium product system. Presentation and interaction architecture only. */
+:root {
+  --gh-v3-emerald: #087f5b;
+  --gh-v3-emerald-bright: #10b981;
+  --gh-v3-violet: #7654c8;
+  --gh-v3-gold: #b88736;
+  --gh-v3-radius-card: 1.125rem;
+  --gh-v3-radius-panel: 1.45rem;
+  --gh-v3-border: color-mix(in srgb, var(--border) 78%, transparent);
+  --gh-v3-shadow-card: 0 1px 2px color-mix(in srgb, #10271f 5%, transparent), 0 8px 24px color-mix(in srgb, #10271f 5%, transparent);
+  --gh-v3-shadow-raised: 0 3px 8px color-mix(in srgb, #10271f 5%, transparent), 0 18px 44px color-mix(in srgb, #10271f 9%, transparent);
+  --gh-v3-focus: color-mix(in srgb, var(--gh-v3-emerald-bright) 72%, var(--ring));
+}
+.dark {
+  --gh-v3-emerald: #34d399;
+  --gh-v3-violet: #b39af4;
+  --gh-v3-gold: #e5bd70;
+  --gh-v3-border: color-mix(in srgb, var(--border) 86%, transparent);
+  --gh-v3-shadow-card: 0 1px 2px #0005, 0 10px 26px #0002;
+  --gh-v3-shadow-raised: 0 4px 12px #0006, 0 20px 48px #0004;
+}
+
+/* Shared product chrome */
+.gh-app-shell { text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+.gh-app-shell :where(h1,h2,h3) { text-wrap: balance; }
+.gh-app-shell :where(button,a,[role="button"],input,textarea,select):focus-visible {
+  outline: 2px solid var(--gh-v3-focus); outline-offset: 3px;
+}
+.gh-app-shell :where(input,textarea,select) {
+  border-color: var(--gh-v3-border); border-radius: .85rem;
+  transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+}
+.gh-app-shell :where(input,textarea,select):focus-visible {
+  border-color: var(--gh-v3-emerald); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gh-v3-emerald) 13%, transparent);
+}
+.gh-app-shell :where(button,a,[role="button"]) { -webkit-tap-highlight-color: transparent; }
+.gh-app-shell :where(button:disabled,[aria-disabled="true"]) { cursor: not-allowed; }
+
+/* Real product surfaces: subtle depth, consistent radius, no dashboard clutter. */
+.gh-app-shell :where(.gh-card-surface,.gh-surface-elevated,[data-gh-card], [data-gh-surface="card"]) {
+  border-color: var(--gh-v3-border); border-radius: var(--gh-v3-radius-card);
+  box-shadow: var(--gh-v3-shadow-card);
+}
+.gh-app-shell :where(.gh-card-interactive,[data-gh-interactive="card"]) {
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease, transform .18s ease;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .gh-app-shell :where(.gh-card-interactive,[data-gh-interactive="card"]):hover {
+    border-color: color-mix(in srgb, var(--gh-v3-emerald) 32%, var(--border));
+    box-shadow: var(--gh-v3-shadow-raised);
+  }
+}
+.gh-app-shell :where(.gh-btn-primary,.gh-cta,[data-gh-primary-action]) {
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--primary) 20%, transparent);
+  transition: filter .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.gh-app-shell :where(.gh-btn-primary,.gh-cta,[data-gh-primary-action]):active { transform: translateY(1px) scale(.99); }
+.gh-app-shell :where(.gh-chip,[data-gh-status]) { font-variant-numeric: tabular-nums; }
+.gh-app-shell :where([role="tablist"]) { scrollbar-width: none; }
+.gh-app-shell :where([role="tablist"])::-webkit-scrollbar { display: none; }
+.gh-app-shell :where([aria-current="page"],[aria-selected="true"],[aria-pressed="true"]) { text-underline-offset: .28em; }
+.gh-app-shell :where([role="progressbar"]) { overflow: hidden; border-radius: 999px; }
+.gh-app-shell :where([role="progressbar"] > *) { transition: width .35s cubic-bezier(.2,.7,.2,1); }
+.gh-app-shell :where([role="status"],[role="alert"]) { overflow-wrap: anywhere; }
+
+/* Navigation and page headers */
+.gh-app-shell :where(.gh-bottom-nav,[aria-label="Main navigation"]) { border-color: var(--gh-v3-border); }
+.gh-app-shell :where([data-gh-section-header]) { isolation: isolate; }
+.gh-app-shell :where([data-gh-section-header]) :where(h1,h2) { letter-spacing: -.035em; }
+
+/* Media, skeletons, and dialogs */
+.gh-app-shell :where(img,video) { background-color: color-mix(in srgb, var(--muted) 72%, transparent); }
+.gh-app-shell :where([data-state="open"][role="dialog"],[role="dialog"]) { border-color: var(--gh-v3-border); }
+.gh-app-shell :where(.gh-skeleton,[data-gh-loading="true"]) { background-color: color-mix(in srgb, var(--muted) 84%, transparent); }
+
+/* Six principal product worlds and the rest of the application. */
+.gh-world-feed,.gh-world-profile,.gh-world-messages,.gh-world-community,.gh-world-marketplace,.gh-world-rewards {
+  --gh-world-card-radius: var(--gh-v3-radius-card);
+  --gh-world-card-shadow: var(--gh-v3-shadow-card);
+}
+.gh-world-feed :where(article,[data-post-card]),
+.gh-world-community :where(article,[data-community-card]),
+.gh-world-marketplace :where(article,[data-listing-card]),
+.gh-world-messages :where([data-conversation-row]),
+.gh-world-profile :where([data-profile-card]),
+.gh-world-rewards :where(.gh-reward-challenge,.gh-reward-achievement) { border-radius: var(--gh-world-card-radius); }
+.gh-world-feed :where([data-post-action]),
+.gh-world-community :where([data-community-action]),
+.gh-world-marketplace :where([data-marketplace-action]) { min-width: 2.5rem; min-height: 2.5rem; }
+
+/* Calm, purposeful motion only. */
+@media (prefers-reduced-motion: reduce) {
+  .gh-app-shell *, .gh-app-shell *::before, .gh-app-shell *::after {
+    scroll-behavior: auto !important; animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important; transition-duration: .01ms !important;
+  }
+}
+@media (max-width: 420px) {
+  .gh-app-shell :where(.gh-surface-elevated,[data-gh-surface="card"]) { border-radius: 1rem; }
+}

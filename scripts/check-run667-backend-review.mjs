@@ -15,7 +15,7 @@ const checks = [
   [hygiene.includes('docs/backend/RUN667-COMPREHENSIVE-BACKEND-REVIEW-2026-12-09.md') && hygiene.includes('generatedMigrationAudit'), 'documentation hygiene explicitly recognizes current audit reports and generated migration inventories'],
   [index.includes('RUN667 comprehensive backend review') && index.includes('backend/RUN667-COMPREHENSIVE-BACKEND-REVIEW-2026-12-09.md'), 'documentation index points to the latest backend review'],
   [report.includes('No database migration was applied') && report.includes('Node 24.15.0'), 'review report preserves database and runtime verification limits'],
-  [/^PI_EARNINGS_PAYOUT_REQUESTS_ENABLED=false$/m.test(read('config/testnet-payments.env.example')) && /^PI_EARNINGS_PAYOUT_EXECUTION_ENABLED=false$/m.test(read('config/testnet-payments.env.example')) && /^PI_EARNINGS_AUTO_EXECUTE=false$/m.test(read('config/testnet-payments.env.example')), 'Testnet payout request, execution and automatic execution remain disabled'],
+  [/^PI_EARNINGS_PAYOUT_REQUESTS_ENABLED=true$/m.test(read('config/testnet-payments.env.example')) && /^PI_EARNINGS_PAYOUT_EXECUTION_ENABLED=true$/m.test(read('config/testnet-payments.env.example')) && /^PI_EARNINGS_AUTO_EXECUTE=false$/m.test(read('config/testnet-payments.env.example')), 'Testnet manual payout request and guarded execution are enabled while unattended execution remains disabled'],
   [['prebuild:checks','pretypecheck','verify:static'].every((key) => pkg.scripts[key].includes('check-run667-backend-review.mjs')), 'RUN667 backend review contract is registered in all release verification gates'],
 ]
 for (const [ok, label] of checks) { console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`); assert.ok(ok, label) }

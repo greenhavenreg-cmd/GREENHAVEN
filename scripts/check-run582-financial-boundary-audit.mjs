@@ -22,7 +22,7 @@ const cases = [
       ['bounded request body', /readBoundedJson\(request,\s*8\s*\*\s*1024\)/],
       ['server-side PIN proof', /checkPinProof\(auth\.userId,\s*key,\s*body\.pinProof\)/],
       ['wallet payout authorization', /assertPayoutWalletAuthorization\(/],
-      ['testnet-only payout gate', /a2uTestnetGate\(resolvePiSandbox\(\)\)/],
+      ['testnet-only payout gate with explicit request and execution flags', /a2uTestnetGate\(resolvePiSandbox\(\),\s*\[\s*"PI_A2U_ENABLED"[\s\S]*?"PI_EARNINGS_PAYOUT_EXECUTION_ENABLED"\s*\]\)/],
       ['stable idempotency key', /idempotencyKey/],
     ],
   },
@@ -70,7 +70,7 @@ const cases = [
 ]
 
 let passed = 0
-const report = ['# RUN582 — Financial API Boundary Audit', '', '**Baseline:** RUN581 / `gh-connect@0.338.224`.', '**Scope:** six high-risk wallet, withdrawal, reward and payment handlers.', '**Method:** source-level contract assertions. This is not a penetration test, SQL/RLS audit, provider sandbox test, or proof of deployed configuration.', '', '| Handler | Guardrail | Result |', '|---|---|---|']
+const report = ['# RUN582 — Financial API Boundary Audit', '', '**Baseline:** shared source release / `gh-connect@0.338.271` (RUN690).', '**Scope:** six high-risk wallet, withdrawal, reward and payment handlers.', '**Method:** source-level contract assertions. This is not a penetration test, SQL/RLS audit, provider sandbox test, or proof of deployed configuration.', '', '| Handler | Guardrail | Result |', '|---|---|---|']
 for (const item of cases) {
   if (!fs.existsSync(item.file)) {
     report.push(`| ${item.name} | Source file exists | FAIL |`)

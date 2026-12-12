@@ -78,6 +78,7 @@ import { normalizePiTransactionIntent, paymentPurposeLabel, type PiTransactionPr
 import { EconomyOutcomeCentre } from "@/components/ghc/economy-outcome-centre"
 import { EconomicOverviewPanel } from "@/components/ghc/economic-overview-panel"
 import { FinancialActivityCenter } from "@/components/ghc/financial-activity-center"
+import { isMainnetClient } from "@/lib/client/pi-only-commerce"
 
 const formatGhc = formatGhcShared
 
@@ -265,7 +266,7 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
 
   const [txFilter, setTxFilter] = useState<TxFilter>("all")
   /** GHC ledger vs Pi payment intents — never mixed in one list */
-  const [assetRail, setAssetRail] = useState<"ghc" | "pi">("ghc")
+  const [assetRail, setAssetRail] = useState<"ghc" | "pi">(() => isMainnetClient() ? "pi" : "ghc")
   const [showMoreInsights, setShowMoreInsights] = useState(false)
   const [piWithdrawOpen, setPiWithdrawOpen] = useState(false)
   const [piWithdrawAvailable, setPiWithdrawAvailable] = useState<number | null>(null)
@@ -1459,6 +1460,15 @@ export function PremiumWalletScreen({ onBack, initialNotificationTarget }: { onB
   }, [p2pAmount, p2pName, p2pId, p2pNote, p2pMode, balance])
 
   
+  // Mainnet wallet opens on the Pi rail and cannot be switched to the Testnet/GHC
+  // spend surface. GHC historical records remain readable through audited statements.
+  useEffect(() => {
+    if (isMainnetClient() && assetRail !== "pi") {
+      setAssetRail("pi")
+      setHistoryRail("pi")
+    }
+  }, [assetRail])
+
   // Shared refresh policy: foreground/online and wallet mutations coalesce into one refresh lane.
   useSectionRefresh("wallet", refresh, {
     minIntervalMs: 8_000,
@@ -1488,7 +1498,7 @@ const lowBalance = walletConfirmed && balance === 0 && displayPending === 0
   }
 
   return (
-    <div className="gh-wallet-shell gh-world-wallet flex h-full min-h-0 flex-col bg-background text-foreground" data-gh-module="wallet" role="region" aria-label="GHC wallet">
+    <div className="gh-wallet-shell gh-world-wallet flex h-full min-h-0 flex-col bg-background text-foreground" data-gh-module="wallet" data-gh-experience="mainnet-run684" role="region" aria-label={isMainnetClient() ? "Pi wallet" : "GHC wallet"}>
       <WalletHeader
         onBack={onBack}
         onRefresh={() => void refresh()}
@@ -1549,8 +1559,9 @@ const lowBalance = walletConfirmed && balance === 0 && displayPending === 0
             monthSpent={monthInsight.monthSpent}
             onOpenPending={() => setShowPendingSheet(true)}
             selectedRail={assetRail}
-            onSelectRail={(rail) => setAssetRail(rail)}
+            onSelectRail={(rail) => setAssetRail(isMainnetClient() ? "pi" : rail)}
             ghcVerified={walletConfirmed}
+            mainnetOnly={isMainnetClient()}
             primaryActions={
               <WalletPrimaryActions
                 embedded

@@ -49,7 +49,7 @@ else {
     if (!manifestNames.has(name)) failures.push(`migration absent from manifest: ${name}`)
     const row = rows.find(item => item.filename === name)
     if (row && row.bytes !== fs.statSync(path.join(migrationDir, name)).size) failures.push(`migration byte count mismatch: ${name}`)
-    if (row && !['REQUIRED', 'REVIEW_REQUIRED', 'REQUIRES_APPROVAL', 'PROPOSAL'].includes(row.classification)) failures.push(`invalid migration classification: ${name}`)
+    if (row && !['REQUIRED', 'REVIEW_REQUIRED', 'REQUIRES_APPROVAL', 'PROPOSAL', 'MAINNET_ONLY'].includes(row.classification)) failures.push(`invalid migration classification: ${name}`)
   }
   for (const row of rows) if (!migrationFiles.includes(row.filename)) failures.push(`manifest references missing migration: ${row.filename}`)
 }

@@ -6,6 +6,7 @@
 
 import { securePrefixedId } from "../../secure-id.ts"
 import { readGhcServerEnv } from "@/lib/server/economy/env"
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 import { supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
 
 export type MarketOrderStatus =
@@ -238,16 +239,25 @@ export async function createReservedOrder(
   idempotencyKey: string
 ): Promise<{ ok: true; order: ServerMarketOrder; idempotent: boolean } | { ok: false; error: string; available?: number }> {
   if (!dbConfigured()) return { ok: false, error: "DURABLE_RESERVATION_REQUIRED" }
-  const result = order.variantId
-    ? await rpcJson("gh_marketplace_order_create_variant_reserved", {
+  // Mainnet calls a dedicated database function that locks the authoritative
+  // listing row and enforces PI currency inside the same transaction as stock
+  // reservation. Testnet keeps its independently configured dual-rail RPCs.
+  const result = isMainnetDeployment()
+    ? await rpcJson("gh_marketplace_order_create_pi_reserved", {
         p_row: orderToRow(order),
         p_idempotency_key: idempotencyKey,
-        p_variant_id: order.variantId,
+        p_variant_id: order.variantId || null,
       })
-    : await rpcJson("gh_marketplace_order_create_reserved", {
-        p_row: orderToRow(order),
-        p_idempotency_key: idempotencyKey,
-      })
+    : order.variantId
+      ? await rpcJson("gh_marketplace_order_create_variant_reserved", {
+          p_row: orderToRow(order),
+          p_idempotency_key: idempotencyKey,
+          p_variant_id: order.variantId,
+        })
+      : await rpcJson("gh_marketplace_order_create_reserved", {
+          p_row: orderToRow(order),
+          p_idempotency_key: idempotencyKey,
+        })
   if (!result || typeof result !== "object") {
     return { ok: false, error: "RESERVATION_RPC_UNAVAILABLE" }
   }
