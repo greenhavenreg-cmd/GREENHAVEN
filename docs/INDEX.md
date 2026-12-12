@@ -4,6 +4,7 @@
 
 - [RUN693 — Vercel-native Testnet matching-outbox scheduling](RUN693-VERCEL-SCHEDULED-MATCHING-OUTBOX-2026-12-12.md)
 - [RUN692 implementation worklog](UPGRADE-WORKLOG-0.338.273.md) — Historical parent release record.
+- [RUN693 implementation worklog](UPGRADE-WORKLOG-0.338.274.md) — Scheduler migration, build repairs and verification limits.
 - [RUN690 — Testnet push-readiness and 30 upgrades](releases/RUN690-TESTNET-PUSH-READINESS-AND-30-UPGRADES-2026-12-12.md)
 - [RUN690 verification report](../release/RUN690-VERIFICATION-REPORT.md)
 - [Testnet release boundary](../release/testnet/README.md)
