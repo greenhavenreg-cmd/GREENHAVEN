@@ -1,7 +1,7 @@
 # GreenHaven / GH-CONNECT
 
-**Current source version:** `0.338.279`
-**Working candidate:** RUN699 — Plan 6 controlled release packaging (building on RUN698 Plan 5)
+**Current source version:** `0.338.280`
+**Working candidate:** RUN700 — Plans 1–6 continuation; Testnet review handoff (release gate still blocked)
 **Status:** Source-only shared release candidate — Testnet validation in progress; full build, database reconciliation and live acceptance outstanding; Mainnet promotion NOT APPROVED
 
 RUN699 is the current shared Testnet-first / Mainnet-gated local candidate. It carries forward RUN695 route-level Mainnet RPC non-invocation tests and RUN697 Plans 1–4 reconciliation, then adds RUN698 Plan 5 CI acceptance controls and RUN699 Plan 6 gated packaging. Separate Testnet/Mainnet Supabase projects, Pi networks and financial gates were confirmed. Live blockers include stale Testnet-only Mainnet Production variable drift, Mainnet Production deployment failure, a Testnet preview branch mismatch, missing Mainnet `gh-media` and wallet-authorization database objects, and incomplete migration source/history mapping. The base `testnet` commit passed full Node 24.15.0 GitHub CI; the modified RUN699 candidate still needs its own full CI. No migration, environment mutation, payout, wallet operation, merge, push or Mainnet promotion was performed. See `docs/releases/RUN699-PLAN6-RELEASE-PACKAGING-2026-12-12.md` and `docs/releases/RUN697-PLANS1-4-RECONCILIATION-2026-12-12.md` for the evidence and acceptance blockers. Testnet and Mainnet use one source tree and shared feature definitions but separate Pi apps, Vercel projects, Supabase projects, credentials and migration histories.
@@ -54,6 +54,6 @@ RUN688 preserves Pi as the only marketplace/external exchange rail, automaticall
 
 GreenHaven is maintained as one shared product release. Testnet is deployed first; Mainnet must use the exact same source commit and product version after Testnet acceptance and explicit human approval. Environment-specific network, credentials, databases and staged feature gates remain separate. See `config/release-parity.json`, `release/testnet/README.md`, `release/mainnet/README.md`, and `docs/RUN695-VERCEL-SCHEDULED-MATCHING-OUTBOX-2026-12-12.md`.
 
-Latest source candidate: RUN699 (`0.338.279`). It inherits the RUN692 wallet-upgrades regression repair and uses Supabase Cron for the five-minute Matching outbox schedule while retaining timing-safe worker authorization, Preview protection and the existing daily financial Cron boundary. The RUN547 (`0.338.200`) user-accepted baseline remains unchanged; Mainnet promotion is NOT APPROVED.
+Latest source candidate: RUN700 (`0.338.280`). It inherits the RUN692 wallet-upgrades regression repair and uses Supabase Cron for the five-minute Matching outbox schedule while retaining timing-safe worker authorization, Preview protection and the existing daily financial Cron boundary. The RUN547 (`0.338.200`) user-accepted baseline remains unchanged; Mainnet promotion is NOT APPROVED.
 
 Release verification evidence: `release/RUN690-VERIFICATION-REPORT.md`.
