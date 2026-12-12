@@ -1,0 +1,1 @@
+> Historical worklog notice: this RUN691 intermediate worklog is retained for release lineage only. RUN692 (`0.338.273`) is the current review candidate; consult `docs/CURRENT_BUILD_CONTEXT.md` and `docs/SOURCE_OF_TRUTH.md` for active release decisions.
