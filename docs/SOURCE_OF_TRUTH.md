@@ -1,16 +1,17 @@
-# SOURCE OF TRUTH — RUN690 shared release candidate (2026-12-12)
+# SOURCE OF TRUTH — RUN691 shared release candidate (2026-12-12)
 
-**Current source version:** `0.338.271`
+**Current source version:** `0.338.272`
 
-**Current release:** RUN690 — shared Testnet-first / Mainnet-gated source candidate. The supplied RUN685 and RUN688 archives are historical inputs; RUN690 is the current canonical candidate.
+**Current release:** RUN691 — shared Testnet-first / Mainnet-gated source candidate.
 
-Historical notes below are retained for release lineage and are superseded wherever they conflict with RUN690.
+RUN691 (`gh-connect@0.338.272`) is the current shared Testnet-first / Mainnet-gated candidate. It inherits the shared project and release controls from RUN690 (`0.338.271`) and repairs the withdrawal single-entrypoint regression checker to match the current explicit Testnet A2U settlement gate. The shared source tree and feature definitions remain common to Testnet and Mainnet; network-specific Pi apps, Vercel projects, Supabase projects, credentials, wallets and migration histories remain separate.
 
-RUN690 (`gh-connect@0.338.271`) is the current shared Testnet-first / Mainnet-gated candidate. It consolidates the user-supplied RUN685 Mainnet and RUN688 Testnet inputs, corrects release identity drift, and adds Testnet deployment preflight and parity gates. The original RUN685/RUN688 archives remain preserved as inputs.
+RUN547 (`0.338.200`) remains the user's accepted baseline. RUN691 is a review candidate, not accepted or production-certified. The withdrawal regression contract is expected to validate request/execution flags, Testnet network scope, PIN proof, executor readiness and pre-reservation ordering. The Vercel Testnet build at commit `2c4f048` currently reaches prebuild check 23/641 and fails the RUN578 Phase 1 source-of-truth assertion; this is a release-documentation version mismatch being corrected in this commit. The earlier withdrawal regression failure is no longer the first reported blocker.
 
-The supplied `584715.mp4` is a Testnet-style preview: it shows `ven-mauve.vercel.app` and both GHC and Pi wallet rails. It is not proof of the RUN684 Mainnet-only wallet experience, and it may not have been built from the RUN684 archive. Verify preview source/commit parity before visual acceptance.
+Full Node 24.15.x prebuild, typecheck, lint, production build, browser/device and Pi Browser acceptance remain required. Testnet migration history and held migrations require independent reconciliation, PostgreSQL 17 rehearsal and individual approval. No database migration, Supabase mutation, wallet funding, Pi payment or A2U payout is authorised by this source update. Mainnet remains gated and is not approved for promotion.
 
-RUN547 (`0.338.200`) remains the user's accepted baseline. RUN685 is not accepted or production-certified. The original RUN607 regression now passes 10/10; the RUN686 follow-up refinement contract passes 19/19; Phase 12 final integration readiness passes 28/28 after recognizing the explicitly held `MAINNET_ONLY` migration classification; wallet focus contracts pass 9/9 and 19/19. Full Node 24.15.x typecheck, lint, production build, Playwright and real-device/Pi Browser acceptance remain outstanding. No Supabase migration, GitHub push or Vercel deployment occurred. Mainnet remains NOT APPROVED for promotion. See `docs/releases/RUN685-WORLD-CLASS-EXPERIENCE-TRANSFORMATION-2026-12-12.md` and `docs/CURRENT_BUILD_CONTEXT.md`.
+This document's earlier entries are retained below as historical release lineage and are superseded wherever their candidate/version/status statements conflict with RUN691.
+
 
 # SOURCE OF TRUTH — RUN656 review candidate (2026-12-08)
 
