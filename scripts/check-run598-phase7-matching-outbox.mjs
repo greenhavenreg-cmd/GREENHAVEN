@@ -4,6 +4,7 @@ const migration = fs.readFileSync('supabase/migrations/20261203220000_run598_pha
 const route = fs.readFileSync('app/api/matching/signal/route.ts','utf8')
 const worker = fs.readFileSync('app/api/internal/matching/outbox-worker/route.ts','utf8')
 const config = JSON.parse(fs.readFileSync('vercel.json','utf8'))
+const workflow = fs.readFileSync('.github/workflows/matching-outbox-worker.yml','utf8')
 const checks = [
   ['outbox table is private', /CREATE TABLE IF NOT EXISTS public\.gh_domain_outbox/i.test(migration) && /ENABLE ROW LEVEL SECURITY/i.test(migration) && /REVOKE ALL ON public\.gh_domain_outbox FROM PUBLIC, anon, authenticated/i.test(migration)],
   ['enqueue is idempotent and transaction-local', /CREATE OR REPLACE FUNCTION public\.gh_outbox_enqueue/i.test(migration) && /ON CONFLICT \(idempotency_key\) DO NOTHING/i.test(migration)],
@@ -11,13 +12,14 @@ const checks = [
   ['matching write and event enqueue share RPC transaction', /CREATE OR REPLACE FUNCTION public\.ghc_match_signal_upsert/i.test(migration) && /gh_outbox_enqueue\(/.test(migration)],
   ['pair advisory lock and bilateral block guard retained', /pg_advisory_xact_lock/.test(migration) && /RELATIONSHIP_BLOCKED/.test(migration)],
   ['client route no longer emits notification after write', !/emitSocialNotification|gh_social_notification_create/.test(route) && /notificationQueued: signal === "like" \|\| signal === "superlike"/.test(route)],
-  ['worker validates cron secret', /CRON_SECRET/.test(worker) && /timingSafeEqual/.test(worker)],
+  ['worker validates cron secret with timing-safe comparison', /CRON_SECRET/.test(worker) && /timingSafeEqual/.test(worker)],
   ['worker retries failures through outbox transport', /runOutboxBatch/.test(worker) && /MATCH_STATE_UNAVAILABLE/.test(worker)],
   ['worker revalidates current signal and bilateral blocks before delivery', /const \[current, reverse, blocks\] = await Promise\.all/.test(worker) && /blocks\.data\.length > 0/.test(worker) && /current\.data\[0\]/.test(worker)],
   ['outbox idempotency distinguishes signal transitions', /matching\.signal:'\|\|p_from_user_id\|\|':'\|\|p_to_user_id\|\|':'\|\|p_signal/.test(migration)],
   ['mutual match notifies both participants', /recipientUserId: targetUserId/.test(worker) && /recipientUserId: actorUserId/.test(worker)],
-  ['matching outbox uses a five-minute Vercel Preview Schedule with GET', config.schedules?.['matching-outbox-worker']?.schedule === '*/5 * * * *' && config.schedules?.['matching-outbox-worker']?.path === '/api/internal/matching/outbox-worker' && config.schedules?.['matching-outbox-worker']?.requestMethod === 'GET' && !config.crons?.some(x => x.path === '/api/internal/matching/outbox-worker')],
-  ['legacy GitHub Actions matching scheduler is removed', !fs.existsSync('.github/workflows/matching-outbox-worker.yml')],
+  ['matching outbox uses the five-minute GitHub Actions schedule', workflow.includes('cron: "*/5 * * * *"')],
+  ['GitHub worker targets canonical GET route with both server-side secrets', workflow.includes('/api/internal/matching/outbox-worker') && workflow.includes('secrets.CRON_SECRET') && workflow.includes('secrets.VERCEL_PROTECTION_BYPASS') && workflow.includes('x-vercel-protection-bypass')],
+  ['matching worker is not registered in Vercel Cron or Schedules', !config.schedules?.['matching-outbox-worker'] && !config.crons?.some(x => x.path === '/api/internal/matching/outbox-worker')],
 ]
 for (const [name, pass] of checks) { console.log((pass ? 'PASS ' : 'FAIL ') + name); assert.ok(pass, name) }
 console.log('RUN598: ' + checks.length + '/' + checks.length + ' passed')

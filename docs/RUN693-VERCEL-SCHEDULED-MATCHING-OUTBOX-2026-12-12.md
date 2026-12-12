@@ -1,32 +1,35 @@
-# RUN693 — Vercel-native Testnet matching-outbox scheduling
+# RUN693 — Five-minute Testnet matching-outbox scheduling
 
 - Product version: `0.338.274`
 - Release train: `RUN693`
 - Parent source: RUN692 (`0.338.273`)
 - Scope: Testnet scheduler configuration and source-of-truth records only.
 
+## Scheduler decision
+
+The original Vercel Schedules declaration preserved a five-minute cadence but Vercel rejected the Preview deployment because the project's observed schedule jitter window was 15 minutes. Changing matching notification delivery to every 15 minutes would degrade the product, so the cadence was not changed. RUN693 instead uses GitHub Actions scheduled workflows, which support a five-minute cron cadence.
+
 ## Changes
 
-- Add a Vercel Schedules static path target named `matching-outbox-worker`.
-- Preserve the existing five-minute cadence and invoke the worker with GET.
-- Retain the existing timing-safe `CRON_SECRET` authentication.
-- Remove the GitHub Actions scheduled workflow; GitHub Actions no longer needs a copy of `CRON_SECRET` or `VERCEL_PROTECTION_BYPASS`.
-- Retain the existing production-only legacy Vercel Cron entry for financial stale-hold maintenance without adding it to Preview schedules.
+- Keep `GET /api/internal/matching/outbox-worker` and the existing bounded outbox batch.
+- Invoke the worker from `.github/workflows/matching-outbox-worker.yml` on `*/5 * * * *`, with a manual dispatch path for operator testing.
+- Keep the worker's timing-safe bearer `CRON_SECRET` authorization unchanged.
+- Keep Vercel Preview deployment protection enabled; the workflow supplies the configured protection-bypass header using a GitHub Actions secret.
+- Remove the Matching outbox from Vercel Schedules. The existing daily financial stale-hold Vercel Cron remains unchanged.
 
-## Testnet activation
+## Required GitHub configuration
 
-Vercel static schedules in Preview branches start inactive. Once the new Testnet Preview deployment exists, enable the schedule for the `testnet` branch:
+The repository must have the following Actions secrets configured; values must never be committed or printed:
 
-```sh
-vercel schedules enable matching-outbox-worker --git-branch testnet
-```
+- `CRON_SECRET` — the same secret configured for the Testnet Preview worker.
+- `VERCEL_PROTECTION_BYPASS` — the Vercel Preview deployment-protection bypass secret.
 
-Then inspect the schedule and its execution history for that branch. A source declaration or successful deployment alone does not prove that the schedule is enabled or has run. Do not enable or promote a Production schedule as part of this Testnet change.
+The optional repository variable `GREENHAVEN_APP_URL` may point to the verified Testnet branch alias. The workflow validates that it is the expected HTTPS Preview alias. GitHub scheduled workflows are best-effort and may be delayed during platform load; the configured schedule remains five minutes. No 15-minute delivery interval was introduced.
 
 ## Security and release boundary
 
-The worker route continues to reject requests without a matching bearer `CRON_SECRET`; no auth bypass was added. The Testnet Preview secret was confirmed present in Vercel configuration, but its value was not read or disclosed. No Supabase migration, database mutation, payout, wallet operation, or Mainnet promotion is part of RUN693.
+No public worker route, auth bypass, or protection disablement was added. The worker still rejects requests without the matching bearer `CRON_SECRET`. The workflow fails closed if either Actions secret is absent. No Supabase migration, database mutation, payout, wallet operation, or Mainnet promotion is part of this scheduler correction.
 
 ## Verification status
 
-Source-level regression checks are updated to require the Vercel Schedules configuration and removal of the GitHub Actions worker workflow. GitHub CI, successful Vercel Preview deployment, Preview schedule activation and an observed worker execution must be verified after the branch commit. RUN693 remains a review candidate until those checks and the existing PostgreSQL 17 and browser/device acceptance gates pass.
+RUN598 and RUN605 regression checks now require the five-minute GitHub Actions workflow, its two secrets, the canonical worker path, and the absence of a Vercel matching Cron/Schedule. GitHub CI and the Testnet Preview deployment must pass on the consolidated branch commit. The workflow must then be observed completing successfully; source declaration alone does not prove the worker ran. The RUN598 outbox migration must be reviewed and safely applied on Testnet before enabling production-like event delivery. RUN693 remains a review candidate until those gates, PostgreSQL 17 integration/concurrency, and browser/device/Pi Browser acceptance pass.
