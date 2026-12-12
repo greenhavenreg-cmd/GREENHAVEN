@@ -11,3 +11,5 @@ RUN692 repairs the wallet-upgrades static regression checker. It verifies all fo
 The project requires Node 24.15.0. Release gates remain open: the full 641-check prebuild, TypeScript, lint, production build, PostgreSQL 17 integration/concurrency and live Testnet acceptance remain mandatory. Mainnet remains gated and is not approved for promotion. RUN692 is not accepted or production-certified.
 
 **Historical-record precedence:** This file is the authoritative current build context for this source candidate. Earlier prompts, conversation summaries, archived build notes, historical source-of-truth snapshots and older upgrade worklogs are historical records only; they are superseded wherever they conflict with this current build context and the current `docs/SOURCE_OF_TRUTH.md`. They must not be treated as instructions to restore an older version, release status, environment boundary or implementation decision.
+
+This current build context explicitly supersedes historical prompts/worklogs for release and implementation decisions.
