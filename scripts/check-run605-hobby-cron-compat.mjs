@@ -8,12 +8,10 @@ const worker = fs.readFileSync('app/api/internal/matching/outbox-worker/route.ts
 const crons = Array.isArray(config.crons) ? config.crons : []
 const matchingSchedule = config.schedules?.['matching-outbox-worker']
 const workflowPath = '.github/workflows/matching-outbox-worker.yml'
+const expectedFinancialCron = { path: '/api/economy/maintenance/release-stale-holds', schedule: '17 3 * * *' }
 const checks = [
-  ['no legacy Vercel Cron runs more than once per day', crons.every((cron) => {
-    const fields = String(cron.schedule || '').trim().split(/\s+/)
-    return fields.length === 5 && /^\d+$/.test(fields[0]) && /^\d+$/.test(fields[1]) && !fields[0].includes(',') && !fields[1].includes(',')
-  })],
-  ['daily stale-hold maintenance remains scheduled', crons.some((cron) => cron.path === '/api/economy/maintenance/release-stale-holds' && cron.schedule === '17 3 * * *')],
+  ['only the existing daily financial maintenance Cron remains', crons.length === 1 && crons[0]?.path === expectedFinancialCron.path && crons[0]?.schedule === expectedFinancialCron.schedule],
+  ['daily stale-hold maintenance remains scheduled exactly once', crons.filter((cron) => cron.path === expectedFinancialCron.path && cron.schedule === expectedFinancialCron.schedule).length === 1],
   ['matching outbox worker is not registered as legacy Vercel Cron', !crons.some((cron) => cron.path === '/api/internal/matching/outbox-worker')],
   ['matching worker is registered as a five-minute Vercel Schedule', matchingSchedule?.schedule === '*/5 * * * *' && matchingSchedule?.path === '/api/internal/matching/outbox-worker' && matchingSchedule?.requestMethod === 'GET'],
   ['Preview schedule is independent of GitHub Actions secrets and SSO bypass', !fs.existsSync(workflowPath)],

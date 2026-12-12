@@ -17,7 +17,7 @@ Vercel Preview schedules start inactive. The Matching schedule must remain inact
 
 Historical RUN565 notification hardening remains part of the inherited regression baseline.
 
-**Production release status:** NOT APPROVED. RUN692 is a source-only Testnet-first candidate, not yet deployed or production-certified. RUN547 remains the accepted user-designated baseline.
+**Production release status:** NOT APPROVED. RUN693 is a source-only Testnet-first candidate, not yet deployed or production-certified. RUN547 remains the accepted user-designated baseline.
 A static source check does not establish deployed RLS state, live database behavior, runtime correctness or production readiness.
 
 The supported runtime is Node `^24.15.0`; TypeScript, lint, and Next.js production build remain required release gates. The source migration inventory is not evidence of applied migrations.
