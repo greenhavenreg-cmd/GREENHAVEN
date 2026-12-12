@@ -12,9 +12,10 @@
 - Testnet release readiness: 42/42 PASS
 - Phase 23 migration integrity: PASS (277 canonical migrations; 565 SECURITY DEFINER definitions)
 - Phase 24 release review: PASS
+- Phase 26 wallet-ledger resilience: 17/17 PASS (current build context explicitly supersedes historical prompts/worklogs; documentation-only correction)
 - Full 641-check prebuild: BLOCKED LOCALLY by Node 22.16.0; project requires Node 24.15.0; rerun on Node 24 CI
 - Node 24 typecheck/lint/production build: NOT YET CERTIFIED
 - PostgreSQL 17 integration/concurrency: NOT YET CERTIFIED
-- GitHub `testnet` push: BLOCKED — connected account is read-only (`push: false`); remote head is stale
+- GitHub repository: `greenhavenreg-cmd/GREENHAVEN`, branch `testnet`; connected GitHub App installation has admin/push permissions; RUN692 source/version were already present and release-context records are synchronized
 - Vercel deployment / Supabase mutation / Mainnet promotion: NOT PERFORMED
 - Production approval: **NOT APPROVED**
