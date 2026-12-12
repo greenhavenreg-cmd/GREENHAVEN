@@ -348,6 +348,10 @@ function CheckoutPanel({ listing }: { listing: MarketplaceListing }) {
     }
   }
 
+  if (isPiOnlyCommerceClient() && String(listing.currency || "GHC").toUpperCase() !== "PI") {
+    return <p className="mt-3 rounded-xl border border-border/60 bg-muted/30 p-3 text-center text-xs font-medium text-muted-foreground">This legacy listing uses a non-Pi currency and cannot be purchased in this Pi-only commerce environment.</p>
+  }
+
   if (isOwn) {
     return (
       <p className="mt-3 text-center text-xs font-medium text-red-600 dark:text-red-400">
@@ -1286,7 +1290,9 @@ function SellListingForm({
         <p className="mt-1 text-[13px] text-muted-foreground">
           {mode === "edit"
             ? "Updates cost half the listing fee. Listing fees are non-refundable platform charges."
-            : "Priced in ₲ GHC or π Pi. A non-refundable π listing fee is charged when you publish (Pi-only commerce for ecosystem listing)."}
+            : isPiOnlyCommerceClient()
+              ? "Marketplace prices and payments use Pi in this Pi-only commerce environment. A non-refundable Pi listing fee is charged when you publish."
+              : "Priced in ₲ GHC or π Pi. A non-refundable π listing fee is charged when you publish (Pi-only commerce for ecosystem listing)."}
         </p>
       </div>
 
@@ -1408,7 +1414,7 @@ function SellListingForm({
       <label className="block">
         <span className="text-[12px] font-bold text-muted-foreground">Listing currency</span>
         <div className="mt-1 flex gap-2">
-          {(["GHC", "PI"] as const).map((c) => (
+          {(["GHC", "PI"] as const).filter((c) => !isPiOnlyCommerceClient() || c === "PI").map((c) => (
             <button
               key={c}
               type="button"
@@ -1489,7 +1495,7 @@ function SellListingForm({
           Platform service charge. {mode === "edit" ? "Edit fee is half of the create fee." : "Charged when you publish."}
         </p>
         <div className="mt-2 flex gap-2">
-          {(["GHC", "PI"] as const).map((rail) => (
+          {(["GHC", "PI"] as const).filter((rail) => !isPiOnlyCommerceClient() || rail === "PI").map((rail) => (
             <button
               key={rail}
               type="button"
@@ -2277,7 +2283,7 @@ export function MarketplaceScreen({
   const [sellTitle, setSellTitle] = useState("")
   const [sellPrice, setSellPrice] = useState("")
   const [sellAvailability, setSellAvailability] = useState("1")
-  const [sellCurrency, setSellCurrency] = useState<"GHC" | "PI">("GHC")
+  const [sellCurrency, setSellCurrency] = useState<"GHC" | "PI">(isPiOnlyCommerceClient() ? "PI" : "GHC")
   const [sellDesc, setSellDesc] = useState("")
   const [sellCategory, setSellCategory] = useState<string>(MARKETPLACE_CATEGORIES[0] || "Goods")
   const [sellLocation, setSellLocation] = useState("")
@@ -2286,7 +2292,7 @@ export function MarketplaceScreen({
   const [sellProductOptionsText, setSellProductOptionsText] = useState("")
   const [sellProductVariantsText, setSellProductVariantsText] = useState("")
   const [sellMedia, setSellMedia] = useState<string[]>([])
-  const [sellFeeRail, setSellFeeRail] = useState<ListingFeeRail>("GHC")
+  const [sellFeeRail, setSellFeeRail] = useState<ListingFeeRail>(isPiOnlyCommerceClient() ? "PI" : "GHC")
   // Preserve identity/intent across retries so a successful fee payment can be reconciled
   // to the same listing instead of charging again after a transient listing-write failure.
   const [sellDraftId, setSellDraftId] = useState<string | null>(null)

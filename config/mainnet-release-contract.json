@@ -32,12 +32,12 @@
     "reviewManifest": "supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv",
     "run684Migration": "20261211220000",
     "run684Status": "REVIEW_REQUIRED_NOT_APPROVED",
-    "liveHistoryRowsObserved": 126,
-    "sourceMappedAppliedRows": 2,
-    "unmatchedLiveHistoryRows": 124,
-    "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_RECONCILED"
+    "liveHistoryRowsObserved": 127,
+    "sourceMappedAppliedRows": null,
+    "unmatchedLiveHistoryRows": null,
+    "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_FULL_SOURCE_SQL_AND_EFFECT_RECONCILIATION"
   },
-  "releaseId": "RUN693",
+  "releaseId": "RUN700",
   "sourceBoundary": {
     "mainnetEnvironmentTemplate": "config/mainnet.env.example",
     "rootEnvironmentTemplate": "Testnet project only; never copy into Mainnet project",
@@ -46,6 +46,7 @@
     "productionDomain": "https://greenhaven-mauve.vercel.app",
     "testnetFirst": "The exact same source commit and product version must first pass the dedicated Testnet release gates."
   },
-  "productVersion": "0.338.274",
-  "releasePolicy": "same-shared-source-as-testnet; promote-only-after-testnet-acceptance-and-explicit-approval"
+  "productVersion": "0.338.280",
+  "releasePolicy": "same-shared-source-as-testnet; promote-only-after-testnet-acceptance-and-explicit-approval",
+  "releaseTrain": "RUN700"
 }

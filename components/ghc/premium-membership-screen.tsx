@@ -34,6 +34,7 @@ import {
   type MembershipStatus,
 } from "@/lib/domains/membership-domain"
 import { useGHC } from "@/contexts/ghc-context"
+import { isMainnetClient } from "@/lib/client/pi-only-commerce"
 import { isPiPaymentsAvailable } from "@/lib/gh-pay"
 import { runGhPayMembership } from "@/components/ghc/gh-pay-panel"
 import { SurfaceIntro } from "@/components/ghc/ui/product-surface"
@@ -1684,14 +1685,14 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
               {period} paid month{period === 1 ? "" : "s"} · one bonus month · prepaid term
             </p>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Review the two separate payment prices below, then choose one payment method. This is a one-time prepaid purchase for {period} paid month{period === 1 ? "" : "s"} plus one bonus month ({period + 1} months of access). The Pi amount is a separate catalog price, not a conversion of GHC. Benefits activate only after the server verifies payment and confirms the entitlement. This does not change verification or reputation.
+              {isMainnetClient() ? "Review the Pi payment price below, then choose the payment method. This is a one-time prepaid purchase for " : "Review the two separate payment prices below, then choose one payment method. This is a one-time prepaid purchase for "}{period} paid month{period === 1 ? "" : "s"} plus one bonus month ({period + 1} months of access). The Pi amount is a separate catalog price, not a conversion of GHC. Benefits activate only after the server verifies payment and confirms the entitlement. This does not change verification or reputation.
             </p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <div className="rounded-xl border border-border bg-muted/40 px-3 py-2">
+            <div className={isMainnetClient() ? "mt-3 grid grid-cols-1 gap-2" : "mt-3 grid grid-cols-2 gap-2"}>
+              {!isMainnetClient() ? (<div className="rounded-xl border border-border bg-muted/40 px-3 py-2">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">GHC price</p>
                 <p className="mt-1 text-lg font-black text-foreground">{getMembershipGhcPrice(confirmTier, period).chargeGhc.toLocaleString()} GHC</p>
                 <p className="text-[10px] text-muted-foreground">List {getMembershipGhcPrice(confirmTier, period).listPriceGhc.toLocaleString()} · save {getMembershipGhcPrice(confirmTier, period).discountGhc.toLocaleString()} ({getMembershipGhcPrice(confirmTier, period).discountPct}%)</p>
-              </div>
+              </div>) : null}
               <div className="rounded-xl border border-border bg-muted/40 px-3 py-2">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Pi price</p>
                 <p className="mt-1 text-lg font-black text-foreground">{getMembershipPiPrice(confirmTier, period).chargePi.toLocaleString()} π</p>
@@ -1749,7 +1750,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                   Pay with π is available in the Pi Browser after GH Pay is configured.
                 </p>
               )}
-              <button
+              {!isMainnetClient() ? (<button
                 type="button"
                 disabled={isOffline || Boolean(busy) || !rolloutAcknowledged}
                 aria-busy={busy?.tier === confirmTier && busy?.method === "ghc"}
@@ -1760,7 +1761,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                   <Loader2 size={16} className="animate-spin" aria-hidden />
                 ) : null}
                 Pay with GHC · {getMembershipGhcPrice(confirmTier, period).chargeGhc.toLocaleString()} GHC
-              </button>
+              </button>) : null}
               <button
                 type="button"
                 onClick={() => setConfirmTier(null)}

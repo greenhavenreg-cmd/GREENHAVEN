@@ -4,6 +4,7 @@
  * Infrastructure health ≠ per-user withdrawal eligibility.
  */
 import { readGhcServerEnv, hasPrivilegedDatabase } from "@/lib/server/economy/env"
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 import { getPiApiKey } from "@/lib/server/payments/pi-api"
 import { resolvePiSandbox, getPiClientId } from "@/lib/pi-env"
 import { getPiIncompleteA2uPayments, piA2uErrorDiagnostic, piA2uErrorHttpStatus } from "@/lib/server/payments/pi-platform-a2u"
@@ -178,6 +179,9 @@ async function probeSupabaseConnectivity(): Promise<WithdrawalsHealthComponent> 
 
 async function probeWalletAuthorizationRpc(): Promise<WithdrawalsHealthComponent> {
   const checkedAt = nowIso()
+  if (isMainnetDeployment()) {
+    return { id: "wallet_authorization_rpc", status: "skipped", code: "MAINNET_PAYOUTS_DISABLED", detail: "Pi wallet-authorization payout diagnostics are not applicable while Mainnet outgoing payouts remain disabled. No Testnet-only wallet-authorization RPC was called.", checkedAt }
+  }
   const env = readGhcServerEnv()
   if (!hasPrivilegedDatabase() || !env.supabaseUrl || !env.supabaseServiceRoleKey) {
     return {
@@ -273,6 +277,9 @@ async function probeWalletAuthorizationRpc(): Promise<WithdrawalsHealthComponent
 
 async function probeWalletAuthorizationTable(): Promise<WithdrawalsHealthComponent> {
   const checkedAt = nowIso()
+  if (isMainnetDeployment()) {
+    return { id: "wallet_authorization_table", status: "skipped", code: "MAINNET_PAYOUTS_DISABLED", detail: "The Testnet-only wallet-authorization table is not required while Mainnet outgoing payouts remain disabled. No missing-table probe was issued.", checkedAt }
+  }
   const env = readGhcServerEnv()
   if (!hasPrivilegedDatabase() || !env.supabaseUrl || !env.supabaseServiceRoleKey) {
     return {

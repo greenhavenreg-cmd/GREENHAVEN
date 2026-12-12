@@ -31,3 +31,5 @@ Thumbs.db
 *.zip
 *.tar
 *.tar.gz
+release-artifacts/
+.run*-release-staging-*/

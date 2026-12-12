@@ -1,0 +1,22 @@
+{
+  "product": "GREENHAVEN",
+  "sourceInventory": "supabase/migrations",
+  "sourceManifest": "MIGRATION-SOURCE-MANIFEST.csv",
+  "environments": {
+    "testnet": { "projectRef": "jhlsjnmfpakvibuuoygx" },
+    "mainnet": { "projectRef": "zvxymzwahfafeuyxvpzz" }
+  },
+  "mainnetOnlyFiles": [
+    "20261211220000_run684_mainnet_atomic_pi_marketplace.sql"
+  ],
+  "knownRemoteRecords": [
+    {
+      "environment": "mainnet",
+      "version": "20261211215020",
+      "name": "run679_mainnet_policy_index_cleanup",
+      "sourceFile": null,
+      "disposition": "SOURCE_SQL_MISSING_DO_NOT_REPLAY",
+      "reason": "Confirmed in live Mainnet migration history, but its SQL source is absent from the current 277-file source inventory. Recover and hash the exact original SQL before any future source reconciliation; never replay this record."
+    }
+  ]
+}

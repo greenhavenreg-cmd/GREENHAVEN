@@ -7,13 +7,13 @@
 
 ## Executive summary
 
-- sourceFiles: **2237**
+- sourceFiles: **2265**
 - appRouteEntrypoints: **354**
 - pageFiles: **14**
 - apiRouteHandlers: **334**
 - componentFiles: **234**
 - cssFiles: **13**
-- localImportEdges: **4293**
+- localImportEdges: **4322**
 - unresolvedLocalImports: **0**
 - cyclicComponents: **0**
 - typeCoupledComponents: **1**
@@ -1023,6 +1023,10 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/check-run688-testnet-pi-bonus-ghc-membership.mjs` | 1 |
 | `scripts/check-run689-release-parity.mjs` | 1 |
 | `scripts/check-run690-testnet-release-readiness.mjs` | 1 |
+| `scripts/check-run694-mainnet-payout-isolation.mjs` | 1 |
+| `scripts/check-run696-plans1-4.mjs` | 1 |
+| `scripts/check-run697-production-env-purity.mjs` | 1 |
+| `scripts/check-run698-plan5-verification.mjs` | 1 |
 | `scripts/check-scoped-evidence-engine.mjs` | 1 |
 | `scripts/check-secret-patterns.mjs` | 1 |
 | `scripts/check-section-refresh.mjs` | 1 |
@@ -1052,6 +1056,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/check-wallet-upgrades-source.mjs` | 1 |
 | `scripts/check-wallet-utility-reliability.mjs` | 1 |
 | `scripts/check-withdrawals-health.mjs` | 1 |
+| `scripts/fixtures` | 19 |
 | `scripts/generate-migration-inventory.mjs` | 1 |
 | `scripts/generate-run579-platform-inventory.mjs` | 1 |
 | `scripts/generate-run580-runtime-screen-map.mjs` | 1 |
@@ -1078,6 +1083,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/print-migration-checklist.mjs` | 1 |
 | `scripts/report-build-footprint.mjs` | 1 |
 | `scripts/run-prebuild-checks.mjs` | 1 |
+| `scripts/run695-route-loader.mjs` | 1 |
 | `scripts/scan-production-safety.mjs` | 1 |
 | `scripts/test-bounded-json-runtime.mjs` | 1 |
 | `scripts/test-charity-impact.mjs` | 1 |
@@ -1197,6 +1203,10 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/test-run660-transfer-error-normalization.mjs` | 1 |
 | `scripts/test-run661-stale-hold-contract.mjs` | 1 |
 | `scripts/test-run690-testnet-preflight.mjs` | 1 |
+| `scripts/test-run694-mainnet-payout-isolation.mjs` | 1 |
+| `scripts/test-run695-mainnet-route-rpc-isolation.mjs` | 1 |
+| `scripts/test-run697-production-env-purity.mjs` | 1 |
+| `scripts/test-run698-plan5-verification.mjs` | 1 |
 | `scripts/test-services-directory.mjs` | 1 |
 | `scripts/test-social-events-contract.mjs` | 1 |
 | `scripts/test-social-target-id-sanitizer.mjs` | 1 |

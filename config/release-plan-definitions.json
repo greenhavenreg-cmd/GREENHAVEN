@@ -1,0 +1,98 @@
+{
+  "product": "GREENHAVEN",
+  "releaseTrain": "RUN700",
+  "plans": [
+    {
+      "number": 1,
+      "name": "Project truth and release control",
+      "scope": [
+        "Reconcile package, lockfile, app release identity, release parity, manifests and documentation",
+        "Pin and verify Node 24.15.0 and deterministic dependency installation",
+        "Inventory environments, routes, feature flags, dependencies and CI workflows",
+        "Document rollback and release acceptance controls"
+      ],
+      "acceptance": [
+        "Clean checkout with synchronized metadata",
+        "Reproducible npm ci under Node 24.15.0",
+        "Full CI and production build pass on exact candidate",
+        "Environment/route/flag/dependency inventory is current",
+        "Rollback procedure is reviewed and rehearsed"
+      ]
+    },
+    {
+      "number": 2,
+      "name": "Existing patch integration",
+      "scope": [
+        "Integrate the existing Testnet A2U four-flag patch into the current candidate without weakening Mainnet controls",
+        "Preserve explicit user consent, PIN proof, wallet authorization, provider verification and settlement fences",
+        "Add route-level regressions for blocked Mainnet financial endpoints"
+      ],
+      "acceptance": [
+        "Patch is present in the candidate source",
+        "Mainnet templates remain free of Testnet-only flags",
+        "All relevant route and financial gate regressions pass",
+        "No automatic execution or Mainnet payout approval is enabled"
+      ]
+    },
+    {
+      "number": 3,
+      "name": "Environment and financial isolation",
+      "scope": [
+        "Verify Testnet/Mainnet Supabase and Vercel project separation",
+        "Verify branch/environment-scoped variables without exposing secret values",
+        "Keep Mainnet wallet, payout, transfer and approval rails disabled",
+        "Verify production purity guards and fail-closed missing dependencies"
+      ],
+      "acceptance": [
+        "No Testnet-only configuration in Mainnet Production",
+        "Testnet Preview is aligned to testnet branch",
+        "Mainnet Production deploy is healthy and isolated",
+        "Required schema/storage dependencies are present and reviewed",
+        "Financial isolation and route non-invocation tests pass"
+      ]
+    },
+    {
+      "number": 4,
+      "name": "Migration and database compatibility",
+      "scope": [
+        "Reconcile every source migration against each environment history independently",
+        "Verify SQL hashes, aliases, ordering, dependencies and effects",
+        "Rehearse bootstrap, upgrade, rollback and concurrency on disposable PostgreSQL 17 databases"
+      ],
+      "acceptance": [
+        "No unexplained source/history mismatch",
+        "No migration replay or silent auto-apply",
+        "Disposable PG17 rehearsals and rollback checks pass",
+        "Environment-specific migration approval recorded separately"
+      ]
+    },
+    {
+      "number": 5,
+      "name": "Full verification",
+      "scope": [
+        "Run exact-candidate Node 24.15.0 CI, install, static suite, RLS/ACL, typecheck, lint, safety scan, online audit and production build",
+        "Complete Testnet deployment, browser/mobile/Pi Browser and two-account acceptance"
+      ],
+      "acceptance": [
+        "All required CI jobs pass on exact candidate SHA",
+        "No unresolved critical/high dependency or security findings",
+        "Runtime and financial integration acceptance passes",
+        "Evidence references the exact candidate commit and archive"
+      ]
+    },
+    {
+      "number": 6,
+      "name": "Release packaging",
+      "scope": [
+        "Create clean deterministic source ZIP after Plans 1\u20135 close",
+        "Generate per-file manifest, checksum list and archive SHA-256",
+        "Exclude secrets, local state, dependencies, Vercel metadata and previous archives"
+      ],
+      "acceptance": [
+        "Release gate opens only with Plans 1\u20135 CLOSED and evidence attached",
+        "ZIP integrity and all checksums verify",
+        "Archive contents reviewed and handoff report identifies Testnet-only scope"
+      ]
+    }
+  ]
+}

@@ -1,16 +1,18 @@
-# SOURCE OF TRUTH — RUN693 shared release candidate (2026-12-12)
+# SOURCE OF TRUTH — RUN700 shared release candidate (2026-12-12)
 
-**Current source version:** `0.338.274`
-**Current release:** RUN693 — five-minute Testnet matching-outbox scheduling via Supabase Cron.
+**Current source version:** `0.338.280`
+**Current release:** RUN700 — six-plan implementation continuation (building on RUN699 Plan 6 and RUN698 Plan 5).
 **Accepted user baseline:** RUN547 (`0.338.200`).
 
-RUN693 (`gh-connect@0.338.274`) inherits RUN692 and corrects the matching transactional-outbox scheduler integration plus release identity/context records. Vercel rejected the five-minute Preview Schedule because the observed plan-level jitter window is 15 minutes, and prior GitHub Actions runs showed missing scheduler secrets. The worker therefore uses Supabase Cron (`pg_cron`) with `pg_net` at the same five-minute cadence, calling `GET /api/internal/matching/outbox-worker` on the verified Testnet Preview alias. The worker's timing-safe bearer `CRON_SECRET` validation remains authoritative; Vercel Preview protection is not disabled. Both the worker secret and Vercel automation-bypass secret are stored in Supabase Vault and read only by the cron command. The operational SQL is versioned in `supabase/ops/testnet_matching_outbox_cron.sql`. The worker is not registered in Vercel Cron or GitHub Actions.
+RUN700 (`gh-connect@0.338.280`) carries forward RUN695 Plan 2 patch integration, RUN698 Plan 5 verification controls and RUN699 Plan 6 gated packaging; it now defines the current six-plan register and captures fresh read-only environment/database evidence. See `docs/releases/RUN697-PLANS1-4-RECONCILIATION-2026-12-12.md` for confirmed blockers and scope. Vercel rejected the five-minute Preview Schedule because the observed plan-level jitter window is 15 minutes, and prior GitHub Actions runs showed missing scheduler secrets. The worker therefore uses Supabase Cron (`pg_cron`) with `pg_net` at the same five-minute cadence, calling `GET /api/internal/matching/outbox-worker` on the verified Testnet Preview alias. The worker's timing-safe bearer `CRON_SECRET` validation remains authoritative; Vercel Preview protection is not disabled. Both the worker secret and Vercel automation-bypass secret are stored in Supabase Vault and read only by the cron command. The operational SQL is versioned in `supabase/ops/testnet_matching_outbox_cron.sql`. The worker is not registered in Vercel Cron or GitHub Actions.
 
 The pre-existing daily Vercel Cron entry for `/api/economy/maintenance/release-stale-holds` is retained unchanged. Supabase Cron targets only the verified Testnet Preview alias and must be verified through `cron.job_run_details` plus `net._http_response` success status. It must never be pointed at Production.
 
-The authoritative connected GitHub repository is `greenhavenreg-cmd/GREENHAVEN`, branch `testnet`. RUN693 is a source review candidate, not accepted or production-certified. This source-only scheduler change does not apply Supabase migrations, mutate databases, alter financial ledgers, execute payouts, or promote Mainnet. A successful Testnet Preview deployment, explicit schedule activation/execution, PostgreSQL 17 integration/concurrency, and browser/mobile/Pi Browser acceptance remain outstanding until separately verified. Production approval remains **NOT APPROVED**.
+The authoritative connected GitHub repository is `greenhavenreg-cmd/GREENHAVEN`, branch `testnet`. RUN700 is a local source review candidate; Plan 6 packaging is implemented but the final archive is blocked until Plans 1–5 close. It is not pushed, merged, or production-certified. The Plans 1–4 live reconciliation (inherited from RUN697) is in `docs/releases/RUN697-PLANS1-4-RECONCILIATION-2026-12-12.md`. No Supabase migration, environment mutation, financial operation, deployment, merge, or promotion was performed. The base commit passed full Node 24.15.0 CI; the modified RUN700 candidate still requires its own full CI, including the Plan 6 packaging changes. Mainnet Production deployment, Testnet preview branch alignment, Mainnet media/wallet-authorization prerequisites, migration mapping, PostgreSQL 17 integration/concurrency, and browser/mobile/Pi Browser acceptance remain outstanding. Production approval remains **NOT APPROVED**.
 
-This document's earlier entries are retained below as historical release lineage and are superseded wherever their candidate/version/status statements conflict with RUN693.
+The current six-plan status is documented in `docs/releases/RUN700-PLANS1-6-CONTINUATION-2026-12-12.md`; the packaging implementation remains documented in `docs/releases/RUN699-PLAN6-RELEASE-PACKAGING-2026-12-12.md`. Plan 5 remains open in `docs/releases/RUN698-PLAN5-FULL-VERIFICATION-2026-12-12.md`.
+
+This document's earlier entries are retained below as historical release lineage and are superseded wherever their candidate/version/status statements conflict with RUN699.
 
 
 # SOURCE OF TRUTH — RUN656 review candidate (2026-12-08)
@@ -91,3 +93,6 @@ RUN656 extends Discovery, Connect and Match integrity: pair-locked connection re
 ## RUN661 source follow-up
 
 RUN661 hardens the privileged stale-hold maintenance route against malformed RPC payloads and unsafe atomic amount coercion, and restores generated migration inventory synchronization from the canonical source files. No database mutation or migration application was performed. Testnet payout requests, execution and automatic execution remain disabled.
+
+
+RUN700 defines the current six-plan sequence in `config/release-plan-definitions.json`. Plan 2 (existing patch integration) is integrated into the local candidate through RUN695's four-flag Testnet A2U gate and route-level Mainnet RPC-isolation regression. Plan 1 (project truth and release control), Plan 3 (environment and financial isolation), Plan 4 (migration/database compatibility), and Plan 5 (full verification) remain open. Plan 6 packaging remains blocked. Fresh read-only live evidence is recorded in `docs/releases/RUN700-PLANS1-6-CONTINUATION-2026-12-12.md`.

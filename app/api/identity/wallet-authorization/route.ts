@@ -22,6 +22,7 @@ import {
 } from "@/lib/server/identity/wallet-authorization"
 
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -39,6 +40,9 @@ function reply(body: unknown, status = 200) {
 export async function GET(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return reply({ ok: false, error: "AUTH_REQUIRED" }, 401)
+  if (isMainnetDeployment()) {
+    return reply({ ok: true, enabled: false, status: "disabled", authorizationActive: false, uidMatchesAuthorization: false, reason: "MAINNET_OUTGOING_WALLET_NOT_APPROVED", message: "Mainnet outgoing-wallet payouts are disabled until Pi approves this app wallet. No wallet-authorization RPC was called." })
+  }
   const limit = await checkDurableRateLimit(`wallet-auth-get:${auth.userId}`, 60, 60_000, { onUnavailable: "deny" })
   if (!limit.ok) return reply({ ok: false, error: durableRateLimitCode(limit) }, durableRateLimitStatus(limit))
   const status = await getWalletAuthorization(auth.userId)
@@ -49,6 +53,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return reply({ ok: false, error: "AUTH_REQUIRED" }, 401)
+  if (isMainnetDeployment()) return reply({ ok: false, error: "MAINNET_OUTGOING_WALLET_NOT_APPROVED", message: "Pi has not approved this Mainnet app for outgoing-wallet payouts. Wallet authorization is unavailable." }, 409)
   const limit = await checkDurableRateLimit(`wallet-auth-grant:${auth.userId}`, 10, 60_000, { onUnavailable: "deny" })
   if (!limit.ok) return reply({ ok: false, error: durableRateLimitCode(limit) }, durableRateLimitStatus(limit))
 
@@ -201,6 +206,7 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return reply({ ok: false, error: "AUTH_REQUIRED" }, 401)
+  if (isMainnetDeployment()) return reply({ ok: false, error: "MAINNET_OUTGOING_WALLET_NOT_APPROVED", message: "Mainnet outgoing-wallet authorization is disabled until Pi approves this app wallet." }, 409)
   const limit = await checkDurableRateLimit(`wallet-auth-revoke:${auth.userId}`, 10, 60_000, { onUnavailable: "deny" })
   if (!limit.ok) return reply({ ok: false, error: durableRateLimitCode(limit) }, durableRateLimitStatus(limit))
 

@@ -1,0 +1,108 @@
+{
+  "product": "GREENHAVEN",
+  "releaseTrain": "RUN700",
+  "packageVersion": "0.338.280",
+  "status": "RELEASE_BLOCKED",
+  "plans": [
+    {
+      "number": 1,
+      "name": "Project truth and release control",
+      "status": "IN_PROGRESS",
+      "closureEvidence": [
+        "RUN700 source identity reconciliation: package.json, package-lock.json, app release version, release parity and Mainnet release contract synchronized to 0.338.280",
+        "Node runtime pin verified: .nvmrc and GitHub Actions workflows require exact Node 24.15.0",
+        "CI workflow contract reviewed: read-only contents permission, non-persisted checkout credentials, npm ci --legacy-peer-deps, static and build jobs"
+      ],
+      "blockers": [
+        "Exact-candidate Node 24.15.0 CI, full static suite, dependency-backed typecheck, lint, safety scan, production build, fresh online audit and rollback rehearsal are not yet evidenced.",
+        "Rollback procedure has not yet been independently reviewed and rehearsed against the exact candidate."
+      ]
+    },
+    {
+      "number": 2,
+      "name": "Existing patch integration",
+      "status": "CLOSED",
+      "closureEvidence": [
+        "RUN695 four-flag Testnet A2U gate is present in config/testnet.env.example; Mainnet templates exclude Testnet-only A2U switches and remain byte-identical.",
+        "RUN695 route-level regression is present and wired into verify:static and prebuild:checks; it asserts blocked Mainnet routes make zero forbidden RPC/network calls.",
+        "RUN695 Plan 2 reconciliation report and its implementation are carried forward in the current RUN700 source candidate."
+      ],
+      "blockers": []
+    },
+    {
+      "number": 3,
+      "name": "Environment and financial isolation",
+      "status": "PARTIALLY_IMPLEMENTED",
+      "closureEvidence": [
+        "Read-only Supabase inspection: Testnet and Mainnet projects are ACTIVE_HEALTHY on PostgreSQL 17.12.",
+        "Read-only Vercel metadata confirms Testnet environment variables are scoped to Preview branch testnet; Mainnet variables are scoped to Production.",
+        "Source guards reject Testnet-only network/sandbox/wallet unlock configuration in production; Testnet payout execution remains gated and auto-execution false.",
+        "Current local RUN700 withdrawal single-entrypoint regression passes 6/6; the observed remote Mainnet failure belongs to commit 54aaed7e01c2b70c1720c0b40270eb42597ccaa9, not this unpushed candidate.",
+        "Expanded RUN697 production environment purity regression passes 22/22, rejecting active Testnet-only settings and unapproved Mainnet A2U/wallet/payout/GHC/Paystack rails."
+      ],
+      "blockers": [
+        "Mainnet Production still contains the stale PI_A2U_TESTNET_ONLY variable; key presence reconfirmed without decrypting values. Remove only with explicit operator approval, then redeploy and verify effective environment.",
+        "Latest Mainnet Production deployment is ERROR; an earlier READY deployment exists but does not establish current health.",
+        "Latest Testnet deployment found for branch testnet is CANCELED; deploy/verify the exact candidate only after user-controlled push and CI.",
+        "Mainnet lacks gh-media bucket, public.gh_pi_wallet_authorizations, public.gh_pi_wallet_authorization_get(text), and public.gh_financial_release_stale_holds(integer,boolean,integer); keep dependent routes fail-closed until separately reviewed schema/storage provisioning.",
+        "The observed Mainnet Production prebuild failure must be resolved on its own deployment source branch; the current RUN700 local checker passing does not certify the deployed Mainnet branch."
+      ]
+    },
+    {
+      "number": 4,
+      "name": "Migration and database compatibility",
+      "status": "IN_PROGRESS",
+      "closureEvidence": [
+        "Read-only live migration snapshots: Testnet 268 rows; Mainnet 127 rows; no duplicate version keys in either returned history.",
+        "Mainnet history contains RUN679 migration version 20261211215020; it must not be replayed.",
+        "Source migration inventory remains 277 SQL files; the live histories are independent and no migration was applied or repaired.",
+        "Read-only catalog inspection confirms required wallet authorization and stale-hold functions exist on Testnet but are absent on Mainnet; gh-media exists on Testnet and is absent on Mainnet.",
+        "RUN700 migration reconciler regression passes 13/13; the read-only CLI accepts separate Testnet/Mainnet migration snapshots and rejects unverified aliases, duplicate versions and cross-environment contamination."
+      ],
+      "blockers": [
+        "Full source-to-history reconciliation must compare SQL content, checksums, aliases, dependencies and effects for every migration; literal filename matching is insufficient.",
+        "Disposable PostgreSQL 17 Testnet and Mainnet bootstrap/upgrade rehearsals, rollback checks and financial concurrency tests remain outstanding.",
+        "RUN684 Mainnet-only atomic Pi marketplace migration remains held for disposable PostgreSQL 17 rehearsal; do not replay RUN679 or promote held SQL automatically."
+      ]
+    },
+    {
+      "number": 5,
+      "name": "Full verification",
+      "status": "IN_PROGRESS",
+      "closureEvidence": [
+        "RUN698 Plan 5 CI acceptance contract and regression are retained in verify:static and prebuild:checks.",
+        "RUN699 Plan 6 gate regression passed 14/14 on its parent candidate; targeted source checks and read-only live evidence are carried forward."
+      ],
+      "blockers": [
+        "Exact RUN700 candidate CI has not run; local runtime is Node 22.16.0 and node_modules is absent.",
+        "Full Node 24.15.0 install, all static checks, TypeScript, ESLint, production safety scan, online npm audit and Next.js production build remain outstanding.",
+        "Testnet browser/mobile/Pi Browser, Pi authentication/payment, two-account and operator acceptance remain outstanding."
+      ]
+    },
+    {
+      "number": 6,
+      "name": "Release packaging",
+      "status": "IMPLEMENTED_HELD",
+      "closureEvidence": [
+        "Fail-closed source packager, sorted SHA-256 manifest, checksum list, archive sidecar, clean staging and secret exclusions are implemented.",
+        "Fourteen release-gate regression cases and packager negative-path behavior passed on RUN699 parent candidate."
+      ],
+      "blockers": [
+        "Do not create the final ZIP until Plans 1\u20135 are CLOSED with verifiable evidence; current gate remains blocked."
+      ]
+    }
+  ],
+  "releasePolicy": {
+    "requiredClosedPlans": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "mainnetApproval": "NOT_APPROVED",
+    "databaseMigrationsApplied": false,
+    "deploymentPerformed": false,
+    "githubPushOrMergePerformed": false
+  }
+}

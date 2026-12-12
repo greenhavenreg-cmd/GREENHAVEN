@@ -11,6 +11,7 @@
 import { timingSafeEqual } from "node:crypto"
 import { NextResponse } from "next/server"
 import { readGhcServerEnv } from "@/lib/server/economy/env"
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 import { rpcClaimPending } from "@/lib/server/economy/db"
 import { supabaseRest } from "@/lib/server/supabase/rest-client"
 import { enqueueA2uReview } from "@/lib/server/payments/a2u-orchestration"
@@ -128,6 +129,13 @@ async function handle(request: Request) {
   const auth = authorized(request)
   if (auth === "unconfigured") return reply({ ok: false, error: "CRON_SECRET_NOT_CONFIGURED" }, 503)
   if (auth === "denied") return reply({ ok: false, error: "UNAUTHORIZED" }, 401)
+
+  // This endpoint can release reserved balances and settle rewards. Mainnet
+  // automation stays closed until its outgoing-wallet and settlement approvals
+  // are separately reviewed. Exit before reading privileged DB credentials or RPCs.
+  if (isMainnetDeployment()) {
+    return reply({ ok: true, skipped: true, reason: "MAINNET_FINANCIAL_EXECUTION_DISABLED", detail: "Mainnet stale-hold automation is disabled. No financial RPCs were called." })
+  }
 
   const env = readGhcServerEnv()
   if (!env.supabaseUrl || !env.supabaseServiceRoleKey) {

@@ -1,0 +1,31 @@
+#!/usr/bin/env node
+import { reconcileMigrationHistory } from './lib/run700-migration-reconciler.mjs'
+const checks=[]
+const check=(name,ok)=>{checks.push(Boolean(ok));console.log(`${ok?'PASS':'FAIL'} ${name}`)}
+const base={environment:'testnet',projectRef:'test-ref',expectedProjectRef:'test-ref',sourceFiles:['20260101000000_alpha.sql','20260102000000_beta.sql'],rows:[{version:'20260101000000',name:'alpha'}],aliases:[],mainnetOnlyFiles:['20261211220000_run684_mainnet_atomic_pi_marketplace.sql']}
+let r=reconcileMigrationHistory(base)
+check('exact source filename mapping is accepted',r.readyForReview&&r.mappedCount===1)
+check('unapplied source migrations are reported separately from unknown remote history',r.pendingSourceCount===1&&r.unresolvedRemote.length===0)
+r=reconcileMigrationHistory({...base,rows:[{version:'20260101000000',name:'alpha'},{version:'20990101000000',name:'mystery'}]})
+check('unknown remote migration is a hard unresolved mapping',!r.readyForReview&&r.unresolvedRemote.length===1)
+r=reconcileMigrationHistory({...base,rows:[{version:'20260101000000',name:'alpha'},{version:'20260101000000',name:'beta'}]})
+check('duplicate remote version is rejected',!r.readyForReview&&r.duplicateVersions.length===1)
+r=reconcileMigrationHistory({...base,sourceFiles:['20260101000000_alpha.sql','20260101000000_alpha.sql']})
+check('duplicate source migration names are rejected',!r.readyForReview&&r.duplicateSources.length===1)
+r=reconcileMigrationHistory({...base,projectRef:'wrong'})
+check('wrong Supabase project reference is rejected',!r.readyForReview&&r.errors.some(x=>x.includes('projectRef')))
+r=reconcileMigrationHistory({...base,environment:'testnet',sourceFiles:['20261211220000_run684_mainnet_atomic_pi_marketplace.sql'],rows:[{version:'20261211220000',name:'run684_mainnet_atomic_pi_marketplace'}]})
+check('Mainnet-only migration in Testnet history is rejected',!r.readyForReview&&r.forbiddenTestnet.length===1)
+r=reconcileMigrationHistory({...base,environment:'mainnet',sourceFiles:['20261211220000_run684_mainnet_atomic_pi_marketplace.sql'],rows:[{version:'20261211220000',name:'run684_mainnet_atomic_pi_marketplace'}]})
+check('Mainnet-only migration is not rejected in Mainnet history',r.readyForReview)
+r=reconcileMigrationHistory({...base,rows:[{version:'20260101000000',name:'alpha_and_beta'}]})
+check('composite/generated remote names are not guessed into source matches',!r.readyForReview&&r.unresolvedRemote.length===1)
+r=reconcileMigrationHistory({...base,rows:[{version:'20260101000000',name:'alpha'}],aliases:[{environment:'testnet',version:'20260101000000',name:'alpha',sourceFile:'missing.sql',disposition:'BAD'}]})
+check('explicit alias to a missing source file is rejected',!r.readyForReview&&r.unresolvedRemote.length===1)
+r=reconcileMigrationHistory({...base,environment:'mainnet',rows:[{version:'20261211215020',name:'run679_mainnet_policy_index_cleanup'}],aliases:[{environment:'mainnet',version:'20261211215020',name:'run679_mainnet_policy_index_cleanup',sourceFile:null,disposition:'SOURCE_SQL_MISSING_DO_NOT_REPLAY',reason:'missing'}]})
+check('known applied RUN679 with absent SQL remains explicitly unresolved and non-replayable',!r.readyForReview&&r.knownRemoteOnly[0]?.disposition==='SOURCE_SQL_MISSING_DO_NOT_REPLAY')
+r=reconcileMigrationHistory({...base,rows:[{version:'20260101000000',name:'alpha'}],aliases:[{environment:'testnet',version:'20260101000000',name:'alpha',sourceFile:'20260101000000_alpha.sql'}]})
+check('explicit reviewed alias can map a remote record to one source file',r.readyForReview&&r.mapped[0]?.match==='explicit-alias')
+r=reconcileMigrationHistory({...base,environment:'production'})
+check('unknown environment is rejected',!r.readyForReview&&r.errors.some(x=>x.includes('environment')))
+const failed=checks.filter(x=>!x).length;console.log(`\nRUN700 migration reconciler regression: ${checks.length-failed}/${checks.length} passed`);if(failed)process.exit(1)

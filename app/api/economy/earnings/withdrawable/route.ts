@@ -7,6 +7,7 @@ import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 import { getWithdrawableBalance } from "@/lib/server/earnings/unified-ledger"
 import { getWalletAuthorization } from "@/lib/server/identity/wallet-authorization"
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -16,6 +17,19 @@ export async function GET(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) {
     return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401, headers: noStore })
+  }
+  // Mainnet outgoing-wallet approval is not recorded. Do not probe the earnings
+  // ledger or wallet-authorization RPCs from this read endpoint.
+  if (isMainnetDeployment()) {
+    return NextResponse.json({
+      ok: true, enabled: false, status: "disabled", currency: "PI",
+      available: 0, reserved: 0, pending: 0, paid: 0, withdrawable: 0,
+      availableAtomic: 0, reservedAtomic: 0, pendingAtomic: 0, paidAtomic: 0, withdrawableAtomic: 0,
+      eligible: false, piWalletLinked: false, reasons: ["MAINNET_OUTGOING_WALLET_NOT_APPROVED"],
+      reason: "MAINNET_OUTGOING_WALLET_NOT_APPROVED",
+      walletAuthorization: { active: false, authorizationActive: false, uidMatchesAuthorization: false, available: false, error: null },
+      message: "Pi earnings withdrawals are unavailable until the Mainnet app outgoing wallet is approved. No earnings or wallet-authorization RPC was called.",
+    }, { headers: noStore })
   }
   const limit = await checkDurableRateLimit(`earnings-withdrawable:${auth.userId}`, 60, 60_000, { onUnavailable: "deny" })
   if (!limit.ok) {

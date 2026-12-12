@@ -115,7 +115,7 @@ add("Build", "Next.js is declared in project dependencies", Boolean(pkg.dependen
 add("Build", "package and lockfile versions are synchronized", /^0\.338\.\d+$/.test(pkg.version) && Number(pkg.version.split(".")[2]) >= 224 && lock.version === pkg.version && lock.packages?.[""]?.version === pkg.version)
 add("Build", "application release identity is synchronized", release.includes(`APP_RELEASE_VERSION = "${pkg.version}"`))
 add("Build", "accepted RUN547 baseline remains unchanged", projectTruth.includes("Authoritative user-supplied baseline:** RUN547 (`0.338.200`)"))
-add("Build", "current candidate remains review-only and production is not approved", projectTruth.includes("RUN692") && /NOT APPROVED/i.test(projectTruth) && currentContext.includes("RUN547") && /accepted user baseline/i.test(currentContext))
+add("Build", "current candidate remains review-only and production is not approved", /RUN(?:692|698)/.test(projectTruth) && /NOT APPROVED/i.test(projectTruth) && currentContext.includes("RUN547") && /accepted user baseline/i.test(currentContext))
 add("Build", "no membership SQL migration is introduced by this increment", !readdirSync("supabase/migrations").some((name) => /run559/i.test(name)))
 
 

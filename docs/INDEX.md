@@ -1,16 +1,24 @@
 # Documentation index — GreenHaven release engineering (2026-12-12)
 
-## Current shared release — RUN693 (`0.338.274`)
+## Current shared release — RUN700 (`0.338.280`)
+
+- [RUN700 — Six-plan implementation continuation](releases/RUN700-PLANS1-6-CONTINUATION-2026-12-12.md)
+- [RUN699 — Plan 6 Release Packaging](releases/RUN699-PLAN6-RELEASE-PACKAGING-2026-12-12.md)
+- [RUN698 — Plan 5 Full Verification](releases/RUN698-PLAN5-FULL-VERIFICATION-2026-12-12.md)
+- [RUN697 — Plans 1–4 reconciliation evidence](releases/RUN697-PLANS1-4-RECONCILIATION-2026-12-12.md)
+- [RUN695 implementation worklog](UPGRADE-WORKLOG-0.338.275.md) — Historical parent candidate; route-level RPC isolation and Plan 2 payout-gate changes.
+
+## Historical shared release — RUN695 (`0.338.275`)
 
 - [RUN693 — five-minute Testnet matching-outbox scheduling via Supabase Cron](RUN693-VERCEL-SCHEDULED-MATCHING-OUTBOX-2026-12-12.md)
 - [RUN692 implementation worklog](UPGRADE-WORKLOG-0.338.273.md) — Historical parent release record.
-- [RUN693 implementation worklog](UPGRADE-WORKLOG-0.338.274.md) — Scheduler migration, build repairs and verification limits.
+- [RUN695 implementation worklog](UPGRADE-WORKLOG-0.338.275.md) — Plan 2 payout-gate reconciliation, route-level RPC isolation, and Plan 4 migration holds.
 - [RUN690 — Testnet push-readiness and 30 upgrades](releases/RUN690-TESTNET-PUSH-READINESS-AND-30-UPGRADES-2026-12-12.md)
 - [RUN690 verification report](../release/RUN690-VERIFICATION-REPORT.md)
 - [Testnet release boundary](../release/testnet/README.md)
 - [Mainnet release boundary](../release/mainnet/README.md)
 
-RUN693 is the current shared source candidate. Testnet is first-to-live; Mainnet promotion remains gated. RUN693 changes the Matching outbox scheduler integration to Supabase Cron after Vercel rejected its five-minute Preview cadence; the worker authorization and financial safeguards remain unchanged. Historical release notes below are retained for lineage and must not override the current source-of-truth documents.
+RUN700 is the current shared source candidate. Plan 2 patch integration is carried into this candidate; Plans 1, 3, 4 and 5 remain open. Plan 6 packaging controls are implemented, but final archive creation is blocked until Plans 1–5 close. Testnet is first-to-live; Mainnet promotion remains gated. RUN700 retains the RUN693 Matching outbox scheduler integration to Supabase Cron after Vercel rejected its five-minute Preview cadence; the worker authorization and financial safeguards remain unchanged. Historical release notes below are retained for lineage and must not override the current source-of-truth documents.
 
 ## Current release engineering — RUN673 through RUN682 (package 0.338.269)
 
