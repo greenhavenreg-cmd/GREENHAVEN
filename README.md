@@ -1,10 +1,10 @@
 # GreenHaven / GH-CONNECT
 
-**Current source version:** `0.338.272`
-**Working candidate:** RUN691 — Shared Testnet-first / Mainnet-gated release
+**Current source version:** `0.338.273`
+**Working candidate:** RUN692 — Shared Testnet-first / Mainnet-gated release
 **Status:** Source-only shared release candidate — Testnet validation in progress; full build, database reconciliation and live acceptance outstanding; Mainnet promotion NOT APPROVED
 
-RUN691 is the current shared source candidate. It inherits the unified Testnet-first / Mainnet-gated release architecture and repairs the withdrawal single-entrypoint regression checker to match the explicit Testnet A2U gates. The route implementation and fail-closed safeguards are unchanged. Testnet and Mainnet use the same source tree, product version and feature definitions, with separate Pi apps, Vercel deployments, Supabase projects, credentials and migration histories. The Mainnet environment template is `config/mainnet.env.example`; the repository-root `.env.example` remains Testnet-oriented. Mainnet and Testnet have separate release boundaries under `release/mainnet/` and `release/testnet/`. Use the exact same source commit and product version in both environments, deploying Testnet first.
+RUN692 is the current shared source candidate. It inherits the unified Testnet-first / Mainnet-gated release architecture and repairs the wallet-upgrades regression checker to verify the route's explicit Testnet A2U execution-disabled guard, HTTP 503 response, and pre-reservation ordering. The route implementation and fail-closed safeguards are unchanged. Testnet and Mainnet use the same source tree, product version and feature definitions, with separate Pi apps, Vercel deployments, Supabase projects, credentials and migration histories. The Mainnet environment template is `config/mainnet.env.example`; the repository-root `.env.example` remains Testnet-oriented. Mainnet and Testnet have separate release boundaries under `release/mainnet/` and `release/testnet/`. Use the exact same source commit and product version in both environments, deploying Testnet first.
 
 Mainnet migration history was read-only queried and returned 126 rows. Only two rows map to source migrations in this archive; 124 remain unmatched. The Mainnet migration release is blocked until every live version is reconciled. The new `20261211220000_run684_mainnet_atomic_pi_marketplace.sql` is `MAINNET_ONLY`, un-applied and excluded from Testnet. It adds a service-role-only transaction that locks the listing row and requires PI before inventory reservation.
 
@@ -54,8 +54,8 @@ RUN688 preserves Pi as the only marketplace/external exchange rail, automaticall
 
 ## Unified Testnet-first / Mainnet-gated release policy
 
-GreenHaven is maintained as one shared product release. Testnet is deployed first; Mainnet must use the exact same source commit and product version after Testnet acceptance and explicit human approval. Environment-specific network, credentials, databases and staged feature gates remain separate. See `config/release-parity.json`, `release/testnet/README.md`, `release/mainnet/README.md`, and `docs/releases/RUN691-WITHDRAWAL-REGRESSION-CHECKER-REPAIR-2026-12-12.md`.
+GreenHaven is maintained as one shared product release. Testnet is deployed first; Mainnet must use the exact same source commit and product version after Testnet acceptance and explicit human approval. Environment-specific network, credentials, databases and staged feature gates remain separate. See `config/release-parity.json`, `release/testnet/README.md`, `release/mainnet/README.md`, and `docs/releases/RUN692-WALLET-UPGRADES-REGRESSION-CHECKER-REPAIR-2026-12-12.md`.
 
-Latest source candidate: RUN691 (`0.338.272`). It repairs the withdrawal single-entrypoint static regression assertion to match the actual explicit Testnet A2U gate; the server route and its fail-closed safeguards are unchanged.
+Latest source candidate: RUN692 (`0.338.273`). It repairs the wallet-upgrades static regression assertion to match the route's explicit Testnet A2U execution-disabled guard and verifies that no payout request is reserved before that guard; server financial safeguards are unchanged.
 
 Release verification evidence: `release/RUN690-VERIFICATION-REPORT.md`.

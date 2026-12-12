@@ -18,6 +18,8 @@ const testnet = parseEnv("config/testnet.env.example")
 const testnetPayments = parseEnv("config/testnet-payments.env.example")
 const mainnet = parseEnv("config/mainnet.env.example")
 const mainnetContract = JSON.parse(read("config/mainnet-release-contract.json"))
+const currentBuildContext = read("docs/CURRENT_BUILD_CONTEXT.md")
+const currentCandidate = currentBuildContext.match(/Current review candidate:\*\* (RUN\d+) \(`([^`]+)`\)/)
 const membership = read("lib/server/economy/pi-only-commerce.ts")
 const membershipRoute = read("app/api/membership/activate/route.ts")
 const identityRoute = read("app/api/identity/me/route.ts")
@@ -30,7 +32,7 @@ const payoutRequestRoute = read("app/api/economy/earnings/withdrawals/route.ts")
 const payoutReadinessRoute = read("app/api/economy/earnings/withdrawals/readiness/route.ts")
 const checks = [
   ["package, lockfile, in-app release identity and release contract share the canonical product version", pkg.version === contract.productVersion && lock.version === contract.productVersion && lock.packages?.[""]?.version === contract.productVersion && appRelease.includes(`APP_RELEASE_VERSION = "${pkg.version}"`) ],
-  ["both environments are defined under one shared release train", contract.releaseTrain === "RUN691" && contract.sourceOfTruth === "single-shared-source-tree" && contract.environments.testnet && contract.environments.mainnet],
+  ["both environments are defined under one shared release train", currentCandidate && contract.releaseTrain === currentCandidate[1] && contract.productVersion === currentCandidate[2] && contract.sourceOfTruth === "single-shared-source-tree" && contract.environments.testnet && contract.environments.mainnet],
   ["the release contract defines one common feature set", Array.isArray(contract.sharedFeatureSet) && contract.sharedFeatureSet.length >= 12 && new Set(contract.sharedFeatureSet).size === contract.sharedFeatureSet.length],
   ["Testnet is explicitly the first-to-live Pi Sandbox environment", testnet.GH_DEPLOYMENT_PROFILE === "testnet" && testnet.PI_NETWORK === "testnet" && testnet.NEXT_PUBLIC_PI_SANDBOX === "true"],
   ["Mainnet is explicitly production network and not sandbox", mainnet.GH_DEPLOYMENT_PROFILE === "mainnet" && mainnet.PI_NETWORK === "mainnet" && mainnet.NEXT_PUBLIC_PI_SANDBOX === "false"],
@@ -52,5 +54,5 @@ const checks = [
 for (const [label, passed] of checks) {
   console.log(`${passed ? "PASS" : "FAIL"} ${label}`)
 }
-assert.ok(checks.every(([, passed]) => passed), "RUN691 release parity contract failed")
-console.log(`RUN691 shared release parity: PASS (${checks.length}/${checks.length})`)
+assert.ok(checks.every(([, passed]) => passed), "shared release parity contract failed")
+console.log(`Shared release parity: PASS (${checks.length}/${checks.length})`)

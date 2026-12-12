@@ -1,16 +1,16 @@
-# SOURCE OF TRUTH — RUN691 shared release candidate (2026-12-12)
+# SOURCE OF TRUTH — RUN692 shared release candidate (2026-12-12)
 
-**Current source version:** `0.338.272`
+**Current source version:** `0.338.273`
+**Current release:** RUN692 — shared Testnet-first / Mainnet-gated source candidate.
+**Accepted user baseline:** RUN547 (`0.338.200`).
 
-**Current release:** RUN691 — shared Testnet-first / Mainnet-gated source candidate.
+RUN692 (`gh-connect@0.338.273`) inherits the shared project and release controls from RUN691 (`0.338.272`) and repairs the wallet-upgrades regression checker. The checker now verifies all four explicit Testnet A2U flags, the closed-gate HTTP 503 response, and that the guard executes before the durable payout-request reservation call. The route's financial safeguards are unchanged. Testnet and Mainnet retain one shared source tree and feature definition, with separate Pi apps, Vercel projects, Supabase projects, credentials, wallets and migration histories.
 
-RUN691 (`gh-connect@0.338.272`) is the current shared Testnet-first / Mainnet-gated candidate. It inherits the shared project and release controls from RUN690 (`0.338.271`) and repairs the withdrawal single-entrypoint regression checker to match the current explicit Testnet A2U settlement gate. The shared source tree and feature definitions remain common to Testnet and Mainnet; network-specific Pi apps, Vercel projects, Supabase projects, credentials, wallets and migration histories remain separate.
+The connected GitHub repository currently reports `testnet` at `72347e443b9d77e84e70289318b1c80c66088357` (2026-11-19). The connected GitHub account reports read-only repository permissions (`push: false`), so this candidate has not been pushed. No Vercel deployment, Supabase mutation, migration application, Pi transfer, payout, wallet funding or Mainnet promotion has occurred.
 
-RUN547 (`0.338.200`) remains the user's accepted baseline. RUN691 is a review candidate, not accepted or production-certified. The withdrawal regression contract is expected to validate request/execution flags, Testnet network scope, PIN proof, executor readiness and pre-reservation ordering. The Vercel Testnet build at commit `2c4f048` currently reaches prebuild check 23/641 and fails the RUN578 Phase 1 source-of-truth assertion; this is a release-documentation version mismatch being corrected in this commit. The earlier withdrawal regression failure is no longer the first reported blocker.
+RUN692 is a source candidate, not accepted or production-certified. Full Node 24 CI, the complete 641-check prebuild, TypeScript, lint, production build, PostgreSQL 17 integration/concurrency, live Testnet acceptance and browser/mobile/Pi Browser acceptance remain outstanding. Production approval remains **NOT APPROVED**.
 
-Full Node 24.15.x prebuild, typecheck, lint, production build, browser/device and Pi Browser acceptance remain required. Testnet migration history and held migrations require independent reconciliation, PostgreSQL 17 rehearsal and individual approval. No database migration, Supabase mutation, wallet funding, Pi payment or A2U payout is authorised by this source update. Mainnet remains gated and is not approved for promotion.
-
-This document's earlier entries are retained below as historical release lineage and are superseded wherever their candidate/version/status statements conflict with RUN691.
+This document's earlier entries are retained below as historical release lineage and are superseded wherever their candidate/version/status statements conflict with RUN692.
 
 
 # SOURCE OF TRUTH — RUN656 review candidate (2026-12-08)
