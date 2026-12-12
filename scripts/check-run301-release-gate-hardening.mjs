@@ -15,20 +15,22 @@ const worklogPath = `docs/UPGRADE-WORKLOG-${version}.md`
 const worklog = readProjectDoc(worklogPath)
 const manifest = read('VERIFIED_MANIFEST.txt')
 const workflows = read('.github/workflows/ci.yml')
+const currentCandidate = acceptance.match(/\*{0,2}Current review candidate:\*{0,2}\s*(RUN\d+)\s*\(`([^`]+)`\)/i)
+const sourceCandidate = phase12.match(/^# SOURCE OF TRUTH \u2014 (RUN\d+) shared release candidate/im)
 const checks = [
   ['package version is a semantic release', /^\d+\.\d+\.\d+$/.test(version)],
   ['lockfile version matches package', lock.version === version],
   ['lockfile root version matches package', lock.packages?.['']?.version === version],
   ['README identifies current baseline', readme.includes(`Current source version:** \`${version}\``)],
   ['project truth identifies current baseline', truth.includes(`Current source version:** \`${version}\``)],
-  ['current build context identifies current baseline and current migration closeout', acceptance.includes(`Current source version:** \`${version}\``) && acceptance.includes('RUN657') && acceptance.includes('RUN656') && acceptance.includes('RUN547')],
-  ['current build context records inherited RUN642 social integrity work', acceptance.includes('docs/RUN642-COMMUNITY-AND-SOCIAL-INTEGRITY-2026-12-07.md')],
+  ['current build context identifies the package-matched candidate and accepted baseline', acceptance.includes(`Current source version:** \`${version}\``) && currentCandidate?.[1] === sourceCandidate?.[1] && currentCandidate?.[2] === version && acceptance.includes('RUN547')],
+  ['source-of-truth retains inherited RUN642 social integrity work', phase12.includes('RUN642') && phase12.includes('docs/RUN642-COMMUNITY-AND-SOCIAL-INTEGRITY-2026-12-07.md')],
   ['source-of-truth identifies current baseline', phase12.includes(`Current source version:** \`${version}\``) && phase12.includes('RUN547')],
   ['source-of-truth documents current RUN645 economic increment', phase12.includes('RUN645') && phase12.includes('docs/UPGRADE-WORKLOG-0.338.258.md')],
   ['production release remains blocked', /NOT APPROVED/i.test(phase12)],
   ['current versioned worklog exists', worklog.length > 0],
-  ['worklog records the implementation scope and economic safeguards', worklog.includes('## Scope implemented') && worklog.includes('pair advisory lock') && worklog.includes('locationDiscoveryEnabled') && worklog.includes('transactional outbox')],
-  ['worklog records source-only verification limits', /source-only review candidate|source-only/i.test(worklog)],
+  ['current worklog records its actual wallet scope and preserves payout safeguards', worklog.includes('## Scope') && worklog.includes('wallet-upgrades') && worklog.includes('financial authorization') && worklog.includes('execution controls') && worklog.includes('createPiEarningsPayoutRequest')],
+  ['worklog records candidate status and outstanding verification limits', /source candidate/i.test(worklog) && /does not certify Node 24/i.test(worklog) && /PostgreSQL 17/i.test(worklog)],
   ['worklog records required Node runtime', /Node(?:\.js)? 24\.15\.(?:0|x)/.test(worklog)],
   ['Phase 24 checks current acceptance metadata', phase24.includes('Phase 1–12 acceptance')],
   ['Phase 24 checks current versioned worklog', phase24.includes('current worklog')],
