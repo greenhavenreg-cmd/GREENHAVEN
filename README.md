@@ -1,10 +1,10 @@
 # GreenHaven / GH-CONNECT
 
-**Current source version:** `0.338.271`
-**Working candidate:** RUN690 — Unified Testnet-first / Mainnet-gated release
-**Status:** Source-only Testnet candidate — ready for Testnet branch CI and controlled Preview setup; full build, database reconciliation and live acceptance outstanding; Mainnet promotion NOT APPROVED
+**Current source version:** `0.338.272`
+**Working candidate:** RUN691 — Shared Testnet-first / Mainnet-gated release
+**Status:** Source-only shared release candidate — Testnet validation in progress; full build, database reconciliation and live acceptance outstanding; Mainnet promotion NOT APPROVED
 
-RUN690 is the current shared source candidate, reconciled from the supplied RUN685 Mainnet and RUN688 Testnet archives. The Mainnet environment template is `config/mainnet.env.example`; the repository-root `.env.example` remains Testnet-oriented. Mainnet and Testnet have separate release boundaries under `release/mainnet/` and `release/testnet/`. Use the exact same source commit and product version in both environments, deploying Testnet first.
+RUN691 is the current shared source candidate. It inherits the unified Testnet-first / Mainnet-gated release architecture and repairs the withdrawal single-entrypoint regression checker to match the explicit Testnet A2U gates. The route implementation and fail-closed safeguards are unchanged. Testnet and Mainnet use the same source tree, product version and feature definitions, with separate Pi apps, Vercel deployments, Supabase projects, credentials and migration histories. The Mainnet environment template is `config/mainnet.env.example`; the repository-root `.env.example` remains Testnet-oriented. Mainnet and Testnet have separate release boundaries under `release/mainnet/` and `release/testnet/`. Use the exact same source commit and product version in both environments, deploying Testnet first.
 
 Mainnet migration history was read-only queried and returned 126 rows. Only two rows map to source migrations in this archive; 124 remain unmatched. The Mainnet migration release is blocked until every live version is reconciled. The new `20261211220000_run684_mainnet_atomic_pi_marketplace.sql` is `MAINNET_ONLY`, un-applied and excluded from Testnet. It adds a service-role-only transaction that locks the listing row and requires PI before inventory reservation.
 
