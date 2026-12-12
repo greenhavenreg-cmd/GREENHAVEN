@@ -15,7 +15,7 @@ RUN693 moves the Matching transactional-outbox worker from the GitHub Actions sc
 3. Removed the GitHub Actions matching-worker workflow so the scheduled worker no longer requires separate GitHub Actions copies of `CRON_SECRET` or `VERCEL_PROTECTION_BYPASS`.
 4. Kept the existing daily financial stale-hold Cron unchanged and separate from the Testnet Preview schedule.
 5. Updated the RUN598 and RUN605 regression contracts to verify the Vercel Schedule, the removed legacy workflow, the exact daily financial Cron boundary and the worker's authorization.
-6. Synchronized package, lockfile, in-app release identity, README, project truth, build context, documentation index, verified migration inventory and source manifest to RUN693 / `0.338.274`.
+6. Synchronized package, lockfile, in-app release identity, README, project truth, build context, documentation index, verified migration inventory, Testnet/Mainnet release contracts and source manifest to RUN693 / `0.338.274`.
 7. Retained the inherited RUN692 wallet-upgrades gate before `createPiEarningsPayoutRequest`; no payout reservation, financial authorization or execution-control behavior was changed.
 
 ## Verification and limits

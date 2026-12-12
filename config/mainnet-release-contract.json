@@ -37,7 +37,7 @@
     "unmatchedLiveHistoryRows": 124,
     "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_RECONCILED"
   },
-  "releaseId": "RUN692",
+  "releaseId": "RUN693",
   "sourceBoundary": {
     "mainnetEnvironmentTemplate": "config/mainnet.env.example",
     "rootEnvironmentTemplate": "Testnet project only; never copy into Mainnet project",
@@ -46,6 +46,6 @@
     "productionDomain": "https://greenhaven-mauve.vercel.app",
     "testnetFirst": "The exact same source commit and product version must first pass the dedicated Testnet release gates."
   },
-  "productVersion": "0.338.273",
+  "productVersion": "0.338.274",
   "releasePolicy": "same-shared-source-as-testnet; promote-only-after-testnet-acceptance-and-explicit-approval"
 }
