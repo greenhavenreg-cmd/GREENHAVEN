@@ -54,6 +54,8 @@ RUN688 preserves Pi as the only marketplace/external exchange rail, automaticall
 
 ## Unified Testnet-first / Mainnet-gated release policy
 
-GreenHaven is maintained as one shared product release. Testnet is deployed first; Mainnet must use the exact same source commit and product version after Testnet acceptance and explicit human approval. Environment-specific network, credentials, databases and staged feature gates remain separate. See `config/release-parity.json`, `release/testnet/README.md`, `release/mainnet/README.md`, and `docs/releases/RUN690-UNIFIED-TESTNET-FIRST-MAINNET-GATED-2026-12-12.md`.
+GreenHaven is maintained as one shared product release. Testnet is deployed first; Mainnet must use the exact same source commit and product version after Testnet acceptance and explicit human approval. Environment-specific network, credentials, databases and staged feature gates remain separate. See `config/release-parity.json`, `release/testnet/README.md`, `release/mainnet/README.md`, and `docs/releases/RUN691-WITHDRAWAL-REGRESSION-CHECKER-REPAIR-2026-12-12.md`.
+
+Latest source candidate: RUN691 (`0.338.272`). It repairs the withdrawal single-entrypoint static regression assertion to match the actual explicit Testnet A2U gate; the server route and its fail-closed safeguards are unchanged.
 
 Release verification evidence: `release/RUN690-VERIFICATION-REPORT.md`.

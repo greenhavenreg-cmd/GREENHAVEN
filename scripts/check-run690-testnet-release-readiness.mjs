@@ -23,7 +23,7 @@ const blank = (source, key) => new RegExp(`^${key}=$`, 'm').test(source)
 
 add('package and lockfile versions agree', pkg.version === lock.version && pkg.version === lock.packages?.['']?.version)
 add('in-app release identity matches package version', appRelease.includes(`APP_RELEASE_VERSION = \"${pkg.version}\"`))
-add('shared release contracts match RUN690 and the package version', parity.releaseTrain === 'RUN690' && parity.productVersion === pkg.version && mainnetContract.releaseId === 'RUN690' && mainnetContract.productVersion === pkg.version)
+add('shared release contracts match RUN691 and the package version', parity.releaseTrain === 'RUN691' && parity.productVersion === pkg.version && mainnetContract.releaseId === 'RUN691' && mainnetContract.productVersion === pkg.version)
 add('Node engine and nvmrc require Node 24.15.0', pkg.engines?.node === '^24.15.0' && read('.nvmrc').trim() === '24.15.0')
 add('release contract identifies one shared source tree', parity.sourceOfTruth === 'single-shared-source-tree' && parity.nonNegotiable?.sameSourceCommit === true)
 add('release contract requires one product version and feature definitions', parity.nonNegotiable?.sameProductVersion === true && parity.nonNegotiable?.sameFeatureDefinitions === true)
@@ -66,5 +66,5 @@ add('No Mainnet-only migration is silently classified as a Testnet candidate', !
 
 for (const [label, ok] of checks) console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`)
 const passed = checks.filter(([, ok]) => ok).length
-console.log(`RUN690 Testnet release readiness: ${passed}/${checks.length} passed.`)
-assert.equal(passed, checks.length, 'RUN690 Testnet release readiness failed')
+console.log(`RUN691 Testnet release readiness: ${passed}/${checks.length} passed.`)
+assert.equal(passed, checks.length, 'RUN691 Testnet release readiness failed')

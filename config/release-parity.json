@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "releaseTrain": "RUN690",
+  "releaseTrain": "RUN691",
   "product": "GreenHaven",
-  "productVersion": "0.338.271",
+  "productVersion": "0.338.272",
   "releasePolicy": "testnet-first-mainnet-gated",
   "sourceOfTruth": "single-shared-source-tree",
   "sourceCommit": "resolved-by-ci-from-immutable-commit",
