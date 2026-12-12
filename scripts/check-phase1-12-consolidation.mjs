@@ -8,6 +8,10 @@ import { readProjectDoc, hasProjectDoc } from "./lib/read-project-doc.mjs"
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const read = (p) => readFileSync(join(root, p), "utf8")
 const pkg = JSON.parse(read("package.json"))
+const currentContext = read("docs/CURRENT_BUILD_CONTEXT.md")
+const sourceTruth = read("docs/SOURCE_OF_TRUTH.md")
+const currentCandidate = currentContext.match(/\*{0,2}Current review candidate:\*{0,2}\s*(RUN\d+)\s*\(`([^`]+)`\)/i)
+const sourceCandidate = sourceTruth.match(/^# SOURCE OF TRUTH \u2014 (RUN\d+) shared release candidate/im)
 const lock = JSON.parse(read("package-lock.json"))
 const checks = []
 const test = (name, condition) => { checks.push([name, Boolean(condition)]); console.log(`${condition ? "PASS" : "FAIL"} ${name}`) }
@@ -17,7 +21,7 @@ test("application release version matches package", read("lib/app-release.ts").i
 test("verified manifest version matches package", read("VERIFIED_MANIFEST.txt").includes(`project_version=${pkg.version}`))
 test("Phase 1–12 consolidation report exists", hasProjectDoc("docs/PHASE-1-12-SYSTEM-WIDE-ACCEPTANCE.md"))
 const consolidationReport = readProjectDoc("docs/PHASE-1-12-SYSTEM-WIDE-ACCEPTANCE.md")
-test("current build context identifies the current package baseline", read("docs/CURRENT_BUILD_CONTEXT.md").includes(`Current source version:** \`${pkg.version}\``) && read("docs/CURRENT_BUILD_CONTEXT.md").includes("RUN642") && read("docs/CURRENT_BUILD_CONTEXT.md").includes("RUN547"))
+test("current build context identifies the package-matched candidate and accepted baseline", currentContext.includes(`Current source version:** \`${pkg.version}\``) && currentCandidate?.[1] === sourceCandidate?.[1] && currentCandidate?.[2] === pkg.version && currentContext.includes("RUN547") && sourceTruth.includes("RUN642"))
 test("consolidation report labels prior release notes as historical", /Historical v0\.152\.0 hardening delta/.test(consolidationReport))
 test("project-truth current version agrees with package", read("docs/PROJECT_TRUTH.md").includes(`**Current source version:** \`${pkg.version}\``))
 test("Phase 3 recovery report exists", hasProjectDoc("docs/PHASE-03-DATABASE-INTEGRITY-RECOVERY.md"))

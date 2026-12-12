@@ -1,16 +1,17 @@
-# SOURCE OF TRUTH — RUN690 shared release candidate (2026-12-12)
+# SOURCE OF TRUTH — RUN693 shared release candidate (2026-12-12)
 
-**Current source version:** `0.338.271`
+**Current source version:** `0.338.274`
+**Current release:** RUN693 — five-minute Testnet matching-outbox scheduling via Supabase Cron.
+**Accepted user baseline:** RUN547 (`0.338.200`).
 
-**Current release:** RUN690 — shared Testnet-first / Mainnet-gated source candidate. The supplied RUN685 and RUN688 archives are historical inputs; RUN690 is the current canonical candidate.
+RUN693 (`gh-connect@0.338.274`) inherits RUN692 and corrects the matching transactional-outbox scheduler integration plus release identity/context records. Vercel rejected the five-minute Preview Schedule because the observed plan-level jitter window is 15 minutes, and prior GitHub Actions runs showed missing scheduler secrets. The worker therefore uses Supabase Cron (`pg_cron`) with `pg_net` at the same five-minute cadence, calling `GET /api/internal/matching/outbox-worker` on the verified Testnet Preview alias. The worker's timing-safe bearer `CRON_SECRET` validation remains authoritative; Vercel Preview protection is not disabled. Both the worker secret and Vercel automation-bypass secret are stored in Supabase Vault and read only by the cron command. The operational SQL is versioned in `supabase/ops/testnet_matching_outbox_cron.sql`. The worker is not registered in Vercel Cron or GitHub Actions.
 
-Historical notes below are retained for release lineage and are superseded wherever they conflict with RUN690.
+The pre-existing daily Vercel Cron entry for `/api/economy/maintenance/release-stale-holds` is retained unchanged. Supabase Cron targets only the verified Testnet Preview alias and must be verified through `cron.job_run_details` plus `net._http_response` success status. It must never be pointed at Production.
 
-RUN690 (`gh-connect@0.338.271`) is the current shared Testnet-first / Mainnet-gated candidate. It consolidates the user-supplied RUN685 Mainnet and RUN688 Testnet inputs, corrects release identity drift, and adds Testnet deployment preflight and parity gates. The original RUN685/RUN688 archives remain preserved as inputs.
+The authoritative connected GitHub repository is `greenhavenreg-cmd/GREENHAVEN`, branch `testnet`. RUN693 is a source review candidate, not accepted or production-certified. This source-only scheduler change does not apply Supabase migrations, mutate databases, alter financial ledgers, execute payouts, or promote Mainnet. A successful Testnet Preview deployment, explicit schedule activation/execution, PostgreSQL 17 integration/concurrency, and browser/mobile/Pi Browser acceptance remain outstanding until separately verified. Production approval remains **NOT APPROVED**.
 
-The supplied `584715.mp4` is a Testnet-style preview: it shows `ven-mauve.vercel.app` and both GHC and Pi wallet rails. It is not proof of the RUN684 Mainnet-only wallet experience, and it may not have been built from the RUN684 archive. Verify preview source/commit parity before visual acceptance.
+This document's earlier entries are retained below as historical release lineage and are superseded wherever their candidate/version/status statements conflict with RUN693.
 
-RUN547 (`0.338.200`) remains the user's accepted baseline. RUN685 is not accepted or production-certified. The original RUN607 regression now passes 10/10; the RUN686 follow-up refinement contract passes 19/19; Phase 12 final integration readiness passes 28/28 after recognizing the explicitly held `MAINNET_ONLY` migration classification; wallet focus contracts pass 9/9 and 19/19. Full Node 24.15.x typecheck, lint, production build, Playwright and real-device/Pi Browser acceptance remain outstanding. No Supabase migration, GitHub push or Vercel deployment occurred. Mainnet remains NOT APPROVED for promotion. See `docs/releases/RUN685-WORLD-CLASS-EXPERIENCE-TRANSFORMATION-2026-12-12.md` and `docs/CURRENT_BUILD_CONTEXT.md`.
 
 # SOURCE OF TRUTH — RUN656 review candidate (2026-12-08)
 

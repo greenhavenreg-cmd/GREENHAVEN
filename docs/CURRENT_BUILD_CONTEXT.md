@@ -1,13 +1,15 @@
-# CURRENT BUILD CONTEXT — RUN690
+# CURRENT BUILD CONTEXT — RUN693
 
-**Current source version:** `0.338.271`  
-**Current review candidate:** RUN690 (`0.338.271`)  
-**Accepted user baseline:** RUN547 (`0.338.200`) — this is the accepted user baseline.
+**Current source version:** `0.338.274`  
+**Current review candidate:** RUN693 (`0.338.274`)  
+**Accepted user baseline:** RUN547 (`0.338.200`)
 
-RUN690 is the current shared Testnet-first / Mainnet-gated review candidate. It is one source tree for both environments, with separate Pi Developer Portal apps, Vercel projects, Supabase projects, credentials, wallets and migration histories. The prior RUN685 Mainnet and RUN688 Testnet archives are preserved as historical source inputs. This current build context supersedes older prompts and worklogs wherever their release status conflicts with RUN690.
+RUN693 preserves the Matching transactional-outbox worker's five-minute cadence using Supabase Cron (`pg_cron`) and `pg_net`, not Vercel Schedules or GitHub Actions. The Testnet-only operational SQL is versioned at `supabase/ops/testnet_matching_outbox_cron.sql`; it calls `GET /api/internal/matching/outbox-worker` on the verified Testnet Preview alias every five minutes. Request authentication remains timing-safe bearer `CRON_SECRET`; Vercel Preview protection remains enabled and is bypassed only by a dedicated automation-bypass header. Both values are stored encrypted in Supabase Vault under `gh_testnet_matching_outbox_cron_secret` and `gh_testnet_vercel_preview_bypass`; no secret values are committed. The cron job and HTTP responses must be monitored through `cron.job_run_details` and `net._http_response`.
 
-RUN690 includes a strict Testnet Preview environment preflight and release-parity gates. It has not been pushed, deployed, or connected to either database. The Testnet migration history and six held RUN657 migrations still require operator reconciliation, PostgreSQL 17 rehearsal and individual approval.
+The matching worker is not declared in `vercel.json` Cron or Schedules, and the legacy GitHub Actions schedule has been removed. The existing daily financial stale-hold Vercel Cron remains unchanged. The Supabase Cron worker may process events only after the RUN598 outbox migration is applied and the Vercel Testnet Preview has its server-only `SUPABASE_SERVICE_ROLE_KEY`. Source configuration alone does not prove delivery. Never disable Vercel Preview protection or weaken the worker's bearer-secret check.
 
-Inherited source history includes the RUN657 Testnet migration overlay, RUN656 relationship integrity, RUN642 social integrity and RUN645 economic hardening; see `docs/RUN642-COMMUNITY-AND-SOCIAL-INTEGRITY-2026-12-07.md`. The current Testnet migration review continues to track the six held RUN644/RUN648/RUN649/RUN650/RUN655/RUN656 items.
+Testnet remains the first-to-live environment. Testnet and Mainnet retain one shared source tree, product version and feature definitions, with separate Pi apps, Vercel projects, Supabase projects, credentials, wallets and migration histories. The authoritative connected Testnet repository is `greenhavenreg-cmd/GREENHAVEN`, branch `testnet`. RUN693 is a source review candidate, not accepted or production-certified. No Mainnet migration, payout, wallet operation or promotion is authorized by this scheduler correction. PostgreSQL 17 integration/concurrency, successful Testnet Preview health/readiness, an observed successful Supabase Cron HTTP response, and browser/device/Pi Browser acceptance remain outstanding until separately verified.
 
-The project requires Node 24.15.0. Full CI, database migration reconciliation and live Testnet acceptance remain mandatory before claiming deployment readiness. Release gates remain open; Mainnet remains gated and is not approved for promotion. RUN690 is not accepted or production-certified.
+**Historical-record precedence:** This file is the authoritative current build context for this source candidate. Earlier prompts, conversation summaries, archived build notes, historical source-of-truth snapshots and older upgrade worklogs are historical records only; they are superseded wherever they conflict with this current build context and the current `docs/SOURCE_OF_TRUTH.md`. They must not be treated as instructions to restore an older version, release status, environment boundary or implementation decision.
+
+This current build context explicitly supersedes historical prompts/worklogs for release and implementation decisions.

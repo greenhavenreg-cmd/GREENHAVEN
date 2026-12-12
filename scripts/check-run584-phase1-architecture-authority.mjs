@@ -16,6 +16,9 @@ const ownership = read('docs/phase2/RUN584-PHASE1-DOMAIN-OWNERSHIP-AND-DATA-CLAS
 const adr = read('docs/architecture/ADR-0001-CANONICAL-NAVIGATION-AUTHORITY.md')
 const current = read('docs/CURRENT_BUILD_CONTEXT.md')
 const source = read('docs/SOURCE_OF_TRUTH.md')
+const packageVersion = JSON.parse(read('package.json')).version
+const currentCandidate = current.match(/\*{0,2}Current review candidate:\*{0,2}\s*(RUN\d+)\s*\(`([^`]+)`\)/i)
+const sourceCandidate = source.match(/^# SOURCE OF TRUTH \u2014 (RUN\d+) shared release candidate/im)
 check('mounted shell imports canonical destination authority', shell.includes('@/lib/navigation/destinations'))
 check('legacy primary-tab module is deprecated and points to canonical authority', legacyTabs.includes('@deprecated') && legacyTabs.includes('lib/navigation/destinations.ts'))
 check('visible bottom navigation has exactly six stable IDs', (destinations.match(/BOTTOM_NAV_IDS\s*=\s*\[([^\]]+)\]/)?.[1]?.match(/"[^"]+"/g)?.length ?? 0) === 6)
@@ -32,7 +35,7 @@ check('architecture report includes route and migration inventory', report.inclu
 check('architecture report records navigation and service status authority', report.includes('Navigation authority decision') && report.includes('Ecosystem service availability'))
 check('architecture report records remaining Phase 1 exit gaps', report.includes('Phase 1 exit gaps') && report.includes('Cross-domain import'))
 check('RUN547 accepted baseline is retained in source authority', source.includes('RUN547') && source.includes('accepted'))
-check('current review candidate is recorded and RUN547 remains accepted', current.includes('RUN690') && current.includes('0.338.271') && current.includes('RUN547') && /review candidate/i.test(current))
+check('current review candidate matches package and source authority while RUN547 remains accepted', currentCandidate?.[1] === sourceCandidate?.[1] && currentCandidate?.[2] === packageVersion && current.includes('RUN547') && /review candidate/i.test(current))
 check('domain ownership and data classification matrix is present', ownership.includes('Role and capability baseline') && ownership.includes('Data classification and handling') && ownership.includes('Migration and database authority'))
 check('canonical navigation ADR records ownership and compatibility policy', adr.includes('lib/navigation/destinations.ts` is the canonical') && adr.includes('Marketplace and Cart are distinct'))
 check('RUN584 inventory generator is registered', read('package.json').includes('inventory:run584'))

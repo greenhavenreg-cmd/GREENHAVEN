@@ -13,6 +13,8 @@ const truth = read('docs/PROJECT_TRUTH.md')
 const readme = read('README.md')
 const acceptance = read('docs/CURRENT_BUILD_CONTEXT.md')
 const phase12 = read('docs/SOURCE_OF_TRUTH.md')
+const currentCandidate = acceptance.match(/\*{0,2}Current review candidate:\*{0,2}\s*(RUN\d+)\s*\(`([^`]+)`\)/i)
+const sourceCandidate = phase12.match(/^# SOURCE OF TRUTH \u2014 (RUN\d+) shared release candidate/im)
 const migrationDir = path.join(process.cwd(), 'supabase/migrations')
 const migrations = fs.readdirSync(migrationDir).filter((name) => name.endsWith('.sql')).sort()
 const migrationVersions = new Map()
@@ -30,7 +32,7 @@ const checks = [
   ['package, lockfile root, and app release versions agree', /^\d+\.\d+\.\d+$/.test(pkg.version) && lock.version === pkg.version && lock.packages?.['']?.version === pkg.version && release.includes(`APP_RELEASE_VERSION = "${pkg.version}"`)],
   ['verified manifest version matches package', manifest.includes(`project_version=${pkg.version}`)],
   ['README and project truth identify current release', readme.includes(`Current source version:** \`${pkg.version}\``) && truth.includes(`**Current source version:** \`${pkg.version}\``)],
-  ['current build context identifies current baseline', acceptance.includes(`Current source version:** \`${pkg.version}\``) && acceptance.includes('RUN642') && acceptance.includes('RUN547') && acceptance.includes('docs/RUN642-COMMUNITY-AND-SOCIAL-INTEGRITY-2026-12-07.md')],
+  ['current build context identifies the package-matched candidate and accepted baseline', acceptance.includes(`Current source version:** \`${pkg.version}\``) && currentCandidate?.[1] === sourceCandidate?.[1] && currentCandidate?.[2] === pkg.version && acceptance.includes('RUN547') && phase12.includes('docs/RUN642-COMMUNITY-AND-SOCIAL-INTEGRITY-2026-12-07.md')],
   ['source-of-truth identifies current release and blocks unapproved production release', phase12.includes(`Current source version:** \`${pkg.version}\``) && /NOT APPROVED/i.test(phase12)],
   ['Phase 3 recovery documentation exists', hasProjectDoc('docs/PHASE-03-DATABASE-INTEGRITY-RECOVERY.md')],
   ['Phase 4 recovery release gate documentation exists', hasProjectDoc('docs/PHASE-04-RECOVERY-RELEASE-GATE.md')],
