@@ -7,13 +7,16 @@
   "productionMigrationExecution": "BLOCKED_PENDING_OWNER_APPROVAL_AND_REHEARSAL",
   "observedLiveHistory": {
     "rows": 127,
-    "mappedToCurrentSourceManifest": 2,
-    "unmatchedRows": 125,
-    "knownAppliedSourceMigrations": [
+    "mappedToCurrentSourceManifest": 0,
+    "exactSourceSha256Matches": 0,
+    "normalizedSqlCandidateMatches": 7,
+    "unmatchedRows": 127,
+    "unresolvedAfterNormalizedCandidateReview": 120,
+    "nameOnlyIdentityCandidates": [
       "20261211030857_gh_auth_control_plane_durable.sql",
       "20261211164113_gh_auth_control_plane_schema_alignment.sql"
     ],
-    "unmatchedHistoryAction": "Do not generate replay SQL or infer filenames. Reconcile each live version to exact source hash and deployed commit."
+    "unmatchedHistoryAction": "Do not generate replay SQL, infer filenames, or create source aliases from names alone. Seven rows have normalized SQL-text candidates only, but all seven raw deployed SHA-256 values differ from the candidate source-file SHA-256. The remaining 120 rows have no normalized-content match in the current source tree. Recover original source/CI artifact and deployed commit evidence before mapping any row."
   },
   "sourceInventory": {
     "total": 280,

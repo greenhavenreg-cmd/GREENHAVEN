@@ -5,12 +5,12 @@
   "package_version": "0.338.283",
   "source_repository": "greenhavenreg-cmd/GREENHAVEN",
   "target_branch": "testnet",
-  "candidate_status": "LOCAL_SOURCE_REVIEW_CANDIDATE_RUN724_NOT_RELEASE_APPROVED",
+  "candidate_status": "REVIEW_CANDIDATE_NOT_PRODUCTION_APPROVED",
   "mainnet_approval": "NOT_APPROVED",
   "database_migrations_applied": false,
   "vercel_environment_changes_made": false,
   "github_push_or_merge_performed": false,
-  "files_included_in_manifest": 3739,
+  "files_included_in_manifest": 3756,
   "files": [
     {
       "path": ".env.example",
@@ -69,8 +69,8 @@
     },
     {
       "path": "app/admin/a2u-qualification/page.tsx",
-      "size_bytes": 10159,
-      "sha256": "24bfcfaebed14564b708a2df9e5ca6a8698247d0db5ae9c46b9a7ffad35ba440"
+      "size_bytes": 11971,
+      "sha256": "1e12948312eab4ed273061a979136c2c467f62af25dec32231246b4c8216277c"
     },
     {
       "path": "app/admin/treasury/page.tsx",
@@ -1808,6 +1808,11 @@
       "sha256": "aeadcd92cd24cb1ac9552b32e804f1c67cdb527efd16d5414bc87f6960b648aa"
     },
     {
+      "path": "app/gh-immersive-experience-run725.css",
+      "size_bytes": 9101,
+      "sha256": "61c1ff82e13b6b033a574ea330a5f6bf871255354b0f1345ced750077f565f6c"
+    },
+    {
       "path": "app/gh-mainnet-experience-run684.css",
       "size_bytes": 5638,
       "sha256": "d2c9f3011978a2286708b0b0dc141e77efe4032e29a9fcfc973732c8b6a3bb9e"
@@ -1879,8 +1884,8 @@
     },
     {
       "path": "app/layout.tsx",
-      "size_bytes": 3428,
-      "sha256": "c2ce9eeafff6c2bbb4ad686615ddf5685aff10603286b4776ed17925f9d39531"
+      "size_bytes": 3474,
+      "sha256": "addab6b1793e0da10a955a6c9288674c653d503eb3815351cd534489894b61a9"
     },
     {
       "path": "app/loading.tsx",
@@ -3029,8 +3034,8 @@
     },
     {
       "path": "components/ghc/short-video-screen.tsx",
-      "size_bytes": 12128,
-      "sha256": "821489f7551c91c13cf622ba95d59b3b11196df0bc80c16cd09e76b181032b45"
+      "size_bytes": 12358,
+      "sha256": "d4095e42f33a5b5a16d001f4d70497b1da3d8b2c2931312bfcca4592e53f4d64"
     },
     {
       "path": "components/ghc/signature-gh-id.tsx",
@@ -3149,8 +3154,8 @@
     },
     {
       "path": "config/mainnet-release-contract.json",
-      "size_bytes": 2619,
-      "sha256": "268036e26e9e9e1ae690ad939064ae74c587edc9e26d3fdad6fb654f2a5fbdb6"
+      "size_bytes": 2763,
+      "sha256": "914fca36af7d201ce0b0739aa5f68866de919d827a7843265890a602ea8891d7"
     },
     {
       "path": "config/mainnet.env.example",
@@ -3163,9 +3168,14 @@
       "sha256": "1a302d3af0da3f8e1d997457201cbe06013213d729f6ddb7041d4ae67413b094"
     },
     {
+      "path": "config/pi-a2u-dual-network-target.json",
+      "size_bytes": 2044,
+      "sha256": "8d9499c595ef998f30b0b394639eb9222a55c0d1e735c6697c8ff8c63b2e7913"
+    },
+    {
       "path": "config/release-parity.json",
       "size_bytes": 2999,
-      "sha256": "d9ef09a980868f9741b1b398adc3428de36797b62ed58e4f29878ffe0b07f302"
+      "sha256": "3e9bacbb8c06330f915bf2c25b17288b18d3cb5b1bc3bc561b41701231a1b6ab"
     },
     {
       "path": "config/release-plan-definitions.json",
@@ -3174,8 +3184,8 @@
     },
     {
       "path": "config/release-plan-status.json",
-      "size_bytes": 8223,
-      "sha256": "954d10150c0f802df4871ad08a71fd702ccdca8e060bb838485c611da44e9baf"
+      "size_bytes": 8338,
+      "sha256": "7ce18d65e7b292f51e8bfee5b0b0836fe07ded99dcc17f726e41358f65cb96c5"
     },
     {
       "path": "config/testnet-payments.env.example",
@@ -5564,8 +5574,8 @@
     },
     {
       "path": "docs/CURRENT_BUILD_CONTEXT.md",
-      "size_bytes": 3646,
-      "sha256": "4d4010913027ca2592ee6a1734570f81a864e311348a5f5f604f1e010c341a26"
+      "size_bytes": 4626,
+      "sha256": "1eae31700b2b1ff6d3a5fdf7db4981ab67da7f21a68e99880566e793ee2ea08a"
     },
     {
       "path": "docs/CURRENT-SOURCE-OF-TRUTH-2026-11-26.md",
@@ -5699,8 +5709,8 @@
     },
     {
       "path": "docs/INDEX.md",
-      "size_bytes": 8157,
-      "sha256": "418a0f3a378bde07c652ef8b55add654f14fd4013f2dacb2ffc1dd57a8429486"
+      "size_bytes": 8449,
+      "sha256": "da89aab636aa573783e58bcfbf56123847b0526e56668f1a24d236c641ff6de6"
     },
     {
       "path": "docs/MAINTENANCE-GAPFILL-20-2026-11-08.md",
@@ -5835,12 +5845,12 @@
     {
       "path": "docs/phase2/RUN580-RUNTIME-SCREEN-MAP.md",
       "size_bytes": 3944,
-      "sha256": "a21d5e9e836a59d9417a56ad4ad72e844a2abeba6d1b3086c52f5e3c4a154c68"
+      "sha256": "b2f42ad8e6495da96f9df5eebc3bc09b68ce948eb83c4357eb8ddd6adb2ed18a"
     },
     {
       "path": "docs/phase2/RUN581-SCREEN-DATA-DEPENDENCY-TRACE.md",
-      "size_bytes": 24175,
-      "sha256": "deb518a6f85fe14e84109c7c361a550b6cc15560783cbd9b4fc9da42938a4d3c"
+      "size_bytes": 24329,
+      "sha256": "99b6c6d76f8aa25556d09de08e32f883e4a99a1cc211339c37ee290e561786e8"
     },
     {
       "path": "docs/phase2/RUN582-FINANCIAL-API-BOUNDARY-AUDIT.md",
@@ -5854,8 +5864,8 @@
     },
     {
       "path": "docs/phase2/RUN584-PHASE1-ARCHITECTURE-AUTHORITY.md",
-      "size_bytes": 17934,
-      "sha256": "15395beca06eeac3432786f5ae1cf1edd536c4c04bfa8e6e70faf55e70f360f2"
+      "size_bytes": 18151,
+      "sha256": "a18243113a8ee9d899484723e49858afae81bfb1c2643a757e54735d113a9528"
     },
     {
       "path": "docs/phase2/RUN584-PHASE1-DOMAIN-OWNERSHIP-AND-DATA-CLASSIFICATION.md",
@@ -5864,13 +5874,13 @@
     },
     {
       "path": "docs/phase2/RUN585-ARCHITECTURE-AUDIT-MACHINE-REPORT.json",
-      "size_bytes": 135953,
-      "sha256": "7cc12b8be32f7e1cd7ec2fbf5303f62e78c16e4bb8e7c1ea1d74081e5502a882"
+      "size_bytes": 144031,
+      "sha256": "51a11a6b21591e51ec257ec80b6c0e4d75bc8af36403cdaf94087b6f70464188"
     },
     {
       "path": "docs/phase2/RUN585-COMPLETE-DEPENDENCY-COMPONENT-DESIGN-SYSTEM-AUDIT.md",
-      "size_bytes": 84346,
-      "sha256": "0bdc516ceaf09d0807cc866e340249b1b88f6861e10a8c6990502d8f0fca9826"
+      "size_bytes": 85341,
+      "sha256": "1deb2904fbfb40ba568d99059ab098fcb305a4276262d4d5cbe5a23a0cfef3e5"
     },
     {
       "path": "docs/phase2/RUN585-DESIGN-SYSTEM-MIGRATION-MAP.md",
@@ -5949,8 +5959,8 @@
     },
     {
       "path": "docs/PI_A2U_ECOSYSTEM_QUALIFICATION.md",
-      "size_bytes": 4884,
-      "sha256": "b1ea5385d7985488409a9061c2fe80f757c9a9b771fc48bb6ca19403c2a601fe"
+      "size_bytes": 7461,
+      "sha256": "06e70065d4f696899644391718b1eb32f9036f6a3d536c8ab8a709590bf79b7a"
     },
     {
       "path": "docs/PI_A2U_OFFICIAL_COMPLIANCE_CHECKLIST.md",
@@ -6034,8 +6044,8 @@
     },
     {
       "path": "docs/PROJECT_TRUTH.md",
-      "size_bytes": 12734,
-      "sha256": "e4ffbd2fd1b48b5365aceca2e2e66e85609a074158104b19b2fa83f16d38e1d6"
+      "size_bytes": 12765,
+      "sha256": "9ec3827477bcd2596b795767ab70bdeb1309390099c077f4c17f33cc892963d5"
     },
     {
       "path": "docs/PROJECT-SOURCE-OF-TRUTH.md",
@@ -7458,6 +7468,26 @@
       "sha256": "55cc47c706fe13845e8a8c37d496a0ed251e5e07d566da3c25cc41b0761dac4b"
     },
     {
+      "path": "docs/RUN725-DUAL-ENVIRONMENT-CODEBASE-AUDIT-2026-12-13.md",
+      "size_bytes": 11531,
+      "sha256": "a798653a058dfd2e2e0fe2c83235cf08836a5fc0b5951d022fe124636132acec"
+    },
+    {
+      "path": "docs/RUN728-MAINNET-TESTNET-RECONCILIATION-AND-RPC-RECOVERY-2026-12-13.md",
+      "size_bytes": 17688,
+      "sha256": "8441fa767a71b7dce2f03df8d73f70986f0aa1d63da39557311a1d85c095017b"
+    },
+    {
+      "path": "docs/RUN729-MAINNET-MIGRATION-EVIDENCE-AND-PUSH-DECISION-2026-12-13.md",
+      "size_bytes": 5871,
+      "sha256": "c2c135ee2ceb38e68bbbf5177ef93400421f723d29471d3b6cbb07466486a969"
+    },
+    {
+      "path": "docs/RUN730-PI-A2U-DUAL-NETWORK-READINESS-2026-12-13.md",
+      "size_bytes": 7879,
+      "sha256": "8994dd8401c750d8318a14057e5502bc8caaf2bd42d265869cc9394aba6d0dc6"
+    },
+    {
       "path": "docs/SCOPED-EVIDENCE-USER-GUIDE.md",
       "size_bytes": 3409,
       "sha256": "a0f718c52f577a6a3a5d1a47be88d92955617a2e8471ab14217fb1d654610171"
@@ -7499,8 +7529,8 @@
     },
     {
       "path": "docs/SOURCE_OF_TRUTH.md",
-      "size_bytes": 13572,
-      "sha256": "06e0d5296e6846128efa7fa633b9d142747daa78165c6d698733c2a0ec6d0974"
+      "size_bytes": 13606,
+      "sha256": "abef55c06728abb321b9fb6876bd1281ae220e65311ca549a839dca9a1aba2c0"
     },
     {
       "path": "docs/SUPABASE-STORAGE-OPERATIONS.md",
@@ -8153,6 +8183,11 @@
       "sha256": "938cd90dec4e57a4eb6c814e3b276a96cf0b98d59bc62bc87f83c71d486110f9"
     },
     {
+      "path": "docs/UPGRADE-WORKLOG-0.338.283.md",
+      "size_bytes": 5340,
+      "sha256": "f56c37d5c6067acf8a3b03c0b7c16ec4bcd2e458a84fb83103932549af9baa32"
+    },
+    {
       "path": "docs/UPGRADE-WORKLOG-RUN575-2026-12-03.md",
       "size_bytes": 1240,
       "sha256": "8fbfad32df6e1dfc5f7c9f12c018ba732b718ffe6f5d28968c833ba2dc9c195b"
@@ -8459,8 +8494,8 @@
     },
     {
       "path": "features/wallet/wallet-balance.tsx",
-      "size_bytes": 27057,
-      "sha256": "f36ae62fc84de5de1f12b34a89df37def2044260b3591c624b0c55788e7f7b8f"
+      "size_bytes": 27121,
+      "sha256": "5ae41d74824fe7b0e4e1384abad2f3707279bb4867cef2a68b0e525feeb5f1b1"
     },
     {
       "path": "features/wallet/wallet-csv.ts",
@@ -8655,7 +8690,7 @@
     {
       "path": "lib/app-release.ts",
       "size_bytes": 397,
-      "sha256": "c47ca98b9920cf8328b4699ebd281aeaa231758b1b13d5a1b1a98f657036cece"
+      "sha256": "9eb2412b6ffef4e3b807aa3380fd17e77639eff6e0360b8b920153edf2b359d0"
     },
     {
       "path": "lib/architecture/authority.ts",
@@ -10199,8 +10234,8 @@
     },
     {
       "path": "lib/navigation/service-upgrade-plan.ts",
-      "size_bytes": 16949,
-      "sha256": "cfd0fa0a1c4aa0d7c4bb12ffc6b83acbefc7fb9dc60c2ebfad2e319f0e8fde88"
+      "size_bytes": 17083,
+      "sha256": "833620965108929cd0050c5b763f0afddcb268183f9c4c9a10e52f4aaa33727a"
     },
     {
       "path": "lib/network-resilience.ts",
@@ -11874,13 +11909,13 @@
     },
     {
       "path": "package-lock.json",
-      "size_bytes": 285436,
-      "sha256": "d849b29a97b6d7d5908241fc6464037d66586269f49f59a3ae0dd22dbdda5889"
+      "size_bytes": 285394,
+      "sha256": "70aa944fcb74ae9f5450d376a7880e3775c87bd40be773e36cff428eb7ea1447"
     },
     {
       "path": "package.json",
-      "size_bytes": 146828,
-      "sha256": "81deda460d34f6f45ae9ea234f65d5672f113ae5e51a84f3a5d6e5999ad9f986"
+      "size_bytes": 147221,
+      "sha256": "ecc7e088536501aeab61945e36a84a75531dcb06bacd0489cc65cbdbadefd0ba"
     },
     {
       "path": "PHASE1-6-INTEGRATION.md",
@@ -12009,8 +12044,8 @@
     },
     {
       "path": "README.md",
-      "size_bytes": 10222,
-      "sha256": "968843df8929850de184d646effe13b2f559333c0ed04bbcad31e7f48c80f5da"
+      "size_bytes": 10264,
+      "sha256": "5cff2a46e41b40c7e6f39a9dc371553b141a12a55043a4ec8649ef724e3fa8b7"
     },
     {
       "path": "release/mainnet/.env.example",
@@ -12018,9 +12053,14 @@
       "sha256": "55b637be028a0e571d23419ac2e319eafc05f08f414c6b740ebc4b904d219317"
     },
     {
+      "path": "release/mainnet/live-history-hash-reconciliation.json",
+      "size_bytes": 3823,
+      "sha256": "16b48cd444e33a82ac546a5227cb8dd7023deb65e0fd3aee500faf5a70290108"
+    },
+    {
       "path": "release/mainnet/migration-plan.json",
-      "size_bytes": 2099,
-      "sha256": "a00d322c093b9b810fa59e7f2b590e3ac1af1af4ab9e1f0055428212f4a1c86d"
+      "size_bytes": 2521,
+      "sha256": "c5b93e8e3f97edfe2afc9889577dc47fcf1ba4fafbfe56ed33224694a12ce385"
     },
     {
       "path": "release/mainnet/migration-review.csv",
@@ -12029,13 +12069,13 @@
     },
     {
       "path": "release/mainnet/README.md",
-      "size_bytes": 3373,
-      "sha256": "42a94d822258b7875d9aba566d30910521b81f043e1f35b1ebc4bf6cb89801b6"
+      "size_bytes": 3595,
+      "sha256": "c2c3dc4e3e4611edd7abab2b0a4711a48060f546f478213cd35206bc1b2e301c"
     },
     {
       "path": "release/mainnet/release-contract.json",
-      "size_bytes": 2510,
-      "sha256": "5ed3c63d32d1dc7da6aa0953d1d1c16980d055239350355cd9ff84e9ed6e8903"
+      "size_bytes": 2689,
+      "sha256": "9e5c34c5e980109f24bfc23dc478aa8fdb0d55e85d0387e2c12258aed0324495"
     },
     {
       "path": "release/RUN689-VERIFICATION-REPORT.md",
@@ -12151,6 +12191,11 @@
       "path": "RUN723-MASSIVE-12-SERVICE-VISUAL-INSPECTION-AND-SURGICAL-REFINEMENT-2026-12-13.md",
       "size_bytes": 5837,
       "sha256": "e03bddeb1c9f693ec36d94b539602c59e55e688a8a00095ca85f4dbad100117f"
+    },
+    {
+      "path": "RUN725-VISUAL-EXPERIENCE-IMPLEMENTATION-REPORT-2026-12-13.md",
+      "size_bytes": 3930,
+      "sha256": "af878882014f20c0719b3defc2768e8d9a5a38bada9dc27037e0eb86ba0b1dd0"
     },
     {
       "path": "scripts/apply-run679-dependency-remediation.mjs",
@@ -12320,7 +12365,7 @@
     {
       "path": "scripts/check-ecosystem-thirty-upgrade-coverage.mjs",
       "size_bytes": 4306,
-      "sha256": "8d93e6214704d5784cee39d2390262f6c1f961b3490a5fd2c04843b9a2a9d95d"
+      "sha256": "95ee20b35f9ab2bf343da9ed53929666ee70c5578088166f1dc5f105353d2da0"
     },
     {
       "path": "scripts/check-events-discovery-release-gate.mjs",
@@ -14365,7 +14410,7 @@
     {
       "path": "scripts/check-run305-quiet-premium-interface.mjs",
       "size_bytes": 3716,
-      "sha256": "db3021fdfd689ef381b77040dc8ec7486775cd02ed4f274eed3ff73b862cbf45"
+      "sha256": "ec71a828384535398b03570799f8ac04fe2960c0a26bdabfef300776d6d22e79"
     },
     {
       "path": "scripts/check-run312-typescript-repair.mjs",
@@ -15054,8 +15099,8 @@
     },
     {
       "path": "scripts/check-run510-rpc-source-drift.mjs",
-      "size_bytes": 2613,
-      "sha256": "6eac418922d3266484fdf15c9b8f445ded234cf55219de889ce94edca1da9b72"
+      "size_bytes": 2454,
+      "sha256": "3e2fefa2d30a4d71c9032f13ee5c1d9ec269e58e03a28901e3d216b8abafa49d"
     },
     {
       "path": "scripts/check-run511-marketplace-positive-price.mjs",
@@ -15734,8 +15779,8 @@
     },
     {
       "path": "scripts/check-run684-mainnet-boundary.mjs",
-      "size_bytes": 6665,
-      "sha256": "6d9fc8813efc43b3a0c5aaf9f2b3e3edba73b91f2050d01f4e805e124d989b8f"
+      "size_bytes": 6707,
+      "sha256": "be733ffbca0435605974e68cb6b85756ebbcc31c35d4f736a380e42b89fb54cd"
     },
     {
       "path": "scripts/check-run685-world-class-experience.mjs",
@@ -15794,8 +15839,8 @@
     },
     {
       "path": "scripts/check-run700-plan1-4-reconciliation.mjs",
-      "size_bytes": 10341,
-      "sha256": "a120ebf35b4a94eeec4b66df7641516ed2aed0a530cadf28edf09a99ac790de5"
+      "size_bytes": 10347,
+      "sha256": "286c5c9924a5e8e941196a1bc5bf4d0f5eef6d0cb71f10012f8582f0af843fde"
     },
     {
       "path": "scripts/check-run701-membership-statistics.mjs",
@@ -15826,6 +15871,26 @@
       "path": "scripts/check-run723-12-service-visual-refinement.mjs",
       "size_bytes": 4727,
       "sha256": "949aa816a1bf84460e06f5918db0b7279f7db570ac0c7346aa111e534defe451"
+    },
+    {
+      "path": "scripts/check-run725-dual-environment-integrity.mjs",
+      "size_bytes": 5140,
+      "sha256": "38bb66a3b83c546edb2897d566c18f4cb2eabe68f76a526d2ef308d652b56171"
+    },
+    {
+      "path": "scripts/check-run725-immersive-experience.mjs",
+      "size_bytes": 2710,
+      "sha256": "5f4ec215fae94e830496e2a39011b0646f7c079304f2fb1856f23b9f7874efcf"
+    },
+    {
+      "path": "scripts/check-run728-authoritative-rpc-source-recovery.mjs",
+      "size_bytes": 2314,
+      "sha256": "a09685c43f8dc309259fe71b18ec8b77fd52a13018301d266b84b7460acd1287"
+    },
+    {
+      "path": "scripts/check-run730-pi-a2u-dual-network-readiness.mjs",
+      "size_bytes": 4340,
+      "sha256": "5d97fbeb1dfbf00029cc855eaf94eddbe0140e28db1a2be38f94aeb727e3d960"
     },
     {
       "path": "scripts/check-scoped-evidence-engine.mjs",
@@ -15894,8 +15959,8 @@
     },
     {
       "path": "scripts/check-supabase-mainnet-release-gate.mjs",
-      "size_bytes": 2608,
-      "sha256": "d8f376ab6c8296e2893d96bc5667beb51fd78b7bf448eab3dbef5ee06f1eed7b"
+      "size_bytes": 3094,
+      "sha256": "ab1b372ab6bcb98be23bd34b4b1e42f576fce7e76fde68dffc24d41d4b330bb9"
     },
     {
       "path": "scripts/check-supabase-migration-layout.mjs",
@@ -16109,8 +16174,8 @@
     },
     {
       "path": "scripts/generate-run585-phase1-complete-architecture-audit.mjs",
-      "size_bytes": 14424,
-      "sha256": "dcaeeb8fde3bb864ae2f4594ab55aeed7e9d78b6dc26033b970e8e00819ff153"
+      "size_bytes": 14432,
+      "sha256": "8fdae301cca09dc51eefde7d65db903bbf115db975a0c54389610cbeb86089d5"
     },
     {
       "path": "scripts/generate-web-push-keys.mjs",
@@ -16299,8 +16364,8 @@
     },
     {
       "path": "scripts/test-ecosystem-service-registry.mjs",
-      "size_bytes": 2513,
-      "sha256": "2075b4e78934753c6ed3fa1e84ed361d09445b3a161e94c606991643cb6424a8"
+      "size_bytes": 2512,
+      "sha256": "d6332e37fdf1b181fd93ce31f5415d75e5a00b09508149fc79323ae3c0133ced"
     },
     {
       "path": "scripts/test-election-reconciliation.mjs",
@@ -17069,8 +17134,8 @@
     },
     {
       "path": "supabase/MAINNET-MIGRATION-PLAN-RUN684.json",
-      "size_bytes": 2100,
-      "sha256": "fcd74e4d55997e29a33c1dcdabff02cd0c798db85500253ea75d44ea7275bf9a"
+      "size_bytes": 2512,
+      "sha256": "a5d1a0e23ab5b6f11637b2ea9dd43098a7db8f8e5c1a69fd6dbb1b34564e330c"
     },
     {
       "path": "supabase/MAINNET-MIGRATION-REVIEW-RUN671-2026-12-10.csv",
@@ -18568,6 +18633,16 @@
       "sha256": "c26eed360a2ef19cfb6672e880af6ead3e628abc65806dc35dbf5f3b63397e62"
     },
     {
+      "path": "supabase/proposals/20261213_authoritative_rpc_source_recovery.sql",
+      "size_bytes": 6484,
+      "sha256": "9e021b4a45587f7ba0867c9e04d5937d1739a2b174773784c6ba7405f3777c58"
+    },
+    {
+      "path": "supabase/proposals/20261213_run730_a2u_qualification_multi_payment_target.sql",
+      "size_bytes": 6296,
+      "sha256": "1915783ef89650494c9847d3d44db8f7dfc2898806e7da5447a08f87eb7bf4b9"
+    },
+    {
       "path": "supabase/RESET-GREENHAVEN-DATABASE.sql",
       "size_bytes": 5419,
       "sha256": "274e0d2e27f469a1a1161ac702039e71bb735644b17d0c4564183537a7af17cf"
@@ -18653,6 +18728,16 @@
       "sha256": "2f69bd5e72807790d977171761fb6767e3a3fe60403a31e76214501efb0123b2"
     },
     {
+      "path": "supabase/tests/run728_authoritative_rpc_source_recovery_acceptance.sql",
+      "size_bytes": 2217,
+      "sha256": "9ff45ceaf633062c4dcb541ebcc45518ed018b7a62e7d1ad0480305c24241af3"
+    },
+    {
+      "path": "supabase/tests/run730_a2u_multi_payment_qualification_acceptance.sql",
+      "size_bytes": 2712,
+      "sha256": "f249f7be28a36353685f43ed42dc79e72ed560415ffc533c8658885f3212558b"
+    },
+    {
       "path": "supabase/tests/verify_run246_withdrawal_rpc_acl.sql",
       "size_bytes": 3830,
       "sha256": "2478a9c43873e15e4fe022d52ae5507d02506449a8cecefa0fcd7b36bb99ce73"
@@ -18705,7 +18790,7 @@
     {
       "path": "VERIFIED_MANIFEST.txt",
       "size_bytes": 29951,
-      "sha256": "3dc99c6f2e6a4ba2bf0ee3cc4cf0033dcdabdf4183b20768b748850223017dee"
+      "sha256": "b49ab221fc632e6c34b7a989c83b255d2152c3ccc2b8aaaad5baf4b02abba90e"
     }
   ]
 }

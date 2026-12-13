@@ -33,9 +33,12 @@
     "run684Migration": "20261211220000",
     "run684Status": "REVIEW_REQUIRED_NOT_APPROVED",
     "liveHistoryRowsObserved": 127,
-    "sourceMappedAppliedRows": null,
-    "unmatchedLiveHistoryRows": null,
-    "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_FULL_SOURCE_SQL_AND_EFFECT_RECONCILIATION"
+    "sourceMappedAppliedRows": 0,
+    "unmatchedLiveHistoryRows": 127,
+    "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_ORIGINAL_SOURCE_SHA256_DEPLOYED_COMMIT_AND_EFFECT_RECONCILIATION",
+    "exactSourceSha256Matches": 0,
+    "normalizedSqlCandidateRows": 7,
+    "unresolvedAfterNormalizedCandidateReview": 120
   },
   "releaseId": "RUN700",
   "sourceBoundary": {

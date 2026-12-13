@@ -36,17 +36,17 @@
       "closureEvidence": [
         "Source-level Testnet/Mainnet isolation contracts RUN683, RUN684, RUN694 and RUN697 are present and their static checks pass on this candidate.",
         "RUN697 production environment purity regression passes 22/22 when executed on the current candidate.",
-        "Mainnet payout and withdrawal request/execution flags remain disabled in the Mainnet templates; Testnet A2U remains explicitly Testnet-only and unattended execution remains off."
+        "Mainnet payout and withdrawal request/execution flags remain disabled in the Mainnet templates; Testnet A2U remains explicitly Testnet-only and unattended execution remains off.",
+        "2026-12-13 read-only Supabase verification: canonical Testnet jhlsjnmfpakvibuuoygx and Mainnet zvxymzwahfafeuyxvpzz are both ACTIVE_HEALTHY on PostgreSQL 17; prior inactive/mismatched connector note is superseded for Supabase."
       ],
       "blockers": [
-        "Mainnet Production still contains the stale PI_A2U_TESTNET_ONLY variable; key presence reconfirmed without decrypting values. Remove only with explicit operator approval, then redeploy and verify effective environment.",
-        "Latest Mainnet Production deployment is ERROR; an earlier READY deployment exists but does not establish current health.",
-        "Latest Testnet deployment found for branch testnet is CANCELED; deploy/verify the exact candidate only after user-controlled push and CI.",
+        "A prior audit found the stale PI_A2U_TESTNET_ONLY key in Mainnet Production; current effective Vercel environment values were not rechecked. Remove only with explicit operator approval, then redeploy and verify.",
+        "Vercel deployment state, current environment values and GitHub-to-Vercel repository linkage are not verified in this run because the Vercel connection is not active; do not infer deployment health from Supabase gateway logs.",
         "Mainnet lacks gh-media bucket, public.gh_pi_wallet_authorizations, public.gh_pi_wallet_authorization_get(text), and public.gh_financial_release_stale_holds(integer,boolean,integer); keep dependent routes fail-closed until separately reviewed schema/storage provisioning.",
-        "The observed Mainnet Production prebuild failure must be resolved on its own deployment source branch; the current RUN700 local checker passing does not certify the deployed Mainnet branch.",
+        "A previous Mainnet Production prebuild failure was documented in the prior release audit; recheck the current deployment logs and resolve on its deployment source branch before production approval.",
         "Testnet has pg_cron 1.6.4 and pg_net 0.20.4 installed; Mainnet has neither. Any Mainnet scheduled HTTP/outbox worker must receive an explicit extension, Vault-secret, job-ownership and rollback review rather than assuming Testnet parity.",
-        "Current connected Supabase inventory exposes GH Connect Testnet project tpckwgdsjlkzscjlxiwe and GH Connect Mainnet project rrrtjowuldcpbjobbpic; both are INACTIVE. Neither ID matches the source migration policy targets (Testnet jhlsjnmfpakvibuuoygx; Mainnet zvxymzwahfafeuyxvpzz). Treat the connector bindings as stale/misbound; do not reactivate, repoint, migrate or overwrite credentials until project ownership/target mapping is confirmed.",
-        "The connected Vercel preview project is linked to euclidaboGH/GH-CONNECT, while the current source build context identifies greenhavenreg-cmd/GREENHAVEN as canonical. Repository/deployment linkage must be reconciled before deploying this candidate."
+        "Mainnet still lacks the Testnet A2U wallet-authorization and qualification schema; keep Mainnet A2U disabled until Pi outgoing-wallet approval and a separately reviewed Mainnet implementation.",
+        "GitHub main is currently unprotected with no required status checks and carries package 0.338.271, while testnet carries 0.338.283; do not push/force-push the newer candidate directly to main before branch-history review, CI and an approved release PR."
       ]
     },
     {
@@ -56,7 +56,8 @@
       "closureEvidence": [
         "The source migration manifest and Mainnet overlay currently enumerate 280 SQL files (279 Testnet directory files plus one isolated Mainnet-only candidate).",
         "The source migration reconciler is read-only and rejects unverified aliases, duplicate versions and cross-environment contamination.",
-        "Prior live-history and schema observations are retained as historical evidence only; the currently connected Supabase projects are inactive and their project IDs do not match the canonical source policy refs, so those observations cannot be treated as current target evidence."
+        "Earlier connector observations were superseded by 2026-12-13 read-only Supabase verification: both canonical project refs are active and match the migration policy.",
+        "2026-12-13 read-only Supabase verification confirms both canonical project refs are active and match the migration policy; this resolves the earlier stale inactive-project observation, but does not resolve 127 Mainnet source-provenance mismatches."
       ],
       "blockers": [
         "Full source-to-history reconciliation must compare SQL content, checksums, aliases, dependencies and effects for every migration; literal filename matching is insufficient.",
@@ -65,7 +66,7 @@
         "The RUN679 Mainnet source SQL remains missing from this archive; its live history record is explicitly marked SOURCE_SQL_MISSING_DO_NOT_REPLAY. Recover the exact original source and hash before declaring Mainnet source provenance complete.",
         "Eight shared tables have live definition differences; gh_tip_intents and gh_social_notifications have materially different field/status/type contracts. Trace route/RPC usage and classify each difference before writing any environment-specific reconciliation migration.",
         "Testnet advisor reports one unindexed foreign key on premium_curation_collection_items.post_id. Review query plans and add a separately tested additive index migration if warranted; do not make a live DDL change during this reconciliation pass.",
-        "Current connected Supabase projects are inactive and do not match the project refs recorded in config/migration-reconciliation-policy.json. No current remote migration history, schema, RLS, storage or extension state can be verified until the correct projects are connected and active."
+        "Mainnet source-to-history reconciliation remains unresolved: all 127 observed Mainnet history rows lack exact source provenance; do not replay or apply migrations until immutable original SQL/commit evidence is recovered."
       ]
     },
     {

@@ -25,19 +25,22 @@
     "testnetFirstPromotionRequired": true
   },
   "migrationPolicy": {
-    "sourceOfTruth": "supabase/MAINNET-MIGRATION-REVIEW-RUN676-2026-12-11.csv",
+    "sourceOfTruth": "supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv",
     "automaticApply": false,
     "testnetOnlyMigrations": "EXCLUDE_FROM_MAINNET_CANDIDATE",
     "appliedMigrations": "Must be reconciled against the dedicated Mainnet database before any migration run",
     "reviewManifest": "supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv",
     "run684Migration": "20261211220000",
     "run684Status": "REVIEW_REQUIRED_NOT_APPROVED",
-    "liveHistoryRowsObserved": 126,
-    "sourceMappedAppliedRows": 2,
-    "unmatchedLiveHistoryRows": 124,
-    "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_RECONCILED"
+    "liveHistoryRowsObserved": 127,
+    "sourceMappedAppliedRows": 0,
+    "unmatchedLiveHistoryRows": 127,
+    "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_ORIGINAL_SOURCE_SHA256_DEPLOYED_COMMIT_AND_EFFECT_RECONCILIATION",
+    "exactSourceSha256Matches": 0,
+    "normalizedSqlCandidateRows": 7,
+    "unresolvedAfterNormalizedCandidateReview": 120
   },
-  "releaseId": "RUN690",
+  "releaseId": "RUN700",
   "sourceBoundary": {
     "mainnetEnvironmentTemplate": "config/mainnet.env.example",
     "rootEnvironmentTemplate": "Testnet project only; never copy into Mainnet project",
@@ -46,6 +49,6 @@
     "productionDomain": "https://greenhaven-mauve.vercel.app",
     "testnetFirst": "The exact same source commit and product version must first pass the dedicated Testnet release gates."
   },
-  "productVersion": "0.338.271",
+  "productVersion": "0.338.283",
   "releasePolicy": "same-shared-source-as-testnet; promote-only-after-testnet-acceptance-and-explicit-approval"
 }

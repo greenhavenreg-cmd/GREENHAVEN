@@ -1,6 +1,6 @@
-# GreenHaven Mainnet release boundary — RUN690
+# GreenHaven Mainnet release boundary — RUN700
 
-Mainnet is the production promotion target for the same GreenHaven product release `0.338.271`
+Mainnet is the production promotion target for the same GreenHaven product release `0.338.283`
 and the same source commit tested first on Testnet. Do not maintain a separate Mainnet feature
 branch or independently implement product functionality.
 
@@ -41,11 +41,7 @@ individually gated:
 - GHC transfer, tip, withdrawal and seller-payout rails remain disabled.
 
 ## Migration boundary
-The live Mainnet migration history must be reconciled to exact source files before any migration
-is applied. The supplied release review records 126 history rows, only two exact source mappings
-and 124 unmatched rows. The RUN684 Mainnet-only atomic checkout migration remains
-REVIEW_REQUIRED_NOT_APPROVED and must not be applied until PostgreSQL 17 rehearsal, concurrency
-testing and explicit approval pass. Never run `supabase db push` or bulk replay migrations.
+The live Mainnet ledger contains 127 rows. Comparing deployed SQL SHA-256 values with the current 279 migration SQL files found zero byte-exact source matches, seven normalized SQL-text candidates (all with different raw SHA-256 values), and 120 rows with no normalized-content candidate. All 127 rows remain unresolved for exact source/commit/effect provenance. Do not map or replay any row based on a filename or normalized text alone. The RUN684 Mainnet-only atomic checkout migration remains `REVIEW_REQUIRED_NOT_APPROVED` and must not be applied until PostgreSQL 17 rehearsal, concurrency testing and explicit approval pass. Never run `supabase db push` or bulk replay migrations.
 
 ## Release status
 This is a source/configuration candidate, not proof of Pi Portal approval, Mainnet wallet

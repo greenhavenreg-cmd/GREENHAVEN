@@ -6,24 +6,29 @@
   "automaticApply": false,
   "productionMigrationExecution": "BLOCKED_PENDING_OWNER_APPROVAL_AND_REHEARSAL",
   "observedLiveHistory": {
-    "rows": 126,
-    "mappedToCurrentSourceManifest": 2,
-    "unmatchedRows": 124,
-    "knownAppliedSourceMigrations": [
+    "rows": 127,
+    "mappedToCurrentSourceManifest": 0,
+    "exactSourceSha256Matches": 0,
+    "normalizedSqlCandidateMatches": 7,
+    "unmatchedRows": 127,
+    "unresolvedAfterNormalizedCandidateReview": 120,
+    "nameOnlyIdentityCandidates": [
       "20261211030857_gh_auth_control_plane_durable.sql",
       "20261211164113_gh_auth_control_plane_schema_alignment.sql"
     ],
-    "unmatchedHistoryAction": "Do not generate replay SQL or infer filenames. Reconcile each live version to exact source hash and deployed commit."
+    "unmatchedHistoryAction": "Do not replay, alias, or mark any Mainnet history row as source-mapped until the original source SHA-256 and deployed commit are verified. Seven rows have normalized SQL-text candidates only; all seven have different raw SHA-256 values. The remaining 120 rows have no normalized-content match in this source tree."
   },
   "sourceInventory": {
-    "total": 277,
+    "total": 280,
     "mainnetReviewRequiredNotApproved": 119,
     "holdForExplicitApproval": 1,
     "doNotApplyWithoutWrittenApproval": 2,
     "excludeFromMainnetCandidate": 9,
     "holdForDisposablePostgres17Rehearsal": 143,
-    "appliedMainnetDoNotReplay": 2,
-    "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1
+    "appliedMainnetDoNotReplay": 0,
+    "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1,
+    "appliedMainnetNameOnlyIdentityCandidates": 2,
+    "appliedMainnetNormalizedSqlCandidates": 7
   },
   "newMainnetOnlyMigration": {
     "version": "20261211220000",

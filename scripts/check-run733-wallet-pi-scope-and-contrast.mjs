@@ -1,0 +1,16 @@
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+const sheet = fs.readFileSync('components/ghc/pi-withdraw-sheet.tsx', 'utf8')
+const css = fs.readFileSync('app/gh-wallet-premium.css', 'utf8')
+const gate = fs.readFileSync('lib/server/economy/testnet-unlock.ts', 'utf8')
+assert.match(sheet, /MISSING_SCOPE/)
+assert.match(sheet, /wallet-address permission is missing for the Testnet app/)
+assert.match(sheet, /authorizationActive: false, reason: "PI_WALLET_SCOPE_NOT_GRANTED"/)
+assert.match(sheet, /Mainnet withdrawals remain disabled/)
+assert.match(css, /RUN733 — restore readable contrast/)
+assert.match(css, /\.gh-world-wallet :where\(\.text-muted-foreground\)/)
+assert.match(css, /\.dark \.gh-world-wallet :where\(\.text-muted-foreground\)/)
+assert.match(gate, /!isTestnetRuntime\(\)/)
+assert.match(gate, /!sandbox/)
+assert.match(gate, /PI_EARNINGS_PAYOUT_EXECUTION_ENABLED/)
+console.log('RUN733 wallet Pi scope recovery + contrast + Testnet-only gate: PASS')
