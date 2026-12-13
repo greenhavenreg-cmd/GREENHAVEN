@@ -1,8 +1,13 @@
-# SOURCE OF TRUTH — RUN700 shared release candidate with RUN725 visual implementation (2026-12-13)
+# SOURCE OF TRUTH — RUN734 Vercel prebuild repair candidate (2026-12-13)
 
-**Current source version:** `0.338.283`
-**Current release:** RUN700 — six-plan implementation continuation (building on RUN699 Plan 6 and RUN698 Plan 5).
+**Current source version:** `0.338.285`
+**Current review candidate:** RUN734 (`gh-connect@0.338.285`), derived from RUN733R1 and RUN733 wallet A2U/readability repair.
 **Accepted user baseline:** RUN547 (`0.338.200`).
+
+RUN734 corrects the RUN578 Phase 1 foundation source-of-truth contract: the active source-of-truth record now identifies the current candidate/version and preserves RUN547 as the accepted baseline. This is a documentation/release-evidence correction only; it does not weaken the RUN578 checker or change runtime behavior. RUN733R1 release-parity corrections are retained. The candidate is not accepted or production-certified. Full 663-check prebuild, typecheck, lint, production build, branch reconciliation and Testnet A2U acceptance remain required. No migrations, database mutations, financial operations, Mainnet activation, deployment or Pi Mainnet Portal exposure are authorized by this candidate.
+
+## RUN700 inherited release history
+
 
 RUN700 (`gh-connect@0.338.283`) carries forward RUN695 Plan 2 patch integration, RUN698 Plan 5 verification controls and RUN699 Plan 6 gated packaging; it now defines the current six-plan register and captures fresh read-only environment/database evidence. See `docs/releases/RUN697-PLANS1-4-RECONCILIATION-2026-12-12.md` for confirmed blockers and scope. Vercel rejected the five-minute Preview Schedule because the observed plan-level jitter window is 15 minutes, and prior GitHub Actions runs showed missing scheduler secrets. The worker therefore uses Supabase Cron (`pg_cron`) with `pg_net` at the same five-minute cadence, calling `GET /api/internal/matching/outbox-worker` on the verified Testnet Preview alias. The worker's timing-safe bearer `CRON_SECRET` validation remains authoritative; Vercel Preview protection is not disabled. Both the worker secret and Vercel automation-bypass secret are stored in Supabase Vault and read only by the cron command. The operational SQL is versioned in `supabase/ops/testnet_matching_outbox_cron.sql`. The worker is not registered in Vercel Cron or GitHub Actions.
 
