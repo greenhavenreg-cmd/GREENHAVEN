@@ -7,6 +7,7 @@ const check = (name, ok) => { checks.push(Boolean(ok)); console.log(`${ok ? 'PAS
 const blocked = evaluateReleaseGate(base)
 check('current known plan state blocks final packaging', !blocked.allowed && blocked.errors.some((x) => x.includes('Plan 1 is IN_PROGRESS')) && !blocked.errors.some((x) => x.includes('Plan 2 is')) && blocked.errors.some((x) => x.includes('Plan 3 is PARTIALLY_IMPLEMENTED')) && blocked.errors.some((x) => x.includes('Plan 5 is IN_PROGRESS')))
 const closed = structuredClone(base)
+closed.releaseTrain = 'RUN700' // valid synthetic fixture for the gate's required train
 closed.plans = closed.plans.map((plan) => plan.number <= 5 ? { ...plan, status: 'CLOSED', closureEvidence: [`verified-evidence-plan-${plan.number}`], blockers: [] } : plan)
 closed.status = 'RELEASE_READY'
 closed.plans = closed.plans.map((plan) => plan.number === 6 ? { ...plan, status: 'READY_TO_PACKAGE' } : plan)
