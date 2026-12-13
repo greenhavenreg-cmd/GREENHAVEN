@@ -1,12 +1,12 @@
 # GreenHaven / GH-CONNECT
 
-**Current source version:** `0.338.282`
+**Current source version:** `0.338.283`
 **Working candidate:** RUN700 — Plans 1–6 continuation; Testnet review handoff (release gate still blocked)
 **Status:** Source-only shared release candidate — Testnet validation in progress; full build, database reconciliation and live acceptance outstanding; Mainnet promotion NOT APPROVED
 
 RUN700 is the current shared Testnet-first / Mainnet-gated local candidate. It carries forward the six-plan release controls and adds corrected dual-environment migration source inventory, exact RUN701/RUN702 Testnet history aliases, a fail-closed migration reconciler, source-layout regression tests and separate Testnet read-only history and manual Mainnet source-gate workflows. The connected Testnet and Mainnet Supabase projects remain separate; no migration or history repair was applied. Mainnet remains unapproved, and exact-candidate Node 24.15.0 CI, disposable PostgreSQL 17 rehearsals, schema-difference classification and live acceptance remain outstanding. See `docs/backend/SUPABASE-MIGRATION-AUTOMATION-AND-LIVE-RECONCILIATION-2026-12-12.md` and `docs/releases/RUN700-PLANS1-6-CONTINUATION-2026-12-12.md` for current evidence and blockers.
 
-Live migration history currently reports 270 Testnet rows and 127 Mainnet rows. The repository contains 278 Testnet migration files plus one isolated Mainnet-only candidate (279 source SQL files total). RUN679 is confirmed applied on Mainnet under remote version `20261211215020`; it must not be replayed. Both histories include generated or composite remote records that require exact source, checksum, dependency and effect reconciliation; no missing mapping is guessed. The RUN684 Mainnet-only atomic Pi marketplace migration is held and absent from the observed Mainnet history. No `db push`, migration repair or migration application is authorized. See the RUN697 Plans 1–4 report for the detailed source-to-history limitations and held work.
+Live migration history currently reports 270 Testnet rows and 127 Mainnet rows. The repository contains 279 Testnet migration files plus one isolated Mainnet-only candidate (280 source SQL files total). RUN679 is confirmed applied on Mainnet under remote version `20261211215020`; it must not be replayed. Both histories include generated or composite remote records that require exact source, checksum, dependency and effect reconciliation; no missing mapping is guessed. The RUN684 Mainnet-only atomic Pi marketplace migration is held and absent from the observed Mainnet history. No `db push`, migration repair or migration application is authorized. See the RUN697 Plans 1–4 report for the detailed source-to-history limitations and held work.
 
 **Accepted user baseline:** RUN547 (`0.338.200`)
 production status: **NOT APPROVED**
@@ -54,7 +54,7 @@ RUN688 preserves Pi as the only marketplace/external exchange rail, automaticall
 
 GreenHaven is maintained as one shared product release. Testnet is deployed first; Mainnet must use the exact same source commit and product version after Testnet acceptance and explicit human approval. Environment-specific network, credentials, databases and staged feature gates remain separate. See `config/release-parity.json`, `release/testnet/README.md`, `release/mainnet/README.md`, and `docs/RUN695-VERCEL-SCHEDULED-MATCHING-OUTBOX-2026-12-12.md`.
 
-Latest source candidate: RUN700 (`0.338.282`). It inherits the RUN692 wallet-upgrades regression repair and uses Supabase Cron for the five-minute Matching outbox schedule while retaining timing-safe worker authorization, Preview protection and the existing daily financial Cron boundary. The RUN547 (`0.338.200`) user-accepted baseline remains unchanged; Mainnet promotion is NOT APPROVED.
+Latest source candidate: RUN700 (`0.338.283`) with RUN725 visual implementation changes. It inherits the RUN692 wallet-upgrades regression repair and uses Supabase Cron for the five-minute Matching outbox schedule while retaining timing-safe worker authorization, Preview protection and the existing daily financial Cron boundary. The RUN547 (`0.338.200`) user-accepted baseline remains unchanged; Mainnet promotion is NOT APPROVED.
 
 Release verification evidence: `release/RUN690-VERIFICATION-REPORT.md`.
 

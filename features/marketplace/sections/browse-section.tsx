@@ -6,5 +6,5 @@
 import type { ReactNode } from "react"
 
 export function MarketplaceBrowseSection({ children }: { children: ReactNode }) {
-  return <section aria-label="Marketplace browse">{children}</section>
+  return <section aria-label="Marketplace browse" data-gh-ux-phase="run714-marketplace">{children}</section>
 }

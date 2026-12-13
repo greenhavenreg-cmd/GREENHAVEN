@@ -1,7 +1,7 @@
 {
   "product": "GREENHAVEN",
   "releaseTrain": "RUN700",
-  "packageVersion": "0.338.282",
+  "packageVersion": "0.338.283",
   "status": "RELEASE_BLOCKED",
   "plans": [
     {
@@ -9,7 +9,7 @@
       "name": "Project truth and release control",
       "status": "IN_PROGRESS",
       "closureEvidence": [
-        "RUN701 source identity reconciliation: package.json, package-lock.json, app release version, release parity and Mainnet release contract synchronized to 0.338.282",
+        "RUN701 source identity reconciliation: package.json, package-lock.json, app release version, release parity and Mainnet release contract synchronized to 0.338.283",
         "Node runtime pin verified: .nvmrc and GitHub Actions workflows require exact Node 24.15.0",
         "CI workflow contract reviewed: read-only contents permission, non-persisted checkout credentials, npm ci --legacy-peer-deps, static and build jobs"
       ],
@@ -34,11 +34,9 @@
       "name": "Environment and financial isolation",
       "status": "PARTIALLY_IMPLEMENTED",
       "closureEvidence": [
-        "Read-only Supabase inspection: Testnet and Mainnet projects are ACTIVE_HEALTHY on PostgreSQL 17.12.",
-        "Read-only Vercel metadata confirms Testnet environment variables are scoped to Preview branch testnet; Mainnet variables are scoped to Production.",
-        "Source guards reject Testnet-only network/sandbox/wallet unlock configuration in production; Testnet payout execution remains gated and auto-execution false.",
-        "Current local RUN700 withdrawal single-entrypoint regression passes 6/6; the observed remote Mainnet failure belongs to commit 54aaed7e01c2b70c1720c0b40270eb42597ccaa9, not this unpushed candidate.",
-        "Expanded RUN697 production environment purity regression passes 22/22, rejecting active Testnet-only settings and unapproved Mainnet A2U/wallet/payout/GHC/Paystack rails."
+        "Source-level Testnet/Mainnet isolation contracts RUN683, RUN684, RUN694 and RUN697 are present and their static checks pass on this candidate.",
+        "RUN697 production environment purity regression passes 22/22 when executed on the current candidate.",
+        "Mainnet payout and withdrawal request/execution flags remain disabled in the Mainnet templates; Testnet A2U remains explicitly Testnet-only and unattended execution remains off."
       ],
       "blockers": [
         "Mainnet Production still contains the stale PI_A2U_TESTNET_ONLY variable; key presence reconfirmed without decrypting values. Remove only with explicit operator approval, then redeploy and verify effective environment.",
@@ -46,7 +44,9 @@
         "Latest Testnet deployment found for branch testnet is CANCELED; deploy/verify the exact candidate only after user-controlled push and CI.",
         "Mainnet lacks gh-media bucket, public.gh_pi_wallet_authorizations, public.gh_pi_wallet_authorization_get(text), and public.gh_financial_release_stale_holds(integer,boolean,integer); keep dependent routes fail-closed until separately reviewed schema/storage provisioning.",
         "The observed Mainnet Production prebuild failure must be resolved on its own deployment source branch; the current RUN700 local checker passing does not certify the deployed Mainnet branch.",
-        "Testnet has pg_cron 1.6.4 and pg_net 0.20.4 installed; Mainnet has neither. Any Mainnet scheduled HTTP/outbox worker must receive an explicit extension, Vault-secret, job-ownership and rollback review rather than assuming Testnet parity."
+        "Testnet has pg_cron 1.6.4 and pg_net 0.20.4 installed; Mainnet has neither. Any Mainnet scheduled HTTP/outbox worker must receive an explicit extension, Vault-secret, job-ownership and rollback review rather than assuming Testnet parity.",
+        "Current connected Supabase inventory exposes GH Connect Testnet project tpckwgdsjlkzscjlxiwe and GH Connect Mainnet project rrrtjowuldcpbjobbpic; both are INACTIVE. Neither ID matches the source migration policy targets (Testnet jhlsjnmfpakvibuuoygx; Mainnet zvxymzwahfafeuyxvpzz). Treat the connector bindings as stale/misbound; do not reactivate, repoint, migrate or overwrite credentials until project ownership/target mapping is confirmed.",
+        "The connected Vercel preview project is linked to euclidaboGH/GH-CONNECT, while the current source build context identifies greenhavenreg-cmd/GREENHAVEN as canonical. Repository/deployment linkage must be reconciled before deploying this candidate."
       ]
     },
     {
@@ -54,12 +54,9 @@
       "name": "Migration and database compatibility",
       "status": "IN_PROGRESS",
       "closureEvidence": [
-        "Read-only live migration snapshots: Testnet 270 rows; Mainnet 127 rows; no duplicate version keys in either returned history.",
-        "Mainnet history contains RUN679 migration version 20261211215020; it must not be replayed.",
-        "Source inventory contains 278 Testnet migrations plus one isolated Mainnet-only candidate (279 SQL files total); the live histories are independent and no migration was applied or repaired.",
-        "Read-only catalog inspection confirms required wallet authorization and stale-hold functions exist on Testnet but are absent on Mainnet; gh-media exists on Testnet and is absent on Mainnet.",
-        "RUN700 migration reconciler regression passes 13/13; the read-only CLI accepts separate Testnet/Mainnet migration snapshots and rejects unverified aliases, duplicate versions and cross-environment contamination.",
-        "Read-only schema comparison: 180 Testnet and 104 Mainnet public tables, all with RLS enabled; 92 table names shared, 88 Testnet-only, 12 Mainnet-only, and eight shared tables with catalog definition differences. These are classified for review, not automatically synchronized."
+        "The source migration manifest and Mainnet overlay currently enumerate 280 SQL files (279 Testnet directory files plus one isolated Mainnet-only candidate).",
+        "The source migration reconciler is read-only and rejects unverified aliases, duplicate versions and cross-environment contamination.",
+        "Prior live-history and schema observations are retained as historical evidence only; the currently connected Supabase projects are inactive and their project IDs do not match the canonical source policy refs, so those observations cannot be treated as current target evidence."
       ],
       "blockers": [
         "Full source-to-history reconciliation must compare SQL content, checksums, aliases, dependencies and effects for every migration; literal filename matching is insufficient.",
@@ -67,7 +64,8 @@
         "RUN684 Mainnet-only atomic Pi marketplace migration remains held for disposable PostgreSQL 17 rehearsal; do not replay RUN679 or promote held SQL automatically.",
         "The RUN679 Mainnet source SQL remains missing from this archive; its live history record is explicitly marked SOURCE_SQL_MISSING_DO_NOT_REPLAY. Recover the exact original source and hash before declaring Mainnet source provenance complete.",
         "Eight shared tables have live definition differences; gh_tip_intents and gh_social_notifications have materially different field/status/type contracts. Trace route/RPC usage and classify each difference before writing any environment-specific reconciliation migration.",
-        "Testnet advisor reports one unindexed foreign key on premium_curation_collection_items.post_id. Review query plans and add a separately tested additive index migration if warranted; do not make a live DDL change during this reconciliation pass."
+        "Testnet advisor reports one unindexed foreign key on premium_curation_collection_items.post_id. Review query plans and add a separately tested additive index migration if warranted; do not make a live DDL change during this reconciliation pass.",
+        "Current connected Supabase projects are inactive and do not match the project refs recorded in config/migration-reconciliation-policy.json. No current remote migration history, schema, RLS, storage or extension state can be verified until the correct projects are connected and active."
       ]
     },
     {
@@ -79,7 +77,7 @@
         "RUN699 Plan 6 gate regression passed 14/14 on its parent candidate; targeted source checks and read-only live evidence are carried forward."
       ],
       "blockers": [
-        "Exact RUN700 candidate CI has not run; local runtime is Node 22.16.0 and node_modules is absent.",
+        "Exact RUN725 candidate CI has not run; local runtime is Node 22.16.0 and node_modules is absent.",
         "Full Node 24.15.0 install, all static checks, TypeScript, ESLint, production safety scan, online npm audit and Next.js production build remain outstanding.",
         "Testnet browser/mobile/Pi Browser, Pi authentication/payment, two-account and operator acceptance remain outstanding."
       ]

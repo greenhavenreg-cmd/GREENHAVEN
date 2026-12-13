@@ -1,0 +1,5 @@
+RUN717 HANDOFF
+
+This archive continues the RUN713 reconciled Testnet candidate with RUN717 source edits. It is NOT release-approved. The original RUN713 source manifests and SHA256SUMS describe the prior baseline and must not be treated as hashes for these edited files. See RUN717-PHASE2-3-IMPLEMENTATION-NOTES.md.
+
+New Jobs/Education discovery screens query /api/ecosystem/jobs and /api/ecosystem/courses. These endpoints are absent from the inspected source tree, so these screens intentionally disclose the missing catalogue API and do not fabricate data. Backend persistence, permissions, job application and course enrollment flows remain unfinished. Full Node 24, TypeScript, ESLint, Next production build and authenticated browser validation remain outstanding.

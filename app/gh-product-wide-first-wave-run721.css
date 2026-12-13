@@ -1,0 +1,126 @@
+/* RUN721 — Product-wide first-wave experience layer.
+   Presentation-only: Feed, Profile, Communities and Messaging.
+   Existing data contracts, actions, authorization and release gates remain authoritative. */
+:root {
+  --gh-luxe-ink: #102a22;
+  --gh-luxe-forest: #0d3b2d;
+  --gh-luxe-emerald: #13835f;
+  --gh-luxe-jade: #43bd91;
+  --gh-luxe-mint: #a3e5c8;
+  --gh-luxe-gold: #c7a66a;
+  --gh-luxe-blue: #4c91c8;
+  --gh-luxe-cyan: #46b7bb;
+  --gh-luxe-violet: #8276c8;
+  --gh-luxe-line: color-mix(in srgb, var(--border, #dce6df) 76%, transparent);
+  --gh-luxe-soft: color-mix(in srgb, var(--card, #fff) 92%, var(--gh-module-accent, #13835f) 8%);
+}
+
+/* Consistent, restrained premium surface treatment across the first four modules. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="feed"],
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="profile"],
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="communities"],
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="messages"] {
+  --gh-surface-radius: 1.15rem;
+  --gh-surface-line: var(--gh-luxe-line);
+  isolation: isolate;
+}
+
+/* Coordinated module identities, using the existing RUN720 accent variables. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="profile"] {
+  --gh-module-accent: #16815e;
+  --gh-module-accent-2: #72cda5;
+  --gh-module-accent-3: #d0b16e;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="feed"] {
+  --gh-module-accent: #137a59;
+  --gh-module-accent-2: #55c99a;
+  --gh-module-accent-3: #d0b16f;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="communities"] {
+  --gh-module-accent: #087f78;
+  --gh-module-accent-2: #62c4b0;
+  --gh-module-accent-3: #8caed0;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="messages"] {
+  --gh-module-accent: #138c9c;
+  --gh-module-accent-2: #66d0d0;
+  --gh-module-accent-3: #80a7d5;
+}
+
+/* Section headers: aligned colour rails, cleaner hierarchy and glass-like depth. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] [data-gh-section-header] {
+  position: relative;
+  background:
+    linear-gradient(110deg,
+      color-mix(in srgb, var(--gh-module-accent) 7%, var(--card)) 0%,
+      var(--card) 58%,
+      color-mix(in srgb, var(--gh-module-accent-2) 5%, var(--card)) 100%);
+  border-bottom-color: var(--gh-surface-line);
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] [data-gh-section-header]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background: linear-gradient(90deg,
+    var(--gh-module-accent) 0 54%,
+    var(--gh-module-accent-2) 54% 79%,
+    var(--gh-module-accent-3) 79% 91%,
+    transparent 91% 100%);
+  opacity: .92;
+  pointer-events: none;
+}
+
+/* Premium surfaces already present in the product: no replacement of content/actions. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="feed"] .gh-premium-feed-toolbar,
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="profile"] .gh-premium-profile-stats,
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="communities"] [data-community-card],
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="messages"] [data-conversation-row] {
+  border-color: color-mix(in srgb, var(--gh-module-accent) 17%, var(--border));
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--gh-module-accent) 6%, transparent);
+}
+
+/* Content cards use one subtle accent rail; preserve warning/error semantic colours. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="feed"] :where(.gh-post-card,[data-post-card]),
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="profile"] :where([data-profile-card],.gh-profile-post-section),
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="communities"] :where([data-community-card],.gh-community-directory-grid > *),
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="messages"] :where([data-conversation-row]) {
+  border-color: color-mix(in srgb, var(--gh-module-accent) 15%, var(--border));
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="feed"] :where(.gh-post-card,[data-post-card])::before,
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="profile"] :where([data-profile-card])::before,
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="communities"] :where([data-community-card])::before,
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="messages"] :where([data-conversation-row])::before {
+  background: linear-gradient(90deg,var(--gh-module-accent) 0 58%,var(--gh-module-accent-2) 58% 82%,var(--gh-module-accent-3) 82% 100%);
+}
+
+/* Focus and hover polish remains accessible and does not alter click targets. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(button,a,[role="button"]):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--gh-module-accent) 78%, white);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="communities"] [data-community-card],
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="feed"] .gh-post-card {
+    transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+  }
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="communities"] [data-community-card]:hover,
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="feed"] .gh-post-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 28px color-mix(in srgb, var(--gh-module-accent) 10%, transparent);
+  }
+}
+@media (max-width: 639px) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] [data-gh-section-header]::after { height: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] *,
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] *::before,
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}

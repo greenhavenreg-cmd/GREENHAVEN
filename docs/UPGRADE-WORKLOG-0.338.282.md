@@ -10,8 +10,8 @@ This is a local source candidate, not a production release. It carries forward t
 
 ## Implemented
 
-- Reconciled the repository inventory into 278 Testnet migration files plus one isolated Mainnet-only file; regenerated the 279-row source manifest, checklist, verified manifest and Testnet review order.
-- Rebuilt the RUN684 Mainnet review overlay so it covers all 279 source SQL files. RUN701 and RUN702 are explicitly excluded from the Mainnet candidate and carry their exact source hashes.
+- Reconciled the repository inventory into 279 Testnet migration files plus one isolated Mainnet-only file; regenerated the 280-row source manifest, checklist, verified manifest and Testnet review order.
+- Rebuilt the RUN684 Mainnet review overlay so it covers all 280 source SQL files. RUN701 and RUN702 are explicitly excluded from the Mainnet candidate and carry their exact source hashes.
 - Added exact generated-history aliases for Testnet RUN701 (`20261212172733`) and RUN702 (`20261212172826`). The migration reconciler excludes Mainnet-only SQL from Testnet pending candidates but still rejects a Mainnet-only record found in Testnet history.
 - Added a source-layout validator and five regression cases, wired into `verify:static` and `prebuild:checks`.
 - Added a Testnet-branch GitHub Actions workflow that validates source boundaries and captures read-only Testnet migration history only. It has no apply step and uses only Testnet credentials.
@@ -24,8 +24,8 @@ This is a local source candidate, not a production release. It carries forward t
 - Migration layout validation: PASS.
 - Migration layout regression: 5/5.
 - Mainnet release gate: PASS (source-only, no DB connection).
-- Migration inventory generation/check: PASS, 279 source SQL files (278 Testnet + 1 Mainnet-only).
-- Migration source manifest, verified manifest, checklist and Testnet apply order: PASS, 279/279.
+- Migration inventory generation/check: PASS, 280 source SQL files (279 Testnet + 1 Mainnet-only).
+- Migration source manifest, verified manifest, checklist and Testnet apply order: PASS, 280/280.
 - RUN700 migration reconciler regression: 14/14.
 - RUN700 Plans 1–4 source reconciliation: 19/19.
 - RUN671 Mainnet profile guard: 11/11.

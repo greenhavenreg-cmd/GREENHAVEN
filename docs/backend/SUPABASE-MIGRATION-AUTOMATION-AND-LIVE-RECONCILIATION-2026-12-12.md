@@ -61,15 +61,23 @@ Neither project returned advisor findings at warning severity or above. INFO fin
 
 ## 3. Migration source and history
 
-The archive contains 278 canonical Testnet files in `supabase/migrations/`, one isolated Mainnet file in `supabase/migrations-mainnet/`, and a 279-row `MIGRATION-SOURCE-MANIFEST.csv` covering both environment source directories.
+The archive contains 279 canonical Testnet files in `supabase/migrations/`, one isolated Mainnet file in `supabase/migrations-mainnet/`, and a 280-row `MIGRATION-SOURCE-MANIFEST.csv` covering both environment source directories.
 
-Testnet's live history contains 270 records. The last two records are RUN701 and RUN702 under remote versions `20261212172733` and `20261212172826`, while their source filenames use `20261212170000` and `20261212180000`. Exact Testnet aliases for those two observed version/name pairs have been added to `config/migration-reconciliation-policy.json`. These aliases only reconcile the history identity; they do not assert that all SQL effects or checksums are equivalent.
+Testnet's live history contains 271 records. Its latest records are RUN701 under remote version `20261212172733`, RUN702 under `20261212172826`, and the membership-statistics migration under `20261212203721`. The local policy now contains exact aliases for all observed generated Testnet names, including these three records. These aliases only reconcile history identity; they do not assert that all SQL effects or checksums are equivalent.
 
 Mainnet's live history contains 127 records. RUN679 is recorded remotely as `20261211215020` / `run679_mainnet_policy_index_cleanup`, but its original SQL file is absent from the supplied source tree. The existing policy correctly records it as a remote-only source gap and says `SOURCE_SQL_MISSING_DO_NOT_REPLAY`. Recover and hash the original SQL before claiming source completeness. Never replay RUN679.
 
 The isolated Mainnet candidate `20261211220000_run684_mainnet_atomic_pi_marketplace.sql` remains `REVIEW_REQUIRED_NOT_APPROVED`. It is not present in the observed Mainnet history and must not be applied until independently rehearsed and approved.
 
 Migration record counts are not a parity target. Mainnet contains generated/composite records, and remote migration versions can differ from source filename timestamps. A safe reconciliation requires per-record source mapping, exact SQL hashes, dependencies, object effects, and post-migration catalog evidence. Literal filename or count matching is insufficient.
+
+## RUN707 exact Testnet history mapping (read-only, 12 December 2026)
+
+A fresh read-only read of Testnet `jhlsjnmfpakvibuuoygx` returned 271 migration-history rows. After applying exact source filename/version matches and the explicit version/name aliases in `config/migration-reconciliation-policy.json`, 270 rows map to unique local source files. One row remains intentionally unresolved: the second `run406_server_read_privilege_reconciliation` record at remote version `20261125075936`, because the same migration name already appears at `20261125075911`. Do not delete, repair, or collapse this duplicate without provenance and schema-effect evidence.
+
+Nine local source files have no unique Testnet history mapping. They are not a blanket queue to apply: `20261129120001_run520_payout_failure_auto_refund.sql`, `20261207130000_run644_community_governance_lifecycle.sql`, `20261207170000_run648_marketplace_seller_relationships.sql`, `20261207180000_run649_verified_marketplace_reviews.sql`, `20261207190000_run650_marketplace_offers_returns_storefront.sql`, `20261207210000_run655_atomic_social_domain_outbox_producers.sql`, and `20261208200000_run656_social_graph_atomicity_and_relationship_integrity.sql` remain review/validation candidates; `20261211030857_gh_auth_control_plane_durable.sql` and `20261211164113_gh_auth_control_plane_schema_alignment.sql` are documented as Mainnet-applied and not Testnet-applied. The exact source inventory is 279 Testnet files; the count difference alone would have hidden the duplicate row and these different source dispositions.
+
+All recognized generated remote names are explicit aliases, never fuzzy-matched at runtime. Alias identity is not SQL checksum/effect proof. Reconciliation remains blocked by the duplicate RUN406 row and the seven review candidates; do not run `supabase db push`, `migration repair`, or apply pending source automatically.
 
 ## 4. Automation added
 
@@ -83,7 +91,7 @@ Neither workflow runs `db push`, `migration repair`, or a remote reset. The Test
 
 ## 5. Release blockers before enabling Testnet apply
 
-1. Complete exact source-to-history reconciliation for all 270 Testnet records, including generated timestamps and composite records.
+1. Resolve the duplicate RUN406 history record and independently verify SQL effects for all 270 uniquely mapped Testnet records; generated aliases do not prove checksum/effect equivalence.
 2. Explain every source migration not mapped to Testnet history; classify it as pending, already applied under an alias, proposal, held, or intentionally excluded.
 3. Recover and hash the missing RUN679 SQL for Mainnet source provenance; do not replay it.
 4. Reconcile the 88/12 environment-specific table sets and eight shared-table definition differences against source SQL, RPCs, grants, RLS, triggers, and feature gates.
@@ -99,7 +107,7 @@ The GitHub Testnet workflow installs the pinned Supabase CLI and requires `SUPAB
 
 ## 7. Mainnet policy
 
-Mainnet remains read-only and independently gated. No Mainnet database credentials are used by the Testnet workflow. No Mainnet migration is applied, repaired, or promoted. The one Mainnet-only RUN684 migration remains held. Mainnet release work must use a separate allow-listed migration bundle and explicit operator approval; it must never point the shared 278-file Testnet migration directory at Mainnet.
+Mainnet remains read-only and independently gated. No Mainnet database credentials are used by the Testnet workflow. No Mainnet migration is applied, repaired, or promoted. The one Mainnet-only RUN684 migration remains held. Mainnet release work must use a separate allow-listed migration bundle and explicit operator approval; it must never point the shared 279-file Testnet migration directory at Mainnet.
 
 ## 8. Source identity correction
 

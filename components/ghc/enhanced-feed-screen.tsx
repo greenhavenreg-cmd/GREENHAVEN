@@ -52,6 +52,7 @@ import { FeedInterstitial, interstitialKindAt } from "./feed-interstitial"
 import { FilterSummary } from "./filtering/filter-summary"
 import { matchesFilterQuery } from "@/lib/filtering/filter-utils"
 import { FoundationCard, FoundationPageHeader, FoundationSectionHeading } from "./design-system/primitives"
+import { PlatformGrowthCard } from "./platform-growth-card"
 
 const FEED_FILTERS: {
   value: FeedFilter
@@ -1249,6 +1250,7 @@ export function EnhancedFeedScreen({ onCompose, onProfile }: EnhancedFeedScreenP
               title="Your world, in one place"
               description="Catch up with people, communities and ideas that matter to you."
             />
+            <PlatformGrowthCard />
             <ProfileStorySection scope="feed" />
 
             <div className="mx-1 mt-2.5 sm:mx-2">

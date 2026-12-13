@@ -185,6 +185,19 @@ export const ECOSYSTEM_SERVICES: readonly EcosystemService[] = [
     roadmapNote: "IP and digital product listings are planned.",
   },
 
+  // Careers & opportunities
+  {
+    id: "jobs",
+    title: "Jobs & Opportunities",
+    category: "education",
+    icon: "ClipboardList",
+    description: "Explore roles, internships, and career opportunities",
+    status: "ACTIVE",
+    destination: { kind: "focus", serviceId: "jobs" },
+    keywords: ["jobs", "careers", "employment", "internships", "vacancies", "opportunities"],
+    featured: true,
+  },
+
   // Education
   {
     id: "education",
@@ -192,8 +205,8 @@ export const ECOSYSTEM_SERVICES: readonly EcosystemService[] = [
     category: "education",
     icon: "GraduationCap",
     description: "Skills, mentorship, and GreenHaven knowledge",
-    status: "COMING_SOON",
-    destination: { kind: "none" },
+    status: "ACTIVE",
+    destination: { kind: "focus", serviceId: "education" },
     keywords: ["education", "learn", "courses", "school"],
     featured: true,
     roadmapNote: "Learning paths and mentorship are on the roadmap.",

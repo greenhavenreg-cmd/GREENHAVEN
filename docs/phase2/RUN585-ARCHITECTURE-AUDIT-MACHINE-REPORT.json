@@ -1,12 +1,12 @@
 {
   "summary": {
-    "sourceFiles": 2281,
-    "appRouteEntrypoints": 355,
+    "sourceFiles": 2298,
+    "appRouteEntrypoints": 356,
     "pageFiles": 14,
-    "apiRouteHandlers": 335,
-    "componentFiles": 235,
-    "cssFiles": 13,
-    "localImportEdges": 4335,
+    "apiRouteHandlers": 336,
+    "componentFiles": 239,
+    "cssFiles": 18,
+    "localImportEdges": 3992,
     "unresolvedLocalImports": 0,
     "cyclicComponents": 0,
     "typeCoupledComponents": 1,
@@ -14,13 +14,13 @@
     "dynamicImportExpressions": 1,
     "designTokenSourcePresent": true,
     "foundationPrimitiveExports": 10,
-    "componentExportSymbols": 374,
-    "duplicateSelectorGroups": 24,
+    "componentExportSymbols": 378,
+    "duplicateSelectorGroups": 44,
     "designTokenCssVariables": 80
   },
   "topDirs": {
     "app/admin": 2,
-    "app/api": 335,
+    "app/api": 336,
     "app/curation-studio": 1,
     "app/error.tsx": 1,
     "app/field": 3,
@@ -29,11 +29,16 @@
     "app/gh-experience-atlas-run681.css": 1,
     "app/gh-experience-elite-run677.css": 1,
     "app/gh-experience-polish.css": 1,
+    "app/gh-immersive-experience-run725.css": 1,
     "app/gh-mainnet-experience-run684.css": 1,
     "app/gh-premium-overhaul.css": 1,
     "app/gh-premium-system-v3.css": 1,
     "app/gh-product-experience-v2.css": 1,
+    "app/gh-product-wide-first-wave-run721.css": 1,
+    "app/gh-screen-refinement-run723.css": 1,
+    "app/gh-signature-stripes-run720.css": 1,
     "app/gh-success-moment.css": 1,
+    "app/gh-unified-liquid-experience-run722.css": 1,
     "app/gh-wallet-premium.css": 1,
     "app/gh-world-class-run685.css": 1,
     "app/global-error.tsx": 1,
@@ -57,7 +62,7 @@
     "components/auth": 1,
     "components/auth-loading-screen.tsx": 1,
     "components/field": 6,
-    "components/ghc": 224,
+    "components/ghc": 228,
     "components/legal-page.tsx": 1,
     "components/theme-provider.tsx": 1,
     "lib/accessibility.ts": 1,
@@ -1017,7 +1022,14 @@
     "scripts/check-run698-plan5-verification.mjs": 1,
     "scripts/check-run699-plan6-release-gate.mjs": 1,
     "scripts/check-run700-plan1-4-reconciliation.mjs": 1,
+    "scripts/check-run701-membership-statistics.mjs": 1,
     "scripts/check-run701-pi-subscription-service-631.mjs": 1,
+    "scripts/check-run719-phase4-transport-hospitality-ux.mjs": 1,
+    "scripts/check-run720-signature-stripe-system.mjs": 1,
+    "scripts/check-run721-product-wide-first-wave.mjs": 1,
+    "scripts/check-run723-12-service-visual-refinement.mjs": 1,
+    "scripts/check-run725-dual-environment-integrity.mjs": 1,
+    "scripts/check-run725-immersive-experience.mjs": 1,
     "scripts/check-scoped-evidence-engine.mjs": 1,
     "scripts/check-secret-patterns.mjs": 1,
     "scripts/check-section-refresh.mjs": 1,
@@ -1269,6 +1281,7 @@
     "app/api/communities/invitations/route.ts",
     "app/api/communities/requests/route.ts",
     "app/api/communities/route.ts",
+    "app/api/community-statistics/route.ts",
     "app/api/connections/accept/route.ts",
     "app/api/connections/decline/route.ts",
     "app/api/connections/request/route.ts",
@@ -1605,7 +1618,7 @@
     "auth": 1,
     "auth-loading-screen.tsx": 1,
     "field": 6,
-    "ghc": 224,
+    "ghc": 228,
     "legal-page.tsx": 1,
     "theme-provider.tsx": 1
   },
@@ -1893,6 +1906,14 @@
       "client": true,
       "exports": [
         "CommunityMemberWelcome"
+      ]
+    },
+    {
+      "file": "components/ghc/community-membership-history.tsx",
+      "area": "ghc",
+      "client": true,
+      "exports": [
+        "CommunityMembershipHistory"
       ]
     },
     {
@@ -2597,6 +2618,14 @@
       "exports": []
     },
     {
+      "file": "components/ghc/jobs-education-discovery-screen.tsx",
+      "area": "ghc",
+      "client": true,
+      "exports": [
+        "JobsEducationDiscoveryScreen"
+      ]
+    },
+    {
       "file": "components/ghc/lazy-image.tsx",
       "area": "ghc",
       "client": true,
@@ -2941,6 +2970,14 @@
       "client": true,
       "exports": [
         "PinRecoveryPanel"
+      ]
+    },
+    {
+      "file": "components/ghc/platform-growth-card.tsx",
+      "area": "ghc",
+      "client": true,
+      "exports": [
+        "PlatformGrowthCard"
       ]
     },
     {
@@ -3493,6 +3530,14 @@
       ]
     },
     {
+      "file": "components/ghc/transport-hospitality-discovery-screen.tsx",
+      "area": "ghc",
+      "client": true,
+      "exports": [
+        "TransportHospitalityDiscoveryScreen"
+      ]
+    },
+    {
       "file": "components/ghc/trust-badge.tsx",
       "area": "ghc",
       "client": true,
@@ -3701,6 +3746,13 @@
       ]
     },
     {
+      "selector": "[data-gh-module=\"marketplace\"] :where([data-listing-card], .gh-listing-card)",
+      "owners": [
+        "app/gh-executive-premium.css",
+        "app/globals.css"
+      ]
+    },
+    {
       "selector": "[data-gh-module=\"marketplace\"] :where([data-listing-card] h2, [data-listing-card] h3, .gh-listing-card h3)",
       "owners": [
         "app/gh-executive-premium.css",
@@ -3722,6 +3774,34 @@
       "owners": [
         "app/gh-executive-premium.css",
         "app/globals.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module=\"messages\"], .gh-app-shell[data-gh-experience=\"atlas-v4\"] .gh-world-messages",
+      "owners": [
+        "app/gh-experience-atlas-run681.css",
+        "app/gh-unified-liquid-experience-run722.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module=\"communities\"], .gh-app-shell[data-gh-experience=\"atlas-v4\"] .gh-world-community",
+      "owners": [
+        "app/gh-experience-atlas-run681.css",
+        "app/gh-unified-liquid-experience-run722.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module=\"marketplace\"], .gh-app-shell[data-gh-experience=\"atlas-v4\"] .gh-world-marketplace",
+      "owners": [
+        "app/gh-experience-atlas-run681.css",
+        "app/gh-unified-liquid-experience-run722.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module=\"wallet\"], .gh-app-shell[data-gh-experience=\"atlas-v4\"] .gh-world-wallet",
+      "owners": [
+        "app/gh-experience-atlas-run681.css",
+        "app/gh-unified-liquid-experience-run722.css"
       ]
     },
     {
@@ -3828,6 +3908,81 @@
       ]
     },
     {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module=\"messages\"]",
+      "owners": [
+        "app/gh-immersive-experience-run725.css",
+        "app/gh-product-wide-first-wave-run721.css",
+        "app/gh-screen-refinement-run723.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module=\"wallet\"]",
+      "owners": [
+        "app/gh-immersive-experience-run725.css",
+        "app/gh-screen-refinement-run723.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module=\"jobs\"]",
+      "owners": [
+        "app/gh-immersive-experience-run725.css",
+        "app/gh-screen-refinement-run723.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module=\"education\"]",
+      "owners": [
+        "app/gh-immersive-experience-run725.css",
+        "app/gh-screen-refinement-run723.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module=\"events\"]",
+      "owners": [
+        "app/gh-immersive-experience-run725.css",
+        "app/gh-screen-refinement-run723.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module=\"transport\"]",
+      "owners": [
+        "app/gh-immersive-experience-run725.css",
+        "app/gh-screen-refinement-run723.css",
+        "app/gh-unified-liquid-experience-run722.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module=\"hospitality\"]",
+      "owners": [
+        "app/gh-immersive-experience-run725.css",
+        "app/gh-screen-refinement-run723.css",
+        "app/gh-unified-liquid-experience-run722.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module=\"charity\"]",
+      "owners": [
+        "app/gh-immersive-experience-run725.css",
+        "app/gh-screen-refinement-run723.css",
+        "app/gh-unified-liquid-experience-run722.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module] :where(p,li)",
+      "owners": [
+        "app/gh-immersive-experience-run725.css",
+        "app/gh-unified-liquid-experience-run722.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module] :where([data-card-grid],.gh-card-grid)",
+      "owners": [
+        "app/gh-immersive-experience-run725.css",
+        "app/gh-screen-refinement-run723.css",
+        "app/gh-unified-liquid-experience-run722.css"
+      ]
+    },
+    {
       "selector": ".gh-world-feed .gh-skeleton",
       "owners": [
         "app/gh-premium-overhaul.css",
@@ -3863,6 +4018,44 @@
         "app/globals.css",
         "app/globals.css",
         "app/globals.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module] *, .gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module] *::before, .gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module] *::after",
+      "owners": [
+        "app/gh-product-wide-first-wave-run721.css",
+        "app/gh-screen-refinement-run723.css",
+        "app/gh-unified-liquid-experience-run722.css"
+      ]
+    },
+    {
+      "selector": ".dark .gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-service-card]",
+      "owners": [
+        "app/gh-screen-refinement-run723.css",
+        "app/gh-unified-liquid-experience-run722.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module] :where(button,[role=\"button\"])",
+      "owners": [
+        "app/gh-screen-refinement-run723.css",
+        "app/gh-screen-refinement-run723.css",
+        "app/gh-unified-liquid-experience-run722.css",
+        "app/gh-unified-liquid-experience-run722.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module] :where(button,a,input,textarea,select,[role=\"button\"]):focus-visible",
+      "owners": [
+        "app/gh-screen-refinement-run723.css",
+        "app/gh-unified-liquid-experience-run722.css"
+      ]
+    },
+    {
+      "selector": ".gh-app-shell[data-gh-experience=\"atlas-v4\"] [data-gh-module] :where(input:not([type=\"checkbox\"]):not([type=\"radio\"]),textarea,select)",
+      "owners": [
+        "app/gh-screen-refinement-run723.css",
+        "app/gh-unified-liquid-experience-run722.css"
       ]
     },
     {
@@ -3993,6 +4186,16 @@
       "semanticTokenDefinitions": 0
     },
     {
+      "file": "app/gh-immersive-experience-run725.css",
+      "bytes": 9101,
+      "selectors": 54,
+      "important": 2,
+      "hardcodedStyleDeclarations": 23,
+      "uniqueLiteralColors": 52,
+      "foundationScoped": false,
+      "semanticTokenDefinitions": 0
+    },
+    {
       "file": "app/gh-mainnet-experience-run684.css",
       "bytes": 5638,
       "selectors": 31,
@@ -4033,12 +4236,52 @@
       "semanticTokenDefinitions": 0
     },
     {
+      "file": "app/gh-product-wide-first-wave-run721.css",
+      "bytes": 6167,
+      "selectors": 15,
+      "important": 3,
+      "hardcodedStyleDeclarations": 0,
+      "uniqueLiteralColors": 25,
+      "foundationScoped": false,
+      "semanticTokenDefinitions": 0
+    },
+    {
+      "file": "app/gh-screen-refinement-run723.css",
+      "bytes": 9502,
+      "selectors": 40,
+      "important": 3,
+      "hardcodedStyleDeclarations": 12,
+      "uniqueLiteralColors": 46,
+      "foundationScoped": false,
+      "semanticTokenDefinitions": 0
+    },
+    {
+      "file": "app/gh-signature-stripes-run720.css",
+      "bytes": 6472,
+      "selectors": 21,
+      "important": 1,
+      "hardcodedStyleDeclarations": 1,
+      "uniqueLiteralColors": 50,
+      "foundationScoped": false,
+      "semanticTokenDefinitions": 0
+    },
+    {
       "file": "app/gh-success-moment.css",
       "bytes": 17462,
       "selectors": 128,
       "important": 2,
       "hardcodedStyleDeclarations": 51,
       "uniqueLiteralColors": 2,
+      "foundationScoped": false,
+      "semanticTokenDefinitions": 0
+    },
+    {
+      "file": "app/gh-unified-liquid-experience-run722.css",
+      "bytes": 12945,
+      "selectors": 44,
+      "important": 4,
+      "hardcodedStyleDeclarations": 12,
+      "uniqueLiteralColors": 56,
       "foundationScoped": false,
       "semanticTokenDefinitions": 0
     },
@@ -4064,11 +4307,11 @@
     },
     {
       "file": "app/globals.css",
-      "bytes": 174307,
-      "selectors": 1195,
-      "important": 431,
-      "hardcodedStyleDeclarations": 231,
-      "uniqueLiteralColors": 230,
+      "bytes": 184223,
+      "selectors": 1241,
+      "important": 449,
+      "hardcodedStyleDeclarations": 245,
+      "uniqueLiteralColors": 237,
       "foundationScoped": false,
       "semanticTokenDefinitions": 0
     }

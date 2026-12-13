@@ -2,12 +2,12 @@ GH-CONNECT VERIFIED SOURCE MANIFEST
 ==================================
 inventory_status=OK
 duplicate_version_prefixes=
-project_version=0.338.282
+project_version=0.338.283
 manifest_format_version=1
-canonical_migrations=278
+canonical_migrations=279
 mainnet_only_migrations=1
-source_migrations_total=279
-classification_required=126
+source_migrations_total=280
+classification_required=127
 classification_requires_approval=1
 classification_proposal=2
 classification_review_required=149
@@ -305,3 +305,4 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [MAINNET_ONLY] size=3309 path=supabase/migrations-mainnet/20261211220000_run684_mainnet_atomic_pi_marketplace.sql
 [REQUIRED] size=708 path=supabase/migrations/20261212170000_run701_pi_subscription_service_631.sql
 [REVIEW_REQUIRED] size=2071 path=supabase/migrations/20261212180000_run702_testnet_schema_reconciliation.sql
+[REQUIRED] size=3420 path=supabase/migrations/20261212190000_run701_platform_and_community_membership_statistics.sql

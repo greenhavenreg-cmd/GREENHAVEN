@@ -2,15 +2,15 @@
   "release_id": "RUN700",
   "product": "GREENHAVEN",
   "package_name": "gh-connect",
-  "package_version": "0.338.282",
+  "package_version": "0.338.283",
   "source_repository": "greenhavenreg-cmd/GREENHAVEN",
   "target_branch": "testnet",
-  "candidate_status": "REVIEW_CANDIDATE_NOT_RELEASED",
+  "candidate_status": "LOCAL_SOURCE_REVIEW_CANDIDATE_RUN724_NOT_RELEASE_APPROVED",
   "mainnet_approval": "NOT_APPROVED",
   "database_migrations_applied": false,
   "vercel_environment_changes_made": false,
   "github_push_or_merge_performed": false,
-  "files_included_in_manifest": 3705,
+  "files_included_in_manifest": 3739,
   "files": [
     {
       "path": ".env.example",
@@ -281,6 +281,11 @@
       "path": "app/api/communities/route.ts",
       "size_bytes": 11938,
       "sha256": "dca7a9336566c27d8ae25abf947e0a49b37f48f6a5a0bf709cadd7d0dd1fb793"
+    },
+    {
+      "path": "app/api/community-statistics/route.ts",
+      "size_bytes": 2280,
+      "sha256": "be53e2dc8c81115d88d7d6a9d5bc739697f6f192f8592b4e1232db881dcffc61"
     },
     {
       "path": "app/api/connections/accept/route.ts",
@@ -1823,9 +1828,29 @@
       "sha256": "44e434c565f58ac06e07ec35a675b22513e8db0b5452fde3fb2b5b36367143c6"
     },
     {
+      "path": "app/gh-product-wide-first-wave-run721.css",
+      "size_bytes": 6167,
+      "sha256": "73a13e0fd42412081d69bed7ee1150a1fee9f820322b8f0ea1c3b9424213766b"
+    },
+    {
+      "path": "app/gh-screen-refinement-run723.css",
+      "size_bytes": 9502,
+      "sha256": "7bc437f972a257cbfe175b0fb73fb5ad8aa7df724b482313cd0c9194040b50d3"
+    },
+    {
+      "path": "app/gh-signature-stripes-run720.css",
+      "size_bytes": 6472,
+      "sha256": "45dbf54360ffe7e44f15ee5a7f5c6f8247fef077aaa08d152e77e66b0be8116f"
+    },
+    {
       "path": "app/gh-success-moment.css",
       "size_bytes": 17462,
       "sha256": "064c9f589fe52f75b49bbf10422c17b83f7eb2d262adf7f8bb53eb1deec8a754"
+    },
+    {
+      "path": "app/gh-unified-liquid-experience-run722.css",
+      "size_bytes": 12945,
+      "sha256": "9a92936b091eff1bd092e43b3283b7a78f7029fe221cdc0a413cf818b0ce5b3d"
     },
     {
       "path": "app/gh-wallet-premium.css",
@@ -1844,8 +1869,8 @@
     },
     {
       "path": "app/globals.css",
-      "size_bytes": 174307,
-      "sha256": "1cf3bfb0e7cb5a05ad1047df979b07e092e57ab9986c7810382e05a1c4cc253d"
+      "size_bytes": 184223,
+      "sha256": "5f906b36e264014355b10ef0ac24f70159a97b1f100992cd86ff4f5a223006b8"
     },
     {
       "path": "app/join/route.ts",
@@ -1854,8 +1879,8 @@
     },
     {
       "path": "app/layout.tsx",
-      "size_bytes": 3242,
-      "sha256": "603696b81826439d44ec55d21aa9c2744c411247d3bf97d4811fa8302e671e98"
+      "size_bytes": 3428,
+      "sha256": "c2ce9eeafff6c2bbb4ad686615ddf5685aff10603286b4776ed17925f9d39531"
     },
     {
       "path": "app/loading.tsx",
@@ -2039,8 +2064,8 @@
     },
     {
       "path": "components/ghc/charity-impact-screen.tsx",
-      "size_bytes": 6518,
-      "sha256": "8d8e5c04aa394121c7f5f381498bda8e0cbd4644d654bc023c831e0bdf771bab"
+      "size_bytes": 6633,
+      "sha256": "bc12d5a48ac38c3acca8916b2831fd6db5fd3aadf5d83ef60a68a7b77dcf33cf"
     },
     {
       "path": "components/ghc/chat-screen.tsx",
@@ -2096,6 +2121,11 @@
       "path": "components/ghc/community-member-welcome.tsx",
       "size_bytes": 5673,
       "sha256": "945c5e05492ba80ec3428aa09f76577cc9be9a71989c71c03d5cca9018b4914a"
+    },
+    {
+      "path": "components/ghc/community-membership-history.tsx",
+      "size_bytes": 4095,
+      "sha256": "14a84ad96d32c6351c8d59800bca96a6a2598e2b1d38ed1686fc5917ce88bcb7"
     },
     {
       "path": "components/ghc/community-outcome-card.tsx",
@@ -2279,8 +2309,8 @@
     },
     {
       "path": "components/ghc/enhanced-feed-screen.tsx",
-      "size_bytes": 86346,
-      "sha256": "5b98378d1fd67c7309c6c13a5a1fd9f6e0619536f8dbfb87257f67bca3b44d84"
+      "size_bytes": 86441,
+      "sha256": "7e19bd81e7e0e8379c42f83ed8ff2bad0db682c30c752a28af3f82902502116e"
     },
     {
       "path": "components/ghc/enhanced-group-message.tsx",
@@ -2299,8 +2329,8 @@
     },
     {
       "path": "components/ghc/events-discovery-screen.tsx",
-      "size_bytes": 14137,
-      "sha256": "1fd15944b5b120371440f7844ddfd0626b52d6684db7c7f6edb9ef08d82eea53"
+      "size_bytes": 14221,
+      "sha256": "2d34e4e291d433245b60b8ff0e90ced54d522be547b6572c7d26580fbf58f35d"
     },
     {
       "path": "components/ghc/experience-state.tsx",
@@ -2424,8 +2454,8 @@
     },
     {
       "path": "components/ghc/greenhaven-ecosystem-screen.tsx",
-      "size_bytes": 21015,
-      "sha256": "fbf8eab6bad3cdcb69e97040edeb52de1fd36f9c5a7b45f2a26a6c699f3a0dbc"
+      "size_bytes": 22079,
+      "sha256": "c3753a02d755864d03079033e16635198a772659f56ad400f4dc83bd870f01a9"
     },
     {
       "path": "components/ghc/greenhaven-identity-card.tsx",
@@ -2501,6 +2531,11 @@
       "path": "components/ghc/index.ts",
       "size_bytes": 1400,
       "sha256": "f855c39c8097db8febc072af749b565ca1cc76d989cd0a317a20524afa702659"
+    },
+    {
+      "path": "components/ghc/jobs-education-discovery-screen.tsx",
+      "size_bytes": 9422,
+      "sha256": "ae42fe6116cfcee45b57a3ac74de08f4614dfb787d05d22c01855a3eea2fd546"
     },
     {
       "path": "components/ghc/lazy-image.tsx",
@@ -2584,8 +2619,8 @@
     },
     {
       "path": "components/ghc/message-screen.tsx",
-      "size_bytes": 128440,
-      "sha256": "146d3d1351eed65ccb5659ff384668d5be10bc3119033030930b99995bcd8ba5"
+      "size_bytes": 128466,
+      "sha256": "ad68f49c78c0d91acfd56687fc5b01e0412a78815a30b5c52b09b2c77d26c0e1"
     },
     {
       "path": "components/ghc/messages-screen.tsx",
@@ -2713,6 +2748,11 @@
       "sha256": "eab8f1d87f1217d9d737c998bb68ebeda939503a14bd2ca62be8eb305e3b426a"
     },
     {
+      "path": "components/ghc/platform-growth-card.tsx",
+      "size_bytes": 4558,
+      "sha256": "fd705394bd285a0411ce24a4743473280d5bc195724dea9fd5da2c12f7ae5056"
+    },
+    {
       "path": "components/ghc/poll-composer.tsx",
       "size_bytes": 11753,
       "sha256": "8d23d3410632deed0a185daea20e131ea045f776de98cf408f2bbbbbdc8458ba"
@@ -2754,8 +2794,8 @@
     },
     {
       "path": "components/ghc/premium-community-hub.tsx",
-      "size_bytes": 157362,
-      "sha256": "a624aae4d87b099a247ae5343ef7f3313de22b77db4209f2669ec9f5227e1252"
+      "size_bytes": 157505,
+      "sha256": "e5819aadfecbedd6f99a3a2395f448519e5d6e84e8ac726213ed0fb0fe478c98"
     },
     {
       "path": "components/ghc/premium-membership-screen.tsx",
@@ -2959,8 +2999,8 @@
     },
     {
       "path": "components/ghc/services-directory-screen.tsx",
-      "size_bytes": 9863,
-      "sha256": "0751bedc732eb68f08cd16ee0007f85dc4cea6dc093bdf0e7a3c9d76b2c6e65e"
+      "size_bytes": 9899,
+      "sha256": "902e3b4584ae5aeef2bea43809d33cf8bade5ef06fca4aeaf4bf24e53f3701da"
     },
     {
       "path": "components/ghc/session-lock-screen.tsx",
@@ -3026,6 +3066,11 @@
       "path": "components/ghc/theme-applier.tsx",
       "size_bytes": 2585,
       "sha256": "489a469b6d32fbd4c1d0298427d1c3061645998c88e96967fc97a1b76d02e778"
+    },
+    {
+      "path": "components/ghc/transport-hospitality-discovery-screen.tsx",
+      "size_bytes": 5711,
+      "sha256": "6337c2cba34980b354036018eb68dd517686926f822791177f2d8617146819a8"
     },
     {
       "path": "components/ghc/trust-badge.tsx",
@@ -3094,8 +3139,8 @@
     },
     {
       "path": "components/legal-page.tsx",
-      "size_bytes": 3911,
-      "sha256": "1e09f5580187ed0617d317e32421477cc81b3fe2fa676984a50aff107a28e77c"
+      "size_bytes": 3943,
+      "sha256": "3deeb85b087164e7f75bec2aa7a4fb58ebc4483a325f8992e17624182d5331fe"
     },
     {
       "path": "components/theme-provider.tsx",
@@ -3114,8 +3159,8 @@
     },
     {
       "path": "config/migration-reconciliation-policy.json",
-      "size_bytes": 1921,
-      "sha256": "904e930ba325bebc8c35486b2e2ebf1d2377d200acffb39444038a235c6a2a22"
+      "size_bytes": 23225,
+      "sha256": "1a302d3af0da3f8e1d997457201cbe06013213d729f6ddb7041d4ae67413b094"
     },
     {
       "path": "config/release-parity.json",
@@ -3130,7 +3175,7 @@
     {
       "path": "config/release-plan-status.json",
       "size_bytes": 8223,
-      "sha256": "f1214a80fe10d080324ad0ccae63e92b35a32f20003088eb38341e5c9af01494"
+      "sha256": "954d10150c0f802df4871ad08a71fd702ccdca8e060bb838485c611da44e9baf"
     },
     {
       "path": "config/testnet-payments.env.example",
@@ -5509,8 +5554,8 @@
     },
     {
       "path": "docs/backend/SUPABASE-MIGRATION-AUTOMATION-AND-LIVE-RECONCILIATION-2026-12-12.md",
-      "size_bytes": 12312,
-      "sha256": "509a6318eb9ef24fff1544a67f95ee5b8e7fc38e220087721d47b6b146a1c2b5"
+      "size_bytes": 14240,
+      "sha256": "8ebd732f6898937af12d48ca150a1b3e20133c0170da38379317f01e5a70262f"
     },
     {
       "path": "docs/brand-assets/greenhaven-official-logo-source.png",
@@ -5633,6 +5678,11 @@
       "sha256": "77e9bceb66b87eab1a559b59788220320eeb5a0c02bee91d35a9ea17d940409d"
     },
     {
+      "path": "docs/GITHUB-TESTNET-SYNC-BASELINE-2026-12-12.md",
+      "size_bytes": 1289,
+      "sha256": "d3ff9e00339e7e4215105216503adfd672e12e41ff8cce244c95a9e8db240183"
+    },
+    {
       "path": "docs/GREENHAVEN-PHASE2-10-PHASE-PLATFORM-REENGINEERING-ROADMAP.md",
       "size_bytes": 35907,
       "sha256": "93de08995226b6d429113db75bfd6e1162d56f72d3705187dafb471c1baaac18"
@@ -5674,8 +5724,8 @@
     },
     {
       "path": "docs/MIGRATION_CHECKLIST.md",
-      "size_bytes": 81101,
-      "sha256": "457f407aba26dda0a5abd7d85adde370a29ad61fadedb9692d8b40d3ee85c7f7"
+      "size_bytes": 81533,
+      "sha256": "0682e2b5d7d833319badbe067144518213ea4672ffd3c8027241ffa4848838b5"
     },
     {
       "path": "docs/MIGRATION-STRUCTURAL-INVENTORY-2026-11-09.csv",
@@ -5789,8 +5839,8 @@
     },
     {
       "path": "docs/phase2/RUN581-SCREEN-DATA-DEPENDENCY-TRACE.md",
-      "size_bytes": 24093,
-      "sha256": "ae1b1906db3232026486b1b65e88c2513e1ad6bc6c5215e9ab5103e471e5d30b"
+      "size_bytes": 24175,
+      "sha256": "deb518a6f85fe14e84109c7c361a550b6cc15560783cbd9b4fc9da42938a4d3c"
     },
     {
       "path": "docs/phase2/RUN582-FINANCIAL-API-BOUNDARY-AUDIT.md",
@@ -5804,8 +5854,8 @@
     },
     {
       "path": "docs/phase2/RUN584-PHASE1-ARCHITECTURE-AUTHORITY.md",
-      "size_bytes": 17905,
-      "sha256": "0f4a844342c7bc8f407acbc8b579d8d2fc74130829f8dbe8e13ab649d6a6c63b"
+      "size_bytes": 17934,
+      "sha256": "15395beca06eeac3432786f5ae1cf1edd536c4c04bfa8e6e70faf55e70f360f2"
     },
     {
       "path": "docs/phase2/RUN584-PHASE1-DOMAIN-OWNERSHIP-AND-DATA-CLASSIFICATION.md",
@@ -5814,13 +5864,13 @@
     },
     {
       "path": "docs/phase2/RUN585-ARCHITECTURE-AUDIT-MACHINE-REPORT.json",
-      "size_bytes": 135497,
-      "sha256": "cc1a2d17779b7572e3e6d6a677ea68f0e6d1f1743ad5bf3a9230a3914dba2de7"
+      "size_bytes": 135953,
+      "sha256": "7cc12b8be32f7e1cd7ec2fbf5303f62e78c16e4bb8e7c1ea1d74081e5502a882"
     },
     {
       "path": "docs/phase2/RUN585-COMPLETE-DEPENDENCY-COMPONENT-DESIGN-SYSTEM-AUDIT.md",
-      "size_bytes": 84247,
-      "sha256": "7c7a8bec2032c9aab57f7cbb23751b9d5c9d3e5da212ac24e00282420a585546"
+      "size_bytes": 84346,
+      "sha256": "0bdc516ceaf09d0807cc866e340249b1b88f6861e10a8c6990502d8f0fca9826"
     },
     {
       "path": "docs/phase2/RUN585-DESIGN-SYSTEM-MIGRATION-MAP.md",
@@ -7393,6 +7443,21 @@
       "sha256": "dbf6c016f3208ce83fd294e7e1604f0498b47dec91a276e7f29533fc37b95f38"
     },
     {
+      "path": "docs/RUN701-MEMBERSHIP-STATISTICS-AND-TESTNET-PAYOUT-AUDIT-2026-12-12.md",
+      "size_bytes": 5146,
+      "sha256": "5f42da6edaf29de6430e337f02ee5a570c642b6844fd40c7a5760b90b6d0684b"
+    },
+    {
+      "path": "docs/RUN703-TESTNET-FINISH-SAFELY-STATUS-2026-12-12.md",
+      "size_bytes": 3680,
+      "sha256": "13782d1b061658622aba6a850449987369f51c6fd5bf96fe9907cc71756da027"
+    },
+    {
+      "path": "docs/RUN724-PHASE4-RECONCILIATION-AND-VISUAL-GATE-REPAIR-2026-12-13.md",
+      "size_bytes": 6600,
+      "sha256": "55cc47c706fe13845e8a8c37d496a0ed251e5e07d566da3c25cc41b0761dac4b"
+    },
+    {
       "path": "docs/SCOPED-EVIDENCE-USER-GUIDE.md",
       "size_bytes": 3409,
       "sha256": "a0f718c52f577a6a3a5d1a47be88d92955617a2e8471ab14217fb1d654610171"
@@ -8085,7 +8150,7 @@
     {
       "path": "docs/UPGRADE-WORKLOG-0.338.282.md",
       "size_bytes": 4972,
-      "sha256": "0bcfe7c045ced687d524a4f6c3ec0e0560cec3d5276650a1796aee72f55e90ca"
+      "sha256": "938cd90dec4e57a4eb6c814e3b276a96cf0b98d59bc62bc87f83c71d486110f9"
     },
     {
       "path": "docs/UPGRADE-WORKLOG-RUN575-2026-12-03.md",
@@ -8234,8 +8299,8 @@
     },
     {
       "path": "e2e/phase7-experience-quality.spec.ts",
-      "size_bytes": 17576,
-      "sha256": "24d024b5302958391fecb8538a67e2f441d62dcba192e893c97b4f05522b9033"
+      "size_bytes": 18064,
+      "sha256": "64344beb7f1b61f839114ffbee09b035d5a4204a4303655f503a7d350997c1c0"
     },
     {
       "path": "e2e/responsive-screen-review.spec.ts",
@@ -8299,8 +8364,8 @@
     },
     {
       "path": "features/marketplace/sections/browse-section.tsx",
-      "size_bytes": 351,
-      "sha256": "018ff1f9700081431f231722935a4230c11948d794ee2a3bc484fb5e324afcd3"
+      "size_bytes": 389,
+      "sha256": "0ba0c4bb4de51cc01e35edd9f7bb4d8646d6aa310aa5758c16ca9fdcd4adcfe0"
     },
     {
       "path": "features/marketplace/sections/checkout-authority.ts",
@@ -10129,8 +10194,8 @@
     },
     {
       "path": "lib/navigation/service-registry.ts",
-      "size_bytes": 18133,
-      "sha256": "32b77e4a56d28ce359cf5430081788f470a264a60e95975527f5a0d990474b30"
+      "size_bytes": 18561,
+      "sha256": "4630b6e21447e31b4b06352677db032538a1c08b7142e77fcb1ee345d7ee14fd"
     },
     {
       "path": "lib/navigation/service-upgrade-plan.ts",
@@ -11789,8 +11854,8 @@
     },
     {
       "path": "MIGRATION-SOURCE-MANIFEST.csv",
-      "size_bytes": 19638,
-      "sha256": "b4a5dea7c96e676f9a24084909104c03a232339d8c75094e23331989eb5d0ee1"
+      "size_bytes": 19723,
+      "sha256": "44f9cd382b46762af73fc93aa23eb2f76ac1dd28025c8e8b9e54911f9d976184"
     },
     {
       "path": "next-env.d.ts",
@@ -11810,12 +11875,12 @@
     {
       "path": "package-lock.json",
       "size_bytes": 285436,
-      "sha256": "23680a8aeaf166413829977f040b7b612414e5f2d50a700b5e90fab852d0b57d"
+      "sha256": "d849b29a97b6d7d5908241fc6464037d66586269f49f59a3ae0dd22dbdda5889"
     },
     {
       "path": "package.json",
-      "size_bytes": 146211,
-      "sha256": "4903b956734cc50efda976451deba83070e5b7d2a8b2718508e4451ec8eb369a"
+      "size_bytes": 146828,
+      "sha256": "81deda460d34f6f45ae9ea234f65d5672f113ae5e51a84f3a5d6e5999ad9f986"
     },
     {
       "path": "PHASE1-6-INTEGRATION.md",
@@ -11945,7 +12010,7 @@
     {
       "path": "README.md",
       "size_bytes": 10222,
-      "sha256": "ea1b79d65d745b2bdec09cde6c8a59165a2119c3969d11bb71639ae9b486ee07"
+      "sha256": "968843df8929850de184d646effe13b2f559333c0ed04bbcad31e7f48c80f5da"
     },
     {
       "path": "release/mainnet/.env.example",
@@ -11993,6 +12058,16 @@
       "sha256": "a9916ba1f61319206c1135a659ed3c44a7f8bd51b0ace4fd4c20d53fe2621e69"
     },
     {
+      "path": "release/RUN719-PHASE4-TRANSPORT-HOSPITALITY-UX-2026-12-13.md",
+      "size_bytes": 2456,
+      "sha256": "ab72b5938d1aeb59aaab88300a36208f52ef6d5d3cc0da6fe32d97c845f7fdcd"
+    },
+    {
+      "path": "release/RUN720-SIGNATURE-COLOUR-STRIPE-SYSTEM-2026-12-13.md",
+      "size_bytes": 1748,
+      "sha256": "27095c6c66392723f057a6ad96a365d71d2c725a51ce39a6bea072653869ace3"
+    },
+    {
       "path": "release/testnet/README.md",
       "size_bytes": 3504,
       "sha256": "32f22a42a800c5fbde7f6fdd243ac85239e56bd8492a1a896023760e8a9eaa53"
@@ -12011,6 +12086,71 @@
       "path": "RUN701-PI-PREMIUM-SUBSCRIPTION-IMPLEMENTATION-2026-12-12.md",
       "size_bytes": 2929,
       "sha256": "8c3284d9e30c5743a4ef50d32466690c634f43640b26c395161802d5ffd7f22d"
+    },
+    {
+      "path": "RUN706-LOCAL-SOURCE-AND-LIVE-RECONCILIATION.md",
+      "size_bytes": 4586,
+      "sha256": "54ab6ef01575282f73aafbcb7f0ced18901705d3a6d4d9c64ac95533afb254b8"
+    },
+    {
+      "path": "RUN707-LOCAL-ENGINEERING-REPAIR-2026-12-12.md",
+      "size_bytes": 3557,
+      "sha256": "2f4685703dfc1d39dcc63d1d1416b4ed75725a113114d4ab9047f4e6e0c357c7"
+    },
+    {
+      "path": "RUN708-FINAL-VERIFICATION-2026-12-12.md",
+      "size_bytes": 2857,
+      "sha256": "35caa7ee8598ae128a996596c40944dd14f4357fb58775972a77e9ff8298e637"
+    },
+    {
+      "path": "RUN709-TESTNET-SOURCE-RECONCILIATION-REPORT.md",
+      "size_bytes": 4631,
+      "sha256": "cb4207dc2469aa2265d5086a0fbd039a29a00b196e589c5a251adbb401b2f5c0"
+    },
+    {
+      "path": "RUN710-HARMONIZED-TESTNET-CANDIDATE-2026-12-13.md",
+      "size_bytes": 4901,
+      "sha256": "28bf44a15ea9330ab2b86ce7e699e4f349c52ff220ec8c489ca16f1fc82254b1"
+    },
+    {
+      "path": "RUN712-IMPLEMENTATION-NOTE.md",
+      "size_bytes": 2905,
+      "sha256": "d859e55cc0601a1bdac0836949d31756282d67089515b4806b8996c13fe3240e"
+    },
+    {
+      "path": "RUN713-SOURCE-RECONCILIATION-AND-VALIDATION-REPORT-2026-12-13.md",
+      "size_bytes": 3082,
+      "sha256": "78451b84aa639216d1cebf84eb1cc4e38f4d5540541f7d13c08b4d60e0e2c8c8"
+    },
+    {
+      "path": "RUN714-UI-UX-TRANSFORMATION-PLAN.md",
+      "size_bytes": 5913,
+      "sha256": "2ad01b7c19ce2941fa467d41fbe6a6c40efbfce225f6ac0b629e2d6460935122"
+    },
+    {
+      "path": "RUN716-PHASE2-CLOSEOUT-PHASE3-KICKOFF-2026-12-13.md",
+      "size_bytes": 2055,
+      "sha256": "e49b2ee071cd4d58e8747868d2bbeed348e1be680e1d3be5cc791dfdd15e33d2"
+    },
+    {
+      "path": "RUN717-HANDOFF.txt",
+      "size_bytes": 770,
+      "sha256": "b25b2e39749feb43f9ca8ce6b067a670cdd591e2d03d0ac6a9f4a6e9a81d2e9e"
+    },
+    {
+      "path": "RUN717-PHASE2-3-IMPLEMENTATION-NOTES.md",
+      "size_bytes": 1388,
+      "sha256": "54697eded14e93b787dfaf4216e81f0cd279f9db0fda09090149a86b5cf0f8a4"
+    },
+    {
+      "path": "RUN722-UNIFIED-12-SERVICE-UI-TRANSFORMATION-2026-12-13.md",
+      "size_bytes": 3727,
+      "sha256": "7591c15c7a6ad06dceebba7b0d2142f40dff27538b08364c3a809e031199f06a"
+    },
+    {
+      "path": "RUN723-MASSIVE-12-SERVICE-VISUAL-INSPECTION-AND-SURGICAL-REFINEMENT-2026-12-13.md",
+      "size_bytes": 5837,
+      "sha256": "e03bddeb1c9f693ec36d94b539602c59e55e688a8a00095ca85f4dbad100117f"
     },
     {
       "path": "scripts/apply-run679-dependency-remediation.mjs",
@@ -12164,8 +12304,8 @@
     },
     {
       "path": "scripts/check-doc-hygiene.mjs",
-      "size_bytes": 25415,
-      "sha256": "72885bd23cd67bec9cc1f0d24cb6e60a377c9af14fe4f23c95af4e17d15af280"
+      "size_bytes": 25606,
+      "sha256": "7f4db0cbfedf2184cf7cbfd323da9935fa8fc8aa42f7fb8ea1b55e580d2e7d6b"
     },
     {
       "path": "scripts/check-domain-mutation-route-owners.mjs",
@@ -12374,8 +12514,8 @@
     },
     {
       "path": "scripts/check-migration-source-manifest.mjs",
-      "size_bytes": 6624,
-      "sha256": "2f430da32297ce5e129ac470fc72320cf2db3846678827c6aabbe8bd30fb18e0"
+      "size_bytes": 8635,
+      "sha256": "b72fca8e6d312d2720352f7396ad2ed7adbb7899a934aabe0950691737a33c1a"
     },
     {
       "path": "scripts/check-next-project-root.mjs",
@@ -15509,8 +15649,8 @@
     },
     {
       "path": "scripts/check-run663-experience-quality.mjs",
-      "size_bytes": 4088,
-      "sha256": "d664780581c93d3275bbec65622c6b03977b6b3816603dc3b77294db4efa0ad7"
+      "size_bytes": 4188,
+      "sha256": "f87175b2a942f96282136b0a1ccd3a4c2fa77cb29e992255630480a905b23ea1"
     },
     {
       "path": "scripts/check-run664-notification-push-request-hardening.mjs",
@@ -15594,8 +15734,8 @@
     },
     {
       "path": "scripts/check-run684-mainnet-boundary.mjs",
-      "size_bytes": 6606,
-      "sha256": "8b3273b21b96d8a786f59a74c8348e5617d7732183b03364c947e1ac9f3c7371"
+      "size_bytes": 6665,
+      "sha256": "6d9fc8813efc43b3a0c5aaf9f2b3e3edba73b91f2050d01f4e805e124d989b8f"
     },
     {
       "path": "scripts/check-run685-world-class-experience.mjs",
@@ -15634,8 +15774,8 @@
     },
     {
       "path": "scripts/check-run696-plans1-4.mjs",
-      "size_bytes": 6422,
-      "sha256": "06e7d143e3c0ef3abcd22bb9d66a89635b3ef3e87313b7ee4598bec6a0d328e7"
+      "size_bytes": 6659,
+      "sha256": "0110eceb3372bcbeac23118edceb15d9191cc6878d10a2715eceb20d5eafa44c"
     },
     {
       "path": "scripts/check-run697-production-env-purity.mjs",
@@ -15654,13 +15794,38 @@
     },
     {
       "path": "scripts/check-run700-plan1-4-reconciliation.mjs",
-      "size_bytes": 8333,
-      "sha256": "a858edeaf2b5b7509bf2f59cede30c861628b81d78563e44f2d96aa81797957b"
+      "size_bytes": 10341,
+      "sha256": "a120ebf35b4a94eeec4b66df7641516ed2aed0a530cadf28edf09a99ac790de5"
+    },
+    {
+      "path": "scripts/check-run701-membership-statistics.mjs",
+      "size_bytes": 2470,
+      "sha256": "f45de37c56b00405b4eda88d94e5de4cbb4a303444b92add032fcf01ed189cbc"
     },
     {
       "path": "scripts/check-run701-pi-subscription-service-631.mjs",
       "size_bytes": 1330,
       "sha256": "391a8a7782208b527d8cedb6127bd2326b357c6606f5d15b7cbe592ca55c9701"
+    },
+    {
+      "path": "scripts/check-run719-phase4-transport-hospitality-ux.mjs",
+      "size_bytes": 2265,
+      "sha256": "e4c7362dd966775b5ca096ee711a1453c40832e99436b3e28decbf6bd0d563a4"
+    },
+    {
+      "path": "scripts/check-run720-signature-stripe-system.mjs",
+      "size_bytes": 1729,
+      "sha256": "a2c10f07721e94280d2a01c8b8237f1847b5b789f9f36afddaacd4fea92828d6"
+    },
+    {
+      "path": "scripts/check-run721-product-wide-first-wave.mjs",
+      "size_bytes": 1692,
+      "sha256": "75ab1424889e1ab3d1576e38854edf028531847f4e4f1fafaeb95d0f18680bc3"
+    },
+    {
+      "path": "scripts/check-run723-12-service-visual-refinement.mjs",
+      "size_bytes": 4727,
+      "sha256": "949aa816a1bf84460e06f5918db0b7279f7db570ac0c7346aa111e534defe451"
     },
     {
       "path": "scripts/check-scoped-evidence-engine.mjs",
@@ -15730,7 +15895,7 @@
     {
       "path": "scripts/check-supabase-mainnet-release-gate.mjs",
       "size_bytes": 2608,
-      "sha256": "f3d86a8222e83ec80b312cf7e30f3cdd71384d6e159b11247bde4e9c2bffd1fb"
+      "sha256": "d8f376ab6c8296e2893d96bc5667beb51fd78b7bf448eab3dbef5ee06f1eed7b"
     },
     {
       "path": "scripts/check-supabase-migration-layout.mjs",
@@ -15914,8 +16079,8 @@
     },
     {
       "path": "scripts/generate-migration-inventory.mjs",
-      "size_bytes": 98314,
-      "sha256": "acfceb9a4cb17cd4603643abb07143815ee14da756992bd855e306684eae561c"
+      "size_bytes": 101090,
+      "sha256": "c6e6d62e910c5c43768babd05bfaedbb106c59fc267f86db6f0d52efac1aa78f"
     },
     {
       "path": "scripts/generate-run579-platform-inventory.mjs",
@@ -15975,7 +16140,7 @@
     {
       "path": "scripts/lib/supabase-migration-layout.mjs",
       "size_bytes": 3315,
-      "sha256": "260b4a8d63eea8d378635a174d3aa31de36b87046653ff27c5c1a012db817958"
+      "sha256": "122d2f083289cf5930fd61388eeaa7b8ff318bb97a86b01802a713d4254098ce"
     },
     {
       "path": "scripts/operator-live-e2e-media-dm.mjs",
@@ -16749,8 +16914,8 @@
     },
     {
       "path": "scripts/test-run700-migration-reconciler.mjs",
-      "size_bytes": 4245,
-      "sha256": "c3d44bbd5e9765786264aee51813d616d7d42dfa6251efd8b847fab2b9d54abb"
+      "size_bytes": 5701,
+      "sha256": "e15bf8c818550126644ed8220e253cdf8ce04f54c0a0c710ee9167f8656ac404"
     },
     {
       "path": "scripts/test-run700-plan1-4-reconciliation.mjs",
@@ -16905,7 +17070,7 @@
     {
       "path": "supabase/MAINNET-MIGRATION-PLAN-RUN684.json",
       "size_bytes": 2100,
-      "sha256": "734a408952b8b96d1b9c9dd79f98778840171cecbc9ae24c3a6b8c806655436d"
+      "sha256": "fcd74e4d55997e29a33c1dcdabff02cd0c798db85500253ea75d44ea7275bf9a"
     },
     {
       "path": "supabase/MAINNET-MIGRATION-REVIEW-RUN671-2026-12-10.csv",
@@ -16919,8 +17084,8 @@
     },
     {
       "path": "supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv",
-      "size_bytes": 82421,
-      "sha256": "f56fe2000d143835c3f6ba0e310d8267f86eec8e9e842f4745aa5be95e52f9c9"
+      "size_bytes": 82535,
+      "sha256": "9426ec66af8e3041110d50c119f238029e15438753876f15310474c08312133b"
     },
     {
       "path": "supabase/mainnet/README.md",
@@ -18323,6 +18488,11 @@
       "sha256": "fe5474509fdd30290f296deac63cf103b1dbc09752e64c252be2f8716cdc7f73"
     },
     {
+      "path": "supabase/migrations/20261212190000_run701_platform_and_community_membership_statistics.sql",
+      "size_bytes": 3420,
+      "sha256": "a2cfa1c06246757db439a555e7885a0f5a0d55deac11be6a93c5b355de99e2f4"
+    },
+    {
       "path": "supabase/ops/testnet_matching_outbox_cron.sql",
       "size_bytes": 1472,
       "sha256": "6a3946c414b4e310699b4d05fd5055bf0fa98d6b978fc9fbad1f1cae3c23b51f"
@@ -18404,8 +18574,8 @@
     },
     {
       "path": "supabase/TESTNET_APPLY_ORDER.md",
-      "size_bytes": 32427,
-      "sha256": "8e2526adeb5db7a4eacfdfb92c63411f83cf1df53e6bd6b5e76da7fea2b18ba9"
+      "size_bytes": 33465,
+      "sha256": "253b8bb3e25e5ee3c4b529c3021c1819d3c098f66f50244ad6f41544d1b74c13"
     },
     {
       "path": "supabase/tests/phase1_messaging_membership_acceptance.sql",
@@ -18534,8 +18704,8 @@
     },
     {
       "path": "VERIFIED_MANIFEST.txt",
-      "size_bytes": 29834,
-      "sha256": "71ffe35d0d374bc24c88c3a5fa61b4e67c24297f99368f2f59df0be0ab7bc83a"
+      "size_bytes": 29951,
+      "sha256": "3dc99c6f2e6a4ba2bf0ee3cc4cf0033dcdabdf4183b20768b748850223017dee"
     }
   ]
 }

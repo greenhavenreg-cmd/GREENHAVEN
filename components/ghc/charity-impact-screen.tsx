@@ -59,7 +59,7 @@ export function CharityImpactScreen({ onBack }: { onBack?: () => void }) {
   }, [refresh])
 
   return (
-    <section className="flex h-full min-h-0 flex-col bg-background text-foreground" aria-labelledby="charity-impact-title">
+    <section className="flex h-full min-h-0 flex-col bg-background text-foreground" data-gh-module="charity" aria-labelledby="charity-impact-title">
       <header className="flex shrink-0 items-center gap-3 border-b border-border/60 px-4 py-3">
         {onBack ? <button type="button" onClick={onBack} className="min-h-11 min-w-11 rounded-full border border-border text-sm" aria-label="Back">←</button> : null}
         <div className="min-w-0 flex-1"><h1 id="charity-impact-title" className="text-base font-semibold">Charity & Impact</h1><p className="text-xs text-muted-foreground">Your recorded contributions</p></div>
@@ -76,12 +76,12 @@ export function CharityImpactScreen({ onBack }: { onBack?: () => void }) {
         {loading ? <div className="grid gap-3 sm:grid-cols-2"><div className="h-28 animate-pulse rounded-2xl bg-muted" /><div className="h-28 animate-pulse rounded-2xl bg-muted" /></div> : null}
         {!loading && summary ? <>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Recorded contribution total</p><p className="mt-2 text-2xl font-bold tabular-nums">{formatPiAtomic(summary.totalAtomic)} π</p><p className="mt-1 text-[11px] text-muted-foreground">Not available for withdrawal</p></div>
-            <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Recorded contributions</p><p className="mt-2 text-2xl font-bold tabular-nums">{summary.contributionCount.toLocaleString()}</p><p className="mt-1 text-[11px] text-muted-foreground">Canonical ledger count</p></div>
+            <div data-gh-card="impact-summary" className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Recorded contribution total</p><p className="mt-2 text-2xl font-bold tabular-nums">{formatPiAtomic(summary.totalAtomic)} π</p><p className="mt-1 text-[11px] text-muted-foreground">Not available for withdrawal</p></div>
+            <div data-gh-card="impact-summary" className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Recorded contributions</p><p className="mt-2 text-2xl font-bold tabular-nums">{summary.contributionCount.toLocaleString()}</p><p className="mt-1 text-[11px] text-muted-foreground">Canonical ledger count</p></div>
           </div>
           <div className="mt-5">
             <h2 className="text-sm font-semibold">Recent contributions</h2>
-            {summary.items.length === 0 ? <div className="mt-3 rounded-2xl border border-dashed border-border p-6 text-center"><HeartHandshake className="mx-auto mb-2 h-7 w-7 text-muted-foreground" /><p className="text-sm font-medium">No recorded contributions yet</p><p className="mt-1 text-xs text-muted-foreground">When a contribution is recorded in the canonical charity ledger, it will appear here.</p></div> : <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-card">
+            {summary.items.length === 0 ? <div className="mt-3 rounded-2xl border border-dashed border-border p-6 text-center"><HeartHandshake className="mx-auto mb-2 h-7 w-7 text-muted-foreground" /><p className="text-sm font-medium">No recorded contributions yet</p><p className="mt-1 text-xs text-muted-foreground">When a contribution is recorded in the canonical charity ledger, it will appear here.</p></div> : <ul data-gh-card="impact-records" className="mt-3 divide-y divide-border rounded-2xl border border-border bg-card">
               {summary.items.map((item) => <li key={item.id} className="flex items-center justify-between gap-3 p-3"><div className="min-w-0"><p className="truncate text-sm font-medium">{item.campaignKey.replace(/[_-]+/g, " ")}</p><p className="mt-0.5 truncate text-[11px] text-muted-foreground">{formatDate(item.createdAt)} · Recorded</p></div><p className="shrink-0 text-sm font-semibold tabular-nums">{formatPiAtomic(item.amountAtomic)} π</p></li>)}
             </ul>}
           </div>

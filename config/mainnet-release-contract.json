@@ -46,7 +46,7 @@
     "productionDomain": "https://greenhaven-mauve.vercel.app",
     "testnetFirst": "The exact same source commit and product version must first pass the dedicated Testnet release gates."
   },
-  "productVersion": "0.338.282",
+  "productVersion": "0.338.283",
   "releasePolicy": "same-shared-source-as-testnet; promote-only-after-testnet-acceptance-and-explicit-approval",
   "releaseTrain": "RUN700"
 }

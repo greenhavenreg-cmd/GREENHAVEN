@@ -1,6 +1,11 @@
 # Documentation index — GreenHaven release engineering (2026-12-12)
 
-## Current shared release — RUN700 (`0.338.282`)
+## Current shared source candidate — RUN725 (`0.338.283`)
+
+- [RUN725 dual-environment audit and remediation](RUN725-DUAL-ENVIRONMENT-CODEBASE-AUDIT-2026-12-13.md)
+- [RUN725 visual-experience implementation report](../RUN725-VISUAL-EXPERIENCE-IMPLEMENTATION-REPORT-2026-12-13.md)
+
+## Previous shared release controls — RUN700 (`0.338.282`)
 - [RUN700 migration automation and live Testnet/Mainnet reconciliation](backend/SUPABASE-MIGRATION-AUTOMATION-AND-LIVE-RECONCILIATION-2026-12-12.md)
 - [0.338.282 implementation worklog](UPGRADE-WORKLOG-0.338.282.md)
 

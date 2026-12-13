@@ -168,12 +168,12 @@ export function ShortVideoScreen({ open, onClose, seedPosts = [] }: ShortVideoSc
 
   return (
     <div ref={dialogRef} tabIndex={-1}
-      className="fixed inset-0 z-[80] flex flex-col bg-black text-white"
+      className="gh-pulse-reels fixed inset-0 z-[80] flex flex-col bg-black text-white" data-gh-module="reels"
       role="dialog"
       aria-modal="true"
       aria-label={t("shortVideos")}
     >
-      <header className="flex items-center gap-2 px-3 py-2 safe-area-pt">
+      <header className="gh-pulse-reels__header flex items-center gap-2 px-3 py-2 safe-area-pt">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold tracking-wide">GH Pulse</p>
           <div className="mt-2 flex gap-1.5 overflow-x-auto">
@@ -198,7 +198,7 @@ export function ShortVideoScreen({ open, onClose, seedPosts = [] }: ShortVideoSc
         </button>
       </header>
 
-      <div className="relative flex min-h-0 flex-1 items-center justify-center">
+      <div className="gh-pulse-reels__stage relative flex min-h-0 flex-1 items-center justify-center">
         {loading && (
           <div className="flex flex-col items-center gap-2 text-white/80">
             <Loader2 className="animate-spin" size={28} />
@@ -220,10 +220,10 @@ export function ShortVideoScreen({ open, onClose, seedPosts = [] }: ShortVideoSc
         )}
 
         {!loading && current?.video && (
-          <div className="relative flex h-full w-full max-w-lg flex-col">
+          <div className="gh-pulse-reels__player relative flex h-full w-full max-w-lg flex-col">
             <button
               type="button"
-              className="relative min-h-0 flex-1"
+              className="gh-pulse-reels__video-hitbox relative min-h-0 flex-1"
               onClick={() => setPlaying((p) => !p)}
               aria-label={playing ? t("pause") : t("play")}
             >
@@ -231,7 +231,7 @@ export function ShortVideoScreen({ open, onClose, seedPosts = [] }: ShortVideoSc
                 ref={videoRef}
                 key={current.id}
                 src={current.video}
-                className="h-full w-full object-contain bg-black"
+                className="gh-pulse-reels__video h-full w-full object-contain bg-black"
                 playsInline
                 loop
                 muted={muted}
@@ -258,8 +258,8 @@ export function ShortVideoScreen({ open, onClose, seedPosts = [] }: ShortVideoSc
               )}
             </button>
 
-            <div className="space-y-2 px-4 pb-6 pt-2">
-              <div className="flex items-center gap-2">
+            <div className="gh-pulse-reels__details space-y-2 px-4 pb-6 pt-2">
+              <div className="gh-pulse-reels__creator flex items-center gap-2">
                 {current.authorPhoto ? (
                   <DurableImage
                     src={current.authorPhoto}
@@ -279,7 +279,7 @@ export function ShortVideoScreen({ open, onClose, seedPosts = [] }: ShortVideoSc
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2">
+              <div className="gh-pulse-reels__controls flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"

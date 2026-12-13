@@ -10,7 +10,7 @@ const responsive = fs.readFileSync(path.join(root, "e2e/responsive-screen-review
 const phase6 = fs.readFileSync(path.join(root, "e2e/phase6-performance-accessibility.spec.ts"), "utf8")
 const pkg = JSON.parse(fs.readFileSync(packagePath, "utf8"))
 const checks = [
-  ["public routes include terms, privacy, support and portal setup", ["/terms", "/privacy", "/support", "/portal-setup"].every((route) => spec.includes(`path: "${route}"`))],
+  ["public route matrix includes legal and support pages but keeps portal setup protected", ["/terms", "/privacy", "/support"].every((route) => spec.includes(`path: "${route}"`)) && !spec.includes('path: "/portal-setup"') && spec.includes('portal setup remains protected')],
   ["six phone, tablet and desktop viewport classes are covered", ["320", "360", "390", "768", "1024", "1440"].every((width) => spec.includes(`width: ${width}`))],
   ["semantic audit checks duplicate IDs", spec.includes("duplicate IDs")],
   ["semantic audit checks accessible button and link names", spec.includes("visible buttons need accessible names") && spec.includes("visible links need accessible names")],

@@ -13,6 +13,7 @@ import { isStrictlyOlderFeedCursor } from "@/lib/feed/phase5-feed-primitives"
 import type { Post } from "@/lib/ghc-types"
 import { CommunityCanonicalPostCard } from "./community-canonical-post-card"
 import { CommunityReadOnlyPostCard } from "./community-read-only-post-card"
+import { CommunityMembershipHistory } from "./community-membership-history"
 import { useCallback, useMemo, useState, useEffect, useRef } from "react"
 import { onCloseTransientUI } from "@/lib/transient-ui"
 import {
@@ -997,6 +998,8 @@ export function PremiumCommunityHub({
             </p>
           </div>
         </div>
+
+        <CommunityMembershipHistory communityId={community.id} />
 
         <div className="flex min-h-10 items-center gap-2 px-3 py-1.5">
           <div className="min-w-0 flex-1">

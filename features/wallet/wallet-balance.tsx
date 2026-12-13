@@ -325,6 +325,7 @@ export function WalletBalanceCard({
     <section
       className="relative mx-3 mt-3 overflow-hidden rounded-[1.75rem] border border-emerald-950/15 bg-[#08251e] text-white shadow-[0_24px_55px_-26px_rgba(4,38,28,0.72)] ring-1 ring-white/[0.04]"
       aria-label="Unified PI and GHC wallet balances; Pi and GHC remain separate"
+      data-balance-hero="wallet"
     >
       {/* Ambient light + fine technical grid */}
       <div className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${glow}`} aria-hidden />
@@ -465,7 +466,7 @@ export function WalletBalanceCard({
         {/* Stats */}
         <dl className="mt-4 grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.05] backdrop-blur">
           {stats.map((row) => (
-            <div key={row.label} className="min-w-0 px-3 py-2.5" title={row.full} aria-label={row.full}>
+            <div key={row.label} data-metric-card="wallet-stat" className="min-w-0 px-3 py-2.5" title={row.full} aria-label={row.full}>
               <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/45">{row.label}</dt>
               <dd className="mt-0.5 truncate text-[13px] font-black tabular-nums text-white">{row.value}</dd>
             </div>

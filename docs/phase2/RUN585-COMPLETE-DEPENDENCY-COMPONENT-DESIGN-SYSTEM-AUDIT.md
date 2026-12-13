@@ -7,13 +7,13 @@
 
 ## Executive summary
 
-- sourceFiles: **2281**
-- appRouteEntrypoints: **355**
+- sourceFiles: **2298**
+- appRouteEntrypoints: **356**
 - pageFiles: **14**
-- apiRouteHandlers: **335**
-- componentFiles: **235**
-- cssFiles: **13**
-- localImportEdges: **4335**
+- apiRouteHandlers: **336**
+- componentFiles: **239**
+- cssFiles: **18**
+- localImportEdges: **3992**
 - unresolvedLocalImports: **0**
 - cyclicComponents: **0**
 - typeCoupledComponents: **1**
@@ -21,8 +21,8 @@
 - dynamicImportExpressions: **1**
 - designTokenSourcePresent: **true**
 - foundationPrimitiveExports: **10**
-- componentExportSymbols: **374**
-- duplicateSelectorGroups: **24**
+- componentExportSymbols: **378**
+- duplicateSelectorGroups: **44**
 - designTokenCssVariables: **80**
 
 This audit expands beyond the ten mounted screen roots in RUN581. It inventories all source files in the selected application, component, domain, hook, provider, context, worker and script roots; resolves relative and configured TypeScript alias imports; records unresolved local edges; and computes strongly connected import components. It also profiles every discovered CSS file for selector volume, `!important`, literal styling values and foundation scoping.
@@ -32,7 +32,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | Area | Files |
 |---|---:|
 | `app/admin` | 2 |
-| `app/api` | 335 |
+| `app/api` | 336 |
 | `app/curation-studio` | 1 |
 | `app/error.tsx` | 1 |
 | `app/field` | 3 |
@@ -41,11 +41,16 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `app/gh-experience-atlas-run681.css` | 1 |
 | `app/gh-experience-elite-run677.css` | 1 |
 | `app/gh-experience-polish.css` | 1 |
+| `app/gh-immersive-experience-run725.css` | 1 |
 | `app/gh-mainnet-experience-run684.css` | 1 |
 | `app/gh-premium-overhaul.css` | 1 |
 | `app/gh-premium-system-v3.css` | 1 |
 | `app/gh-product-experience-v2.css` | 1 |
+| `app/gh-product-wide-first-wave-run721.css` | 1 |
+| `app/gh-screen-refinement-run723.css` | 1 |
+| `app/gh-signature-stripes-run720.css` | 1 |
 | `app/gh-success-moment.css` | 1 |
+| `app/gh-unified-liquid-experience-run722.css` | 1 |
 | `app/gh-wallet-premium.css` | 1 |
 | `app/gh-world-class-run685.css` | 1 |
 | `app/global-error.tsx` | 1 |
@@ -69,7 +74,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `components/auth` | 1 |
 | `components/auth-loading-screen.tsx` | 1 |
 | `components/field` | 6 |
-| `components/ghc` | 224 |
+| `components/ghc` | 228 |
 | `components/legal-page.tsx` | 1 |
 | `components/theme-provider.tsx` | 1 |
 | `contexts/domains` | 7 |
@@ -1029,7 +1034,14 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `scripts/check-run698-plan5-verification.mjs` | 1 |
 | `scripts/check-run699-plan6-release-gate.mjs` | 1 |
 | `scripts/check-run700-plan1-4-reconciliation.mjs` | 1 |
+| `scripts/check-run701-membership-statistics.mjs` | 1 |
 | `scripts/check-run701-pi-subscription-service-631.mjs` | 1 |
+| `scripts/check-run719-phase4-transport-hospitality-ux.mjs` | 1 |
+| `scripts/check-run720-signature-stripe-system.mjs` | 1 |
+| `scripts/check-run721-product-wide-first-wave.mjs` | 1 |
+| `scripts/check-run723-12-service-visual-refinement.mjs` | 1 |
+| `scripts/check-run725-dual-environment-integrity.mjs` | 1 |
+| `scripts/check-run725-immersive-experience.mjs` | 1 |
 | `scripts/check-scoped-evidence-engine.mjs` | 1 |
 | `scripts/check-secret-patterns.mjs` | 1 |
 | `scripts/check-section-refresh.mjs` | 1 |
@@ -1240,8 +1252,8 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 ## App Router coverage
 
 - Page entrypoints: 14
-- App Router route/layout/loading/error/template entrypoints: 355
-- API route handlers: 335
+- App Router route/layout/loading/error/template entrypoints: 356
+- API route handlers: 336
 
 ### All route entrypoints
 
@@ -1288,6 +1300,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 - `app/api/communities/invitations/route.ts`
 - `app/api/communities/requests/route.ts`
 - `app/api/communities/route.ts`
+- `app/api/community-statistics/route.ts`
 - `app/api/connections/accept/route.ts`
 - `app/api/connections/decline/route.ts`
 - `app/api/connections/request/route.ts`
@@ -1603,8 +1616,8 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 
 ## Component inventory
 
-- Component source files: 235
-- Named exported component/module symbols: 374
+- Component source files: 239
+- Named exported component/module symbols: 378
 
 | Component area | Source files |
 |---|---:|
@@ -1612,7 +1625,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `auth` | 1 |
 | `auth-loading-screen.tsx` | 1 |
 | `field` | 6 |
-| `ghc` | 224 |
+| `ghc` | 228 |
 | `legal-page.tsx` | 1 |
 | `theme-provider.tsx` | 1 |
 
@@ -1642,7 +1655,7 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 
 ## Design-system and CSS inventory
 
-- Duplicate selector groups across stylesheets: 24
+- Duplicate selector groups across stylesheets: 44
 
 ### CSS profile
 
@@ -1653,14 +1666,19 @@ This audit expands beyond the ten mounted screen roots in RUN581. It inventories
 | `app/gh-experience-atlas-run681.css` | 22918 | 98 | 4 | 19 | 47 | No |
 | `app/gh-experience-elite-run677.css` | 11583 | 66 | 1 | 20 | 30 | No |
 | `app/gh-experience-polish.css` | 5317 | 28 | 5 | 4 | 5 | No |
+| `app/gh-immersive-experience-run725.css` | 9101 | 54 | 2 | 23 | 52 | No |
 | `app/gh-mainnet-experience-run684.css` | 5638 | 31 | 0 | 27 | 26 | No |
 | `app/gh-premium-overhaul.css` | 12231 | 94 | 4 | 15 | 2 | No |
 | `app/gh-premium-system-v3.css` | 5612 | 32 | 4 | 8 | 13 | No |
 | `app/gh-product-experience-v2.css` | 8336 | 67 | 4 | 11 | 14 | No |
+| `app/gh-product-wide-first-wave-run721.css` | 6167 | 15 | 3 | 0 | 25 | No |
+| `app/gh-screen-refinement-run723.css` | 9502 | 40 | 3 | 12 | 46 | No |
+| `app/gh-signature-stripes-run720.css` | 6472 | 21 | 1 | 1 | 50 | No |
 | `app/gh-success-moment.css` | 17462 | 128 | 2 | 51 | 2 | No |
+| `app/gh-unified-liquid-experience-run722.css` | 12945 | 44 | 4 | 12 | 56 | No |
 | `app/gh-wallet-premium.css` | 8076 | 53 | 18 | 28 | 19 | No |
 | `app/gh-world-class-run685.css` | 17373 | 76 | 5 | 41 | 59 | No |
-| `app/globals.css` | 174307 | 1195 | 431 | 231 | 230 | No |
+| `app/globals.css` | 184223 | 1241 | 449 | 245 | 237 | No |
 
 - Token source: `lib/design-system/tokens.ts`
 - Foundation primitives detected: 10
