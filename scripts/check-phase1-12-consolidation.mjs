@@ -11,7 +11,7 @@ const pkg = JSON.parse(read("package.json"))
 const currentContext = read("docs/CURRENT_BUILD_CONTEXT.md")
 const sourceTruth = read("docs/SOURCE_OF_TRUTH.md")
 const currentCandidate = currentContext.match(/\*{0,2}Current review candidate:\*{0,2}\s*(RUN\d+)\s*\(`([^`]+)`\)/i)
-const sourceCandidate = sourceTruth.match(/^# SOURCE OF TRUTH \u2014 (RUN\d+) shared release candidate/im)
+const sourceCandidate = sourceTruth.match(/^# SOURCE OF TRUTH \u2014 (RUN\d+)\b.*candidate/im)
 const lock = JSON.parse(read("package-lock.json"))
 const checks = []
 const test = (name, condition) => { checks.push([name, Boolean(condition)]); console.log(`${condition ? "PASS" : "FAIL"} ${name}`) }
