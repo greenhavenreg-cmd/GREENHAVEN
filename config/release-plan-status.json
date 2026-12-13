@@ -1,6 +1,6 @@
 {
   "product": "GREENHAVEN",
-  "releaseTrain": "RUN733",
+  "releaseTrain": "RUN700",
   "packageVersion": "0.338.285",
   "status": "RELEASE_BLOCKED",
   "plans": [
@@ -92,7 +92,7 @@
         "Fourteen release-gate regression cases and packager negative-path behavior passed on RUN699 parent candidate."
       ],
       "blockers": [
-        "Do not create the final ZIP until Plans 1\u20135 are CLOSED with verifiable evidence; current gate remains blocked."
+        "Do not create the final ZIP until Plans 1–5 are CLOSED with verifiable evidence; current gate remains blocked."
       ]
     }
   ],
