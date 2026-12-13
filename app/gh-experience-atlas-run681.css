@@ -55,7 +55,7 @@
 .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="marketplace"],
 .gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-marketplace { --gh-atlas-accent: #168b83; --gh-atlas-accent-2: #70cdbd; }
 .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="wallet"],
-.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-wallet { --gh-atlas-accent: #3975c9; --gh-atlas-accent-2: #83b8f6; }
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-wallet { --gh-atlas-accent: #168f68; --gh-atlas-accent-2: #73d8a9; }
 .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="rewards"],
 .gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-rewards { --gh-atlas-accent: #0b9a70; --gh-atlas-accent-2: #52d5a7; }
 .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="membership"],

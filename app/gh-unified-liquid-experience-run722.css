@@ -24,7 +24,7 @@
 .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="communities"],
 .gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-community { --gh-ui-accent:#087f78; --gh-ui-accent-2:#69c7b7; --gh-ui-accent-3:#8db6d3; }
 .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="wallet"],
-.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-wallet { --gh-ui-accent:#3478bd; --gh-ui-accent-2:#50bfc3; --gh-ui-accent-3:#d0b36e; }
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-wallet { --gh-ui-accent:#13835f; --gh-ui-accent-2:#61c99e; --gh-ui-accent-3:#d0b36e; }
 .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="jobs"],
 .gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-jobs { --gh-ui-accent:#397d69; --gh-ui-accent-2:#8bc4a6; --gh-ui-accent-3:#c5a66b; }
 .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="education"],

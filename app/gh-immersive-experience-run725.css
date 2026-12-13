@@ -28,7 +28,7 @@
 .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(
   [data-gh-card], [data-post-card], .gh-post-card, [data-listing-card],
   [data-community-card], [data-profile-card], [data-conversation-row],
-  [data-job-card], [data-course-card], [data-event-card], [data-balance-hero]
+  [data-job-card], [data-course-card], [data-event-card]
 ) {
   background-color: var(--gh-pearl-card);
   border: 1px solid color-mix(in srgb, var(--gh-ui-accent, var(--gh-emerald)) 15%, #dce8e1);
@@ -37,7 +37,7 @@
 .dark .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(
   [data-gh-card], [data-post-card], .gh-post-card, [data-listing-card],
   [data-community-card], [data-profile-card], [data-conversation-row],
-  [data-job-card], [data-course-card], [data-event-card], [data-balance-hero]
+  [data-job-card], [data-course-card], [data-event-card]
 ) {
   background-color: var(--gh-forest-card);
   border-color: color-mix(in srgb, var(--gh-ui-accent-2, var(--gh-emerald-bright)) 19%, #28483d);

@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Crown, Loader2, ShieldCheck } from "lucide-react"
+import { ensurePiInitialized, ensurePiPaymentsScope } from "@/lib/pi-runtime"
 
 const SERVICE_ID = "631"
 const SERVICE_SLUG = "greenhaven-7s39"
@@ -14,10 +15,9 @@ const APPROVAL_SECS = 180 * 86400
 type PiSubscriptionApi = {
   getService: (subscriber: string, serviceId: string) => Promise<any>
   subscribe: (subscriber: string, serviceId: string, autoRenew: boolean, periods: string, options?: { mode: "simulate" | "submit" }) => Promise<any>
-  pollTransaction: (hash: string) => Promise<{ status: string }>
 }
 
-type PiWindow = Window & { Pi?: { SmartContract?: { Subscription?: PiSubscriptionApi } } }
+type PiWindow = Window & { Pi?: { SmartContract?: { Subscription?: PiSubscriptionApi; pollTransaction?: (hash: string) => Promise<{ status: string }> } } }
 
 export function PiPremiumSubscriptionCard() {
   const [wallet, setWallet] = useState("")
@@ -31,14 +31,18 @@ export function PiPremiumSubscriptionCard() {
       setMessage("Enter your Pi Testnet wallet address (starts with G). We verify ownership from the signed subscription transaction.")
       return
     }
-    const api = (window as PiWindow).Pi?.SmartContract?.Subscription
-    if (!api) {
-      setMessage("Pi Subscription SDK is unavailable. Open GreenHaven inside Pi Browser and try again.")
-      return
-    }
     setBusy(true)
-    setMessage("Checking the registered Testnet plan…")
+    setMessage("Preparing secure Pi subscription…")
     try {
+      await ensurePiInitialized()
+      const permission = await ensurePiPaymentsScope()
+      if (!permission.ok) throw new Error(permission.error)
+      const smartContract = (window as PiWindow).Pi?.SmartContract
+      const api = smartContract?.Subscription
+      if (!api || typeof smartContract?.pollTransaction !== "function") {
+        throw new Error("The Pi Subscription SDK is not ready. Reopen GreenHaven in Pi Browser, then try again.")
+      }
+      setMessage("Checking the registered Testnet plan…")
       const service = await api.getService(address, SERVICE_ID)
       if (!service?.is_active || String(service.service_id) !== SERVICE_ID || String(service.merchant) !== MERCHANT || String(service.price) !== PRICE_STROOPS || Number(service.period_secs) !== PERIOD_SECS || Number(service.trial_period_secs) !== TRIAL_SECS) {
         throw new Error("The on-chain Service 631 details do not match the GreenHaven Premium configuration. No subscription was submitted.")
@@ -50,13 +54,8 @@ export function PiPremiumSubscriptionCard() {
       const hash = String(submitted?.hash || submitted?.txid || "")
       if (!/^[a-fA-F0-9]{64}$/.test(hash)) throw new Error("Pi did not return a valid transaction hash. Check your Pi Wallet before retrying.")
       setPendingHash(hash)
-      let status = "NOT_FOUND"
-      for (let i = 0; i < 10; i++) {
-        const result = await api.pollTransaction(hash)
-        status = String(result?.status || "NOT_FOUND").toUpperCase()
-        if (status === "SUCCESS" || status === "FAILED") break
-        await new Promise((resolve) => setTimeout(resolve, 2500))
-      }
+      const result = await smartContract.pollTransaction(hash)
+      const status = String(result?.status || "NOT_FOUND").toUpperCase()
       if (status === "FAILED") throw new Error("Pi reports that the subscription transaction failed. No Premium access was granted.")
       if (status !== "SUCCESS") {
         setMessage("Your transaction was submitted but is still awaiting confirmation. Do not subscribe again; use Check transaction status shortly.")
@@ -78,12 +77,18 @@ export function PiPremiumSubscriptionCard() {
 
   async function checkPending() {
     if (!pendingHash || !wallet.trim()) return
-    const api = (window as PiWindow).Pi?.SmartContract?.Subscription
-    if (!api) return setMessage("Open GreenHaven in Pi Browser to check this transaction.")
     setBusy(true)
     try {
-      const result = await api.pollTransaction(pendingHash)
-      if (String(result?.status).toUpperCase() !== "SUCCESS") return setMessage("The transaction is not confirmed yet. Do not submit another subscription.")
+      await ensurePiInitialized()
+      const pollTransaction = (window as PiWindow).Pi?.SmartContract?.pollTransaction
+      if (typeof pollTransaction !== "function") throw new Error("Pi transaction status is unavailable. Reopen GreenHaven in Pi Browser and retry.")
+      const result = await pollTransaction(pendingHash)
+      const status = String(result?.status || "NOT_FOUND").toUpperCase()
+      if (status === "FAILED") {
+        setPendingHash("")
+        return setMessage("Pi confirms that this subscription transaction failed. No Premium access was granted; you may try again.")
+      }
+      if (status !== "SUCCESS") return setMessage("The transaction is not confirmed yet. Do not subscribe again; check its status again shortly.")
       const response = await fetch("/api/premium/subscriptions/verify", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ txHash: pendingHash, walletAddress: wallet.trim() }) })
       const data = await response.json().catch(() => ({}))
       if (!response.ok || data?.ok !== true) throw new Error(data?.message || "Server verification is still pending.")

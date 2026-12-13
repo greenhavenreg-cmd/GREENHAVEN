@@ -25,7 +25,7 @@
   --gh-module-accent: #137a59; --gh-module-accent-2: #55c99a; --gh-module-accent-3: #d0b16f;
 }
 .gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="wallet"],.gh-world-wallet) {
-  --gh-module-accent: #3478bd; --gh-module-accent-2: #39b6bd; --gh-module-accent-3: #d2b36e;
+  --gh-module-accent: #137a59; --gh-module-accent-2: #55c99a; --gh-module-accent-3: #d2b36e;
 }
 .gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="rewards"],.gh-world-rewards) {
   --gh-module-accent: #168a68; --gh-module-accent-2: #79d3a9; --gh-module-accent-3: #e0bd69;
