@@ -1,0 +1,136 @@
+/* RUN720 — GreenHaven signature colour-stripe system.
+   Presentation-only layer. No domain actions, data contracts, permissions,
+   financial logic, release states, or provider integrations are changed. */
+:root {
+  --gh-stripe-forest: #0b3025;
+  --gh-stripe-emerald: #137a59;
+  --gh-stripe-jade: #36b58a;
+  --gh-stripe-mint: #8ce0bd;
+  --gh-stripe-gold: #c5a466;
+  --gh-stripe-blue: #4b8fd5;
+  --gh-stripe-cyan: #28a9b8;
+  --gh-stripe-violet: #8276cb;
+  --gh-stripe-coral: #d97968;
+  --gh-stripe-neutral: color-mix(in srgb, var(--border, #dce5df) 70%, transparent);
+}
+
+/* Module identities: each stripe uses a coordinated palette, never status alone. */
+.gh-app-shell[data-gh-experience="atlas-v4"] {
+  --gh-module-accent: var(--gh-stripe-emerald);
+  --gh-module-accent-2: var(--gh-stripe-mint);
+  --gh-module-accent-3: var(--gh-stripe-gold);
+  --gh-stripe-track: color-mix(in srgb, var(--gh-module-accent) 12%, var(--card));
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="feed"],.gh-world-feed) {
+  --gh-module-accent: #137a59; --gh-module-accent-2: #55c99a; --gh-module-accent-3: #d0b16f;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="wallet"],.gh-world-wallet) {
+  --gh-module-accent: #137a59; --gh-module-accent-2: #55c99a; --gh-module-accent-3: #d2b36e;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="rewards"],.gh-world-rewards) {
+  --gh-module-accent: #168a68; --gh-module-accent-2: #79d3a9; --gh-module-accent-3: #e0bd69;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="membership"],.gh-world-membership) {
+  --gh-module-accent: #7564b8; --gh-module-accent-2: #a99cde; --gh-module-accent-3: #d9bd7a;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="messages"],.gh-world-messages) {
+  --gh-module-accent: #138c9c; --gh-module-accent-2: #66d0d0; --gh-module-accent-3: #80a7d5;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="communities"],.gh-world-community) {
+  --gh-module-accent: #087f78; --gh-module-accent-2: #62c4b0; --gh-module-accent-3: #8caed0;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="marketplace"],.gh-world-marketplace) {
+  --gh-module-accent: #168b83; --gh-module-accent-2: #78cdbd; --gh-module-accent-3: #d6b56f;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="discovery"],.gh-world-discovery) {
+  --gh-module-accent: #5277c8; --gh-module-accent-2: #83b5e8; --gh-module-accent-3: #b7a5dc;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="education"],.gh-world-education) {
+  --gh-module-accent: #287f9d; --gh-module-accent-2: #72c8d4; --gh-module-accent-3: #d2b16c;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="events"],.gh-world-events) {
+  --gh-module-accent: #a16c42; --gh-module-accent-2: #d6a66b; --gh-module-accent-3: #83bba1;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="jobs"],.gh-world-jobs) {
+  --gh-module-accent: #3d7a69; --gh-module-accent-2: #8abda2; --gh-module-accent-3: #c8ad75;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="transport"],.gh-world-transport) {
+  --gh-module-accent: #2878a8; --gh-module-accent-2: #55c2c0; --gh-module-accent-3: #d1b16c;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-module="hospitality"],.gh-world-hospitality) {
+  --gh-module-accent: #16856f; --gh-module-accent-2: #86cda9; --gh-module-accent-3: #d9bd83;
+}
+
+/* Signature multi-colour rule: a restrained 3px band with aligned proportions. */
+.gh-app-shell[data-gh-experience="atlas-v4"] :where(
+  .gh-discovery-hero,.gh-ecosystem-hero,[data-gh-hero],
+  [data-gh-card],.gh-post-card,[data-post-card],[data-community-card],
+  [data-listing-card],[data-profile-card],[data-conversation-row],
+  .gh-reward-challenge,.gh-reward-achievement,.gh-membership-card,
+  .gh-premium-plan-card,.gh-wcard,.gh-wstat
+) {
+  position: relative;
+  border-color: color-mix(in srgb, var(--gh-module-accent, var(--gh-stripe-emerald)) 16%, var(--border));
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where(
+  .gh-discovery-hero,.gh-ecosystem-hero,[data-gh-hero],
+  [data-gh-card],.gh-post-card,[data-post-card],[data-community-card],
+  [data-listing-card],[data-profile-card],[data-conversation-row],
+  .gh-reward-challenge,.gh-reward-achievement,.gh-membership-card,
+  .gh-premium-plan-card,.gh-wcard,.gh-wstat
+)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  border-radius: inherit;
+  background: linear-gradient(90deg,
+    var(--gh-module-accent, var(--gh-stripe-emerald)) 0 56%,
+    var(--gh-module-accent-2, var(--gh-stripe-mint)) 56% 78%,
+    var(--gh-module-accent-3, var(--gh-stripe-gold)) 78% 91%,
+    color-mix(in srgb, var(--gh-module-accent) 24%, var(--card)) 91% 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Section titles receive a short aligned marker instead of another heavy panel. */
+.gh-app-shell[data-gh-experience="atlas-v4"] :where(
+  [data-gh-module] [data-gh-section-title],
+  [data-gh-module] .gh-ds-section-heading,
+  .gh-ecosystem-directory .gh-section-heading
+) {
+  position: relative;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] :where(
+  [data-gh-module] [data-gh-section-title],
+  [data-gh-module] .gh-ds-section-heading,
+  .gh-ecosystem-directory .gh-section-heading
+)::after {
+  content: "";
+  display: block;
+  width: clamp(3.25rem, 15vw, 5rem);
+  height: 3px;
+  margin-top: .55rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg,var(--gh-module-accent,var(--gh-stripe-emerald)) 0 58%,
+    var(--gh-module-accent-2,var(--gh-stripe-mint)) 58% 82%,
+    var(--gh-module-accent-3,var(--gh-stripe-gold)) 82% 100%);
+}
+
+/* Buttons stay legible and retain their existing semantic/status colours. */
+.gh-app-shell[data-gh-experience="atlas-v4"] :where(
+  [data-gh-module] .gh-primary-action,
+  [data-gh-module] [data-gh-primary-action]
+) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 5px 14px color-mix(in srgb,var(--gh-module-accent) 18%,transparent);
+}
+@media (max-width: 639px) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-card],.gh-post-card,[data-community-card],[data-listing-card])::before {
+    height: 2.5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] :where([data-gh-card],.gh-post-card,[data-community-card],[data-listing-card]) {
+    transition-duration: .01ms !important;
+  }
+}

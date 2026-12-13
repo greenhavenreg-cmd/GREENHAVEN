@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url"
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const steps = [
   ["check-run301-release-gate-hardening.mjs", "Run #301 release-gate hardening"],
+  ["check-run745-wallet-and-subscription.mjs", "RUN745 wallet contrast and Pi subscription interaction"],
   ["check-run292-mobile-content-layout.mjs", "Run 292 mobile content-first layout contract"],
   ["check-phase1-platform-foundation.mjs", "Phase 1 platform foundation and architecture baseline"],
   ["check-events-discovery-release-gate.mjs", "Events discovery privacy and Coming Soon release boundary"],

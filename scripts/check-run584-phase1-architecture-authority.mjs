@@ -18,7 +18,7 @@ const current = read('docs/CURRENT_BUILD_CONTEXT.md')
 const source = read('docs/SOURCE_OF_TRUTH.md')
 const packageVersion = JSON.parse(read('package.json')).version
 const currentCandidate = current.match(/\*{0,2}Current review candidate:\*{0,2}\s*(RUN\d+)\s*\(`([^`]+)`\)/i)
-const sourceCandidate = source.match(/^# SOURCE OF TRUTH \u2014 (RUN\d+) shared release candidate/im)
+const sourceCandidate = source.match(/^# SOURCE OF TRUTH \u2014 (RUN\d+)\b.*candidate/im)
 check('mounted shell imports canonical destination authority', shell.includes('@/lib/navigation/destinations'))
 check('legacy primary-tab module is deprecated and points to canonical authority', legacyTabs.includes('@deprecated') && legacyTabs.includes('lib/navigation/destinations.ts'))
 check('visible bottom navigation has exactly six stable IDs', (destinations.match(/BOTTOM_NAV_IDS\s*=\s*\[([^\]]+)\]/)?.[1]?.match(/"[^"]+"/g)?.length ?? 0) === 6)

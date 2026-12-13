@@ -34,7 +34,11 @@ import {
   type MembershipStatus,
 } from "@/lib/domains/membership-domain"
 import { useGHC } from "@/contexts/ghc-context"
+<<<<<<< Updated upstream
 import { isPiPaymentsAvailable } from "@/lib/gh-pay"
+=======
+import { isMainnetClient } from "@/lib/client/pi-only-commerce"
+>>>>>>> Stashed changes
 import { runGhPayMembership } from "@/components/ghc/gh-pay-panel"
 import { SurfaceIntro } from "@/components/ghc/ui/product-surface"
 import { notificationSystem } from "@/lib/notifications"
@@ -1731,6 +1735,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
             </div>
             <p className="mt-3 text-[11px] font-semibold text-muted-foreground">Payment methods</p>
             <div className="mt-2 flex flex-col gap-2">
+<<<<<<< Updated upstream
               {isPiPaymentsAvailable() ? (
                 <button
                   type="button"
@@ -1750,6 +1755,21 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                 </p>
               )}
               <button
+=======
+              <button
+                type="button"
+                disabled={isOffline || Boolean(busy) || !rolloutAcknowledged}
+                aria-busy={busy?.tier === confirmTier && busy?.method === "pi"}
+                onClick={() => void purchase(confirmTier, "pi")}
+                className="gh-btn gh-btn-primary flex min-h-11 w-full items-center justify-center gap-2 disabled:pointer-events-none disabled:opacity-60"
+              >
+                {busy?.tier === confirmTier && busy?.method === "pi" ? (
+                  <Loader2 size={16} className="animate-spin" aria-hidden />
+                ) : null}
+                Pay with π · {getMembershipPiPrice(confirmTier, period).chargePi.toLocaleString()} π
+              </button>
+              {!isMainnetClient() ? (<button
+>>>>>>> Stashed changes
                 type="button"
                 disabled={isOffline || Boolean(busy) || !rolloutAcknowledged}
                 aria-busy={busy?.tier === confirmTier && busy?.method === "ghc"}

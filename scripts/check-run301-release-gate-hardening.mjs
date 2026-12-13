@@ -16,7 +16,7 @@ const worklog = readProjectDoc(worklogPath)
 const manifest = read('VERIFIED_MANIFEST.txt')
 const workflows = read('.github/workflows/ci.yml')
 const currentCandidate = acceptance.match(/\*{0,2}Current review candidate:\*{0,2}\s*(RUN\d+)\s*\(`([^`]+)`\)/i)
-const sourceCandidate = phase12.match(/^# SOURCE OF TRUTH \u2014 (RUN\d+) shared release candidate/im)
+const sourceCandidate = phase12.match(/^# SOURCE OF TRUTH \u2014 (RUN\d+)\b.*candidate/im)
 const checks = [
   ['package version is a semantic release', /^\d+\.\d+\.\d+$/.test(version)],
   ['lockfile version matches package', lock.version === version],
@@ -29,8 +29,8 @@ const checks = [
   ['source-of-truth documents current RUN645 economic increment', phase12.includes('RUN645') && phase12.includes('docs/UPGRADE-WORKLOG-0.338.258.md')],
   ['production release remains blocked', /NOT APPROVED/i.test(phase12)],
   ['current versioned worklog exists', worklog.length > 0],
-  ['current worklog records its actual wallet scope and preserves payout safeguards', worklog.includes('## Scope') && worklog.includes('wallet-upgrades') && worklog.includes('financial authorization') && worklog.includes('execution controls') && worklog.includes('createPiEarningsPayoutRequest')],
-  ['worklog records candidate status and outstanding verification limits', /source candidate/i.test(worklog) && /does not certify Node 24/i.test(worklog) && /PostgreSQL 17/i.test(worklog)],
+  ['current worklog records its source-only scope and preserves payout safeguards', worklog.includes('## Scope') && /does not change runtime payment behavior/i.test(worklog) && /Pi withdrawals remain disabled/i.test(worklog) && /No Mainnet Portal exposure/i.test(worklog) && /Supabase migration.*not performed or approved/i.test(worklog)],
+  ['worklog records candidate status and outstanding verification limits', /source-only candidate/i.test(worklog) && /Full 663-check Vercel prebuild suite: not yet verified/i.test(worklog) && /Node 24\.15\.0 verification remains separate/i.test(worklog) && /not a build-certified or deployment-approved release/i.test(worklog)],
   ['worklog records required Node runtime', /Node(?:\.js)? 24\.15\.(?:0|x)/.test(worklog)],
   ['Phase 24 checks current acceptance metadata', phase24.includes('Phase 1–12 acceptance')],
   ['Phase 24 checks current versioned worklog', phase24.includes('current worklog')],

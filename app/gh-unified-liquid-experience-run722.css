@@ -1,0 +1,204 @@
+/* RUN722 — Unified 12-service visual language.
+   Presentation-only: typography, colour, surfaces, layout rhythm and focus.
+   No data, API, authorization, payment, ledger, migration or provider behavior is changed. */
+:root {
+  --gh-ui-ink: #102a22;
+  --gh-ui-forest: #0b3025;
+  --gh-ui-emerald: #13835f;
+  --gh-ui-jade: #42b98d;
+  --gh-ui-mint: #a8e7cb;
+  --gh-ui-pearl: #f7fbf9;
+  --gh-ui-gold: #c5a66b;
+  --gh-ui-glass-light: rgb(255 255 255 / .72);
+  --gh-ui-glass-dark: rgb(13 35 29 / .68);
+  --gh-ui-border-light: rgb(19 131 95 / .16);
+  --gh-ui-border-dark: rgb(168 231 203 / .14);
+  --gh-ui-card-radius: 1.25rem;
+  --gh-ui-card-shadow: 0 10px 30px rgb(15 54 40 / .075), inset 0 1px 0 rgb(255 255 255 / .62);
+  --gh-ui-card-shadow-dark: 0 12px 34px rgb(0 0 0 / .22), inset 0 1px 0 rgb(255 255 255 / .055);
+}
+
+/* Service identities — a shared visual system with individual accents. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="feed"],
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-feed { --gh-ui-accent:#13835f; --gh-ui-accent-2:#61c99e; --gh-ui-accent-3:#c5a66b; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="communities"],
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-community { --gh-ui-accent:#087f78; --gh-ui-accent-2:#69c7b7; --gh-ui-accent-3:#8db6d3; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="wallet"],
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-wallet { --gh-ui-accent:#13835f; --gh-ui-accent-2:#61c99e; --gh-ui-accent-3:#d0b36e; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="jobs"],
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-jobs { --gh-ui-accent:#397d69; --gh-ui-accent-2:#8bc4a6; --gh-ui-accent-3:#c5a66b; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="education"],
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-education { --gh-ui-accent:#287f9d; --gh-ui-accent-2:#72c8d4; --gh-ui-accent-3:#d2b16c; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="events"],
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-events { --gh-ui-accent:#a16c42; --gh-ui-accent-2:#d6a66b; --gh-ui-accent-3:#83bba1; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="transport"] { --gh-ui-accent:#2878a8; --gh-ui-accent-2:#55c2c0; --gh-ui-accent-3:#d1b16c; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="hospitality"] { --gh-ui-accent:#16856f; --gh-ui-accent-2:#86cda9; --gh-ui-accent-3:#d9bd83; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="marketplace"],
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-marketplace { --gh-ui-accent:#168b83; --gh-ui-accent-2:#78cdbd; --gh-ui-accent-3:#d6b56f; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="intellectual-marketplace"] { --gh-ui-accent:#7564b8; --gh-ui-accent-2:#a99cde; --gh-ui-accent-3:#d9bd7a; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="charity"] { --gh-ui-accent:#168a68; --gh-ui-accent-2:#83d3a9; --gh-ui-accent-3:#d4bd83; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="messages"],
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-messages { --gh-ui-accent:#138c9c; --gh-ui-accent-2:#66d0d0; --gh-ui-accent-3:#80a7d5; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="openmind"] { --gh-ui-accent:#7564b8; --gh-ui-accent-2:#a6a0e5; --gh-ui-accent-3:#72c8d4; }
+
+
+/* Service directory tiles also carry their canonical service IDs, including OpenMind AI. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-service-card] {
+  position: relative;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--gh-ui-accent, #13835f) 15%, var(--border));
+  box-shadow: var(--gh-ui-card-shadow);
+  background-image: linear-gradient(145deg, rgb(255 255 255 / .28), transparent 52%);
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-service-card="openmind-ai"],
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-service-card="intellectual-marketplace"],
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-service-card="services-ip"] {
+  --gh-ui-accent: #7564b8; --gh-ui-accent-2: #a99cde; --gh-ui-accent-3: #d9bd7a;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-service-card="charity"],
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-service-card="impact-history"] {
+  --gh-ui-accent: #168a68; --gh-ui-accent-2: #83d3a9; --gh-ui-accent-3: #d4bd83;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-service-card]::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg,var(--gh-ui-accent,#13835f) 0 56%,var(--gh-ui-accent-2,#61c99e) 56% 80%,var(--gh-ui-accent-3,#c5a66b) 80% 94%,transparent 94%);
+}
+.dark .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-service-card] {
+  box-shadow: var(--gh-ui-card-shadow-dark);
+  background-image: linear-gradient(145deg, rgb(255 255 255 / .055), transparent 52%);
+}
+
+/* Unified type system: expressive headings, readable body copy, stable figures. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module],
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-feed,
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-community,
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-marketplace,
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-messages {
+  font-feature-settings: "ss01" on;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(h1,h2,h3,[data-gh-section-title]) {
+  text-wrap: balance;
+  letter-spacing: -.025em;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(p,li) { text-wrap: pretty; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-balance-value],[data-amount],.tabular-nums) {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Fluid canvas: very subtle pearl/emerald light, never a readability layer. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module],
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-feed,
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-community,
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-marketplace,
+.gh-app-shell[data-gh-experience="atlas-v4"] .gh-world-messages {
+  background-image:
+    radial-gradient(ellipse at 4% 0%, color-mix(in srgb, var(--gh-ui-accent, #13835f) 6%, transparent), transparent 38%),
+    radial-gradient(ellipse at 96% 18%, color-mix(in srgb, var(--gh-ui-accent-2, #61c99e) 5%, transparent), transparent 34%);
+}
+
+/* Cards and panels: pearl-glass in light mode, smoked-glass in dark mode. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(
+  [data-gh-card],[data-card],.gh-card,.gh-card-surface,.gh-premium-surface,
+  [data-surface="card"],[data-post-card],.gh-post-card,[data-community-card],
+  [data-listing-card],.gh-listing-card,[data-profile-card],[data-conversation-row],
+  [data-job-card],.gh-job-card,[data-course-card],.gh-course-card,[data-event-card],.gh-event-card
+) {
+  border-color: color-mix(in srgb, var(--gh-ui-accent, #13835f) 15%, var(--border, #dce6df));
+  border-radius: var(--gh-ui-card-radius);
+  box-shadow: var(--gh-ui-card-shadow);
+  background-image: linear-gradient(145deg, rgb(255 255 255 / .32), transparent 48%);
+}
+.dark .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(
+  [data-gh-card],[data-card],.gh-card,.gh-card-surface,.gh-premium-surface,
+  [data-surface="card"],[data-post-card],.gh-post-card,[data-community-card],
+  [data-listing-card],.gh-listing-card,[data-profile-card],[data-conversation-row],
+  [data-job-card],.gh-job-card,[data-course-card],.gh-course-card,[data-event-card],.gh-event-card
+) {
+  box-shadow: var(--gh-ui-card-shadow-dark);
+  background-image: linear-gradient(145deg, rgb(255 255 255 / .055), transparent 48%);
+}
+
+/* Signature stripe: selective top-edge detailing on major cards and hero panels. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(
+  .gh-discovery-hero,.gh-ecosystem-hero,[data-gh-hero],[data-featured-card],
+  [data-balance-hero],.gh-balance-hero,[data-listing-card],[data-community-card],
+  [data-post-card],[data-profile-card],[data-event-card],[data-job-card],[data-course-card]
+) {
+  position: relative;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(
+  .gh-discovery-hero,.gh-ecosystem-hero,[data-gh-hero],[data-featured-card],
+  [data-balance-hero],.gh-balance-hero,[data-listing-card],[data-community-card],
+  [data-post-card],[data-profile-card],[data-event-card],[data-job-card],[data-course-card]
+)::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg,var(--gh-ui-accent,#13835f) 0 56%,var(--gh-ui-accent-2,#61c99e) 56% 80%,var(--gh-ui-accent-3,#c5a66b) 80% 94%,transparent 94%);
+  pointer-events: none;
+}
+
+/* Soft glass treatment on existing toolbars and navigation surfaces. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(
+  [data-gh-section-header],.gh-premium-feed-toolbar,[data-sticky-toolbar],
+  [role="tablist"],[data-module-toolbar]
+) {
+  background-color: color-mix(in srgb, var(--card, #fff) 88%, transparent);
+  -webkit-backdrop-filter: saturate(1.25) blur(16px);
+  backdrop-filter: saturate(1.25) blur(16px);
+  border-color: color-mix(in srgb, var(--gh-ui-accent, #13835f) 12%, var(--border, #dce6df));
+}
+
+/* Controls: consistent height, shape, focus and tap response without changing semantics. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(button,a,[role="button"],input,textarea,select) {
+  -webkit-tap-highlight-color: transparent;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(button,[role="button"]) { touch-action: manipulation; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(button,a,input,textarea,select,[role="button"]):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--gh-ui-accent, #13835f) 82%, white);
+  outline-offset: 2px;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(input:not([type="checkbox"]):not([type="radio"]),textarea,select) {
+  border-radius: .9rem;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(button,[role="button"]) { min-height: max(2.65rem, 42px); }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-gh-primary-action],.gh-primary-action) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), 0 6px 16px color-mix(in srgb, var(--gh-ui-accent, #13835f) 17%, transparent);
+}
+
+/* Layout rhythm and responsive card grids. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-gh-section],.gh-module-section) { min-width: 0; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-gh-section-title],.gh-ds-section-heading) { margin-block: .25rem .7rem; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-card-grid],.gh-card-grid) { gap: clamp(.65rem, 1.6vw, 1rem); }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-empty-state],.gh-empty-state) { border-radius: 1.35rem; }
+
+/* Motion is quiet, optional, and fully disabled for reduced-motion preferences. */
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-gh-card],[data-listing-card],[data-community-card],[data-post-card],[data-event-card],[data-job-card],[data-course-card]) {
+    transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+  }
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-gh-card],[data-listing-card],[data-community-card],[data-post-card],[data-event-card],[data-job-card],[data-course-card]):hover {
+    border-color: color-mix(in srgb, var(--gh-ui-accent, #13835f) 32%, var(--border));
+    box-shadow: 0 14px 32px color-mix(in srgb, var(--gh-ui-accent, #13835f) 11%, transparent);
+    transform: translateY(-1px);
+  }
+}
+@media (max-width: 639px) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-gh-hero],.gh-discovery-hero,[data-balance-hero],.gh-balance-hero) { border-radius: 1.15rem; }
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-gh-card],[data-listing-card],[data-community-card],[data-post-card])::before { height: 2.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] *,
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] *::before,
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

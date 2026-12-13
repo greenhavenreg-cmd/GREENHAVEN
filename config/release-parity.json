@@ -1,6 +1,10 @@
 {
   "schemaVersion": 1,
+<<<<<<< Updated upstream
   "releaseTrain": "RUN693",
+=======
+  "releaseTrain": "RUN734",
+>>>>>>> Stashed changes
   "product": "GreenHaven",
   "productVersion": "0.338.274",
   "releasePolicy": "testnet-first-mainnet-gated",
@@ -81,5 +85,10 @@
     "noAutomaticPayoutExecution": true,
     "noMainnetSecretsInTestnet": true,
     "noTestnetSecretsInMainnet": true
+<<<<<<< Updated upstream
   }
+=======
+  },
+  "releaseId": "RUN734"
+>>>>>>> Stashed changes
 }
