@@ -1,6 +1,6 @@
-# GreenHaven Mainnet release boundary — RUN700
+# GreenHaven Mainnet release boundary — RUN733
 
-Mainnet is the production promotion target for the same GreenHaven product release `0.338.283`
+Mainnet is the production promotion target for the same GreenHaven product release `0.338.285`
 and the same source commit tested first on Testnet. Do not maintain a separate Mainnet feature
 branch or independently implement product functionality.
 

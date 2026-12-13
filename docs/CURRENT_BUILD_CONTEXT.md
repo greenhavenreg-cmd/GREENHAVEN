@@ -1,7 +1,7 @@
 # CURRENT BUILD CONTEXT — RUN725
 
-**Current source version:** `0.338.283`  
-**Current review candidate:** RUN700 (`0.338.283`), with RUN725 visual implementation changes  
+**Current source version:** `0.338.285`  
+**Current review candidate:** RUN733 (`0.338.285`), with RUN725 visual implementation changes  
 **Accepted user baseline:** RUN547 (`0.338.200`)
 
 RUN725 carries forward the RUN700 six-plan release controls and adds the visual-experience implementation candidate and candidate identity on top of RUN699 Plan 6 packaging and RUN698 Plan 5 verification. It carries forward the RUN695 Testnet four-flag A2U payout gate and route-level Mainnet RPC-isolation regression. The Matching transactional-outbox worker retains its five-minute Supabase Cron cadence using `pg_cron` and `pg_net`. The Testnet-only operational SQL is versioned at `supabase/ops/testnet_matching_outbox_cron.sql`; it calls `GET /api/internal/matching/outbox-worker` on the verified Testnet Preview alias every five minutes. Request authentication remains timing-safe bearer `CRON_SECRET`; Vercel Preview protection remains enabled and is bypassed only by a dedicated automation-bypass header. Both values are stored encrypted in Supabase Vault under `gh_testnet_matching_outbox_cron_secret` and `gh_testnet_vercel_preview_bypass`; no secret values are committed. The cron job and HTTP responses must be monitored through `cron.job_run_details` and `net._http_response`.
@@ -18,3 +18,8 @@ This current build context explicitly supersedes historical prompts/worklogs for
 ## RUN725 audit update — 2026-12-13
 
 The package, lockfile and in-app release version are synchronized at `0.338.283`; release parity and Mainnet contract carry the same product version. This does not close release Plans 1–5. Current connector inspection finds both connected Supabase projects inactive and their IDs do not match the canonical project references in the migration policy (`jhlsjnmfpakvibuuoygx` Testnet and `zvxymzwahfafeuyxvpzz` Mainnet). Treat the connector bindings as stale/misbound until the intended project targets are independently confirmed; do not rewrite migration history or repoint either environment based only on project display names. The connected Vercel project is still linked to `euclidaboGH/GH-CONNECT`, while this source context names `greenhavenreg-cmd/GREENHAVEN` as canonical. No deployment or database mutation is authorized.
+
+
+## RUN733 Vercel build-log correction — 2026-12-13
+
+The first Vercel prebuild failure was a stale release-contract productVersion: package.json was 0.338.285 while release/mainnet/release-contract.json still declared 0.338.283. RUN733R1 synchronizes the active release identity across package, app release, release parity, both Mainnet release-contract copies and release-plan status. This is metadata parity only; it does not approve Mainnet promotion, enable Mainnet A2U, apply migrations, or alter financial state.

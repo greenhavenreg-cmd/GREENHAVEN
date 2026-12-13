@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "releaseTrain": "RUN700",
+  "releaseTrain": "RUN733",
   "product": "GreenHaven",
-  "productVersion": "0.338.283",
+  "productVersion": "0.338.285",
   "releasePolicy": "testnet-first-mainnet-gated",
   "sourceOfTruth": "single-shared-source-tree",
   "sourceCommit": "resolved-by-ci-from-immutable-commit",
@@ -82,5 +82,5 @@
     "noMainnetSecretsInTestnet": true,
     "noTestnetSecretsInMainnet": true
   },
-  "releaseId": "RUN700"
+  "releaseId": "RUN733"
 }
