@@ -1,6 +1,6 @@
 {
   "product": "GREENHAVEN",
-  "releaseTrain": "RUN733",
+  "releaseTrain": "RUN700",
   "plans": [
     {
       "number": 1,
@@ -84,12 +84,12 @@
       "number": 6,
       "name": "Release packaging",
       "scope": [
-        "Create clean deterministic source ZIP after Plans 1\u20135 close",
+        "Create clean deterministic source ZIP after Plans 1–5 close",
         "Generate per-file manifest, checksum list and archive SHA-256",
         "Exclude secrets, local state, dependencies, Vercel metadata and previous archives"
       ],
       "acceptance": [
-        "Release gate opens only with Plans 1\u20135 CLOSED and evidence attached",
+        "Release gate opens only with Plans 1–5 CLOSED and evidence attached",
         "ZIP integrity and all checksums verify",
         "Archive contents reviewed and handoff report identifies Testnet-only scope"
       ]
