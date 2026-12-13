@@ -1,0 +1,89 @@
+/* RUN674 — premium product-wide interaction and reward presentation layer.
+   50 focused refinements; visual feedback only, no reward authority or balance mutation. */
+:root {
+  --gh-v2-radius: 1.15rem;
+  --gh-v2-edge: color-mix(in srgb, var(--border) 72%, transparent);
+  --gh-v2-elevation: 0 10px 28px color-mix(in srgb, #102a20 6%, transparent), 0 1px 2px color-mix(in srgb, var(--foreground) 3%, transparent);
+  --gh-v2-focus: color-mix(in srgb, #10b981 65%, var(--ring));
+}
+/* 01–10 · Feed, discovery and content moments. */
+.gh-world-feed { --gh-feed-gutter: clamp(.7rem, 2.8vw, 1rem); }
+.gh-world-feed [data-gh-module="feed"] { scroll-padding-top: 5rem; }
+.gh-world-feed :is(button,[role="button"]) { -webkit-tap-highlight-color: transparent; }
+.gh-world-feed :is(button,a):focus-visible { outline: 2px solid var(--gh-v2-focus); outline-offset: 2px; }
+.gh-world-feed article { transition: border-color .18s ease, box-shadow .18s ease; }
+.gh-world-feed article:focus-within { border-color: color-mix(in srgb, #10b981 28%, var(--border)); }
+.gh-world-feed [aria-pressed="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, #10b981 35%, transparent); }
+.gh-world-feed img { background: color-mix(in srgb, var(--muted) 72%, transparent); }
+.gh-world-feed [role="status"] { text-wrap: pretty; }
+.gh-world-feed :is(input,textarea) { accent-color: #059669; }
+/* 11–18 · Profiles and identity confidence. */
+.gh-world-profile .gh-world-profile-identity { isolation: isolate; }
+.gh-world-profile .gh-world-profile-identity :is(h1,h2) { letter-spacing: -.035em; text-wrap: balance; }
+.gh-world-profile :is([data-profile-section],.gh-profile-section) { scroll-margin-top: 5rem; }
+.gh-world-profile .gh-world-profile-cover img { object-fit: cover; }
+.gh-world-profile [aria-label*="verified"] { filter: drop-shadow(0 1px 2px color-mix(in srgb, #059669 20%, transparent)); }
+.gh-world-profile :is(button,a):focus-visible { outline: 2px solid var(--gh-v2-focus); outline-offset: 2px; }
+.gh-world-profile [role="tablist"] { scrollbar-width: none; }
+.gh-world-profile [role="tab"][aria-selected="true"] { text-decoration-thickness: 2px; text-underline-offset: .35rem; }
+/* 19–25 · Messaging clarity and calmer communication. */
+.gh-world-messages :is(button,a):focus-visible { outline: 2px solid var(--gh-v2-focus); outline-offset: 2px; }
+.gh-world-messages [data-message-row], .gh-world-messages [data-conversation-row] { transition: background-color .16s ease, border-color .16s ease; }
+.gh-world-messages :is([aria-label*="unread"],[data-unread="true"]) { font-variant-numeric: tabular-nums; }
+.gh-world-messages [role="log"] { overscroll-behavior: contain; scrollbar-gutter: stable; }
+.gh-world-messages textarea { line-height: 1.45; }
+.gh-world-messages [data-message-status] { white-space: nowrap; }
+.gh-world-messages [aria-live="polite"] { overflow-wrap: anywhere; }
+/* 26–31 · Communities: belonging, governance and readable activity. */
+.gh-world-community :is(button,a):focus-visible { outline: 2px solid var(--gh-v2-focus); outline-offset: 2px; }
+.gh-world-community :is(article,[data-community-card]) { transition: border-color .18s ease, box-shadow .18s ease; }
+.gh-world-community [role="tablist"] { scrollbar-width: none; }
+.gh-world-community [aria-pressed="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, #10b981 32%, transparent); }
+.gh-world-community :is(h1,h2,h3) { text-wrap: balance; }
+.gh-world-community [data-community-role] { font-variant-numeric: tabular-nums; }
+/* 32–38 · Marketplace: trust, product scanning and decision support. */
+.gh-world-marketplace :is(button,a):focus-visible { outline: 2px solid var(--gh-v2-focus); outline-offset: 2px; }
+.gh-world-marketplace :is([data-listing-card],article) { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.gh-world-marketplace [data-listing-price] { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.gh-world-marketplace [data-listing-image] { background: color-mix(in srgb, var(--muted) 70%, transparent); }
+.gh-world-marketplace [data-trust-indicator] { text-wrap: nowrap; }
+.gh-world-marketplace [role="toolbar"] { scrollbar-width: none; }
+.gh-world-marketplace :is(input,select,textarea) { min-width: 0; }
+/* 39–50 · Rewards, missions, achievements and earning truth. */
+.gh-world-rewards [data-gh-reward-surface="balance"] { border-color: color-mix(in srgb, #10b981 22%, var(--border)); box-shadow: var(--gh-v2-elevation); }
+.gh-world-rewards [data-gh-reward-surface="balance"] > div:first-child { align-items: center; }
+.gh-world-rewards [data-gh-reward-surface="balance"] [aria-live="polite"] { min-height: 1rem; }
+.gh-world-rewards [data-gh-reward-surface="balance"] .tabular-nums { font-feature-settings: "tnum" 1; }
+.gh-world-rewards [data-gh-reward-surface="next-action"] { position: relative; overflow: hidden; box-shadow: var(--gh-v2-elevation); }
+.gh-world-rewards [data-gh-reward-surface="next-action"]::after { position: absolute; inset: 0 auto 0 0; width: 3px; content: ""; background: linear-gradient(#10b981,#8b5cf6); }
+.gh-world-rewards .gh-reward-challenge { transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease; }
+.gh-world-rewards .gh-reward-challenge[data-gh-recommended="true"] { box-shadow: 0 8px 24px color-mix(in srgb, #059669 8%, transparent); }
+.gh-world-rewards .gh-reward-challenge[data-gh-challenge-status="completed"] { background: color-mix(in srgb, #10b981 3%, var(--card)); }
+.gh-world-rewards .gh-reward-challenge [role="progressbar"] { box-shadow: inset 0 1px 2px color-mix(in srgb, #000 7%, transparent); }
+.gh-world-rewards .gh-reward-challenge [role="progressbar"] > div { transition: width .45s cubic-bezier(.2,.75,.25,1); }
+.gh-world-rewards .gh-reward-achievement { border-color: color-mix(in srgb, #d6a84f 24%, var(--border)); box-shadow: var(--gh-v2-elevation); }
+.gh-world-rewards .gh-reward-achievement > span { background-image: linear-gradient(145deg, color-mix(in srgb, #f5c96b 22%, var(--card)), color-mix(in srgb, #8b5cf6 7%, var(--card))); }
+.gh-daily-reward-dialog { box-shadow: 0 24px 80px color-mix(in srgb, #071b14 30%, transparent); }
+.gh-world-rewards :is(button,a):focus-visible, .gh-daily-reward-dialog :is(button,a):focus-visible { outline: 2px solid var(--gh-v2-focus); outline-offset: 3px; }
+/* Shared motion: restrained, purposeful, and disabled for reduced-motion users. */
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .gh-world-feed article:hover, .gh-world-community :is(article,[data-community-card]):hover { box-shadow: var(--gh-v2-elevation); }
+  .gh-world-marketplace :is([data-listing-card],article):hover { transform: translateY(-2px); box-shadow: var(--gh-v2-elevation); }
+  .gh-world-rewards .gh-reward-challenge:hover { transform: translateY(-1px); }
+}
+@media (max-width: 420px) {
+  .gh-world-rewards [data-gh-reward-surface="balance"] { padding-inline: .7rem; }
+  .gh-world-rewards [data-gh-reward-surface="balance"] .grid-cols-3 { gap: .35rem; }
+  .gh-world-rewards [data-gh-reward-surface="balance"] .grid-cols-3 > div { padding-inline: .45rem; }
+  .gh-world-rewards .gh-reward-challenge { padding: .8rem; }
+  .gh-daily-reward-dialog { max-height: min(88dvh, 48rem); overflow-y: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-world-feed *, .gh-world-profile *, .gh-world-messages *, .gh-world-community *, .gh-world-marketplace *, .gh-world-rewards *, .gh-daily-reward-dialog * {
+    scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+  }
+}
+.gh-world-rewards .gh-achievement-rarity { display: inline-flex; align-items: center; border: 1px solid color-mix(in srgb, #d6a84f 30%, var(--border)); border-radius: 999px; padding: .12rem .45rem; color: color-mix(in srgb, #a16b12 82%, var(--foreground)); font-size: .62rem; font-weight: 750; letter-spacing: .02em; }
+.gh-world-rewards .gh-achievement-icon { color: color-mix(in srgb, #c18a2d 82%, var(--foreground)); }
+.gh-world-rewards .gh-achievement-rarity[data-rarity="epic"] { border-color: color-mix(in srgb, #8b5cf6 40%, var(--border)); color: #8b5cf6; }
+.gh-world-rewards .gh-achievement-rarity[data-rarity="rare"] { border-color: color-mix(in srgb, #0ea5e9 35%, var(--border)); color: #0284c7; }

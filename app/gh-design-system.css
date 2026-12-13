@@ -1,0 +1,230 @@
+/* RUN578 / Phase 1 — canonical GreenHaven design-system contract.
+   Additive aliases intentionally map to existing Quiet Premium runtime values.
+   Legacy selectors and module-specific styling remain intact during migration. */
+:root {
+  color-scheme: light;
+  --gh-ds-color-canvas: var(--background);
+  --gh-ds-color-surface: var(--card);
+  --gh-ds-color-surface-raised: var(--popover);
+  --gh-ds-color-text: var(--foreground);
+  --gh-ds-color-text-muted: var(--muted-foreground);
+  --gh-ds-color-border: var(--border);
+  --gh-ds-color-accent: var(--primary);
+  --gh-ds-color-accent-soft: var(--accent);
+  --gh-ds-color-success: var(--success);
+  --gh-ds-color-warning: var(--gold);
+  --gh-ds-color-danger: var(--destructive);
+  --gh-ds-color-info: var(--info);
+  --gh-ds-color-muted-surface: var(--muted);
+  --gh-ds-color-input: var(--input);
+  --gh-ds-color-on-accent: var(--primary-foreground);
+  --gh-ds-color-overlay: rgb(0 0 0 / .48);
+  --gh-ds-color-focus: var(--ring);
+
+  --gh-ds-space-1: var(--gh-space-1, 0.25rem);
+  --gh-ds-space-2: var(--gh-space-2, 0.5rem);
+  --gh-ds-space-3: var(--gh-space-3, 0.75rem);
+  --gh-ds-space-4: var(--gh-space-4, 1rem);
+  --gh-ds-space-5: var(--gh-space-5, 1.5rem);
+  --gh-ds-space-6: var(--gh-space-6, 2rem);
+  --gh-ds-space-7: var(--gh-space-7, 2.5rem);
+  --gh-ds-space-8: var(--gh-space-8, 3rem);
+
+  --gh-ds-radius-sm: var(--gh-radius-sm, 0.75rem);
+  --gh-ds-radius-md: var(--gh-radius-md, 1rem);
+  --gh-ds-radius-lg: var(--gh-radius-lg, 1.25rem);
+  --gh-ds-radius-xl: 1.5rem;
+  --gh-ds-type-display: var(--gh-type-display, clamp(1.75rem, 1.3rem + 1vw, 2.5rem));
+  --gh-ds-type-title: clamp(1.25rem, 1.05rem + 0.45vw, 1.625rem);
+  --gh-ds-type-heading: var(--gh-type-title, 1.125rem);
+  --gh-ds-type-body: var(--gh-type-body, 0.9375rem);
+  --gh-ds-type-meta: var(--gh-type-meta, 0.75rem);
+
+  --gh-ds-motion-fast: 120ms;
+  --gh-ds-motion-standard: 180ms;
+  --gh-ds-motion-slow: 260ms;
+  --gh-ds-easing-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --gh-ds-page-gutter: var(--gh-page-gutter, clamp(0.875rem, 2.5vw, 1.5rem));
+  --gh-ds-content-max: var(--gh-shell-content-max, 76rem);
+  --gh-ds-control-min-height: 2.75rem;
+
+  /* RUN584: complete semantic layout and component tokens. */
+  --gh-ds-elevation-flat: none;
+  --gh-ds-elevation-low: 0 1px 2px rgb(15 23 42 / .045);
+  --gh-ds-elevation-raised: 0 8px 24px rgb(15 23 42 / .08);
+  --gh-ds-elevation-overlay: 0 18px 56px rgb(15 23 42 / .18);
+  --gh-ds-density-compact: .75rem;
+  --gh-ds-density-comfortable: 1rem;
+  --gh-ds-density-spacious: 1.5rem;
+  --gh-ds-border-subtle: 1px;
+  --gh-ds-border-standard: 1px;
+  --gh-ds-border-strong: 2px;
+  --gh-ds-breakpoint-sm: 40rem;
+  --gh-ds-breakpoint-md: 48rem;
+  --gh-ds-breakpoint-lg: 64rem;
+  --gh-ds-breakpoint-xl: 80rem;
+  --gh-ds-focus-width: 2px;
+  --gh-ds-focus-offset: 3px;
+  --gh-ds-content-reading: 68ch;
+  --gh-ds-control-radius: var(--gh-ds-radius-md);
+  --gh-ds-weight-regular: 400;
+  --gh-ds-weight-medium: 500;
+  --gh-ds-weight-semibold: 650;
+  --gh-ds-weight-bold: 750;
+  --gh-ds-line-height-tight: 1.15;
+  --gh-ds-line-height-body: 1.5;
+  --gh-ds-line-height-relaxed: 1.65;
+  --gh-ds-z-base: 0;
+  --gh-ds-z-sticky: 20;
+  --gh-ds-z-dropdown: 40;
+  --gh-ds-z-overlay: 60;
+  --gh-ds-z-modal: 80;
+  --gh-ds-z-toast: 100;
+}
+
+.dark {
+  color-scheme: dark;
+  --gh-ds-color-canvas: var(--background);
+  --gh-ds-color-surface: var(--card);
+  --gh-ds-color-surface-raised: var(--popover);
+  --gh-ds-color-text: var(--foreground);
+  --gh-ds-color-text-muted: var(--muted-foreground);
+  --gh-ds-color-border: var(--border);
+  --gh-ds-color-accent: var(--primary);
+  --gh-ds-color-accent-soft: var(--accent);
+}
+
+/* Opt-in primitives: new/rebuilt surfaces adopt these; no broad restyle. */
+[data-gh-foundation] { min-width: 0; color: var(--gh-ds-color-text); }
+.gh-ds-page { width: min(100% - 2 * var(--gh-ds-page-gutter), var(--gh-ds-content-max)); margin-inline: auto; }
+.gh-ds-stack { display: flex; flex-direction: column; gap: var(--gh-ds-space-4); min-width: 0; }
+.gh-ds-section-heading { display: flex; align-items: end; justify-content: space-between; gap: var(--gh-ds-space-3); min-width: 0; }
+.gh-ds-section-heading h2 { margin: 0; font-size: var(--gh-ds-type-heading); line-height: 1.3; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+.gh-ds-section-heading p { margin: var(--gh-ds-space-1) 0 0; color: var(--gh-ds-color-text-muted); font-size: var(--gh-ds-type-meta); line-height: 1.45; }
+.gh-ds-surface { min-width: 0; border: 1px solid var(--gh-ds-color-border); border-radius: var(--gh-ds-radius-lg); background: var(--gh-ds-color-surface); box-shadow: var(--gh-card-shadow, 0 1px 2px rgb(0 0 0 / .04)); }
+.gh-ds-metric { display: flex; flex-direction: column; gap: var(--gh-ds-space-2); padding: var(--gh-card-padding, 1rem); }
+.gh-ds-metric-label { color: var(--gh-ds-color-text-muted); font-size: var(--gh-ds-type-meta); font-weight: 600; }
+.gh-ds-metric-value { color: var(--gh-ds-color-text); font-size: clamp(1.5rem, 1.15rem + 1vw, 2.125rem); font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.035em; }
+.gh-ds-state { display: grid; justify-items: center; gap: var(--gh-ds-space-3); padding: clamp(1.5rem, 4vw, 2.5rem); text-align: center; }
+.gh-ds-state [data-state-title] { font-weight: 700; }
+.gh-ds-state [data-state-description] { max-width: 38rem; color: var(--gh-ds-color-text-muted); font-size: var(--gh-ds-type-body); line-height: 1.55; }
+[data-gh-foundation] :where(button,a,input,textarea,select,[role="button"],[tabindex]):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+[data-gh-foundation] :where(button,a,[role="button"]) { touch-action: manipulation; }
+@media (prefers-reduced-motion: reduce) {
+  [data-gh-foundation] *, [data-gh-foundation] *::before, [data-gh-foundation] *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* RUN579: accessibility hardening for newly reconstructed surfaces. */
+[data-gh-foundation] :where(button, a, input, textarea, select, [role="button"], [data-gh-control]) {
+  min-block-size: var(--gh-ds-control-min-height);
+}
+[data-gh-foundation] :where(button, a, [role="button"], [data-gh-hit-target]) {
+  min-inline-size: var(--gh-ds-control-min-height);
+}
+[data-gh-foundation] :where(button, a, input, textarea, select, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--ring, var(--gh-ds-color-accent));
+  outline-offset: 3px;
+}
+@media (prefers-contrast: more) {
+  [data-gh-foundation] .gh-ds-surface {
+    border-color: var(--gh-ds-color-text);
+  }
+  [data-gh-foundation] .gh-ds-section-heading p,
+  [data-gh-foundation] .gh-ds-metric-label {
+    color: var(--gh-ds-color-text);
+  }
+}
+@media (forced-colors: active) {
+  [data-gh-foundation] .gh-ds-surface {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  [data-gh-foundation] :where(button, a, input, textarea, select, [role="button"], [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 3px;
+  }
+}
+
+
+/* RUN584: reusable composition primitives for the platform reconstruction. */
+[data-gh-foundation] .gh-ds-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gh-ds-space-4);
+  min-width: 0;
+}
+[data-gh-foundation] .gh-ds-page-title {
+  margin: 0;
+  color: var(--gh-ds-color-text);
+  font-size: var(--gh-ds-type-display);
+  line-height: 1.08;
+  font-weight: 760;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+[data-gh-foundation] .gh-ds-page-description {
+  max-width: var(--gh-ds-content-reading);
+  margin: var(--gh-ds-space-2) 0 0;
+  color: var(--gh-ds-color-text-muted);
+  font-size: var(--gh-ds-type-body);
+  line-height: 1.6;
+}
+[data-gh-foundation] .gh-ds-card {
+  min-width: 0;
+  padding: var(--gh-ds-density-comfortable);
+  border: var(--gh-ds-border-standard) solid var(--gh-ds-color-border);
+  border-radius: var(--gh-ds-radius-lg);
+  background: var(--gh-ds-color-surface);
+  box-shadow: var(--gh-ds-elevation-low);
+}
+[data-gh-foundation] .gh-ds-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gh-ds-space-3);
+  min-width: 0;
+  padding-block: var(--gh-ds-density-compact);
+}
+[data-gh-foundation] .gh-ds-list-row + .gh-ds-list-row {
+  border-top: var(--gh-ds-border-standard) solid var(--gh-ds-color-border);
+}
+[data-gh-foundation] .gh-ds-divider {
+  height: 1px;
+  border: 0;
+  background: var(--gh-ds-color-border);
+}
+[data-gh-foundation] .gh-ds-skeleton {
+  display: block;
+  min-height: .75rem;
+  border-radius: var(--gh-ds-radius-sm);
+  background: color-mix(in srgb, var(--gh-ds-color-text-muted) 13%, transparent);
+  animation: gh-ds-pulse 1.4s ease-in-out infinite;
+}
+@keyframes gh-ds-pulse { 50% { opacity: .48; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-gh-foundation] .gh-ds-skeleton { animation: none; }
+}
+@media (max-width: 40rem) {
+  [data-gh-foundation] .gh-ds-page-header { flex-direction: column; align-items: stretch; }
+}
+
+
+/* RUN587: feed-only adoption of canonical surface tokens. Other post surfaces
+   retain their established styling until their own migration pass. */
+.gh-world-feed .gh-post-card[data-gh-foundation="post-card"] {
+  --gh-fb-card-radius: var(--gh-ds-radius-lg);
+  --gh-card-shadow: var(--gh-ds-elevation-low);
+  border-color: color-mix(in srgb, var(--gh-ds-color-border) 88%, transparent);
+  transition-duration: var(--gh-ds-motion-standard);
+}
+.dark .gh-world-feed .gh-post-card[data-gh-foundation="post-card"] {
+  border-color: color-mix(in srgb, var(--gh-ds-color-border) 92%, transparent);
+}
+[data-gh-foundation="composer"] {
+  --gh-card-shadow: var(--gh-ds-elevation-low);
+}
+[data-gh-foundation="composer"] .gh-ds-card {
+  border-color: color-mix(in srgb, var(--gh-ds-color-border) 92%, transparent);
+  box-shadow: var(--gh-ds-elevation-low);
+}

@@ -1,0 +1,53 @@
+{
+  "release": "RUN684",
+  "network": "mainnet",
+  "databaseProjectRef": "zvxymzwahfafeuyxvpzz",
+  "migrationSource": "supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv",
+  "automaticApply": false,
+  "productionMigrationExecution": "BLOCKED_PENDING_OWNER_APPROVAL_AND_REHEARSAL",
+  "observedLiveHistory": {
+    "rows": 126,
+    "mappedToCurrentSourceManifest": 2,
+    "unmatchedRows": 124,
+    "knownAppliedSourceMigrations": [
+      "20261211030857_gh_auth_control_plane_durable.sql",
+      "20261211164113_gh_auth_control_plane_schema_alignment.sql"
+    ],
+    "unmatchedHistoryAction": "Do not generate replay SQL or infer filenames. Reconcile each live version to exact source hash and deployed commit."
+  },
+  "sourceInventory": {
+    "total": 277,
+    "mainnetReviewRequiredNotApproved": 119,
+    "holdForExplicitApproval": 1,
+    "doNotApplyWithoutWrittenApproval": 2,
+    "excludeFromMainnetCandidate": 9,
+    "holdForDisposablePostgres17Rehearsal": 143,
+    "appliedMainnetDoNotReplay": 2,
+    "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1
+  },
+  "newMainnetOnlyMigration": {
+    "version": "20261211220000",
+    "file": "20261211220000_run684_mainnet_atomic_pi_marketplace.sql",
+    "purpose": "Atomically lock the listing row and require PI currency before delegating to existing inventory reservation functions.",
+    "status": "HOLD_FOR_DISPOSABLE_PG17_REHEARSAL",
+    "notApplied": true,
+    "requiredTests": [
+      "existing idempotency replay",
+      "GHC listing rejected",
+      "PI listing reserved",
+      "concurrent listing currency update blocked until reservation commits",
+      "variant listing reservation",
+      "duplicate idempotency key",
+      "service_role only EXECUTE",
+      "anon/authenticated denied"
+    ],
+    "sha256": "b2404e3263a48fa6af96d749b9fd4e1196825b64d7f1509fd1fb3f07fd10b869",
+    "bytes": 3309,
+    "sourceClassification": "MAINNET_ONLY"
+  },
+  "policy": {
+    "testnetDatabaseMustNotReceiveMainnetOnlyMigration": true,
+    "mainnetMustNotReceiveTestnetMigrations": true,
+    "allMigrationChangesRequireExplicitApproval": true
+  }
+}

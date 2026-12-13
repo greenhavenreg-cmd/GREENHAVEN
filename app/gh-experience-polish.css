@@ -1,0 +1,89 @@
+/* RUN673 — cross-section experience refinement for the five primary product surfaces.
+   Presentation-only: no changes to identity, permissions, data authority or money movement. */
+:root {
+  --gh-experience-edge: color-mix(in srgb, var(--border) 78%, transparent);
+  --gh-experience-wash: color-mix(in srgb, var(--primary) 4.5%, var(--background));
+}
+.gh-experience-section-header {
+  position: relative; isolation: isolate;
+  border-color: var(--gh-experience-edge) !important;
+  background: color-mix(in srgb, var(--card) 94%, var(--background)) !important;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground) 2%, transparent);
+  -webkit-backdrop-filter: saturate(1.25) blur(14px); backdrop-filter: saturate(1.25) blur(14px);
+}
+.gh-experience-section-header::after {
+  position: absolute; z-index: -1; right: 0; bottom: -1px; left: 0; height: 1px;
+  content: ""; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 24%, transparent), transparent); pointer-events: none;
+}
+.gh-experience-section-header :is(h1,h2) { letter-spacing: -.025em; text-wrap: balance; }
+.gh-experience-section-header :is(button,a) { -webkit-tap-highlight-color: transparent; }
+
+/* Home/feed: an editorial introduction, without adding cards around feed items. */
+.gh-world-feed .gh-experience-section-intro--feed {
+  position: relative; padding: clamp(.8rem, 2.5vw, 1.1rem) clamp(.65rem, 2vw, .9rem) .9rem;
+  border-bottom: 1px solid var(--gh-experience-edge);
+  background: linear-gradient(110deg, var(--gh-experience-wash), transparent 72%);
+  border-radius: 1rem 1rem .4rem .4rem;
+}
+.gh-world-feed .gh-experience-section-intro--feed :is(h1,h2) {
+  max-width: 18ch; font-size: clamp(1.25rem, 4.2vw, 1.7rem); line-height: 1.12; letter-spacing: -.04em;
+}
+.gh-world-feed .gh-experience-section-intro--feed p:last-child { max-width: 52ch; line-height: 1.55; }
+
+/* Inbox: clearer title/search/filter grouping while preserving existing controls. */
+.gh-world-messages [data-gh-section-header="messages"] {
+  padding-bottom: .55rem; background-image: linear-gradient(100deg, var(--gh-experience-wash), transparent 65%);
+}
+.gh-world-messages [data-gh-section-header="messages"] > div:first-child { min-height: 2.4rem; }
+.gh-world-messages [data-gh-section-header="messages"] [role="tablist"] { padding: .25rem .1rem .4rem; scroll-padding-inline: .75rem; }
+
+/* Profile: distinguish utility chrome from the identity hero. */
+.gh-world-profile [data-gh-section-header="profile"] {
+  min-height: 2.9rem; background-image: linear-gradient(100deg, color-mix(in srgb, #10b981 5%, var(--card)), transparent 70%);
+}
+.gh-world-profile .gh-world-profile-cover {
+  position: relative; isolation: isolate;
+  background-image: linear-gradient(135deg, color-mix(in srgb, #059669 24%, var(--background)), color-mix(in srgb, #7c3aed 12%, var(--background)));
+}
+.gh-world-profile .gh-world-profile-cover::after {
+  position: absolute; z-index: 0; inset: auto 0 0; height: 38%; content: "";
+  background: linear-gradient(transparent, color-mix(in srgb, #071b14 22%, transparent)); pointer-events: none;
+}
+.gh-world-profile .gh-world-profile-cover > button { z-index: 0; }
+.gh-world-profile .gh-world-profile-cover > button[aria-label*="cover"] { z-index: 1; }
+
+/* Communities: harmonise the expanded and compact header with the product shell. */
+.gh-world-community .gh-experience-section-header {
+  background-image: linear-gradient(100deg, color-mix(in srgb, #10b981 4.5%, var(--background)), transparent 72%);
+}
+.gh-world-community .gh-experience-section-header [role="search"],
+.gh-world-community .gh-experience-section-header input { min-width: 0; }
+.gh-world-community [aria-label="Community search"] { border-color: var(--gh-experience-edge); }
+
+/* Marketplace: separate the destination title from the action rail; keep all workflows visible. */
+.gh-world-marketplace [data-gh-section-header="marketplace"] {
+  background-image: linear-gradient(100deg, color-mix(in srgb, #10b981 5%, var(--card)), transparent 72%);
+}
+.gh-world-marketplace [data-gh-section-header="marketplace"] [role="toolbar"] {
+  padding-top: .2rem; padding-bottom: .35rem; scroll-padding-inline: .75rem; overscroll-behavior-inline: contain;
+}
+.gh-world-marketplace [data-gh-section-header="marketplace"] [role="toolbar"] button {
+  min-height: 2.65rem; box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground) 3%, transparent);
+}
+.gh-world-marketplace [data-gh-section-header="marketplace"] [role="toolbar"] button[aria-pressed="true"] {
+  box-shadow: 0 3px 12px color-mix(in srgb, #059669 16%, transparent);
+}
+@media (min-width: 768px) {
+  .gh-world-feed .gh-experience-section-intro--feed { margin-inline: .15rem; }
+  .gh-world-profile .gh-world-profile-cover { height: 10.5rem; }
+}
+@media (max-width: 420px) {
+  .gh-world-messages [data-gh-section-header="messages"] { padding-inline: .7rem; }
+  .gh-world-marketplace [data-gh-section-header="marketplace"] [role="toolbar"] { gap: .45rem; }
+  .gh-world-profile .gh-world-profile-cover { height: 7.25rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-experience-section-header *, .gh-world-marketplace [data-gh-section-header="marketplace"] [role="toolbar"] button {
+    scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important;
+  }
+}

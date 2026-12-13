@@ -1,0 +1,119 @@
+/* RUN522 — premium finish for the wallet, the withdraw sheet and the shared surfaces.
+   Layered on top of existing components through stable hook classes (gh-wsheet*, gh-wstep*, gh-wcard, gh-wstat*, gh-wrow)
+   and the existing .gh-world-* scopes. Visual only: no behaviour, copy or data changes live here. */
+
+:root {
+  --gh-w-violet-1: #7c3aed;
+  --gh-w-violet-2: #5b21b6;
+  --gh-w-ink: #14102a;
+  --gh-w-line: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --gh-w-card: color-mix(in srgb, var(--card) 97%, #7c3aed 3%);
+  --gh-w-shadow-sm: 0 1px 2px rgb(20 16 42 / .04), 0 4px 14px rgb(20 16 42 / .05);
+  --gh-w-shadow-lg: 0 -12px 48px rgb(20 16 42 / .22), 0 2px 6px rgb(20 16 42 / .08);
+  --gh-w-ease: cubic-bezier(.2, .7, .2, 1);
+}
+.dark {
+  --gh-w-line: color-mix(in srgb, var(--foreground) 14%, transparent);
+  --gh-w-card: color-mix(in srgb, var(--card) 94%, #a78bfa 6%);
+  --gh-w-shadow-sm: 0 1px 2px rgb(0 0 0 / .3), 0 6px 18px rgb(0 0 0 / .22);
+  --gh-w-shadow-lg: 0 -12px 48px rgb(0 0 0 / .55);
+}
+
+/* ---------- Withdraw sheet ---------- */
+.gh-wsheet {
+  border: 1px solid var(--gh-w-line);
+  box-shadow: var(--gh-w-shadow-lg) !important;
+  animation: gh-wsheet-in .32s var(--gh-w-ease) both;
+  font-feature-settings: "tnum" 1, "cv11" 1;
+}
+.gh-wsheet::before { /* grab handle */
+  content: ""; position: absolute; top: 6px; left: 50%; width: 38px; height: 4px; margin-left: -19px;
+  border-radius: 999px; background: color-mix(in srgb, var(--foreground) 18%, transparent); z-index: 2; pointer-events: none;
+}
+@keyframes gh-wsheet-in { from { transform: translateY(18px); opacity: .0; } to { transform: none; opacity: 1; } }
+
+.gh-wsheet-head { padding-top: 1.1rem; background: linear-gradient(180deg, color-mix(in srgb, var(--gh-w-violet-1) 6%, transparent), transparent); }
+.gh-wsheet-badge {
+  background: linear-gradient(145deg, var(--gh-w-violet-1), var(--gh-w-violet-2)) !important;
+  box-shadow: 0 6px 14px -4px rgb(91 33 182 / .55), inset 0 1px 0 rgb(255 255 255 / .28);
+}
+.gh-wsheet-head p:first-child { letter-spacing: -.01em; }
+
+/* Stepper: numbered dots with a connecting rail */
+.gh-wsteps { position: relative; gap: .25rem; }
+.gh-wstep { position: relative; display: flex; flex-direction: column; align-items: center; gap: .3rem; background: transparent !important; padding: .15rem .1rem !important; letter-spacing: .04em; }
+.gh-wstep:not(:last-child)::after {
+  content: ""; position: absolute; top: .78rem; left: calc(50% + .85rem); right: calc(-50% + .85rem); height: 2px; border-radius: 2px;
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.gh-wstep[data-state="done"]:not(:last-child)::after { background: #10b981; }
+.gh-wstep-dot {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 999px;
+  font-size: .68rem; font-weight: 800; line-height: 1; border: 1.5px solid color-mix(in srgb, var(--foreground) 18%, transparent);
+  background: var(--card); color: var(--muted-foreground); transition: all .25s var(--gh-w-ease); position: relative; z-index: 1;
+}
+.gh-wstep[data-state="active"] .gh-wstep-dot { background: linear-gradient(145deg, var(--gh-w-violet-1), var(--gh-w-violet-2)); border-color: transparent; color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--gh-w-violet-1) 18%, transparent); }
+.gh-wstep[data-state="done"] .gh-wstep-dot { background: #10b981; border-color: transparent; color: #fff; }
+.gh-wstep-label { font-size: .6rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; line-height: 1.15; }
+.gh-wstep[data-state="active"] .gh-wstep-label { color: var(--gh-w-violet-2); }
+.dark .gh-wstep[data-state="active"] .gh-wstep-label { color: #c4b5fd; }
+
+/* Inputs, banners, buttons inside the sheet */
+.gh-wsheet input[inputmode], .gh-wsheet input[type="text"], .gh-wsheet input[type="password"], .gh-wsheet input[type="tel"], .gh-wsheet input[type="number"] {
+  border-radius: 1rem; transition: box-shadow .2s var(--gh-w-ease), border-color .2s var(--gh-w-ease);
+}
+.gh-wsheet input:focus-visible { outline: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--gh-w-violet-1) 20%, transparent); border-color: var(--gh-w-violet-1); }
+.gh-wsheet [class*="bg-muted/30"], .gh-wsheet [class*="bg-muted/20"] { border-color: var(--gh-w-line); box-shadow: var(--gh-w-shadow-sm); }
+.gh-wsheet [class*="bg-amber-50"], .gh-wsheet [class*="bg-amber-100"] { border-radius: .9rem; }
+.gh-wsheet [class*="bg-emerald-50"] { border: 1px solid color-mix(in srgb, #10b981 22%, transparent); border-radius: .9rem; }
+.gh-wsheet button[class*="bg-violet-700"], .gh-wsheet button[class*="bg-violet-600"] {
+  background-image: linear-gradient(145deg, var(--gh-w-violet-1), var(--gh-w-violet-2));
+  box-shadow: 0 10px 22px -10px rgb(91 33 182 / .65), inset 0 1px 0 rgb(255 255 255 / .22);
+  letter-spacing: .005em; transition: transform .15s var(--gh-w-ease), box-shadow .2s var(--gh-w-ease), filter .2s;
+}
+.gh-wsheet button[class*="bg-violet-700"]:active:not(:disabled), .gh-wsheet button[class*="bg-violet-600"]:active:not(:disabled) { transform: scale(.985); }
+.gh-wsheet button:focus-visible { outline: 2px solid var(--gh-w-violet-1); outline-offset: 2px; }
+.gh-wsheet button:disabled { box-shadow: none; filter: saturate(.7); }
+
+/* ---------- Wallet screen surfaces ---------- */
+.gh-wcard {
+  background: var(--gh-w-card) !important; border-color: var(--gh-w-line) !important; border-radius: 1.1rem !important;
+  box-shadow: var(--gh-w-shadow-sm); padding: .95rem 1rem !important;
+}
+.gh-wconn > div:first-child p:first-child { font-size: .8rem !important; font-weight: 800; letter-spacing: -.005em; }
+.gh-waddr { border: 1px solid var(--gh-w-line); background: var(--card) !important; border-radius: .85rem !important; }
+.gh-waddr [data-pi-wallet-address] { letter-spacing: .02em; }
+.gh-wdetails > summary { list-style: none; display: inline-flex; align-items: center; gap: .3rem; }
+.gh-wdetails > summary::-webkit-details-marker { display: none; }
+.gh-wdetails > summary::after { content: "›"; transition: transform .2s var(--gh-w-ease); display: inline-block; font-size: .9rem; line-height: 1; }
+.gh-wdetails[open] > summary::after { transform: rotate(90deg); }
+
+.gh-wstats { gap: .55rem !important; }
+.gh-wstat {
+  background: var(--gh-w-card) !important; border: 1px solid var(--gh-w-line); border-radius: 1rem !important;
+  box-shadow: var(--gh-w-shadow-sm); padding: .7rem .6rem !important;
+}
+.gh-wstat p:first-child { font-size: .58rem !important; letter-spacing: .12em !important; }
+.gh-wstat p:last-child { font-size: 1rem !important; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+
+.gh-wledger { display: block; }
+.gh-wrow { padding: .7rem .1rem; border-bottom: 1px solid var(--gh-w-line); }
+.gh-wrow:last-child { border-bottom: 0; }
+.gh-wrow p.font-semibold { font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.gh-wrow span[class*="rounded-full"] { display: inline-block; margin-top: .2rem; font-weight: 700; letter-spacing: .02em; }
+
+/* ---------- Shared screens (profile, discover, messages, communities) ---------- */
+.gh-world-wallet h1, .gh-world-wallet h2, .gh-world-wallet h3 { letter-spacing: -.012em; }
+.gh-world-wallet [class*="tabular-nums"], .gh-wsheet [class*="tabular-nums"] { font-variant-numeric: tabular-nums; }
+.gh-world-wallet button, .gh-wsheet button { -webkit-tap-highlight-color: transparent; }
+.gh-world-wallet button:not(:disabled):active { transition: transform .12s var(--gh-w-ease); }
+
+@media (prefers-reduced-motion: reduce) {
+  .gh-wsheet { animation: none; }
+  .gh-wstep-dot, .gh-wdetails > summary::after, .gh-wsheet button { transition: none; }
+}
+
+/* RUN532 — compact information disclosure in the balance-first wallet overview. */
+.gh-world-wallet details[open] > summary .details-chevron { transform: rotate(90deg); }
+.gh-world-wallet details > summary { -webkit-tap-highlight-color: transparent; }
+.gh-world-wallet details > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: .9rem; }

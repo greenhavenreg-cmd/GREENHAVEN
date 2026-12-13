@@ -1,0 +1,162 @@
+/* RUN677 — 30 user-facing experience upgrades. Presentation-only: no API, auth, wallet, payment, or data-flow changes. */
+:root {
+  --gh-elite-ink: #13251f;
+  --gh-elite-muted: #65766f;
+  --gh-elite-line: color-mix(in srgb, var(--border) 78%, transparent);
+  --gh-elite-glass: color-mix(in srgb, var(--card) 92%, transparent);
+  --gh-elite-green: #087f5b;
+  --gh-elite-mint: #dff7ec;
+  --gh-elite-gold: #b88736;
+  --gh-elite-radius: 1.2rem;
+  --gh-elite-shadow: 0 2px 5px rgb(16 39 30 / .035), 0 12px 30px rgb(16 39 30 / .055);
+  --gh-elite-shadow-hover: 0 5px 12px rgb(16 39 30 / .06), 0 22px 48px rgb(16 39 30 / .10);
+  --gh-elite-ease: cubic-bezier(.2,.7,.2,1);
+}
+.dark {
+  --gh-elite-ink: #e7f2ed;
+  --gh-elite-muted: #a1b2aa;
+  --gh-elite-line: color-mix(in srgb, var(--border) 88%, transparent);
+  --gh-elite-glass: color-mix(in srgb, var(--card) 88%, transparent);
+  --gh-elite-green: #48d6a2;
+  --gh-elite-mint: #123a2c;
+  --gh-elite-gold: #e5bd70;
+  --gh-elite-shadow: 0 2px 8px rgb(0 0 0 / .22), 0 14px 34px rgb(0 0 0 / .18);
+  --gh-elite-shadow-hover: 0 6px 16px rgb(0 0 0 / .28), 0 24px 54px rgb(0 0 0 / .24);
+}
+
+/* 01 — refined type hierarchy and reading rhythm */
+.gh-app-shell { font-family: var(--font-geist-sans, Geist, ui-sans-serif, system-ui, sans-serif); letter-spacing: -.008em; }
+.gh-app-shell :where(h1,h2,h3,h4) { color: var(--foreground); text-wrap: balance; letter-spacing: -.035em; }
+.gh-app-shell :where(p,li) { text-wrap: pretty; }
+.gh-app-shell :where(small,.text-xs) { letter-spacing: .005em; }
+
+/* 02 — premium page surfaces without flattening existing screen layouts */
+.gh-app-shell :where(.gh-world-feed,.gh-world-profile,.gh-world-messages,.gh-world-community,.gh-world-marketplace,.gh-world-rewards,.gh-world-discovery,.gh-world-membership,.gh-world-settings) { background: var(--background); }
+.gh-app-shell :where(.gh-page-container,.gh-marketplace-content,.gh-world-discovery-results) { scrollbar-gutter: stable; }
+
+/* 03 — elevated card language */
+.gh-app-shell :where(.gh-post-card,.gh-card-surface,.gh-surface-elevated,[data-gh-card],[data-post-card],[data-community-card],[data-listing-card]) { border-color: var(--gh-elite-line); border-radius: var(--gh-elite-radius); box-shadow: var(--gh-elite-shadow); }
+
+/* 04 — card hover and press feedback */
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .gh-app-shell :where(.gh-post-card,.gh-card-interactive,[data-gh-interactive="card"],[data-listing-card],[data-community-card]) { transition: transform .2s var(--gh-elite-ease), box-shadow .2s var(--gh-elite-ease), border-color .2s var(--gh-elite-ease); }
+  .gh-app-shell :where(.gh-card-interactive,[data-gh-interactive="card"],[data-listing-card],[data-community-card]):hover { transform: translateY(-2px); box-shadow: var(--gh-elite-shadow-hover); }
+}
+
+/* 05 — feed column and post separation */
+.gh-world-feed .gh-premium-feed-list { max-width: min(100%, 52rem); gap: .95rem; }
+.gh-world-feed .gh-post-card { overflow: clip; background: var(--card); }
+.gh-world-feed .gh-feed-post-slot { content-visibility: auto; contain-intrinsic-size: auto 34rem; }
+
+/* 06 — composer gets a clear, inviting entry point */
+.gh-world-feed :where([data-gh-foundation="composer"],.gh-composer-prompt,.gh-post-composer-trigger) { border: 1px solid var(--gh-elite-line); border-radius: 1.15rem; background: var(--card); box-shadow: var(--gh-elite-shadow); }
+
+/* 07 — media presentation */
+.gh-app-shell :where(.gh-post-card img,.gh-post-card video,[data-post-card] img,[data-post-card] video) { border-radius: .95rem; }
+.gh-app-shell :where(img,video) { max-width: 100%; }
+
+/* 08 — section headers */
+.gh-app-shell :where(.gh-experience-section-header,.gh-page-header-slim,[data-gh-section-header]) { border-color: var(--gh-elite-line); background: var(--gh-elite-glass); backdrop-filter: blur(18px) saturate(1.25); -webkit-backdrop-filter: blur(18px) saturate(1.25); }
+.gh-app-shell :where(.gh-experience-section-header h1,.gh-page-header-slim h1) { font-weight: 780; letter-spacing: -.045em; }
+
+/* 09 — primary navigation as a premium dock */
+.gh-app-shell .gh-bottom-nav { border-top: 1px solid var(--gh-elite-line); background: var(--gh-elite-glass); box-shadow: 0 -8px 28px rgb(20 45 34 / .045); backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); }
+.gh-app-shell .gh-bottom-nav { padding-bottom: max(.25rem, env(safe-area-inset-bottom, 0px)); }
+
+/* 10 — active navigation state is easier to scan */
+.gh-app-shell .gh-bottom-nav button[aria-current="page"] > span:nth-of-type(2) { background: color-mix(in srgb, var(--primary) 13%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent); }
+.gh-app-shell .gh-bottom-nav button[aria-current="page"] { color: var(--primary); }
+
+/* 11 — create action receives a distinct but restrained signature */
+.gh-app-shell .gh-bottom-nav .gh-create-fab { background: linear-gradient(145deg, #13a879, #087f5b 72%); box-shadow: 0 7px 18px rgb(8 127 91 / .28), inset 0 1px 0 rgb(255 255 255 / .28); }
+
+/* 12 — profile cover has a richer brand finish */
+.gh-world-profile-cover { background-image: linear-gradient(125deg, color-mix(in srgb, var(--gh-elite-green) 85%, #0b3528), color-mix(in srgb, var(--gh-elite-gold) 30%, #075b45)); }
+
+/* 13 — profile identity hierarchy */
+.gh-world-profile-identity :where(h1,h2) { font-weight: 800; letter-spacing: -.045em; }
+.gh-world-profile-identity :where([data-gh-profile-stat],.gh-profile-stat) { font-variant-numeric: tabular-nums; }
+
+/* 14 — profile section navigation */
+.gh-profile-nav { border-color: var(--gh-elite-line); border-radius: .95rem; box-shadow: 0 4px 14px rgb(16 39 30 / .035); }
+.gh-profile-nav :where(button,[role="tab"]) { border-radius: .75rem; font-weight: 650; }
+
+/* 15 — conversation rows */
+.gh-world-messages .gh-conversation-row { border-bottom-color: var(--gh-elite-line); padding-block: .78rem; }
+.gh-world-messages .gh-conversation-row:hover { background: color-mix(in srgb, var(--primary) 5%, var(--card)); }
+
+/* 16 — message bubble readability */
+.gh-world-messages .gh-message-bubble { line-height: 1.55; overflow-wrap: anywhere; box-shadow: 0 1px 2px rgb(0 0 0 / .055); }
+
+/* 17 — message composer clarity */
+.gh-world-messages .gh-message-composer { border-top-color: var(--gh-elite-line); background: var(--gh-elite-glass); backdrop-filter: blur(16px); }
+.gh-world-messages .gh-message-composer :where(textarea,input) { background: var(--background); }
+
+/* 18 — community surfaces */
+.gh-world-community :where(.gh-community-card,.gh-featured-group-card,[data-community-card],.gh-community-directory-grid > *) { border: 1px solid var(--gh-elite-line); background: var(--card); box-shadow: var(--gh-elite-shadow); }
+.gh-world-community :where(h2,h3) { letter-spacing: -.03em; }
+
+/* 19 — marketplace listing grid density and alignment */
+.gh-world-marketplace .gh-marketplace-listing-grid { align-items: stretch; gap: .8rem; }
+.gh-world-marketplace .gh-marketplace-listing-grid > * { min-width: 0; }
+
+/* 20 — marketplace listing cards and product imagery */
+.gh-world-marketplace :where([data-listing-card],.gh-marketplace-product-card,.gh-product-card,.gh-marketplace-listing-grid > *) { overflow: clip; border: 1px solid var(--gh-elite-line); border-radius: 1.05rem; background: var(--card); box-shadow: var(--gh-elite-shadow); }
+.gh-world-marketplace :where([data-listing-card] img,.gh-marketplace-product-card img,.gh-product-card img) { aspect-ratio: 1 / 1; object-fit: cover; }
+
+/* 21 — marketplace price and purchase emphasis */
+.gh-world-marketplace :where([data-product-price],.gh-product-price,.gh-listing-price) { color: var(--gh-elite-green); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
+
+/* 22 — wallet financial figures */
+.gh-world-rewards :where(.gh-rewards-balance-panel,[data-wallet-balance],.gh-wallet-balance), .gh-world-wallet :where(.gh-premium-wallet-metrics,[data-wallet-balance],.gh-wallet-balance) { border-color: color-mix(in srgb, var(--gh-elite-green) 25%, var(--gh-elite-line)); background: linear-gradient(135deg, color-mix(in srgb, var(--gh-elite-green) 10%, var(--card)), var(--card) 72%); box-shadow: var(--gh-elite-shadow); }
+.gh-world-rewards :where([data-amount],.tabular-nums), .gh-world-wallet :where([data-amount],.tabular-nums) { font-variant-numeric: tabular-nums lining-nums; }
+
+/* 23 — rewards achievement cards */
+.gh-world-rewards .gh-reward-achievement { border-color: var(--gh-elite-line); background: linear-gradient(135deg, color-mix(in srgb, var(--gh-elite-gold) 7%, var(--card)), var(--card) 70%); }
+
+/* 24 — membership premium panels */
+.gh-world-membership :where([data-membership-card],.gh-membership-card,.gh-premium-plan-card,[class*="gh-product-radius"]) { border: 1px solid var(--gh-elite-line); border-radius: 1.25rem; background: var(--card); box-shadow: var(--gh-elite-shadow); }
+
+/* 25 — onboarding visual calm and legibility */
+.gh-world-onboarding { background: radial-gradient(ellipse at 80% 0%, rgb(16 185 129 / .20), transparent 42%), linear-gradient(160deg, #071a13, #06110d 65%); }
+.gh-world-onboarding :where(h1,h2) { letter-spacing: -.05em; line-height: 1.06; }
+.gh-world-onboarding :where(p) { color: rgb(238 249 243 / .78); line-height: 1.65; }
+
+/* 26 — inputs and text formatting */
+.gh-app-shell :where(input,textarea,select,[contenteditable="true"]) { font: inherit; line-height: 1.45; }
+.gh-app-shell :where(input,textarea,select):focus-visible { outline: 2px solid var(--gh-v3-focus); outline-offset: 2px; }
+
+/* 27 — buttons have consistent tactile feedback */
+.gh-app-shell :where(button,[role="button"],a[data-button]) { transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease; }
+.gh-app-shell :where(button:not(:disabled),[role="button"]:not([aria-disabled="true"])) { touch-action: manipulation; }
+
+/* 28 — status chips and badges */
+.gh-app-shell :where([data-gh-status],.gh-status-chip,.gh-badge,.gh-chip) { border-radius: 999px; font-weight: 680; letter-spacing: .005em; }
+
+/* 29 — sheets, dialogs, and popovers */
+.gh-app-shell :where([role="dialog"],.gh-action-sheet,.gh-bottom-sheet,.gh-daily-claim-popover) { border-color: var(--gh-elite-line); box-shadow: 0 18px 60px rgb(0 0 0 / .18); }
+
+/* 30 — responsive spacing, safe areas, motion, and high contrast */
+@media (max-width: 380px) {
+  .gh-world-feed .gh-premium-feed-list { padding-inline: .55rem; }
+  .gh-app-shell .gh-bottom-nav { padding-inline: .25rem; }
+  .gh-app-shell .gh-bottom-nav button { padding-inline: 0; }
+}
+@media (min-width: 640px) {
+  .gh-world-feed .gh-premium-feed-list { padding-inline: 1rem; }
+  .gh-world-messages .gh-message-bubble { max-width: min(76vw, 34rem); }
+}
+@media (min-width: 768px) {
+  .gh-app-shell { --gh-content-max: 54rem; border-inline: 1px solid var(--gh-elite-line); box-shadow: 0 0 64px rgb(16 39 30 / .055); }
+  .gh-app-shell .gh-bottom-nav > div { max-width: 48rem; margin-inline: auto; }
+}
+@media (min-width: 1200px) {
+  .gh-app-shell { --gh-content-max: 66rem; }
+  .gh-app-shell .gh-bottom-nav > div { max-width: 56rem; }
+}
+@media (prefers-contrast: more) {
+  .gh-app-shell :where(.gh-post-card,.gh-conversation-row,[data-listing-card],[data-community-card]) { border-color: var(--foreground); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-app-shell :where(.gh-post-card,.gh-card-interactive,[data-gh-interactive="card"],[data-listing-card],[data-community-card]) { transform: none !important; }
+}

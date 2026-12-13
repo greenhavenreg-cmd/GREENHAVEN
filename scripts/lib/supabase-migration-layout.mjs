@@ -1,0 +1,70 @@
+import { existsSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+
+const VERSIONED_SQL = /^(\d{14})_[a-z0-9][a-z0-9_-]*\.sql$/i
+
+export function inspectMigrationLayout({ root, policy, mainnetContract }) {
+  const errors = []
+  const warnings = []
+  const testnetDir = join(root, 'supabase', 'migrations')
+  const mainnetDir = join(root, 'supabase', 'migrations-mainnet')
+  const configPath = join(root, 'supabase', 'config.toml')
+  if (!existsSync(configPath)) errors.push('supabase/config.toml is missing; local Supabase CLI configuration is not initialized.')
+  if (!existsSync(testnetDir)) errors.push('supabase/migrations is missing.')
+  if (!existsSync(mainnetDir)) errors.push('supabase/migrations-mainnet is missing.')
+
+  const inspect = (dir, label) => {
+    if (!existsSync(dir)) return []
+    const files = readdirSync(dir).filter((name) => name.endsWith('.sql')).sort()
+    const versions = new Map()
+    for (const file of files) {
+      const match = VERSIONED_SQL.exec(file)
+      if (!match) {
+        errors.push(`${label}: invalid migration filename: ${file}`)
+        continue
+      }
+      const same = versions.get(match[1]) ?? []
+      same.push(file)
+      versions.set(match[1], same)
+      if (statSync(join(dir, file)).size === 0) errors.push(`${label}: empty migration file: ${file}`)
+    }
+    for (const [version, same] of versions) {
+      if (same.length > 1) errors.push(`${label}: duplicate migration version ${version}: ${same.join(', ')}`)
+    }
+    return files
+  }
+
+  const testnetFiles = inspect(testnetDir, 'Testnet')
+  const mainnetFiles = inspect(mainnetDir, 'Mainnet')
+  const mainnetOnly = new Set(policy.mainnetOnlyFiles ?? [])
+  for (const file of testnetFiles) {
+    if (mainnetOnly.has(file)) errors.push(`Mainnet-only migration is present in Testnet migration directory: ${file}`)
+  }
+  for (const file of mainnetOnly) {
+    if (!mainnetFiles.includes(file)) errors.push(`Declared Mainnet-only migration is missing from supabase/migrations-mainnet: ${file}`)
+  }
+  for (const file of mainnetFiles) {
+    if (!mainnetOnly.has(file)) errors.push(`Unclassified Mainnet migration is present; classify and review it before use: ${file}`)
+  }
+
+  for (const env of ['testnet', 'mainnet']) {
+    const expected = policy.environments?.[env]?.projectRef
+    if (typeof expected !== 'string' || !/^[a-z0-9]{20}$/.test(expected)) errors.push(`Migration policy has no valid ${env} project reference.`)
+  }
+  if (mainnetContract?.migrationPolicy?.automaticApply !== false) {
+    errors.push('Mainnet automatic migration application must remain explicitly disabled.')
+  }
+  if (mainnetContract?.migrationPolicy?.run684Status !== 'REVIEW_REQUIRED_NOT_APPROVED') {
+    errors.push('RUN684 Mainnet migration must remain held for independent review.')
+  }
+
+  if (testnetFiles.length !== 278) warnings.push(`Expected 278 Testnet source migrations for this audited candidate; found ${testnetFiles.length}. Reconcile before release.`)
+  if (mainnetFiles.length !== 1) warnings.push(`Expected one isolated Mainnet-only migration for this audited candidate; found ${mainnetFiles.length}. Reconcile before release.`)
+
+  return {
+    ok: errors.length === 0,
+    counts: { testnet: testnetFiles.length, mainnet: mainnetFiles.length },
+    errors,
+    warnings,
+  }
+}
