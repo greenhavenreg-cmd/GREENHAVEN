@@ -24,6 +24,8 @@ export function humanizeRelationshipError(code: string): string {
       return "You cannot follow, connect, or match with yourself."
     case "BLOCKED":
       return "This action is blocked between these accounts."
+    case "FOLLOW_RESTRICTED":
+      return "This member does not accept new followers under their privacy settings."
     case "TARGET_REQUIRED":
       return "Choose a valid person to continue."
     case "INVALID_TARGET":
