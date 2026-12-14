@@ -19,11 +19,11 @@
     "unmatchedHistoryAction": "Do not generate replay SQL, infer filenames, or create source aliases from names alone. Seven rows have normalized SQL-text candidates only, but all seven raw deployed SHA-256 values differ from the candidate source-file SHA-256. The remaining 120 rows have no normalized-content match in the current source tree. Recover original source/CI artifact and deployed commit evidence before mapping any row."
   },
   "sourceInventory": {
-    "total": 280,
+    "total": 281,
     "mainnetReviewRequiredNotApproved": 119,
     "holdForExplicitApproval": 1,
     "doNotApplyWithoutWrittenApproval": 2,
-    "excludeFromMainnetCandidate": 12,
+    "excludeFromMainnetCandidate": 13,
     "holdForDisposablePostgres17Rehearsal": 143,
     "appliedMainnetDoNotReplay": 2,
     "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1
