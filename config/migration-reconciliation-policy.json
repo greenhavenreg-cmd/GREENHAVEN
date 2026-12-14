@@ -288,44 +288,12 @@
       "reason": "Live Testnet history contains this exact generated version/name pair. Map only this pair to 20261207110000_run641_messaging_scheduler_expiry.sql. This is identity reconciliation only, not checksum/schema-effect proof; do not replay the migration, and independently verify its effects before future target application."
     },
     {
-      "environment": "testnet",
-      "version": "20261212172733",
-      "name": "run701_pi_subscription_service_631",
-      "sourceFile": "20261212170000_run701_pi_subscription_service_631.sql",
-      "disposition": "EXPLICIT_TESTNET_SOURCE_ALIAS",
-      "reason": "Live Testnet migration history records RUN701 under a generated remote timestamp; map only this exact version/name pair to the matching source file. The source SQL still requires independent checksum/effect reconciliation before any new apply."
-    },
-    {
-      "environment": "testnet",
-      "version": "20261212172826",
-      "name": "run702_testnet_schema_reconciliation",
-      "sourceFile": "20261212180000_run702_testnet_schema_reconciliation.sql",
-      "disposition": "EXPLICIT_TESTNET_SOURCE_ALIAS",
-      "reason": "Live Testnet migration history records RUN702 under a generated remote timestamp; map only this exact version/name pair to the matching source file. This alias does not assert that all schema effects are equivalent."
-    },
-    {
-      "environment": "testnet",
-      "version": "20261212203721",
-      "name": "20261212190000_run701_platform_and_community_membership_statistics",
-      "sourceFile": "20261212190000_run701_platform_and_community_membership_statistics.sql",
-      "disposition": "EXPLICIT_TESTNET_SOURCE_ALIAS",
-      "reason": "Live Testnet history records the membership-statistics migration under generated remote version 20261212203721 and a name containing the source timestamp. Map only this exact version/name pair to the source file. This identity mapping is not a checksum or schema-effect proof; do not replay it, and retain independent effect validation before any future target application."
-    },
-    {
       "environment": "mainnet",
       "version": "20261211215020",
       "name": "run679_mainnet_policy_index_cleanup",
       "sourceFile": null,
       "disposition": "SOURCE_SQL_MISSING_DO_NOT_REPLAY",
       "reason": "Confirmed in live Mainnet migration history, but its SQL source is absent from the current 279-file source inventory. Recover and hash the exact original SQL before any future source reconciliation; never replay this record."
-    },
-    {
-      "environment": "testnet",
-      "version": "20261214141224",
-      "name": "profile_visibility_and_follow_integrity",
-      "sourceFile": "20261214150000_profile_visibility_and_follow_integrity.sql",
-      "disposition": "EXPLICIT_TESTNET_SOURCE_ALIAS",
-      "reason": "Live Testnet history records the profile visibility and follow-integrity migration under generated remote version 20261214141224 and name profile_visibility_and_follow_integrity. Map only this exact version/name pair to the source file. The SQL is idempotent and its profile helper, media authorization and follow-target checks were verified after application. This identity mapping is not a checksum/schema-effect proof; do not replay or promote to Mainnet."
     },
     {
       "environment": "mainnet",
@@ -335,6 +303,5 @@
       "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
       "reason": "Applied to Mainnet as a new additive environment-specific migration after verifying the existing member-directory signature and absent private media bucket. This record does not reconcile or authorize replay of older unmatched Mainnet migration history."
     }
-  ],
-  "testnetOnlyFiles": []
+  ]
 }
