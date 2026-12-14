@@ -5,13 +5,13 @@ duplicate_version_prefixes=
 project_version=0.338.274
 manifest_format_version=1
 canonical_migrations=276
+mainnet_only_migrations=2
+source_migrations_total=278
 classification_required=125
 classification_requires_approval=1
 classification_proposal=2
 classification_review_required=148
 classification_mainnet_only=2
-mainnet_only_migrations=2
-source_migrations_total=278
 source=supabase/migrations/*.sql + supabase/migrations-mainnet/*.sql
 
 IMPORTANT: This manifest inventories repository files only. It does NOT prove migrations are applied to any Supabase project.
