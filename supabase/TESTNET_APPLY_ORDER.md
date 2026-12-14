@@ -13,6 +13,10 @@ Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. Seven operations were applied 
 
 Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. The initial RUN657 overlay applied eleven post-RUN572 migrations (see `docs/testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md`). A subsequent Testnet-only follow-up applied RUN641 under remote migration version `20261208051559`; do not replay the local source timestamp or edit migration history. Twelve post-RUN572 migrations are therefore recorded as applied across the initial overlay and follow-up. Six migrations remain held: RUN644, RUN648, RUN649, RUN650, RUN655 and RUN656. RUN655/RUN656 still require PostgreSQL 17 integration and concurrency acceptance. Reconcile source-to-remote version/name/effect mappings before any further application. Mainnet was not accessed; payout execution remains disabled.
 
+## Current Testnet profile-access follow-up — 14 December 2026
+
+The profile visibility and follow-integrity migration is recorded in live Testnet history under generated remote version `20261214141224` / `profile_visibility_and_follow_integrity`, mapped to source `20261214150000_profile_visibility_and_follow_integrity.sql`. The migration was applied only to Testnet and the helper, media authorization and follow-target validation were verified. Do not replay it or promote it to Mainnet; the alias records identity, not independent checksum/effect equivalence.
+
 ## Required operator procedure
 
 1. Export and verify a restorable backup of the target project.
