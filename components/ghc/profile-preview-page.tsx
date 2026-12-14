@@ -161,8 +161,8 @@ export function ProfilePreviewPage({
 
 
   const dialogRef = useDialogA11y<HTMLElement>(true, onBack)
-  const followerCount = Math.max(0, Number(candidate.followersCount) || 0)
-  const followingCount = Math.max(0, Number(candidate.followingCount) || 0)
+  const followerCount = typeof candidate.followersCount === "number" ? Math.max(0, candidate.followersCount) : null
+  const followingCount = typeof candidate.followingCount === "number" ? Math.max(0, candidate.followingCount) : null
   const profileDetails = [
     ["Profession", candidate.profession],
     ["Education", candidate.education],
@@ -308,10 +308,12 @@ export function ProfilePreviewPage({
             <MapPin size={14} />
             {candidate.location || "Global"}
           </p>
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-white/85">
-            <span>{followerCount.toLocaleString()} followers</span>
-            <span>{followingCount.toLocaleString()} following</span>
-          </div>
+          {followerCount !== null || followingCount !== null ? (
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-white/85">
+              {followerCount !== null ? <span>{followerCount.toLocaleString()} followers</span> : null}
+              {followingCount !== null ? <span>{followingCount.toLocaleString()} following</span> : null}
+            </div>
+          ) : null}
           {candidate.bio ? (
             <p className="mt-2 line-clamp-3 text-[14px] leading-relaxed text-white/85">{candidate.bio}</p>
           ) : null}
