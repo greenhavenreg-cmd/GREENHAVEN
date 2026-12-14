@@ -1236,7 +1236,7 @@ export async function socialGetProfile(userId: string): Promise<{
   ok: boolean
   durable: boolean
   profile?: Record<string, unknown>
-  relationship?: { isFollowing?: boolean; blocked?: boolean; followersCount?: number; followingCount?: number }
+  relationship?: { isFollowing?: boolean; blocked?: boolean; followersCount?: number; followingCount?: number; isMatched?: boolean; canMessage?: boolean; canFollow?: boolean }
   reputation?: { level?: number; levelName?: string; totalPoints?: number; eventCount?: number; progressRatio?: number } | null
   privacy?: { activityVisible?: boolean; interestsVisible?: boolean; communitiesVisible?: boolean; locationVisible?: boolean }
   error?: string
