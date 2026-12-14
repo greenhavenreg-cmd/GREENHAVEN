@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { getServerProfile } from "@/lib/server/identity/profile-store"
+import { canViewProfileByVisibility } from "@/lib/server/social/profile-visibility"
 import { checkRateLimit } from "@/lib/server/economy/rate-limit"
 import { socialDbConfigured, socialRest, socialRpc } from "@/lib/server/social/rpc"
 import { nonDurableReadResponse } from "@/lib/server/production-guard"
@@ -194,7 +195,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ userId: str
         ? payload.privacy as Record<string, unknown>
         : {}
     const visibility = String(rawPrivacy.profileVisibility ?? payload.profileVisibility ?? "everyone").trim().toLowerCase()
-    if (["hidden", "private", "no-one", "no_one", "matches-only"].includes(visibility)) {
+    if (!await canViewProfileByVisibility(auth.userId, profileId, visibility)) {
       return NextResponse.json({ ok: false, error: "PROFILE_PRIVATE" }, { status: 403, headers: { "Cache-Control": "no-store" } })
     }
   }
