@@ -58,7 +58,7 @@ export function ProfilePreviewPage({
   userInterests?: string[]
   onBack: () => void
   onMessage: () => void
-  onLike: () => void
+  onLike: () => Promise<{ ok?: boolean; durable?: boolean; error?: string }> | void
   onPass: () => void
   onMute?: () => void
   onBlock?: () => void
@@ -76,6 +76,7 @@ export function ProfilePreviewPage({
   const [showActions, setShowActions] = useState(false)
   const [showContentLibrary, setShowContentLibrary] = useState(false)
   const [liked, setLiked] = useState(false)
+  const [likePending, setLikePending] = useState(false)
   const [profilePosts, setProfilePosts] = useState(publicPosts)
   const [postsLoading, setPostsLoading] = useState(false)
   const [postsError, setPostsError] = useState<string | null>(null)
@@ -356,9 +357,17 @@ export function ProfilePreviewPage({
           <button
             type="button"
             onClick={() => {
-              setLiked(true)
-              onLike()
+              if (likePending || liked || isMatched) return
+              setLikePending(true)
+              void Promise.resolve().then(onLike).then((result) => {
+                if (result && (result.ok === false || result.durable === false)) {
+                  throw new Error(result.error || "PROFILE_LIKE_NOT_DURABLE")
+                }
+                setLiked(true)
+              }).catch(() => setLiked(false)).finally(() => setLikePending(false))
             }}
+            disabled={likePending || liked || isMatched}
+            aria-busy={likePending}
             className={`flex h-16 w-16 items-center justify-center rounded-full shadow-xl transition active:scale-95 ${
               liked || isMatched
                 ? "bg-[var(--gh-green)] text-white"
