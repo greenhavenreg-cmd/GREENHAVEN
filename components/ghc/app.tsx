@@ -1847,19 +1847,19 @@ export function GHConnectApp() {
                 startTransition(() => setTab("messages"))
               }).catch(() => addToast("Could not open this conversation. Please try again.", "error"))
             }}
-            onLike={() => {
+            onLike={async () => {
               const targetId = peerProfile.id
-              if (candidates.some((item) => String(item.id) === targetId)) {
-                void swipe(targetId, "like").catch(() => addToast("Could not send interest. Please try again.", "error"))
-                return
-              }
-              // Profiles opened from posts, messages or notifications may not be in
-              // the discovery candidate cache. Persist the same match signal directly.
-              void import("@/lib/social/client").then(({ socialMatchSignal }) => socialMatchSignal(targetId, "like")).then((result) => {
+              try {
+                const { socialMatchSignal } = await import("@/lib/social/client")
+                const result = await socialMatchSignal(targetId, "like")
                 if (!result.ok || result.durable === false) throw new Error(result.error || "MATCH_NOT_DURABLE")
                 addToast(result.mutual ? "It's a match!" : "Interest sent", "success")
                 try { window.dispatchEvent(new CustomEvent("ghc:discover-soft-revalidate")) } catch { /* */ }
-              }).catch(() => addToast("Could not send interest. Please try again.", "error"))
+                return result
+              } catch (error) {
+                addToast("Could not send interest. Please try again.", "error")
+                throw error
+              }
             }}
             onPass={() => {
               const targetId = peerProfile.id
