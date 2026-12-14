@@ -51,7 +51,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ userId: str
   const isOwner = auth.userId === targetUserId
   const privacy = privacyFromPayload(record.profilePayload || {})
 
-  let relationship = { isFollowing: false, blocked: false, followersCount: 0, followingCount: 0 }
+  let relationship: { isFollowing: boolean; blocked: boolean; followersCount?: number; followingCount?: number } = { isFollowing: false, blocked: false }
   if (socialDbConfigured()) {
     const status = await socialRpc("gh_follow_status", { p_actor_id: auth.userId, p_target_id: targetUserId })
     if (status.ok && status.data && typeof status.data === "object") {
