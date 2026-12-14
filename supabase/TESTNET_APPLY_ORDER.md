@@ -19,7 +19,7 @@ RUN701 is recorded in the live Testnet history as remote version 20261212172733 
 
 ## Current Testnet profile-access follow-up — 14 December 2026
 
-The profile visibility and follow-integrity migration is recorded in live Testnet history under generated remote version `20261214141224` / `profile_visibility_and_follow_integrity`, mapped to source `20261214150000_profile_visibility_and_follow_integrity.sql`. The migration was applied only to Testnet and the helper, media authorization and follow-target validation were verified. Do not replay it or promote it to Mainnet; the alias records identity, not independent checksum/effect equivalence.
+The profile visibility and follow-integrity migration is recorded in live Testnet history under generated remote version 20261214141224 / profile_visibility_and_follow_integrity, mapped to source 20261214150000_profile_visibility_and_follow_integrity.sql. The migration was applied only to Testnet and the helper, media authorization and follow-target validation were verified. Do not replay it or promote it to Mainnet; the alias records identity, not independent checksum/effect equivalence.
 
 ## Required operator procedure
 
