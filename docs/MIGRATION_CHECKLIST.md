@@ -336,7 +336,7 @@ The earlier audit recorded sixteen missing applied source files and restored thr
 
 ## Release-readiness notes
 
-- The current inventory contains **284** migration files. Counts and row order are generated from the Testnet source directory plus the isolated Mainnet-only directory.
+- The current inventory contains **284** migration files. Counts and row order are generated from the canonical directory.
 - Migrations with newer sequence identifiers are not automatically invalid, but their dependencies, approval status, and target-project history must be reviewed before execution.
 - Historical self-curation guard/allowance migrations conflict; the Phase 1 reconciliation migration is the current final policy and explicitly denies self-curation in both preflight and atomic write paths. Verify the final function definition on disposable PostgreSQL and Testnet before applying.
 - The marketplace reservation migration remains unverified against PostgreSQL. Do not enable finite-stock production sales until concurrency, payment races, expiry, cancellation, and recovery pass.
