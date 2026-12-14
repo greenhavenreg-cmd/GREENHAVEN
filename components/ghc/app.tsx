@@ -1847,12 +1847,33 @@ export function GHConnectApp() {
                 startTransition(() => setTab("messages"))
               }).catch(() => addToast("Could not open this conversation. Please try again.", "error"))
             }}
-            onLike={() => { void swipe(peerProfile.id, "like").catch(() => addToast("Could not send interest. Please try again.", "error")) }}
-            onPass={() => { void swipe(peerProfile.id, "pass").then(() => { publicProfileRequestRef.current += 1; setPeerProfile(null) }).catch(() => addToast("Could not update this preference.", "error")) }}
-            onFollow={() => {
-              const wasFollowing = following.includes(peerProfile.id)
-              void followUser(peerProfile.id).then(() => addToast(wasFollowing ? `Unfollowed ${peerProfile.name}` : `Following ${peerProfile.name}`, "success")).catch(() => addToast("Could not update this follow.", "error"))
+            onLike={() => {
+              const targetId = peerProfile.id
+              if (candidates.some((item) => String(item.id) === targetId)) {
+                void swipe(targetId, "like").catch(() => addToast("Could not send interest. Please try again.", "error"))
+                return
+              }
+              // Profiles opened from posts, messages or notifications may not be in
+              // the discovery candidate cache. Persist the same match signal directly.
+              void import("@/lib/social/client").then(({ socialMatchSignal }) => socialMatchSignal(targetId, "like")).then((result) => {
+                if (!result.ok || result.durable === false) throw new Error(result.error || "MATCH_NOT_DURABLE")
+                addToast(result.mutual ? "It's a match!" : "Interest sent", "success")
+                try { window.dispatchEvent(new CustomEvent("ghc:discover-soft-revalidate")) } catch { /* */ }
+              }).catch(() => addToast("Could not send interest. Please try again.", "error"))
             }}
+            onPass={() => {
+              const targetId = peerProfile.id
+              const complete = () => { publicProfileRequestRef.current += 1; setPeerProfile(null) }
+              if (candidates.some((item) => String(item.id) === targetId)) {
+                void swipe(targetId, "pass").then(complete).catch(() => addToast("Could not update this preference.", "error"))
+                return
+              }
+              void import("@/lib/social/client").then(({ socialMatchSignal }) => socialMatchSignal(targetId, "pass")).then((result) => {
+                if (!result.ok || result.durable === false) throw new Error(result.error || "PASS_NOT_DURABLE")
+                complete()
+              }).catch(() => addToast("Could not update this preference.", "error"))
+            }}
+            onFollow={() => { void followUser(peerProfile.id) }}
             onBlock={() => { void blockUser(peerProfile.id).then(() => { publicProfileRequestRef.current += 1; setPeerProfile(null); addToast("Member blocked", "success") }).catch(() => addToast("Could not block this member.", "error")) }}
             onReport={(reason) => { void reportUser(peerProfile.id, reason).then(() => addToast("Report submitted", "success")).catch(() => addToast("Could not submit report.", "error")) }}
             isFollowing={following.includes(peerProfile.id)}
