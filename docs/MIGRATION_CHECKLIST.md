@@ -332,7 +332,6 @@ The earlier audit recorded sixteen missing applied source files and restored thr
 | 282 | `20261214150000_profile_visibility_and_follow_integrity.sql` | REQUIRED | Applied to Testnet under generated remote version 20261214141224 / profile_visibility_and_follow_integrity. Adds the canonical profile visibility helper, reciprocal-match visibility, media authorization enforcement, and onboarded-target validation for follows. The live helper, media authorization and follow function were verified after application. Do not replay or promote to Mainnet. |
 | 283 | `20261214193426_run733_testnet_community_rpc_restore.sql` | REQUIRED | RUN733 Testnet Community RPC restoration and private media bucket. Applied only to Testnet under exact remote version 20261214193426. Restores the API-compatible member directory and announcement/event/resource mutation RPCs; preserves service_role-only execution and the private 50 MiB media bucket. Do not replay or promote to Mainnet. |
 | 284 | `20261214194142_run733_mainnet_community_media_directory_contract.sql` | MAINNET_ONLY |  |
-
 | 285 | `20261214202239_run734_mainnet_daily_claim_v12_enablement.sql` | MAINNET_ONLY |  |
 
 ## Release-readiness notes
