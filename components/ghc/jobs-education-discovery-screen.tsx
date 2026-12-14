@@ -31,7 +31,7 @@ export function JobsEducationDiscoveryScreen({ kind, onBack }: Props) {
       setSourceUnavailable(false); setError(null)
     } catch (cause) { if (!signal.aborted) setError(cause instanceof Error ? cause.message : "A network error occurred") }
   }, [endpoint, isJobs, query])
-  useEffect(() => { const controller = new AbortController(); setLoading(true); const timer = window.setTimeout(() => { void load(controller.signal).finally(() => { if (!controller.signal.aborted) setLoading(false) }) }, query.trim() ? 250 : 0); return () => { window.clearTimeout(timer); controller.abort() } }, [load, retry])
+  useEffect(() => { const controller = new AbortController(); setLoading(true); const timer = window.setTimeout(() => { void load(controller.signal).finally(() => { if (!controller.signal.aborted) setLoading(false) }) }, query.trim() ? 250 : 0); return () => { window.clearTimeout(timer); controller.abort() } }, [load, query, retry])
   const title = isJobs ? "Jobs & Opportunities" : "GH Education"
   const subtitle = isJobs ? "Find roles, internships and meaningful opportunities." : "Discover learning paths, courses and skills for your next step."
   const Icon = isJobs ? BriefcaseBusiness : GraduationCap
