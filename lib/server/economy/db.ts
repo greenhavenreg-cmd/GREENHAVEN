@@ -949,6 +949,7 @@ export type AtomicDailyClaimResult = {
   reserveTransactionId?: string
   referenceId?: string
   error?: string
+  eligibilityReason?: "IDENTITY_NOT_FOUND" | "ONBOARDING_REQUIRED" | "ACCOUNT_RESTRICTED"
 }
 
 export async function rpcExecuteDailyClaimV12(
@@ -1003,7 +1004,16 @@ if (!res.ok) {
     }
     const data = (await res.json()) as Record<string, unknown>
     if (!data || data.ok === false) {
-      return { ok: false, error: String(data?.error || "CLAIM_FAILED") }
+      const reason = typeof data?.eligibilityReason === "string"
+        ? data.eligibilityReason
+        : undefined
+      return {
+        ok: false,
+        error: String(data?.error || "CLAIM_FAILED"),
+        ...(reason === "IDENTITY_NOT_FOUND" || reason === "ONBOARDING_REQUIRED" || reason === "ACCOUNT_RESTRICTED"
+          ? { eligibilityReason: reason }
+          : {}),
+      }
     }
     return {
       ok: true,
