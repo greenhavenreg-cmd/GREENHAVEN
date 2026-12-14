@@ -47,7 +47,7 @@
   "sourceBoundary": {
     "mainnetEnvironmentTemplate": "config/mainnet.env.example",
     "rootEnvironmentTemplate": "Testnet project only; never copy into Mainnet project",
-    "mainnetOnlyMigration": "supabase/migrations/20261211220000_run684_mainnet_atomic_pi_marketplace.sql",
+    "mainnetOnlyMigration": "supabase/migrations-mainnet/20261211220000_run684_mainnet_atomic_pi_marketplace.sql",
     "testnetMigrations": "Never run against Mainnet; retain only in shared historical source tree",
     "productionDomain": "https://greenhaven-mauve.vercel.app",
     "testnetFirst": "The exact same source commit and product version must first pass the dedicated Testnet release gates.",
