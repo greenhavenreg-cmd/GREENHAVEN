@@ -17,7 +17,7 @@ const checkOnly = process.argv.includes('--check')
 const listOnly = process.argv.includes('--list')
 const diagnosticWrite = process.argv.includes('--write-diagnostic-inventory')
 
-const mainnetOnly = new Set(['20261211220000_run684_mainnet_atomic_pi_marketplace.sql', '20261214194142_run733_mainnet_community_media_directory_contract.sql', '20261214202239_run734_mainnet_daily_claim_v12_enablement.sql'])
+const mainnetOnly = new Set(['20261211220000_run684_mainnet_atomic_pi_marketplace.sql', '20261214194142_run733_mainnet_community_media_directory_contract.sql', '20261214202239_run734_mainnet_daily_claim_v12_enablement.sql', '20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql'])
 const migrationPath = (file) => mainnetOnly.has(file) ? join(mainnetMigrationDir, file) : join(migrationDir, file)
 const proposals = new Set([
   '20261022010016_community_join_reasons_proposal.sql',
@@ -178,6 +178,7 @@ const reviewRequired = new Set([
 ])
 
 const notes = {
+  '20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql': 'RUN735 Mainnet-only Daily Claim v1.2 eligibility repair. Applied to Mainnet project zvxymzwahfafeuyxvpzz under remote migration record 20261214231038. Uses gh_pi_identities.onboarding_completed as canonical lifecycle authority instead of requiring the non-blocking social-profile projection; preserves verification, suspension, duplicate-account, atomic ledger, idempotency and 48-hour hold safeguards. Safe one-way profile projection backfill only. Do not replay or apply to Testnet.',
   '20261023040002_gh_security_control_plane_v2.sql': 'Mainnet canonical security-control-plane contract is satisfied by the Mainnet-only reconciliation migrations 20261211030857 and 20261211164113. Do not apply this historical source migration on Mainnet or run bulk db push. Retain this source for fresh targets; Testnet and other targets require independent migration-history and schema validation.',
   '20261211164113_gh_auth_control_plane_schema_alignment.sql': 'Mainnet auth-control-plane schema alignment and bounded retention. Applied to Mainnet Supabase project zvxymzwahfafeuyxvpzz under remote version 20261211164113 after verifying both prior tables were empty. Recreates the canonical window_ms/hit_count rate-limit schema and bigint event IDs, pins SECURITY DEFINER search_path, adds bounded expiry cleanup, and preserves service_role-only access. Rate-limit allow/deny, event append, and sampled expired-event cleanup smoke tests passed. Not applied to Testnet; do not replay on Mainnet.',
   '20261211030857_gh_auth_control_plane_durable.sql': 'Initial Mainnet auth-control-plane migration applied under remote version 20261211030857. Its initial table shape was subsequently reconciled to the canonical repository contract by 20261211164113_gh_auth_control_plane_schema_alignment.sql. Keep this as a historical Mainnet migration record; do not replay or infer Testnet application.',
