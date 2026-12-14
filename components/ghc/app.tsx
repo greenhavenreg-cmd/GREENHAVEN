@@ -356,6 +356,7 @@ export function GHConnectApp() {
   const { candidates, following, matches, swipe, followUser, reportUser, blockUser } = useGHCDiscovery()
   const { conversations } = useGHCMessaging()
   const [peerProfile, setPeerProfile] = useState<Candidate | null>(null)
+  const [peerProfilePermissions, setPeerProfilePermissions] = useState({ canMessage: false, canFollow: false, isMatched: false })
   const publicProfileRequestRef = useRef(0)
   const { onboardingStatus: piOnboardingStatus, authLifecycle } = usePiAuth()
 
@@ -567,6 +568,7 @@ export function GHConnectApp() {
       window.dispatchEvent(new CustomEvent("ghc:close-overlays"))
       if (userId === String(profile?.id || "")) {
         setPeerProfile(null)
+        setPeerProfilePermissions({ canMessage: false, canFollow: false, isMatched: false })
         startTransition(() => setTab("profile"))
         return
       }
@@ -575,6 +577,7 @@ export function GHConnectApp() {
       // Keep that verified public projection usable during a transient profile-detail
       // outage; explicit privacy, block, missing-profile and auth denials still win.
       setPeerProfile(local || null)
+      setPeerProfilePermissions({ canMessage: false, canFollow: false, isMatched: false })
       if (local?.isSample) return
       void socialGetProfile(userId).then((result) => {
         if (requestId !== publicProfileRequestRef.current) return
@@ -586,10 +589,12 @@ export function GHConnectApp() {
           ]).has(code)
           if (local && !local.isSample && !explicitDenial) {
             setPeerProfile(local)
+            setPeerProfilePermissions({ canMessage: false, canFollow: false, isMatched: false })
             addToast("Showing the available public profile. Some additional details are temporarily unavailable.", "info")
             return
           }
           setPeerProfile(null)
+          setPeerProfilePermissions({ canMessage: false, canFollow: false, isMatched: false })
           addToast(code === "PROFILE_PRIVATE" ? "This profile is private." : "This profile is not available.", "info")
           return
         }
@@ -631,13 +636,20 @@ export function GHConnectApp() {
           isSample: false,
         }
         setPeerProfile(hydrated)
+        setPeerProfilePermissions({
+          canMessage: Boolean(result.relationship?.canMessage),
+          canFollow: Boolean(result.relationship?.canFollow),
+          isMatched: Boolean(result.relationship?.isMatched),
+        })
       }).catch(() => {
         if (requestId === publicProfileRequestRef.current) {
           if (local && !local.isSample) {
             setPeerProfile(local)
+            setPeerProfilePermissions({ canMessage: false, canFollow: false, isMatched: false })
             addToast("Showing the available public profile. Some additional details could not be refreshed.", "info")
           } else {
             setPeerProfile(null)
+            setPeerProfilePermissions({ canMessage: false, canFollow: false, isMatched: false })
             addToast("This profile could not be verified right now. Please try again.", "error")
           }
         }
@@ -1834,7 +1846,7 @@ export function GHConnectApp() {
           <ProfilePreviewPageLazy
             candidate={peerProfile}
             userInterests={Array.isArray(profile?.interests) ? profile.interests : []}
-            onBack={() => { publicProfileRequestRef.current += 1; setPeerProfile(null) }}
+            onBack={() => { publicProfileRequestRef.current += 1; setPeerProfile(null); setPeerProfilePermissions({ canMessage: false, canFollow: false, isMatched: false }) }}
             onMessage={() => {
               const target = peerProfile
               void Promise.resolve(startConversation(target.id, target.name, target.photo)).then((conversationId) => {
@@ -1844,6 +1856,7 @@ export function GHConnectApp() {
                 }
                 publicProfileRequestRef.current += 1
                 setPeerProfile(null)
+                setPeerProfilePermissions({ canMessage: false, canFollow: false, isMatched: false })
                 startTransition(() => setTab("messages"))
               }).catch(() => addToast("Could not open this conversation. Please try again.", "error"))
             }}
@@ -1863,7 +1876,7 @@ export function GHConnectApp() {
             }}
             onPass={() => {
               const targetId = peerProfile.id
-              const complete = () => { publicProfileRequestRef.current += 1; setPeerProfile(null) }
+              const complete = () => { publicProfileRequestRef.current += 1; setPeerProfile(null); setPeerProfilePermissions({ canMessage: false, canFollow: false, isMatched: false }) }
               if (candidates.some((item) => String(item.id) === targetId)) {
                 void swipe(targetId, "pass").then(complete).catch(() => addToast("Could not update this preference.", "error"))
                 return
@@ -1873,11 +1886,20 @@ export function GHConnectApp() {
                 complete()
               }).catch(() => addToast("Could not update this preference.", "error"))
             }}
-            onFollow={() => { void followUser(peerProfile.id) }}
+            onFollow={async () => {
+              try {
+                await followUser(peerProfile.id)
+              } catch (error) {
+                addToast("Could not update this follow. Please try again.", "error")
+                throw error
+              }
+            }}
+            canMessage={peerProfilePermissions.canMessage}
+            canFollow={peerProfilePermissions.canFollow}
             onBlock={() => { void blockUser(peerProfile.id).then(() => { publicProfileRequestRef.current += 1; setPeerProfile(null); addToast("Member blocked", "success") }).catch(() => addToast("Could not block this member.", "error")) }}
             onReport={(reason) => { void reportUser(peerProfile.id, reason).then(() => addToast("Report submitted", "success")).catch(() => addToast("Could not submit report.", "error")) }}
             isFollowing={following.includes(peerProfile.id)}
-            isMatched={matches.some((item) => item.userId === peerProfile.id || item.id === peerProfile.id)}
+            isMatched={peerProfilePermissions.isMatched || matches.some((item) => item.userId === peerProfile.id || item.id === peerProfile.id)}
           />
         </Suspense>
       ) : null}
