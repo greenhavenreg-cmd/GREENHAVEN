@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { readProjectDoc } from './lib/read-project-doc.mjs'
 
@@ -54,7 +54,7 @@ const mainnetOnlyRows = migrationFiles.filter((line) => line.split(',')[1] === '
 const verifiedManifest = read('VERIFIED_MANIFEST.txt')
 const verifiedCount = Number((verifiedManifest.match(/^canonical_migrations=(\d+)$/m) || [])[1])
 const mainnetOnlyCount = Number((verifiedManifest.match(/^mainnet_only_migrations=(\d+)$/m) || [])[1])
-const isolatedMainnetFiles = fs.readdirSync('supabase/migrations-mainnet').filter((name) => name.endsWith('.sql'))
+const isolatedMainnetFiles = readdirSync('supabase/migrations-mainnet').filter((name) => name.endsWith('.sql'))
 if (sharedMigrationRows.length !== verifiedCount || mainnetOnlyRows.length !== mainnetOnlyCount || mainnetOnlyRows.length !== isolatedMainnetFiles.length || !verifiedManifest.includes('inventory_status=OK')) {
   failures.push(`migration source manifest does not match verified inventory: shared ${sharedMigrationRows.length}/${verifiedCount}, Mainnet-only ${mainnetOnlyRows.length}/${mainnetOnlyCount}/${isolatedMainnetFiles.length}`)
 }
