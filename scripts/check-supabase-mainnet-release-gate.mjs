@@ -44,11 +44,9 @@ const run733Overlay = overlayRows.find((line) => line.startsWith('20261214194142
 assert.match(run733Overlay || '', /MAINNET_ONLY,APPLIED_MAINNET_EXACT_SOURCE/)
 const run684Overlay = overlayRows.find((line) => line.startsWith(`${mainnetFiles[0]},`))
 assert.match(run684Overlay || '', /MAINNET_ONLY,HOLD_FOR_DISPOSABLE_PG17_REHEARSAL/)
-const profileAccessOverlay = overlayRows.find((line) => line.startsWith('20261214150000_profile_visibility_and_follow_integrity.sql,'))
-assert.match(profileAccessOverlay || '', /REQUIRED,EXCLUDE_FROM_MAINNET_CANDIDATE/)
-for (const name of ['20261212170000_run701_pi_subscription_service_631.sql','20261212180000_run702_testnet_schema_reconciliation.sql']) {
-  const row = overlayRows.find((line) => line.startsWith(`${name},`))
-  assert.match(row || '', /EXCLUDE_FROM_MAINNET_CANDIDATE/)
+for (const name of ['20261212170000_run701_pi_subscription_service_631.sql','20261212180000_run702_testnet_schema_reconciliation.sql','20261212190000_run701_platform_and_community_membership_statistics.sql','20261214150000_profile_visibility_and_follow_integrity.sql']) {
+  assert.ok(!sourceRows.some((line) => line.startsWith(`${name},`)))
+  assert.ok(!overlayRows.some((line) => line.startsWith(`${name},`)))
 }
 console.log('PASS Mainnet migration release gate remains manually gated; historical unmatched migration rows remain unreconciled.')
 console.log('PASS Mainnet RUN684 remains held; RUN679 remains source-missing/non-replayable; no older Mainnet migration is replayed or repaired.')
