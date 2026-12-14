@@ -43,8 +43,8 @@ check("Production host aligned with verified project record", /greenhaven-mauve\
 check("root environment remains separately Testnet-fenced", /PI_NETWORK=testnet/.test(rootEnv) && /Mainnet is not configured/.test(rootEnv))
 check("separate Vercel and Supabase projects documented", contract.projectSeparation.vercel.includes("Dedicated Mainnet") && contract.projectSeparation.supabase.includes("Dedicated Mainnet"))
 check("no automatic migration application", plan.automaticApply === false && contract.migrationPolicy.automaticApply === false)
-check("live history mismatch blocks migration release", plan.observedLiveHistory.rows === 128 && plan.observedLiveHistory.unmatchedRows === 127 && plan.observedLiveHistory.unmatchedHistoryAction.startsWith("Do not"))
-check("migration inventory includes all 278 source files", plan.sourceInventory.total === 278 && manifest.split(/\r?\n/).length === 279)
+check("live history mismatch blocks migration release", plan.observedLiveHistory.rows === 129 && plan.observedLiveHistory.unmatchedRows === 127 && plan.observedLiveHistory.unmatchedHistoryAction.startsWith("Do not"))
+check("migration inventory includes all 279 source files", plan.sourceInventory.total === 279 && manifest.split(/\r?\n/).length === 280)
 check("applied auth migrations are marked do-not-replay", plan.observedLiveHistory.knownAppliedSourceMigrations.every((name) => manifest.includes(`${name},REVIEW_REQUIRED,APPLIED_MAINNET_DO_NOT_REPLAY`)))
 
 check("new Mainnet-only migration exists and hash matches", fs.existsSync(path.join(root, sqlFile)) && crypto.createHash("sha256").update(read(sqlFile)).digest("hex") === plan.newMainnetOnlyMigration.sha256)
