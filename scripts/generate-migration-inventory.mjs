@@ -396,7 +396,7 @@ for (const [path, content] of outputs) {
   try { existing = readFileSync(path, 'utf8') } catch {}
   let checklistIsConsistent = false
   if (path === checklistPath && existing) {
-    const rowMatches = [...existing.matchAll(/^\\|\\s*\\d+\\s*\\|\\s*`([^`]+\\.sql)`\\s*\\|\\s*([A-Z_]+)\\s*\\|/gm)]
+    const rowMatches = [...existing.matchAll(/^\|\s*\d+\s*\|\s*`([^`]+\.sql)`\s*\|\s*([A-Z_]+)\s*\|/gm)]
     const rowMap = new Map(rowMatches.map((match) => [match[1], match[2]]))
     const classificationLine = `**Classification:** REQUIRED **${counts.REQUIRED}** · REQUIRES_APPROVAL **${counts.REQUIRES_APPROVAL}** · PROPOSAL **${counts.PROPOSAL}** · REVIEW_REQUIRED **${counts.REVIEW_REQUIRED}** · MAINNET_ONLY **${counts.MAINNET_ONLY}**`
     const totalCountLine = existing.includes(`**Total source SQL count:** **${files.length}**`)
