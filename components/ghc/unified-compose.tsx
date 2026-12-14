@@ -94,6 +94,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
   const [storyAudience, setStoryAudience] = useState<"everyone" | "followers" | "friends" | "private">("followers")
   const [isPublishing, setIsPublishing] = useState(false)
   const [selectedCommunityId, setSelectedCommunityId] = useState<string>("")
+  const [requestedCommunityOption, setRequestedCommunityOption] = useState<{ id: string; name: string } | null>(null)
   const [promptHint, setPromptHint] = useState(pickComposePrompt)
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null)
   const [savedDrafts, setSavedDrafts] = useState<PostDraft[]>([])
@@ -170,6 +171,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
     setShowSavedDrafts(false)
     setFailedAttachments([])
     setSelectedCommunityId("")
+    setRequestedCommunityOption(null)
     setAudience("public")
     setShowAudience(false)
     setUploadProgress(null)
@@ -200,7 +202,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
   const storyRequestRef = useRef<{ id: string; signature: string } | null>(null)
   const closeRef = useRef<() => void>(() => undefined)
   const composeDialogRef = useDialogA11y<HTMLDivElement>(open, uploadProgress || isPublishing ? undefined : () => closeRef.current())
-  const pendingComposeRef = useRef<{ text?: string; draftId?: string } | null>(null)
+  const pendingComposeRef = useRef<{ text?: string; draftId?: string; communityId?: string; communityName?: string } | null>(null)
 
   const composeViewerId = IdentityService.getCurrentUserId() || "current-user"
   const communityOptions = useMemo(() => {
@@ -216,8 +218,9 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
       const name = String(conversation.groupName || conversation.participantName || "Community").trim().slice(0, 100) || "Community"
       byId.set(id, { id, name })
     }
+    if (requestedCommunityOption?.id && requestedCommunityOption.name) byId.set(requestedCommunityOption.id, requestedCommunityOption)
     return Array.from(byId.values())
-  }, [conversations, composeViewerId])
+  }, [conversations, composeViewerId, requestedCommunityOption])
 
   const imageInputRef = useRef<HTMLInputElement>(null)
   const videoInputRef = useRef<HTMLInputElement>(null)
@@ -233,9 +236,12 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
       if (open && pre) setText((current) => current.trim() ? current : pre)
     }
     const onOpenCompose = (e: Event) => {
-      const d = (e as CustomEvent<{ text?: string; draftId?: string; mode?: string }>).detail || {}
-      if (d.mode === "post" && (typeof d.draftId === "string" || typeof d.text === "string")) {
-        pendingComposeRef.current = { text: d.text, draftId: d.draftId }
+      const d = (e as CustomEvent<{ text?: string; draftId?: string; mode?: string; communityId?: string; communityName?: string }>).detail || {}
+      if (d.mode === "post" && (typeof d.draftId === "string" || typeof d.text === "string" || typeof d.communityId === "string")) {
+        const communityId = typeof d.communityId === "string" ? d.communityId.trim().slice(0, 180) : ""
+        const communityName = typeof d.communityName === "string" ? d.communityName.trim().slice(0, 100) : ""
+        pendingComposeRef.current = { text: d.text, draftId: d.draftId, communityId: communityId || undefined, communityName: communityName || undefined }
+        if (communityId && communityName) setRequestedCommunityOption({ id: communityId, name: communityName })
       }
     }
     window.addEventListener("ghc:compose-prefill", onPrefill)
@@ -302,7 +308,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
         setSelectedDoc(saved?.pdf && isDurableMediaUrl(saved.pdf) ? saved.pdf : null)
         setSelectedDocName(saved?.pdfName || null)
         setAudience(saved?.visibility || "public")
-        setSelectedCommunityId(saved?.communityId || "")
+        setSelectedCommunityId(pending?.communityId || saved?.communityId || "")
         setDraftRestored(Boolean(saved))
         setLastSavedAt(saved?.lastEditedAt || null)
         setSavedDrafts(listPostDrafts())
@@ -405,6 +411,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
     setDraftRestored(false)
     setLastSavedAt(null)
     setSelectedCommunityId("")
+    setRequestedCommunityOption(null)
     setAudience("public")
     setShowAudience(false)
     setMode("post")
