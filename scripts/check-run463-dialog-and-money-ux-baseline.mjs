@@ -26,7 +26,7 @@ function walkText(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name)
     if (statSync(p).isDirectory()) walkText(p, out)
-    else if (/\\.(tsx?|jsx?|mjs|cjs|json|sql|ya?ml|toml)$/i.test(p)) out.push(p)
+    else if (/\.(tsx?|jsx?|mjs|cjs|json|sql|ya?ml|toml)$/i.test(p)) out.push(p)
   }
   return out
 }
