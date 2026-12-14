@@ -21,6 +21,8 @@ assert.match(postCard, /post\.pdf/)
 assert.match(postCard, /downloadMedia\(post\.pdf/)
 assert.match(share, /navigator\.clipboard\?\.writeText/)
 assert.match(share, /Copying a link is not an external share/)
+const copyBlock = share.slice(share.indexOf("if (tab === \"link\" && result.link)"), share.indexOf("// A local share intent"))
+assert.doesNotMatch(copyBlock, /onComplete|socialSharePost|kind: \"share\"/)
 assert.doesNotMatch(share, /shareFile|canShareFile/)
 assert.match(validation, /audio\/flac/)
 
