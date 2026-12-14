@@ -1,7 +1,7 @@
 # GreenHaven Testnet migration review order
 
 **Generated from:** `supabase/migrations/*.sql`, `supabase/migrations-mainnet/*.sql`, and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
-**Current source inventory:** 282 migrations.
+**Current source inventory:** 285 migrations.
 
 > **This is a review order, not permission to apply.** It does not prove remote migration history, database compatibility, or Testnet/Mainnet readiness. Never run `supabase db push` while any pending migration is held for review, approval, validation, or marked proposal. Supabase CLI does not enforce these classifications.
 
@@ -318,6 +318,9 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 280 | `20261212190000_run701_platform_and_community_membership_statistics.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 281 | `20261213170000_run732_messaging_server_write_acl.sql` | REQUIRED | REVIEW_THEN_APPLY |
 | 282 | `20261214150000_profile_visibility_and_follow_integrity.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 283 | `20261214193426_run733_testnet_community_rpc_restore.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 284 | `20261214194142_run733_mainnet_community_media_directory_contract.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+| 285 | `20261214202239_run734_mainnet_daily_claim_v12_enablement.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
 
 ## Classification meanings
 
