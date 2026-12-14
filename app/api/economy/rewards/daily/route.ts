@@ -157,9 +157,18 @@ export async function POST(request: Request) {
     })
 
     if (!atomic.ok) {
+      const reason = atomic.eligibilityReason
       const status =
-        atomic.error === "SERVER_UNAVAILABLE" ? 503 : 400
-      return jsonErr(atomic.error || "CLAIM_FAILED", atomic.error || "CLAIM_FAILED", status)
+        atomic.error === "SERVER_UNAVAILABLE" ? 503 :
+        atomic.error === "NOT_ELIGIBLE" ? 403 : 400
+      const message = reason === "IDENTITY_NOT_FOUND"
+        ? "Your Pi identity is not linked to a GreenHaven account. Sign in again or contact support."
+        : reason === "ONBOARDING_REQUIRED"
+          ? "Complete GreenHaven onboarding before claiming your daily reward."
+          : reason === "ACCOUNT_RESTRICTED"
+            ? "Your account is currently restricted from daily rewards. Contact support if you believe this is incorrect."
+            : atomic.error || "CLAIM_FAILED"
+      return jsonErr(atomic.error || "CLAIM_FAILED", message, status)
     }
     // Fail closed if the database has not yet been upgraded to the 48-hour
     // pending-claim contract. Never tell users a posted legacy credit is locked.
