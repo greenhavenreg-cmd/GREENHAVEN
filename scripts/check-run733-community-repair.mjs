@@ -24,7 +24,7 @@ assert.match(share, /Copying a link is not an external share/)
 assert.doesNotMatch(share, /shareFile|canShareFile/)
 assert.match(validation, /audio\/flac/)
 
-const mainMigrationPath = "../supabase/migrations-mainnet/20261214180000_mainnet_community_media_directory_contract.sql"
+const mainMigrationPath = "../supabase/migrations-mainnet/20261214194142_run733_mainnet_community_media_directory_contract.sql"
 const testnetMigrationPath = "../supabase/migrations/20261214193426_run733_testnet_community_rpc_restore.sql"
 const hasMainMigration = fs.existsSync(path(mainMigrationPath))
 const hasTestnetMigration = fs.existsSync(path(testnetMigrationPath))
