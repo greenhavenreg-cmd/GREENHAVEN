@@ -30,7 +30,6 @@ import {
   type ShareContext,
   type ShareResult,
 } from "@/lib/share-service"
-import { shareText, shareFile, canShareFile } from "@/lib/pi-native"
 import { useDialogA11y } from "@/hooks/use-dialog-a11y"
 
 type DestTab = "timeline" | "story" | "private" | "group" | "link"
@@ -128,32 +127,36 @@ export function ShareSheet({
         return
       }
 
-      // Complete the user's external share action before recording it. A cancelled
-      // native/web share must not inflate durable engagement totals.
+      // Copying a link is not an external share and must not increment share analytics.
       if (tab === "link" && result.link) {
-        const preview = String(post.content || "Shared from GreenHaven").slice(0, 160)
-        const imageUrl = post.images?.[0]
-        let externalResult: { ok: boolean; cancelled?: boolean } | null = null
-        if (imageUrl && canShareFile()) {
-          const fileShare = await shareFile({
-            fileUrl: imageUrl,
-            title: "GreenHaven",
-            message: preview,
-            filename: "greenhaven-post.jpg",
-            mimeType: "image/jpeg",
-          })
-          externalResult = fileShare
-          if (!fileShare.ok && !fileShare.cancelled) {
-            externalResult = await shareText({ title: "GreenHaven", message: preview, url: result.link })
+        let copied = false
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(result.link)
+            copied = true
+          } else {
+            const field = document.createElement("textarea")
+            field.value = result.link
+            field.setAttribute("readonly", "")
+            field.style.position = "fixed"
+            field.style.opacity = "0"
+            document.body.appendChild(field)
+            field.select()
+            copied = document.execCommand("copy")
+            field.remove()
           }
-        } else {
-          externalResult = await shareText({ title: "GreenHaven", message: preview, url: result.link })
-        }
-        if (externalResult?.cancelled) return
-        if (!externalResult?.ok) {
-          setError("The share action could not be completed. Please try again.")
+        } catch { copied = false }
+        if (!copied) {
+          setError("Your browser could not copy the link. Select and copy the link shown above.")
           return
         }
+        window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Post link copied", type: "success" } }))
+        onComplete(result)
+        onClose()
+        setCaption("")
+        setSelectedIds([])
+        setQuery("")
+        return
       }
 
       // A local share intent is not presented as complete until the server
