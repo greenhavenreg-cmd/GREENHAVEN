@@ -315,3 +315,5 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 - `PROPOSAL`: do not apply without explicit written approval.
 
 **Never infer applied status from filename order, repository presence, static checks, or this document. Testnet and Mainnet histories must be reconciled independently.**
+
+- Mainnet-only migration `20261214202239_run734_mainnet_daily_claim_v12_enablement.sql` is recorded as applied to Mainnet; never apply it to Testnet.
