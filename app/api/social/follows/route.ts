@@ -9,6 +9,8 @@ import { NextResponse } from "next/server"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { checkDurableRateLimit } from "@/lib/server/security/control-plane"
 import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
+import { getServerProfile } from "@/lib/server/identity/profile-store"
+import { hasMutualMatch } from "@/lib/server/social/profile-visibility"
 import { emitSocialNotification } from "@/lib/server/social/notifications"
 import { nonDurableWriteResponse } from "@/lib/server/production-guard"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
@@ -109,6 +111,28 @@ export async function POST(request: Request) {
   if (!socialDbConfigured()) {
     const nd = nonDurableWriteResponse("Follow", { extra: { following: follow, targetUserId } })
     return NextResponse.json(nd.body, { status: nd.status })
+  }
+
+  // Enforce the recipient's persisted follow privacy on the server. Unfollow is
+  // always permitted so a policy change cannot trap an existing follower.
+  if (follow) {
+    const target = await getServerProfile(targetUserId)
+    if (!target || !target.onboarded) {
+      return NextResponse.json({ ok: false, error: "USER_NOT_FOUND" }, { status: 404, headers: { "Cache-Control": "no-store, private" } })
+    }
+    const payload = target.profilePayload && typeof target.profilePayload === "object" ? target.profilePayload : {}
+    const rawPrivacy = payload.privacySettings && typeof payload.privacySettings === "object"
+      ? payload.privacySettings as Record<string, unknown>
+      : payload.privacy && typeof payload.privacy === "object"
+        ? payload.privacy as Record<string, unknown>
+        : {}
+    const whoCanFollow = String(rawPrivacy.whoCanFollow ?? payload.whoCanFollow ?? "everyone").trim().toLowerCase()
+    if (whoCanFollow === "no-one") {
+      return NextResponse.json({ ok: false, error: "FOLLOW_RESTRICTED", message: "This member has disabled new followers." }, { status: 403, headers: { "Cache-Control": "no-store, private" } })
+    }
+    if (whoCanFollow === "matches-only" && !await hasMutualMatch(auth.userId, targetUserId)) {
+      return NextResponse.json({ ok: false, error: "FOLLOW_RESTRICTED", message: "This member only accepts followers from mutual matches." }, { status: 403, headers: { "Cache-Control": "no-store, private" } })
+    }
   }
 
   const result = await socialRpc("gh_follow_set", {
