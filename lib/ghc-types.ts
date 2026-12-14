@@ -363,6 +363,10 @@ export interface Candidate {
   country?: string
   profession?: string
   education?: string
+  hometown?: string
+  status?: string
+  followersCount?: number
+  followingCount?: number
   profileMode?: "social" | "professional" | "business"
   professional?: Profile["professional"]
   business?: Profile["business"]
