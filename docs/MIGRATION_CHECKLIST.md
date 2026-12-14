@@ -330,14 +330,136 @@ The earlier audit recorded sixteen missing applied source files and restored thr
 | 280 | `20261212190000_run701_platform_and_community_membership_statistics.sql` | REQUIRED | RUN701 membership statistics is recorded in live Testnet history under generated remote version 20261212203721 and name 20261212190000_run701_platform_and_community_membership_statistics. Map only this exact remote version/name pair; do not replay it. The alias is identity reconciliation, not proof of SQL checksum/effect equivalence. |
 | 281 | `20261213170000_run732_messaging_server_write_acl.sql` | REQUIRED |  |
 | 282 | `20261214150000_profile_visibility_and_follow_integrity.sql` | REQUIRED | Applied to Testnet under generated remote version 20261214141224 / profile_visibility_and_follow_integrity. Adds the canonical profile visibility helper, reciprocal-match visibility, media authorization enforcement, and onboarded-target validation for follows. The live helper, media authorization and follow function were verified after application. Do not replay or promote to Mainnet. |
-
 | 283 | `20261214193426_run733_testnet_community_rpc_restore.sql` | REQUIRED | RUN733 Testnet Community RPC restoration and private media bucket. Applied only to Testnet under exact remote version 20261214193426. Restores the API-compatible member directory and announcement/event/resource mutation RPCs; preserves service_role-only execution and the private 50 MiB media bucket. Do not replay or promote to Mainnet. |
 | 284 | `20261214194142_run733_mainnet_community_media_directory_contract.sql` | MAINNET_ONLY |  |
 
 ## Release-readiness notes
 
-- The current inventory contains **284** migration files. Counts and row order are generated from the canonical directory.
+- The current inventory contains **284** migration files. Counts and row order are generated from the Testnet source directory plus the isolated Mainnet-only directory.
 - Migrations with newer sequence identifiers are not automatically invalid, but their dependencies, approval status, and target-project history must be reviewed before execution.
 - Historical self-curation guard/allowance migrations conflict; the Phase 1 reconciliation migration is the current final policy and explicitly denies self-curation in both preflight and atomic write paths. Verify the final function definition on disposable PostgreSQL and Testnet before applying.
 - The marketplace reservation migration remains unverified against PostgreSQL. Do not enable finite-stock production sales until concurrency, payment races, expiry, cancellation, and recovery pass.
 - This checklist is not a deployment approval and is not a record of applied migrations.
+`
+
+const manifest = `GH-CONNECT VERIFIED SOURCE MANIFEST
+==================================
+inventory_status=${duplicateVersions.length ? 'BLOCKED_DUPLICATE_VERSION_PREFIXES' : 'OK'}
+duplicate_version_prefixes=${duplicateVersions.map(([version]) => version).join(',')}
+project_version=${JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version}
+manifest_format_version=1
+canonical_migrations=282
+mainnet_only_migrations=${mainnetFiles.length}
+source_migrations_total=284
+classification_required=130
+classification_requires_approval=1
+classification_proposal=2
+classification_review_required=149
+classification_mainnet_only=2
+source=supabase/migrations/*.sql + supabase/migrations-mainnet/*.sql
+
+IMPORTANT: This manifest inventories repository files only. It does NOT prove migrations are applied to any Supabase project.
+
+CLASSIFICATION_POLICY:
+  REQUIRED            = candidate for operator review; reconcile target schema/history before applying
+  REQUIRES_APPROVAL   = product/security review before apply
+  PROPOSAL            = do NOT apply without explicit written approval
+  REVIEW_REQUIRED     = unreconciled or sequencing-sensitive; validate on disposable PostgreSQL first
+  MAINNET_ONLY        = apply only to the dedicated Mainnet database after explicit approval; never apply to Testnet
+
+APPLICATION_GUARD: Supabase CLI does not enforce this classification metadata. Do not run db push while any pending migration is unreviewed, a proposal, or awaiting approval.
+
+ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
+${files.map((file) => `[${classify(file)}] size=${statSync(migrationPath(file)).size} path=${mainnetOnly.has(file) ? 'supabase/migrations-mainnet' : 'supabase/migrations'}/${file}`).join('
+')}
+`
+
+const sourceManifestPath = join(root, 'MIGRATION-SOURCE-MANIFEST.csv')
+const sourceManifest = `filename,classification,bytes
+${files.map((file) => `${file},${classify(file)},${statSync(migrationPath(file)).size}`).join('
+')}
+`
+const applyRows = files.map((file, index) => {
+  const kind = classify(file)
+  const action = kind === 'MAINNET_ONLY' ? 'DO_NOT_APPLY_TESTNET' : ['20261110182120_community_chat_membership_revocation_and_reconciliation.sql','20261110183004_community_server_filter_search_reconciliation.sql','20261110185525_story_idempotent_create_and_owned_media_guard.sql','20261110185528_story_read_path_and_viewer_roster_indexes.sql','20261110190531_post_create_idempotent_owner_and_payload_guard.sql','20261110193134_social_feed_profile_rpc_search_path_hardening.sql','20261111064320_gh_direct_call_tables_foundation.sql','20261122133100_gh_call_sessions_conversation_fk_index.sql','20261111064321_call_pair_lock_order_and_retry_safety.sql','20261111064446_call_expiry_sweeper_before_start.sql','20261111064542_call_expiry_sweeper_pair_lock_order.sql','20261116045934_pi_wallet_scope_consent_provider_address_discovery.sql','20261116171144_gh_research_studio_public_forms.sql','20261118033839_revoke_client_select_on_server_only_tables.sql','20261118194252_testnet_a2u_network_fence.sql','20261123145603_gh_identity_session_service_role_grants.sql','20261124110000_run384_research_foreign_key_indexes.sql','20261124120000_run384_server_rest_table_grants.sql','20261124143000_run390_marketplace_membership_feed_read_grants.sql','20261124150000_run388_research_atomic_schedule_quota.sql','20261125120000_run396_pi_payout_history_rpc.sql','20261125130000_run397_testnet_registration_bonus_100_pi.sql','20261125150000_run405_registration_backfill_account_discovery.sql','20261126090001_run429_durable_community_invitations.sql','20261125140000_run397_referral_quality_caps_and_summary.sql','20261125160000_run406_server_read_privilege_reconciliation.sql','20261212170000_run701_pi_subscription_service_631.sql','20261212180000_run702_testnet_schema_reconciliation.sql','20261212190000_run701_platform_and_community_membership_statistics.sql','20261124095500_run383_identity_privacy_service_role_grants.sql','20261125130000_run397_testnet_registration_bonus_100_pi.sql','20261125160000_run406_server_read_privilege_reconciliation.sql','20261125140000_run397_referral_quality_caps_and_summary.sql','20261125090000_run407_service_role_earnings_ledger_privileges.sql','20261124110000_run384_research_foreign_key_indexes.sql','20261124120000_run384_server_rest_table_grants.sql','20261124143000_run390_marketplace_membership_feed_read_grants.sql','20261124150000_run388_research_atomic_schedule_quota.sql','20261125120000_run396_pi_payout_history_rpc.sql','20261125150000_run405_registration_backfill_account_discovery.sql','20261126090001_run429_durable_community_invitations.sql','20261128150001_run517_preserve_first_payout_failure_code.sql','20261128120001_run516_pi_earnings_end_execution_unstarted.sql','20261129100001_run518_service_role_select_grants.sql','20261129130001_platform_checkout_pi_internal_spend.sql','20261129140001_platform_checkout_internal_refunds.sql','20261201170300_run543_community_outgoing_join_requests.sql','20261201170400_run544_durable_community_polls.sql','20261202190000_run566_social_notification_keyset_pagination.sql','20261203090001_gh_post_feed_view_counts.sql','20261203100001_run573_engagement_roster_pagination.sql','20261203110001_run574_unique_post_viewers.sql','20261203190000_run594_atomic_matching_block_boundary.sql','20261203200000_run596_phase7_search_keyset.sql','20261203210000_run597_search_mute_privacy.sql','20261203220000_run598_phase7_matching_transactional_outbox.sql','20261207120000_run642_social_privacy_list_rpcs.sql','20261207140000_run645_referral_attribution_concurrency.sql','20261205100000_phaseA_premium_service_entitlements.sql','20261205120000_phaseB_creator_research_premium_entitlements.sql','20261204120000_run616_community_chat_membership_automation.sql','20261207110000_run641_messaging_scheduler_expiry.sql','20261214150000_profile_visibility_and_follow_integrity.sql','20261214193426_run733_testnet_community_rpc_restore.sql'].includes(file) ? 'APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS' : file === '20261108120001_gh_community_server_filter_search.sql' ? 'SUPERSEDED_BY_COMMUNITY_SEARCH_TESTNET_PATCH_HOLD_OTHER_TARGETS' : kind === 'REQUIRED' ? 'REVIEW_THEN_APPLY' : kind === 'REQUIRES_APPROVAL' ? 'HOLD_APPROVAL' : kind === 'PROPOSAL' ? 'DO_NOT_APPLY' : 'HOLD_VALIDATION'
+  return `| ${index + 1} | `${file}` | ${kind} | ${action} |`
+}).join('
+')
+const applyOrderPath = join(root, 'supabase', 'TESTNET_APPLY_ORDER.md')
+const applyOrder = `# GreenHaven Testnet migration review order
+
+**Generated from:** `supabase/migrations/*.sql`, `supabase/migrations-mainnet/*.sql`, and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
+**Current source inventory:** 284 migrations.
+
+> **This is a review order, not permission to apply.** It does not prove remote migration history, database compatibility, or Testnet/Mainnet readiness. Never run `supabase db push` while any pending migration is held for review, approval, validation, or marked proposal. Supabase CLI does not enforce these classifications.
+
+## Current Testnet application overlay — RUN443 (26 November 2026)
+
+Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. Seven operations were applied across RUN442/RUN443. RUN442: RUN384 FK indexes `20261126153605` (17/17), RUN384 server REST grants `20261126153609` (13/13), RUN390 read grants `20261126153614`. RUN443: RUN388 quota RPC `20261126161545`, RUN396 payout history `20261126161553`, RUN405 account-discovery replacement `20261126161603`, RUN429 Community invitations with RUN441 lock-order correction `20261126161651`. Testnet history: 247 rows, 246 distinct names; duplicate RUN406 remains. Generated versions differ from source timestamps; do not replay, run db push, repair or hand-edit history until row-by-row reconciliation. RUN405 backfill was not invoked. RUN429 two-connection concurrency rehearsal remains outstanding. See `docs/RUN443-TESTNET-MIGRATION-APPLICATION-REPORT-2026-11-26.md`. Mainnet was not accessed.
+
+## Current Testnet application overlay — RUN657 (8 December 2026)
+
+Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. The initial RUN657 overlay applied eleven post-RUN572 migrations (see `docs/testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md`). A subsequent Testnet-only follow-up applied RUN641 under remote migration version `20261208051559`; do not replay the local source timestamp or edit migration history. Twelve post-RUN572 migrations are therefore recorded as applied across the initial overlay and follow-up. Six migrations remain held: RUN644, RUN648, RUN649, RUN650, RUN655 and RUN656. RUN655/RUN656 still require PostgreSQL 17 integration and concurrency acceptance. Reconcile source-to-remote version/name/effect mappings before any further application. Mainnet was not accessed; payout execution remains disabled.
+
+## Current Testnet follow-up — RUN701 / RUN702 (12 December 2026)
+
+RUN701 is recorded in the live Testnet history as remote version 20261212172733 / run701_pi_subscription_service_631, mapped to source 20261212170000_run701_pi_subscription_service_631.sql. RUN702 is recorded as remote version 20261212172826 / run702_testnet_schema_reconciliation, mapped to source 20261212180000_run702_testnet_schema_reconciliation.sql. These exact aliases are stored in config/migration-reconciliation-policy.json; do not replay either migration or repair their history. The aliases reconcile identity only and do not replace SQL checksum/effect review. RUN701 membership statistics is recorded as remote version 20261212203721 / 20261212190000_run701_platform_and_community_membership_statistics, mapped to source 20261212190000_run701_platform_and_community_membership_statistics.sql. Its exact alias is also explicit; do not replay it. Identity mapping does not prove SQL checksum/effect equivalence.
+
+## Current Testnet profile-access follow-up — 14 December 2026
+
+The profile visibility and follow-integrity migration is recorded in live Testnet history under generated remote version 20261214141224 / profile_visibility_and_follow_integrity, mapped to source 20261214150000_profile_visibility_and_follow_integrity.sql. The migration was applied only to Testnet and the helper, media authorization and follow-target validation were verified. Do not replay it or promote it to Mainnet; the alias records identity, not independent checksum/effect equivalence.
+
+## Required operator procedure
+
+1. Export and verify a restorable backup of the target project.
+2. Reconcile `supabase migration list` with the target project's migration history; investigate every missing, extra, or divergent version.
+3. Validate each candidate against the exact target schema on a disposable PostgreSQL database.
+4. Apply one approved migration at a time to Testnet, then run its read-only postflight and feature-specific tests.
+5. Keep provider, payout, wallet, GHC, Pi, and Mainnet features disabled until their independent financial/provider gates pass.
+6. Promote to Mainnet only through a separately reviewed release and rollback plan.
+
+## Canonical ordered inventory
+
+The rows are sorted by the canonical migration identifier for review. Dependencies and approval status take precedence over this display order.
+
+| # | Migration | Classification | Operator action |
+|---:|---|---|---|
+${applyRows}
+
+## Classification meanings
+
+- `REQUIRED`: candidate only; review schema/history and test on disposable PostgreSQL/Testnet before explicit approval.
+- `REVIEW_REQUIRED`: hold until its named dependency, security, concurrency, and provider checks are completed.
+- `REQUIRES_APPROVAL`: hold for explicit product/security approval.
+- `PROPOSAL`: do not apply without explicit written approval.
+
+**Never infer applied status from filename order, repository presence, static checks, or this document. Testnet and Mainnet histories must be reconciled independently.**
+`
+const outputs = [[checklistPath, checklist], [manifestPath, manifest], [sourceManifestPath, sourceManifest], [applyOrderPath, applyOrder]]
+let drift = false
+for (const [path, content] of outputs) {
+  let existing = ''
+  try { existing = readFileSync(path, 'utf8') } catch {}
+  if (existing === content) {
+    console.log(`PASS ${path.slice(root.length + 1)} is synchronized`)
+  } else if (checkOnly) {
+    console.error(`DRIFT ${path.slice(root.length + 1)} differs from canonical migration inventory`)
+    drift = true
+  } else if (listOnly) {
+    // Read-only listing mode; never rewrites files.
+  } else {
+    writeFileSync(path, content, 'utf8')
+    console.log(`UPDATED ${path.slice(root.length + 1)}`)
+  }
+}
+if (diagnosticWrite && duplicateVersions.length) {
+  console.error(`BLOCKED inventory written for diagnosis only; duplicate migration versions: ${duplicateVersions.map(([version]) => version).join(', ')}`)
+}
+if (listOnly) {
+  console.log('
+Per-file classification:')
+  for (const file of files) console.log(`  [${classify(file).padEnd(17)}] ${file}`)
+}
+if (drift) process.exit(1)
+console.log(`
+Migration inventory: 284 files — ${JSON.stringify(counts)}`)
