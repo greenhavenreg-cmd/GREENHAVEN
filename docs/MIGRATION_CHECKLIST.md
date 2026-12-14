@@ -329,7 +329,7 @@ The earlier audit recorded sixteen missing applied source files and restored thr
 | 279 | `20261212180000_run702_testnet_schema_reconciliation.sql` | REVIEW_REQUIRED | RUN702 was applied to Testnet under generated remote version 20261212172826. It is a non-destructive schema checkpoint; retain the exact remote/source alias and verify the checkpoint before any later deployment. |
 | 280 | `20261212190000_run701_platform_and_community_membership_statistics.sql` | REQUIRED | RUN701 membership statistics is recorded in live Testnet history under generated remote version 20261212203721 and name 20261212190000_run701_platform_and_community_membership_statistics. Map only this exact remote version/name pair; do not replay it. The alias is identity reconciliation, not proof of SQL checksum/effect equivalence. |
 | 281 | `20261213170000_run732_messaging_server_write_acl.sql` | REQUIRED |  |
-| 282 | `20261214150000_profile_visibility_and_follow_integrity.sql` | REQUIRED | Applied to Testnet under generated remote version `20261214141224` / `profile_visibility_and_follow_integrity`. The profile helper, media authorization and follow-target checks were verified. Do not replay or promote to Mainnet; the alias is identity-only, not checksum/effect proof. |
+| 282 | `20261214150000_profile_visibility_and_follow_integrity.sql` | REQUIRED | Applied to Testnet under generated remote version 20261214141224 / profile_visibility_and_follow_integrity. Adds the canonical profile visibility helper, reciprocal-match visibility, media authorization enforcement, and onboarded-target validation for follows. The live helper, media authorization and follow function were verified after application. Do not replay or promote to Mainnet. |
 
 ## Release-readiness notes
 
