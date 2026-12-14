@@ -16,11 +16,11 @@
     "unmatchedHistoryAction": "Do not generate replay SQL or infer filenames. Reconcile each live version to exact source hash and deployed commit."
   },
   "sourceInventory": {
-    "total": 277,
+    "total": 278,
     "mainnetReviewRequiredNotApproved": 119,
     "holdForExplicitApproval": 1,
     "doNotApplyWithoutWrittenApproval": 2,
-    "excludeFromMainnetCandidate": 9,
+    "excludeFromMainnetCandidate": 10,
     "holdForDisposablePostgres17Rehearsal": 143,
     "appliedMainnetDoNotReplay": 2,
     "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1
