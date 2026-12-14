@@ -314,3 +314,4 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 - `PROPOSAL`: do not apply without explicit written approval.
 
 **Never infer applied status from filename order, repository presence, static checks, or this document. Testnet and Mainnet histories must be reconciled independently.**
+| 278 | `20261214180000_mainnet_community_media_directory_contract.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
