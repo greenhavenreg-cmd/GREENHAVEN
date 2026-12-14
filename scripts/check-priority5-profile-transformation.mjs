@@ -18,7 +18,7 @@ const checks = [
   ['public profile hydration retains portfolio skills and mode', /skills: Array\.isArray\(row\.skills\)/.test(app) && /professional,/.test(app) && /business,/.test(app)],
   ['server-filtered discovery profiles survive transient detail outages', /setPeerProfile\(local \|\| null\)/.test(app) && /socialGetProfile\(userId\)/.test(app) && /if \(local && !local\.isSample && !explicitDenial\)/.test(app)],
   ['stale profile responses are fenced and explicit privacy/auth denials fail closed', /publicProfileRequestRef/.test(app) && /requestId !== publicProfileRequestRef\.current/.test(app) && /PROFILE_PRIVATE/.test(app) && /PROFILE_UNAVAILABLE/.test(app) && /setPeerProfile\(null\)/.test(app)],
-  ['peer profile loads recent posts with authenticated viewer credentials', /api\\/social\\/profile\\/.+\\/posts\\?limit=3/.test(preview) && /credentials: "include"/.test(preview)],
+  ['peer profile loads recent posts with authenticated viewer credentials', preview.includes('/api/social/profile/') && preview.includes('/posts?limit=3') && preview.includes('credentials: "include"')],
   ['profile timeline enforces profile-level privacy before the content RPC', /getServerProfile\(profileId\)/.test(profilePosts) && /matches-only/.test(profilePosts) && /PROFILE_PRIVATE/.test(profilePosts)],
   ['direct-message action handles blocked or unavailable conversation creation', /if \(!conversationId\)/.test(app) && /Messaging is unavailable or restricted/.test(app)],
   ['profile likes persist even when the target is outside discovery cache', /candidates\.some\(\(item\) => String\(item\.id\) === targetId\)/.test(app) && /socialMatchSignal\(targetId, "like"\)/.test(app)],
