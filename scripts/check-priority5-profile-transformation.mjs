@@ -10,6 +10,7 @@ const tabs = read('components/ghc/profile-section-tabs.tsx')
 const preview = read('components/ghc/profile-preview-page.tsx')
 const privacy = read('app/api/social/profile/[userId]/route.ts')
 const profilePosts = read('app/api/social/profile/[userId]/posts/route.ts')
+const profileVisibility = read('lib/server/social/profile-visibility.ts')
 const release = read('lib/app-release.ts')
 const pkg = JSON.parse(read('package.json'))
 const checks = [
@@ -20,6 +21,8 @@ const checks = [
   ['stale profile responses are fenced and explicit privacy/auth denials fail closed', /publicProfileRequestRef/.test(app) && /requestId !== publicProfileRequestRef\.current/.test(app) && /PROFILE_PRIVATE/.test(app) && /PROFILE_UNAVAILABLE/.test(app) && /setPeerProfile\(null\)/.test(app)],
   ['peer profile loads recent posts with authenticated viewer credentials', preview.includes('/api/social/profile/') && preview.includes('/posts?limit=3') && preview.includes('credentials: "include"')],
   ['profile timeline enforces profile-level privacy before the content RPC', /getServerProfile\(profileId\)/.test(profilePosts) && /matches-only/.test(profilePosts) && /PROFILE_PRIVATE/.test(profilePosts)],
+  ['matches-only profiles require reciprocal durable like signals', profileVisibility.includes('ghc_match_signals') && profileVisibility.includes('outgoing.data.length > 0') && profileVisibility.includes('incoming.data.length > 0')],
+  ['both profile identity and timeline use the shared visibility resolver', /canViewProfileByVisibility/.test(privacy) && /canViewProfileByVisibility/.test(profilePosts)],
   ['direct-message action handles blocked or unavailable conversation creation', /if \(!conversationId\)/.test(app) && /Messaging is unavailable or restricted/.test(app)],
   ['profile likes persist even when the target is outside discovery cache', /candidates\.some\(\(item\) => String\(item\.id\) === targetId\)/.test(app) && /socialMatchSignal\(targetId, "like"\)/.test(app)],
   ['profile follow action uses the server-backed relationship workflow', /onFollow=\{\(\) => \{ void followUser\(peerProfile\.id\) \}\}/.test(app)],
