@@ -17,6 +17,10 @@ Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. The initial RUN657 overlay app
 
 RUN701 is recorded in the live Testnet history as remote version 20261212172733 / run701_pi_subscription_service_631, mapped to source 20261212170000_run701_pi_subscription_service_631.sql. RUN702 is recorded as remote version 20261212172826 / run702_testnet_schema_reconciliation, mapped to source 20261212180000_run702_testnet_schema_reconciliation.sql. These exact aliases are stored in config/migration-reconciliation-policy.json; do not replay either migration or repair their history. The aliases reconcile identity only and do not replace SQL checksum/effect review. RUN701 membership statistics is recorded as remote version 20261212203721 / 20261212190000_run701_platform_and_community_membership_statistics, mapped to source 20261212190000_run701_platform_and_community_membership_statistics.sql. Its exact alias is also explicit; do not replay it. Identity mapping does not prove SQL checksum/effect equivalence.
 
+## Current Testnet profile-access follow-up — 14 December 2026
+
+The profile visibility and follow-integrity migration is recorded in live Testnet history under generated remote version `20261214141224` / `profile_visibility_and_follow_integrity`, mapped to source `20261214150000_profile_visibility_and_follow_integrity.sql`. The migration was applied only to Testnet and the helper, media authorization and follow-target validation were verified. Do not replay it or promote it to Mainnet; the alias records identity, not independent checksum/effect equivalence.
+
 ## Required operator procedure
 
 1. Export and verify a restorable backup of the target project.
