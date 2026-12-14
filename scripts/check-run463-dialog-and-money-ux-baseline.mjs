@@ -32,7 +32,7 @@ function walkText(dir, out = []) {
 }
 const conflictFiles = [...new Set(["app", "components", "features", "hooks", "lib", "scripts", "config", "supabase", ".github/workflows"].flatMap((dir) => walkText(dir)))].filter((file) => {
   const src = read(file)
-  return src.split(/\\r?\\n/).some((line) => /^\\s*(?:<<<<<<< |>>>>>>> )/.test(line))
+  return src.split(/\r?\n/).some((line) => /^\s*(?:<<<<<<< |>>>>>>> )/.test(line))
 })
 // Buttons without an explicit type submit surrounding forms and are a recurring regression source.
 let untyped = 0
