@@ -4,8 +4,8 @@ inventory_status=OK
 duplicate_version_prefixes=
 project_version=0.338.274
 manifest_format_version=1
-canonical_migrations=277
-classification_required=125
+canonical_migrations=278
+classification_required=126
 classification_requires_approval=1
 classification_proposal=2
 classification_review_required=148
@@ -301,3 +301,4 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [REVIEW_REQUIRED] size=5384 path=supabase/migrations/20261211030857_gh_auth_control_plane_durable.sql
 [REVIEW_REQUIRED] size=8087 path=supabase/migrations/20261211164113_gh_auth_control_plane_schema_alignment.sql
 [MAINNET_ONLY] size=3309 path=supabase/migrations/20261211220000_run684_mainnet_atomic_pi_marketplace.sql
+[REQUIRED] size=8867 path=supabase/migrations/20261214150000_profile_visibility_and_follow_integrity.sql
