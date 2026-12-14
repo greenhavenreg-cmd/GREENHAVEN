@@ -75,3 +75,7 @@ Do not use `supabase db push`, migration repair, or replay SQL until each live h
 - Subscription entitlements are created/renewed only from server-verified Pi payment evidence.
 - Media objects remain private; users can upload/download only media they own or are authorized to view.
 - Mainnet migration history is fully reconciled and all candidate migrations pass disposable-database rehearsal before production rollout.
+
+## Rehearsal environment availability
+
+A disposable Supabase branch was requested for PostgreSQL 17 rehearsal after the quoted hourly cost was approved. Supabase rejected branch creation because development branching is supported only on the Pro plan or above. No branch was created and no ongoing branch charge was started. The existing Testnet project was left untouched; it is a live environment and is not a safe substitute for a disposable rehearsal database. Production DDL remains blocked until a safe disposable PostgreSQL 17 rehearsal environment is available.
