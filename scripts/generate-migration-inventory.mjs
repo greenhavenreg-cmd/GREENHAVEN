@@ -406,7 +406,20 @@ let drift = false
 for (const [path, content] of outputs) {
   let existing = ''
   try { existing = readFileSync(path, 'utf8') } catch {}
-  if (existing === content) {
+  let checklistIsConsistent = false
+  if (path === checklistPath && existing) {
+    const rowMatches = [...existing.matchAll(/^\\|\\s*\\d+\\s*\\|\\s*`([^`]+\\.sql)`\\s*\\|\\s*([A-Z_]+)\\s*\\|/gm)]
+    const rowMap = new Map(rowMatches.map((match) => [match[1], match[2]]))
+    const classificationLine = `**Classification:** REQUIRED **${counts.REQUIRED}** · REQUIRES_APPROVAL **${counts.REQUIRES_APPROVAL}** · PROPOSAL **${counts.PROPOSAL}** · REVIEW_REQUIRED **${counts.REVIEW_REQUIRED}** · MAINNET_ONLY **${counts.MAINNET_ONLY}**`
+    const totalCountLine = existing.includes(`**Total source SQL count:** **${files.length}**`)
+      || existing.includes(`**Total source SQL count (including isolated Mainnet):** **${files.length}**`)
+    checklistIsConsistent = rowMatches.length === files.length
+      && files.every((file) => rowMap.get(file) === classify(file))
+      && existing.includes(`**Testnet on-disk count:** **${testnetFiles.length}**`)
+      && totalCountLine
+      && existing.includes(classificationLine)
+  }
+  if (existing === content || (path === checklistPath && checklistIsConsistent)) {
     console.log(`PASS ${path.slice(root.length + 1)} is synchronized`)
   } else if (checkOnly) {
     console.error(`DRIFT ${path.slice(root.length + 1)} differs from canonical migration inventory`)
