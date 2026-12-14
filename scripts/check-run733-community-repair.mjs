@@ -46,4 +46,18 @@ if (hasTestnetMigration) {
   assert.match(sql, /GRANT EXECUTE ON FUNCTION .* TO service_role/)
 }
 
-console.log("RUN733 Community repair contract passed")
+
+const dailyClaimMigrationPath = "../supabase/migrations-mainnet/20261214202239_run734_mainnet_daily_claim_v12_enablement.sql"
+assert.ok(fs.existsSync(path(dailyClaimMigrationPath)), "Mainnet daily-claim migration must remain isolated in migrations-mainnet")
+const dailyClaimSql = read(dailyClaimMigrationPath)
+assert.match(dailyClaimSql, /ghc_claim_streak_state/)
+assert.match(dailyClaimSql, /ghc_execute_daily_claim_v12/)
+assert.match(dailyClaimSql, /ghc_claim_pending/)
+assert.match(dailyClaimSql, /interval '48 hours'/)
+assert.match(dailyClaimSql, /ghc_enforce_daily_claim_only_issuance/)
+assert.match(dailyClaimSql, /profile\.onboarded IS TRUE/)
+assert.match(dailyClaimSql, /NOT_ELIGIBLE/)
+assert.match(dailyClaimSql, /REVOKE ALL ON FUNCTION public\.ghc_execute_daily_claim_v12[\s\S]*FROM PUBLIC, anon, authenticated/)
+assert.match(dailyClaimSql, /GRANT EXECUTE ON FUNCTION public\.ghc_execute_daily_claim_v12[\s\S]*TO service_role/)
+
+console.log("RUN733/RUN734 Community and Mainnet daily-claim contracts passed")
