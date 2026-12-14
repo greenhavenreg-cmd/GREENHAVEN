@@ -4,59 +4,104 @@
 -- No Testnet schema is copied and no historical Mainnet migration is replayed.
 
 CREATE TABLE IF NOT EXISTS public.ghc_claim_streak_state (
- user_id text PRIMARY KEY, cycle_day integer NOT NULL DEFAULT 0 CHECK (cycle_day BETWEEN 0 AND 7),
- completed_cycles integer NOT NULL DEFAULT 0 CHECK (completed_cycles >= 0), last_claim_day_key date,
- total_successful_claims integer NOT NULL DEFAULT 0 CHECK (total_successful_claims >= 0),
- economic_version text NOT NULL DEFAULT '1.2', last_idempotency_key text,
- updated_at timestamptz NOT NULL DEFAULT now()
+  user_id text PRIMARY KEY,
+  cycle_day integer NOT NULL DEFAULT 0 CHECK (cycle_day BETWEEN 0 AND 7),
+  completed_cycles integer NOT NULL DEFAULT 0 CHECK (completed_cycles >= 0),
+  last_claim_day_key date,
+  total_successful_claims integer NOT NULL DEFAULT 0 CHECK (total_successful_claims >= 0),
+  economic_version text NOT NULL DEFAULT '1.2',
+  last_idempotency_key text,
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uq_ghc_claim_streak_idempotency ON public.ghc_claim_streak_state(last_idempotency_key) WHERE last_idempotency_key IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ghc_claim_streak_idempotency
+  ON public.ghc_claim_streak_state(last_idempotency_key)
+  WHERE last_idempotency_key IS NOT NULL;
 ALTER TABLE public.ghc_claim_streak_state ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS ghc_claim_streak_state_no_client ON public.ghc_claim_streak_state;
-CREATE POLICY ghc_claim_streak_state_no_client ON public.ghc_claim_streak_state FOR ALL USING (false) WITH CHECK (false);
+CREATE POLICY ghc_claim_streak_state_no_client ON public.ghc_claim_streak_state
+  FOR ALL USING (false) WITH CHECK (false);
 REVOKE ALL ON TABLE public.ghc_claim_streak_state FROM PUBLIC, anon, authenticated;
 
 CREATE TABLE IF NOT EXISTS public.ghc_user_economic_status (
- user_id text PRIMARY KEY, is_verified boolean NOT NULL DEFAULT true, is_suspended boolean NOT NULL DEFAULT false,
- is_suspected_duplicate boolean NOT NULL DEFAULT false, last_active_at timestamptz, updated_at timestamptz NOT NULL DEFAULT now()
+  user_id text PRIMARY KEY,
+  is_verified boolean NOT NULL DEFAULT true,
+  is_suspended boolean NOT NULL DEFAULT false,
+  is_suspected_duplicate boolean NOT NULL DEFAULT false,
+  last_active_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE public.ghc_user_economic_status ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS ghc_user_economic_status_no_client ON public.ghc_user_economic_status;
-CREATE POLICY ghc_user_economic_status_no_client ON public.ghc_user_economic_status FOR ALL USING (false) WITH CHECK (false);
+CREATE POLICY ghc_user_economic_status_no_client ON public.ghc_user_economic_status
+  FOR ALL USING (false) WITH CHECK (false);
 REVOKE ALL ON TABLE public.ghc_user_economic_status FROM PUBLIC, anon, authenticated;
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_ghc_earned_posted_ref ON public.ghc_transactions(user_id,reference_id)
- WHERE kind='earned' AND status='posted' AND reference_id IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS uq_ghc_daily_claim_pending_ref ON public.ghc_transactions(user_id,reference_id)
- WHERE kind='earned' AND status='pending' AND source_event='DAILY_CLAIM_V12' AND reference_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ghc_earned_posted_ref
+  ON public.ghc_transactions(user_id, reference_id)
+  WHERE kind = 'earned' AND status = 'posted' AND reference_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ghc_daily_claim_pending_ref
+  ON public.ghc_transactions(user_id, reference_id)
+  WHERE kind = 'earned' AND status = 'pending'
+    AND source_event = 'DAILY_CLAIM_V12' AND reference_id IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION public.ghc_economic_population_stats()
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog, public AS $function$
-DECLARE v_registered bigint := 0; v_verified bigint := 0; v_eligible bigint := 0;
-  v_active bigint := 0; v_suspended bigint := 0; v_dupes bigint := 0;
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $function$
+DECLARE
+  v_registered bigint := 0;
+  v_verified bigint := 0;
+  v_eligible bigint := 0;
+  v_active bigint := 0;
+  v_suspended bigint := 0;
+  v_dupes bigint := 0;
 BEGIN
   SELECT count(*) INTO v_registered FROM public.gh_user_profiles;
-  SELECT count(*) INTO v_verified FROM public.gh_user_profiles WHERE onboarded IS TRUE;
-  SELECT count(*) INTO v_suspended FROM public.ghc_user_economic_status WHERE is_suspended IS TRUE;
-  SELECT count(*) INTO v_dupes FROM public.ghc_user_economic_status WHERE is_suspected_duplicate IS TRUE;
-  SELECT count(*) INTO v_eligible FROM public.gh_user_profiles p
-    LEFT JOIN public.ghc_user_economic_status s ON s.user_id=p.gh_user_id
-    WHERE p.onboarded IS TRUE AND COALESCE(s.is_verified,true) IS TRUE
-      AND COALESCE(s.is_suspended,false) IS FALSE AND COALESCE(s.is_suspected_duplicate,false) IS FALSE;
-  SELECT count(*) INTO v_active FROM public.gh_user_profiles p
-    LEFT JOIN public.ghc_user_economic_status s ON s.user_id=p.gh_user_id
-    LEFT JOIN public.ghc_claim_streak_state c ON c.user_id=p.gh_user_id
-    WHERE p.onboarded IS TRUE AND COALESCE(s.is_verified,true) IS TRUE
-      AND COALESCE(s.is_suspended,false) IS FALSE AND COALESCE(s.is_suspected_duplicate,false) IS FALSE
-      AND (COALESCE(s.last_active_at,p.updated_at)>now()-interval '90 days'
-        OR c.last_claim_day_key IS NOT NULL OR COALESCE(c.total_successful_claims,0)>0);
+  SELECT count(*) INTO v_verified
+  FROM public.gh_user_profiles WHERE onboarded IS TRUE;
+  SELECT count(*) INTO v_suspended
+  FROM public.ghc_user_economic_status WHERE is_suspended IS TRUE;
+  SELECT count(*) INTO v_dupes
+  FROM public.ghc_user_economic_status WHERE is_suspected_duplicate IS TRUE;
+
+  SELECT count(*) INTO v_eligible
+  FROM public.gh_user_profiles AS p
+  LEFT JOIN public.ghc_user_economic_status AS s ON s.user_id = p.gh_user_id
+  WHERE p.onboarded IS TRUE
+    AND COALESCE(s.is_verified, true) IS TRUE
+    AND COALESCE(s.is_suspended, false) IS FALSE
+    AND COALESCE(s.is_suspected_duplicate, false) IS FALSE;
+
+  SELECT count(*) INTO v_active
+  FROM public.gh_user_profiles AS p
+  LEFT JOIN public.ghc_user_economic_status AS s ON s.user_id = p.gh_user_id
+  LEFT JOIN public.ghc_claim_streak_state AS c ON c.user_id = p.gh_user_id
+  WHERE p.onboarded IS TRUE
+    AND COALESCE(s.is_verified, true) IS TRUE
+    AND COALESCE(s.is_suspended, false) IS FALSE
+    AND COALESCE(s.is_suspected_duplicate, false) IS FALSE
+    AND (
+      COALESCE(s.last_active_at, p.updated_at) > now() - interval '90 days'
+      OR c.last_claim_day_key IS NOT NULL
+      OR COALESCE(c.total_successful_claims, 0) > 0
+    );
+
   IF v_eligible < 1 THEN v_eligible := 1; END IF;
-  RETURN jsonb_build_object('ok',true,'registeredUsers',v_registered,'verifiedUsers',v_verified,
-    'eligibleEconomicUsers',v_eligible,'activeEconomicUsers',v_active,
-    'suspendedUsers',v_suspended,'suspectedDuplicateUsers',v_dupes);
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'registeredUsers', v_registered,
+    'verifiedUsers', v_verified,
+    'eligibleEconomicUsers', v_eligible,
+    'activeEconomicUsers', v_active,
+    'suspendedUsers', v_suspended,
+    'suspectedDuplicateUsers', v_dupes
+  );
 END;
 $function$;
+
 CREATE OR REPLACE FUNCTION public.ghc_get_claim_streak(p_user_id text)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -98,6 +143,7 @@ BEGIN
   );
 END;
 $$;
+
 CREATE OR REPLACE FUNCTION public.ghc_execute_daily_claim_v12(
   p_user_id text,
   p_claim_day_key date,
@@ -156,9 +202,12 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM public.gh_user_profiles AS profile
-    LEFT JOIN public.ghc_user_economic_status AS economic ON economic.user_id = profile.gh_user_id
-    WHERE profile.gh_user_id = p_user_id AND profile.onboarded IS TRUE
+    SELECT 1
+    FROM public.gh_user_profiles AS profile
+    LEFT JOIN public.ghc_user_economic_status AS economic
+      ON economic.user_id = profile.gh_user_id
+    WHERE profile.gh_user_id = p_user_id
+      AND profile.onboarded IS TRUE
       AND COALESCE(economic.is_verified, true) IS TRUE
       AND COALESCE(economic.is_suspended, false) IS FALSE
       AND COALESCE(economic.is_suspected_duplicate, false) IS FALSE
@@ -343,6 +392,7 @@ BEGIN
   );
 END;
 $$;
+
 CREATE OR REPLACE FUNCTION public.ghc_claim_pending(
   p_user_id text,
   p_hold_id text
@@ -491,6 +541,7 @@ BEGIN
   );
 END;
 $$;
+
 CREATE OR REPLACE FUNCTION public.ghc_enforce_daily_claim_only_issuance()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -561,9 +612,13 @@ BEGIN
     DETAIL = 'Only Daily Claim may issue new user GHC; positive ledger credits outside the approved claim or transfer paths are blocked.';
 END;
 $$;
+
 DROP TRIGGER IF EXISTS ghc_daily_claim_only_issuance_guard ON public.ghc_transactions;
-CREATE TRIGGER ghc_daily_claim_only_issuance_guard BEFORE INSERT OR UPDATE OF amount,kind,status,source_event,user_id
- ON public.ghc_transactions FOR EACH ROW EXECUTE FUNCTION public.ghc_enforce_daily_claim_only_issuance();
+CREATE TRIGGER ghc_daily_claim_only_issuance_guard
+BEFORE INSERT OR UPDATE OF amount, kind, status, source_event, user_id
+ON public.ghc_transactions
+FOR EACH ROW EXECUTE FUNCTION public.ghc_enforce_daily_claim_only_issuance();
+
 CREATE OR REPLACE FUNCTION public.ghc_curation_reward_credit(
   p_user_id text,
   p_post_id text,
@@ -584,26 +639,29 @@ BEGIN
   );
 END;
 $$;
-DO $block$ BEGIN
- IF to_regprocedure('public.ghc_stage_pending(text,numeric,text,text,text,text,integer,bigint,integer,text)') IS NOT NULL THEN
-  REVOKE EXECUTE ON FUNCTION public.ghc_stage_pending(text,numeric,text,text,text,text,integer,bigint,integer,text) FROM PUBLIC,anon,authenticated,service_role;
- END IF;
-END; $block$;
 
-REVOKE ALL ON FUNCTION public.ghc_economic_population_stats() FROM PUBLIC,anon,authenticated;
+DO $block$
+BEGIN
+  IF to_regprocedure('public.ghc_stage_pending(text,numeric,text,text,text,text,integer,bigint,integer,text)') IS NOT NULL THEN
+    REVOKE EXECUTE ON FUNCTION public.ghc_stage_pending(text,numeric,text,text,text,text,integer,bigint,integer,text) FROM PUBLIC, anon, authenticated, service_role;
+  END IF;
+END;
+$block$;
+
+REVOKE ALL ON FUNCTION public.ghc_economic_population_stats() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.ghc_economic_population_stats() TO service_role;
-REVOKE ALL ON FUNCTION public.ghc_get_claim_streak(text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.ghc_get_claim_streak(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.ghc_get_claim_streak(text) TO service_role;
-REVOKE ALL ON FUNCTION public.ghc_execute_daily_claim_v12(text,date,integer,integer,text,numeric,numeric,numeric,numeric,numeric,numeric,text,boolean) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.ghc_execute_daily_claim_v12(text,date,integer,integer,text,numeric,numeric,numeric,numeric,numeric,numeric,text,boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.ghc_execute_daily_claim_v12(text,date,integer,integer,text,numeric,numeric,numeric,numeric,numeric,numeric,text,boolean) TO service_role;
-REVOKE ALL ON FUNCTION public.ghc_claim_pending(text,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.ghc_claim_pending(text,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.ghc_claim_pending(text,text) TO service_role;
-REVOKE ALL ON FUNCTION public.ghc_enforce_daily_claim_only_issuance() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.ghc_enforce_daily_claim_only_issuance() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.ghc_enforce_daily_claim_only_issuance() TO service_role;
-REVOKE ALL ON FUNCTION public.ghc_curation_reward_credit(text,text,text,numeric) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.ghc_curation_reward_credit(text,text,text,numeric) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.ghc_curation_reward_credit(text,text,text,numeric) TO service_role;
 
 COMMENT ON FUNCTION public.ghc_enforce_daily_claim_only_issuance() IS
- 'Mainnet GHC issuance guard: allows Daily Claim v1.2 48-hour entitlements, protocol reserve, and matched atomic wallet transfers only.';
+  'Mainnet GHC issuance guard: allows Daily Claim v1.2 48-hour entitlements, protocol reserve, and matched atomic wallet transfers only.';
 COMMENT ON FUNCTION public.ghc_economic_population_stats() IS
- 'Mainnet eligible population derived from onboarded GH Pi profiles and server-controlled suspension/duplicate flags.';
+  'Mainnet eligible population derived from onboarded GH Pi profiles and server-controlled suspension/duplicate flags.';
