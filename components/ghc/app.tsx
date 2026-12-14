@@ -1837,7 +1837,11 @@ export function GHConnectApp() {
             onBack={() => { publicProfileRequestRef.current += 1; setPeerProfile(null) }}
             onMessage={() => {
               const target = peerProfile
-              void Promise.resolve(startConversation(target.id, target.name, target.photo)).then(() => {
+              void Promise.resolve(startConversation(target.id, target.name, target.photo)).then((conversationId) => {
+                if (!conversationId) {
+                  addToast("Messaging is unavailable or restricted for this profile.", "info")
+                  return
+                }
                 publicProfileRequestRef.current += 1
                 setPeerProfile(null)
                 startTransition(() => setTab("messages"))
