@@ -32,13 +32,18 @@
     "reviewManifest": "supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv",
     "run684Migration": "20261211220000",
     "run684Status": "REVIEW_REQUIRED_NOT_APPROVED",
-    "liveHistoryRowsObserved": 127,
-    "sourceMappedAppliedRows": 0,
+    "liveHistoryRowsObserved": 128,
+    "sourceMappedAppliedRows": 1,
     "unmatchedLiveHistoryRows": 127,
     "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_ORIGINAL_SOURCE_SHA256_DEPLOYED_COMMIT_AND_EFFECT_RECONCILIATION",
-    "exactSourceSha256Matches": 0,
+    "exactSourceSha256Matches": 1,
     "normalizedSqlCandidateRows": 7,
-    "unresolvedAfterNormalizedCandidateReview": 120
+    "unresolvedAfterNormalizedCandidateReview": 120,
+    "additionalAppliedMainnetMigration": {
+      "version": "20261214194142",
+      "file": "20261214194142_run733_mainnet_community_media_directory_contract.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED"
+    }
   },
   "releaseId": "RUN734",
   "sourceBoundary": {
@@ -47,7 +52,8 @@
     "mainnetOnlyMigration": "supabase/migrations/20261211220000_run684_mainnet_atomic_pi_marketplace.sql",
     "testnetMigrations": "Never run against Mainnet; retain only in shared historical source tree",
     "productionDomain": "https://greenhaven-mauve.vercel.app",
-    "testnetFirst": "The exact same source commit and product version must first pass the dedicated Testnet release gates."
+    "testnetFirst": "The exact same source commit and product version must first pass the dedicated Testnet release gates.",
+    "additionalMainnetOnlyMigration": "supabase/migrations-mainnet/20261214194142_run733_mainnet_community_media_directory_contract.sql"
   },
   "productVersion": "0.338.285",
   "releasePolicy": "same-shared-source-as-testnet; promote-only-after-testnet-acceptance-and-explicit-approval"
