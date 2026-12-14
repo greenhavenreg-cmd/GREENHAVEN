@@ -305,7 +305,6 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 275 | `20261211030857_gh_auth_control_plane_durable.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 276 | `20261211164113_gh_auth_control_plane_schema_alignment.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 277 | `20261211220000_run684_mainnet_atomic_pi_marketplace.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
-
 | 278 | `20261214194142_run733_mainnet_community_media_directory_contract.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
 
 ## Classification meanings
