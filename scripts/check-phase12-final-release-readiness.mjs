@@ -20,7 +20,7 @@ const migrations = fs.readdirSync(migrationDir).filter((name) => name.endsWith('
 const mainnetMigrations = fs.readdirSync(path.join(process.cwd(), 'supabase/migrations-mainnet')).filter((name) => name.endsWith('.sql')).sort()
 const sourceMigrationTotal = migrations.length + mainnetMigrations.length
 const migrationVersions = new Map()
-for (const name of migrations) {
+for (const name of [...migrations, ...mainnetMigrations]) {
   const version = (name.match(/^(\d+)_/) || [])[1]
   if (version) migrationVersions.set(version, [...(migrationVersions.get(version) ?? []), name])
 }
