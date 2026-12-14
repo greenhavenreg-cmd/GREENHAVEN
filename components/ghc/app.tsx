@@ -571,17 +571,26 @@ export function GHConnectApp() {
         return
       }
       const local = (Array.isArray(candidates) ? candidates : []).find((item) => String(item.id) === userId)
-      // Keep a real discovery result visible immediately, then enrich it from the
-      // canonical privacy-projected profile API. Demo/sample identities remain local.
-      if (local) setPeerProfile(local)
+      // Discovery candidates are already server-filtered and privacy-projected.
+      // Keep that verified public projection usable during a transient profile-detail
+      // outage; explicit privacy, block, missing-profile and auth denials still win.
+      setPeerProfile(local || null)
       if (local?.isSample) return
       void socialGetProfile(userId).then((result) => {
         if (requestId !== publicProfileRequestRef.current) return
         if (!result.ok || !result.profile) {
-          // The canonical public projection is the privacy authority. Never leave
-          // a cached discovery card open when that authority denies the profile.
+          const code = String(result.error || "").trim().toUpperCase()
+          const explicitDenial = new Set([
+            "PROFILE_PRIVATE", "PROFILE_UNAVAILABLE", "PROFILE_NOT_FOUND",
+            "AUTH_REQUIRED", "AUTH_CONTEXT_CHANGED", "INVALID_PROFILE_ID",
+          ]).has(code)
+          if (local && !local.isSample && !explicitDenial) {
+            setPeerProfile(local)
+            addToast("Showing the available public profile. Some additional details are temporarily unavailable.", "info")
+            return
+          }
           setPeerProfile(null)
-          addToast(result.error === "PROFILE_PRIVATE" ? "This profile is private." : "This profile is not available.", "info")
+          addToast(code === "PROFILE_PRIVATE" ? "This profile is private." : "This profile is not available.", "info")
           return
         }
         const row = result.profile
@@ -609,6 +618,10 @@ export function GHConnectApp() {
           city: city || undefined, country: country || undefined,
           profession: row.profession ? String(row.profession) : undefined,
           education: row.education ? String(row.education) : undefined,
+          hometown: row.hometown ? String(row.hometown) : undefined,
+          status: row.status ? String(row.status) : undefined,
+          followersCount: Math.max(0, Number(result.relationship?.followersCount) || 0),
+          followingCount: Math.max(0, Number(result.relationship?.followingCount) || 0),
           primaryMode: row.primaryMode ? String(row.primaryMode) : undefined,
           profileMode: row.profileMode === "professional" || row.profileMode === "business" || row.profileMode === "social" ? row.profileMode : undefined,
           professional,
@@ -620,8 +633,13 @@ export function GHConnectApp() {
         setPeerProfile(hydrated)
       }).catch(() => {
         if (requestId === publicProfileRequestRef.current) {
-          setPeerProfile(null)
-          addToast("This profile could not be verified right now. Please try again.", "error")
+          if (local && !local.isSample) {
+            setPeerProfile(local)
+            addToast("Showing the available public profile. Some additional details could not be refreshed.", "info")
+          } else {
+            setPeerProfile(null)
+            addToast("This profile could not be verified right now. Please try again.", "error")
+          }
         }
       })
     }
