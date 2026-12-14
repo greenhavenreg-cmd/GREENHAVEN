@@ -1,7 +1,7 @@
 # GreenHaven Testnet migration review order
 
 **Generated from:** `supabase/migrations/*.sql`, `supabase/migrations-mainnet/*.sql`, and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
-**Current source inventory:** 280 migrations.
+**Current source inventory:** 281 migrations.
 
 > **This is a review order, not permission to apply.** It does not prove remote migration history, database compatibility, or Testnet/Mainnet readiness. Never run `supabase db push` while any pending migration is held for review, approval, validation, or marked proposal. Supabase CLI does not enforce these classifications.
 
@@ -309,6 +309,8 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 279 | `20261214202239_run734_mainnet_daily_claim_v12_enablement.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
 
 | 280 | `20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+
+| 281 | `20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
 
 ## Classification meanings
 
