@@ -316,3 +316,8 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 - `PROPOSAL`: do not apply without explicit written approval.
 
 **Never infer applied status from filename order, repository presence, static checks, or this document. Testnet and Mainnet histories must be reconciled independently.**
+
+
+## Additional Mainnet-only migration exclusion
+
+- `supabase/migrations-mainnet/20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql` is Mainnet-only and is explicitly excluded from Testnet. It has an applied Mainnet record; do not replay or copy it into the Testnet migration stream.
