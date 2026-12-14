@@ -43,15 +43,10 @@ check("Production host aligned with verified project record", /greenhaven-mauve\
 check("root environment remains separately Testnet-fenced", /PI_NETWORK=testnet/.test(rootEnv) && /Mainnet is not configured/.test(rootEnv))
 check("separate Vercel and Supabase projects documented", contract.projectSeparation.vercel.includes("Dedicated Mainnet") && contract.projectSeparation.supabase.includes("Dedicated Mainnet"))
 check("no automatic migration application", plan.automaticApply === false && contract.migrationPolicy.automaticApply === false)
-<<<<<<< Updated upstream
 check("live history mismatch blocks migration release", plan.observedLiveHistory.rows === 126 && plan.observedLiveHistory.unmatchedRows === 124 && plan.observedLiveHistory.unmatchedHistoryAction.startsWith("Do not"))
-check("migration inventory includes all 277 source files", plan.sourceInventory.total === 277 && manifest.split(/\r?\n/).length === 279)
+check("migration inventory includes all 278 source files", plan.sourceInventory.total === 278 && manifest.split(/\r?\n/).length === 280)
 check("applied auth migrations are marked do-not-replay", plan.observedLiveHistory.knownAppliedSourceMigrations.every((name) => manifest.includes(`${name},REVIEW_REQUIRED,APPLIED_MAINNET_DO_NOT_REPLAY`)))
-=======
-check("live history mismatch blocks migration release", plan.observedLiveHistory.rows === 127 && plan.observedLiveHistory.unmatchedRows === 127 && plan.observedLiveHistory.unmatchedHistoryAction.startsWith("Do not"))
-check("migration inventory includes all 280 source files", plan.sourceInventory.total === 280 && plan.sourceInventory.excludeFromMainnetCandidate === 12 && manifest.split(/\r?\n/).filter((line) => line.trim().length > 0).length === 282)
-check("applied auth migrations are marked do-not-replay", plan.observedLiveHistory.nameOnlyIdentityCandidates.length === 2 && plan.observedLiveHistory.exactSourceSha256Matches === 0 && plan.observedLiveHistory.normalizedSqlCandidateMatches === 7)
->>>>>>> Stashed changes
+
 check("new Mainnet-only migration exists and hash matches", fs.existsSync(path.join(root, sqlFile)) && crypto.createHash("sha256").update(read(sqlFile)).digest("hex") === plan.newMainnetOnlyMigration.sha256)
 check("Mainnet reservation RPC locks authoritative listing", /gh_marketplace_listings[\s\S]*FOR UPDATE/.test(sql))
 check("Mainnet reservation RPC rejects non-Pi listing currency", /upper\(COALESCE\(v_listing\.currency, ''\)\) <> 'PI'/.test(sql))
