@@ -13,7 +13,7 @@ pass("GH Pulse root retains modal semantics and adds scoped hook", /gh-pulse-ree
 for (const hook of ["__header", "__stage", "__player", "__video-hitbox", "__video", "__details", "__creator", "__controls"]) pass(`GH Pulse ${hook} presentation hook`, reels.includes(`gh-pulse-reels${hook}`) && css.includes(`.gh-pulse-reels${hook}`))
 pass("Light theme uses pearl surfaces", /--gh-pearl:\s*#f7faf8/.test(css) && /--gh-pearl-card:\s*#ffffff/.test(css))
 pass("Dark theme uses deep forest surfaces", /--gh-forest:\s*#071b15/.test(css) && /--gh-forest-card:\s*#102820/.test(css))
-for (const module of ["feed", "communities", "messages", "marketplace", "wallet", "jobs", "education", "events", "transport", "hospitality", "charity"]) pass(`${module} retains its service accent identity`, css.includes(`[data-gh-module="${module}"]`))
+for (const moduleName of ["feed", "communities", "messages", "marketplace", "wallet", "jobs", "education", "events", "transport", "hospitality", "charity"]) pass(`${moduleName} retains its service accent identity`, css.includes(`[data-gh-module="${moduleName}"]`))
 pass("Dashboard metric treatment is present", css.includes("[data-metric-card]") && css.includes("[data-analytics-card]"))
 pass("Reels honours Android safe areas", /safe-area-inset-top/.test(css) && /safe-area-inset-bottom/.test(css))
 pass("320px narrow viewport has a dedicated refinement", /max-width:\s*359px/.test(css))
