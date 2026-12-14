@@ -18,9 +18,12 @@ A rollback-isolated PostgreSQL smoke test exercised:
 - first claim and the pending/redeemable response contract;
 - same-day retry returning idempotent success;
 - next-day streak progression;
-- missed-day reset to cycle day one.
+- missed-day reset to cycle day one;
+- matured 48-hour pending-credit redemption;
+- same-hold redemption retry returning idempotent success;
+- early redemption rejection before the 48-hour boundary.
 
-The test deliberately rolled back its synthetic Pi identity, claim ledger rows, reserve rows and streak state. Postflight confirmed zero test identities, ledger entries or streak rows remain.
+The claim test deliberately rolled back its synthetic Pi identity, claim ledger rows, reserve rows and streak state. The redemption test deliberately rolled back its synthetic pending/posted ledger rows. Postflight confirmed zero test identities, ledger entries or streak rows remain.
 
 ## Environment boundary
 
