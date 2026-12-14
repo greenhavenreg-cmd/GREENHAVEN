@@ -1,7 +1,7 @@
 # GreenHaven Testnet migration review order
 
 **Generated from:** `supabase/migrations/*.sql` and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
-**Current source inventory:** 277 migrations.
+**Current source inventory:** 278 migrations.
 
 > **This is a review order, not permission to apply.** It does not prove remote migration history, database compatibility, or Testnet/Mainnet readiness. Never run `supabase db push` while any pending migration is held for review, approval, validation, or marked proposal. Supabase CLI does not enforce these classifications.
 
@@ -12,6 +12,10 @@ Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. Seven operations were applied 
 ## Current Testnet application overlay — RUN657 (8 December 2026)
 
 Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. The initial RUN657 overlay applied eleven post-RUN572 migrations (see `docs/testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md`). A subsequent Testnet-only follow-up applied RUN641 under remote migration version `20261208051559`; do not replay the local source timestamp or edit migration history. Twelve post-RUN572 migrations are therefore recorded as applied across the initial overlay and follow-up. Six migrations remain held: RUN644, RUN648, RUN649, RUN650, RUN655 and RUN656. RUN655/RUN656 still require PostgreSQL 17 integration and concurrency acceptance. Reconcile source-to-remote version/name/effect mappings before any further application. Mainnet was not accessed; payout execution remains disabled.
+
+## Current Testnet profile-access follow-up — 14 December 2026
+
+The profile visibility and follow-integrity migration is recorded in live Testnet history under generated remote version 20261214141224 / profile_visibility_and_follow_integrity, mapped to source 20261214150000_profile_visibility_and_follow_integrity.sql. The migration was applied only to Testnet and the helper, media authorization and follow-target validation were verified. Do not replay it or promote it to Mainnet; the alias records identity, not independent checksum/effect equivalence.
 
 ## Required operator procedure
 
@@ -305,6 +309,7 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 275 | `20261211030857_gh_auth_control_plane_durable.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 276 | `20261211164113_gh_auth_control_plane_schema_alignment.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 277 | `20261211220000_run684_mainnet_atomic_pi_marketplace.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+| 278 | `20261214150000_profile_visibility_and_follow_integrity.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 
 ## Classification meanings
 
