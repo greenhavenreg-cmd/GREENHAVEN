@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { readProjectDoc } from './lib/read-project-doc.mjs'
 
@@ -48,10 +48,16 @@ if (inventoryCheck.status !== 0) failures.push(`generated migration inventory is
 const manifestCheck = spawnSync(process.execPath, ['scripts/check-migration-source-manifest.mjs'], { encoding: 'utf8' })
 if (manifestCheck.status !== 0) failures.push(`migration classification/apply guide contract failed: ${(manifestCheck.stderr || manifestCheck.stdout || '').trim()}`)
 
-const migrationFiles = read('MIGRATION-SOURCE-MANIFEST.csv').trim().split(/\r?\n/).slice(1)
+const migrationFiles = read('MIGRATION-SOURCE-MANIFEST.csv').trim().split(/\r?\n/).slice(1).filter(Boolean)
+const sharedMigrationRows = migrationFiles.filter((line) => line.split(',')[1] !== 'MAINNET_ONLY')
+const mainnetOnlyRows = migrationFiles.filter((line) => line.split(',')[1] === 'MAINNET_ONLY')
 const verifiedManifest = read('VERIFIED_MANIFEST.txt')
 const verifiedCount = Number((verifiedManifest.match(/^canonical_migrations=(\d+)$/m) || [])[1])
-if (migrationFiles.length !== verifiedCount || !verifiedManifest.includes('inventory_status=OK')) failures.push(`migration source manifest does not match verified inventory: ${migrationFiles.length} vs ${verifiedCount}`)
+const mainnetOnlyCount = Number((verifiedManifest.match(/^mainnet_only_migrations=(\d+)$/m) || [])[1])
+const isolatedMainnetFiles = readdirSync('supabase/migrations-mainnet').filter((name) => name.endsWith('.sql'))
+if (sharedMigrationRows.length !== verifiedCount || mainnetOnlyRows.length !== mainnetOnlyCount || mainnetOnlyRows.length !== isolatedMainnetFiles.length || !verifiedManifest.includes('inventory_status=OK')) {
+  failures.push(`migration source manifest does not match verified inventory: shared ${sharedMigrationRows.length}/${verifiedCount}, Mainnet-only ${mainnetOnlyRows.length}/${mainnetOnlyCount}/${isolatedMainnetFiles.length}`)
+}
 const guide = read('supabase/TESTNET_APPLY_ORDER.md')
 if (!guide.includes('This is a review order, not permission to apply')) failures.push('Testnet migration guide lacks explicit non-approval warning')
 if (!guide.includes('Never run `supabase db push`')) failures.push('Testnet migration guide lacks db push safety warning')

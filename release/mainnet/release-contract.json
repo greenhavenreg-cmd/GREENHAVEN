@@ -32,24 +32,35 @@
     "reviewManifest": "supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv",
     "run684Migration": "20261211220000",
     "run684Status": "REVIEW_REQUIRED_NOT_APPROVED",
-    "liveHistoryRowsObserved": 126,
+    "liveHistoryRowsObserved": 129,
     "sourceMappedAppliedRows": 2,
-    "unmatchedLiveHistoryRows": 124,
-    "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_RECONCILED"
+    "unmatchedLiveHistoryRows": 127,
+    "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_RECONCILED",
+    "exactSourceSha256Matches": 2,
+    "additionalAppliedMainnetMigration": {
+      "version": "20261214194142",
+      "file": "20261214194142_run733_mainnet_community_media_directory_contract.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED"
+    },
+    "dailyClaimMigration": {
+      "version": "20261214202239",
+      "file": "20261214202239_run734_mainnet_daily_claim_v12_enablement.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "sha256": "3cc90f12e6e270eee2c6d6f75f702eec5986c6a909ceb3e1af70bba1a39b3f1e",
+      "bytes": 24831
+    }
   },
-<<<<<<< Updated upstream
-  "releaseId": "RUN690",
-=======
-  "releaseId": "RUN734",
->>>>>>> Stashed changes
+  "releaseId": "RUN693",
   "sourceBoundary": {
     "mainnetEnvironmentTemplate": "config/mainnet.env.example",
     "rootEnvironmentTemplate": "Testnet project only; never copy into Mainnet project",
-    "mainnetOnlyMigration": "supabase/migrations/20261211220000_run684_mainnet_atomic_pi_marketplace.sql",
+    "mainnetOnlyMigration": "supabase/migrations-mainnet/20261211220000_run684_mainnet_atomic_pi_marketplace.sql",
     "testnetMigrations": "Never run against Mainnet; retain only in shared historical source tree",
     "productionDomain": "https://greenhaven-mauve.vercel.app",
-    "testnetFirst": "The exact same source commit and product version must first pass the dedicated Testnet release gates."
+    "testnetFirst": "The exact same source commit and product version must first pass the dedicated Testnet release gates.",
+    "additionalMainnetOnlyMigration": "supabase/migrations-mainnet/20261214194142_run733_mainnet_community_media_directory_contract.sql",
+    "dailyClaimMainnetOnlyMigration": "supabase/migrations-mainnet/20261214202239_run734_mainnet_daily_claim_v12_enablement.sql"
   },
-  "productVersion": "0.338.271",
+  "productVersion": "0.338.274",
   "releasePolicy": "same-shared-source-as-testnet; promote-only-after-testnet-acceptance-and-explicit-approval"
 }

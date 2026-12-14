@@ -1323,6 +1323,17 @@ export function PremiumCommunityHub({
                   className="mt-2 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-emerald-400"
                 />
                 <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={boardPostBusy || !onPost}
+                    onClick={() => {
+                      window.dispatchEvent(new CustomEvent("ghc:open-compose", { detail: { mode: "post", text: composeBody, communityId: community.id, communityName: community.name } }))
+                      setComposeBody("")
+                    }}
+                    className="min-h-9 rounded-xl border border-emerald-600/30 bg-emerald-50 px-3 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-950/30 dark:text-emerald-200"
+                  >
+                    Add media & open full composer
+                  </button>
                   {(["Intro yourself", "Ask a question", "Share a resource"] as const).map((prompt) => (
                     <button
                       key={prompt}
@@ -1709,6 +1720,17 @@ export function PremiumCommunityHub({
                   className="mt-1.5 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                 />
                 {discussionError ? <p className="mt-2 text-xs text-rose-700 dark:text-rose-300" role="alert">Your discussion was not published. Your draft is still here; please try again.</p> : null}
+                <button
+                  type="button"
+                  disabled={discussionBusy || !onPost}
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent("ghc:open-compose", { detail: { mode: "post", text: composeBody, communityId: community.id, communityName: community.name } }))
+                    setComposeBody("")
+                  }}
+                  className="mt-2 min-h-10 rounded-xl border border-emerald-600/30 bg-emerald-50 px-4 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-950/30 dark:text-emerald-200"
+                >
+                  Add media & open full composer
+                </button>
                 <button
                   type="button"
                   disabled={!composeBody.trim() || discussionBusy || composeBody.trim().length > 10000}
