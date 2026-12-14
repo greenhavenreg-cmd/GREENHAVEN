@@ -44,7 +44,7 @@ check("root environment remains separately Testnet-fenced", /PI_NETWORK=testnet/
 check("separate Vercel and Supabase projects documented", contract.projectSeparation.vercel.includes("Dedicated Mainnet") && contract.projectSeparation.supabase.includes("Dedicated Mainnet"))
 check("no automatic migration application", plan.automaticApply === false && contract.migrationPolicy.automaticApply === false)
 check("live history mismatch blocks migration release", plan.observedLiveHistory.rows === 126 && plan.observedLiveHistory.unmatchedRows === 124 && plan.observedLiveHistory.unmatchedHistoryAction.startsWith("Do not"))
-check("migration inventory includes all 278 source files", plan.sourceInventory.total === 278 && manifest.split(/\r?\n/).length === 280)
+check("migration inventory includes all 277 source files", plan.sourceInventory.total === 277 && manifest.split(/\r?\n/).length === 279)
 check("applied auth migrations are marked do-not-replay", plan.observedLiveHistory.knownAppliedSourceMigrations.every((name) => manifest.includes(`${name},REVIEW_REQUIRED,APPLIED_MAINNET_DO_NOT_REPLAY`)))
 
 check("new Mainnet-only migration exists and hash matches", fs.existsSync(path.join(root, sqlFile)) && crypto.createHash("sha256").update(read(sqlFile)).digest("hex") === plan.newMainnetOnlyMigration.sha256)
