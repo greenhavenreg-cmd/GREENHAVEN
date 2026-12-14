@@ -326,7 +326,6 @@ The earlier audit recorded sixteen missing applied source files and restored thr
 | 276 | `20261211164113_gh_auth_control_plane_schema_alignment.sql` | REVIEW_REQUIRED | Mainnet-only auth control-plane schema alignment and bounded retention. Applied to Mainnet project zvxymzwahfafeuyxvpzz under remote version 20261211164113 after verifying both prior tables were empty. Canonical window_ms/hit_count rate-limit schema and bigint event IDs; pinned SECURITY DEFINER search_path; sampled bounded expiry cleanup; service_role-only access. Rate-limit allow/deny, event append and sampled cleanup smoke tests passed. Do not replay on Mainnet or infer Testnet application. |
 | 277 | `20261211220000_run684_mainnet_atomic_pi_marketplace.sql` | MAINNET_ONLY |  |
 | 278 | `20261214194142_run733_mainnet_community_media_directory_contract.sql` | MAINNET_ONLY |  |
-
 | 279 | `20261214202239_run734_mainnet_daily_claim_v12_enablement.sql` | MAINNET_ONLY |  |
 
 ## Release-readiness notes
