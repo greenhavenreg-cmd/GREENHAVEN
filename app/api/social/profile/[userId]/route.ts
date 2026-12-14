@@ -21,8 +21,11 @@ function privacyFromPayload(payload: Record<string, unknown>): Partial<ServerPri
     : (payload.privacy && typeof payload.privacy === "object")
       ? payload.privacy as Record<string, unknown>
       : {}
+  const visibility = String(raw.profileVisibility ?? payload.profileVisibility ?? "everyone").trim().toLowerCase()
   return {
-    profileVisibility: raw.profileVisibility === "hidden" || raw.profileVisibility === "matches-only" ? raw.profileVisibility : "everyone",
+    profileVisibility: ["hidden", "private", "no-one", "no_one"].includes(visibility)
+      ? "hidden"
+      : visibility === "matches-only" ? "matches-only" : "everyone",
     showActivity: raw.showActivity !== false,
     showInterests: raw.showInterests !== false,
     showCommunities: raw.showCommunities !== false,
