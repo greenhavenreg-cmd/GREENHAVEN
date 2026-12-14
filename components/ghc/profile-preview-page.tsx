@@ -76,7 +76,51 @@ export function ProfilePreviewPage({
   const [showActions, setShowActions] = useState(false)
   const [showContentLibrary, setShowContentLibrary] = useState(false)
   const [liked, setLiked] = useState(false)
+  const [profilePosts, setProfilePosts] = useState(publicPosts)
+  const [postsLoading, setPostsLoading] = useState(false)
+  const [postsError, setPostsError] = useState<string | null>(null)
   const closeActions = () => setShowActions(false)
+
+  // Load the target member's viewer-authorized timeline when their profile opens.
+  // The API enforces both profile visibility and each post's own visibility.
+  useEffect(() => {
+    const profileId = String(candidate.id || "").trim()
+    if (!profileId || candidate.isSample) {
+      setProfilePosts([])
+      setPostsLoading(false)
+      setPostsError(null)
+      return
+    }
+    const controller = new AbortController()
+    setProfilePosts([])
+    setPostsLoading(true)
+    setPostsError(null)
+    void fetch(`/api/social/profile/${encodeURIComponent(profileId)}/posts?limit=3&kind=all`, {
+      credentials: "include",
+      cache: "no-store",
+      signal: controller.signal,
+    }).then(async (response) => {
+      const data = await response.json().catch(() => ({})) as {
+        ok?: boolean
+        posts?: Array<{ id: string; content?: string; createdAt?: number; images?: string[]; video?: string | null; pdf?: string | null; pdfName?: string | null; visibility?: "public" | "followers" | "mutuals" | "private" }>
+        error?: string
+        message?: string
+      }
+      if (!response.ok || !data.ok) {
+        if (response.status === 403 || response.status === 404) {
+          setProfilePosts([])
+          return
+        }
+        throw new Error(data.message || data.error || "Public posts are temporarily unavailable.")
+      }
+      if (!controller.signal.aborted) setProfilePosts(Array.isArray(data.posts) ? data.posts.slice(0, 3) : [])
+    }).catch((error) => {
+      if (!controller.signal.aborted) setPostsError(error instanceof Error ? error.message : "Public posts are temporarily unavailable.")
+    }).finally(() => {
+      if (!controller.signal.aborted) setPostsLoading(false)
+    })
+    return () => controller.abort()
+  }, [candidate.id, candidate.isSample])
 
   // Dismiss menu + allow host to close full profile on tab change / global reset
   useEffect(() => {
@@ -117,6 +161,14 @@ export function ProfilePreviewPage({
 
 
   const dialogRef = useDialogA11y<HTMLElement>(true, onBack)
+  const followerCount = Math.max(0, Number(candidate.followersCount) || 0)
+  const followingCount = Math.max(0, Number(candidate.followingCount) || 0)
+  const profileDetails = [
+    ["Profession", candidate.profession],
+    ["Education", candidate.education],
+    ["Hometown", candidate.hometown],
+    ["Status", candidate.status],
+  ].filter((item): item is [string, string] => typeof item[1] === "string" && item[1].trim().length > 0)
 
   return (
     <section
@@ -256,6 +308,10 @@ export function ProfilePreviewPage({
             <MapPin size={14} />
             {candidate.location || "Global"}
           </p>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-white/85">
+            <span>{followerCount.toLocaleString()} followers</span>
+            <span>{followingCount.toLocaleString()} following</span>
+          </div>
           {candidate.bio ? (
             <p className="mt-2 line-clamp-3 text-[14px] leading-relaxed text-white/85">{candidate.bio}</p>
           ) : null}
@@ -360,23 +416,43 @@ export function ProfilePreviewPage({
             </span>
           )}
         </div>
+        {profileDetails.length > 0 ? (
+          <section className="mb-3 rounded-2xl border border-border bg-muted/30 p-3" aria-label="Profile details">
+            <h2 className="text-sm font-bold text-foreground">About {name}</h2>
+            <dl className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {profileDetails.map(([label, value]) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt>
+                  <dd className="mt-0.5 break-words text-[12px] font-medium text-foreground">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ) : null}
         {(candidate.profileMode === "professional" || candidate.profileMode === "business" || candidate.professional || candidate.business || candidate.profession) ? (
           <div className="mb-3">
             <ProfileProfessionalShowcase profile={candidate} readOnly />
           </div>
         ) : null}
-        {publicPosts.length > 0 && (
+        {postsLoading ? (
+          <p className="rounded-xl bg-muted/40 p-3 text-center text-xs text-muted-foreground" role="status">Loading public posts…</p>
+        ) : null}
+        {profilePosts.length > 0 ? (
           <div>
-            <h2 className="text-sm font-bold text-foreground">Public posts</h2>
+            <h2 className="text-sm font-bold text-foreground">Recent public posts</h2>
             <div className="mt-2 space-y-2">
-              {publicPosts.slice(0, 3).map((post) => (
-                <article key={post.id} className="rounded-2xl bg-muted/60 p-3 text-sm text-muted-foreground">
-                  {post.content || "Shared a post"}
+              {profilePosts.slice(0, 3).map((post) => (
+                <article key={post.id} className="rounded-2xl border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+                  <p>{post.content || (post.video ? "Shared a video" : post.pdf ? "Shared a document" : "Shared a post")}</p>
+                  {Array.isArray(post.images) && post.images.length > 0 ? (
+                    <p className="mt-1 text-[10px] font-semibold text-muted-foreground">{post.images.length} photo{post.images.length === 1 ? "" : "s"}</p>
+                  ) : null}
                 </article>
               ))}
             </div>
           </div>
-        )}
+        ) : null}
+        {postsError ? <p className="mt-2 text-[11px] text-muted-foreground">{postsError}</p> : null}
         {stories.length > 0 && (
           <div className="mt-3">
             <h2 className="text-sm font-bold text-foreground">Stories</h2>
