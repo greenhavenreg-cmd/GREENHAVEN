@@ -151,7 +151,6 @@ export function ShareSheet({
           return
         }
         window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Post link copied", type: "success" } }))
-        onComplete(result)
         onClose()
         setCaption("")
         setSelectedIds([])
