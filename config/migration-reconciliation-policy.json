@@ -328,14 +328,6 @@
       "reason": "Live Testnet history records the profile visibility and follow-integrity migration under generated remote version 20261214141224 and name profile_visibility_and_follow_integrity. Map only this exact version/name pair to the source file. The SQL is idempotent and its profile helper, media authorization and follow-target checks were verified after application. This identity mapping is not a checksum/schema-effect proof; do not replay or promote to Mainnet."
     },
     {
-      "environment": "testnet",
-      "version": "20261214193426",
-      "name": "run733_testnet_community_rpc_restore",
-      "sourceFile": "20261214193426_run733_testnet_community_rpc_restore.sql",
-      "disposition": "EXACT_TESTNET_SOURCE_APPLIED",
-      "reason": "Applied to Testnet as a new environment-specific Community repair migration. The exact version/name/file tuple is recorded here; this does not authorize replay on Mainnet or any other environment."
-    },
-    {
       "environment": "mainnet",
       "version": "20261214194142",
       "name": "run733_mainnet_community_media_directory_contract",
@@ -344,7 +336,5 @@
       "reason": "Applied to Mainnet as a new additive environment-specific migration after verifying the existing member-directory signature and absent private media bucket. This record does not reconcile or authorize replay of older unmatched Mainnet migration history."
     }
   ],
-  "testnetOnlyFiles": [
-    "20261214193426_run733_testnet_community_rpc_restore.sql"
-  ]
+  "testnetOnlyFiles": []
 }
