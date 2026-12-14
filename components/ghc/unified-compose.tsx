@@ -581,6 +581,14 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
     const expectedUserId = composeOwnerRef.current
     setUploadProgress(MEDIA_PROGRESS.preparingFile)
     try {
+      if (file.type && file.type.toLowerCase() !== "application/pdf") {
+        addToast("Community and post document attachments currently support PDF files only.", "error")
+        return
+      }
+      if (!file.type && !/\.pdf$/i.test(file.name)) {
+        addToast("Choose a PDF document.", "error")
+        return
+      }
       if (file.size > 50 * 1024 * 1024) {
         addToast(mediaUserMessage("FILE_TOO_LARGE"), "error")
         return
@@ -1415,7 +1423,7 @@ export function UnifiedCompose({ open, onOpenChange, initialMode = "post" }: Uni
         <input
           ref={docInputRef}
           type="file"
-          accept=".pdf,.doc,.docx,.txt,application/pdf"
+          accept=".pdf,application/pdf"
           className="sr-only"
           onChange={(e) => {
             void handleDoc(e.target.files?.[0])
