@@ -9,14 +9,20 @@ const profile = read('components/ghc/profile-screen.tsx')
 const tabs = read('components/ghc/profile-section-tabs.tsx')
 const preview = read('components/ghc/profile-preview-page.tsx')
 const privacy = read('app/api/social/profile/[userId]/route.ts')
+const profilePosts = read('app/api/social/profile/[userId]/posts/route.ts')
 const release = read('lib/app-release.ts')
 const pkg = JSON.parse(read('package.json'))
 const checks = [
   ['release metadata matches the current package version', release.includes(`APP_RELEASE_VERSION = "${pkg.version}"`)],
   ['peer profiles retain privacy-projected professional identity', /professional\s*,/.test(app) && /business\s*,/.test(app) && /profileMode: row\.profileMode/.test(app)],
   ['public profile hydration retains portfolio skills and mode', /skills: Array\.isArray\(row\.skills\)/.test(app) && /professional,/.test(app) && /business,/.test(app)],
-  ['cached discovery profiles are enriched instead of bypassing canonical projection', /if \(local\) setPeerProfile\(local\)/.test(app) && /socialGetProfile\(userId\)/.test(app)],
-  ['stale public-profile responses are fenced and privacy denials fail closed', /publicProfileRequestRef/.test(app) && /requestId !== publicProfileRequestRef\.current/.test(app) && /canonical public projection is the privacy authority/.test(app) && /setPeerProfile\(null\)/.test(app)],
+  ['server-filtered discovery profiles survive transient detail outages', /setPeerProfile\(local \|\| null\)/.test(app) && /socialGetProfile\(userId\)/.test(app) && /if \(local && !local\.isSample && !explicitDenial\)/.test(app)],
+  ['stale profile responses are fenced and explicit privacy/auth denials fail closed', /publicProfileRequestRef/.test(app) && /requestId !== publicProfileRequestRef\.current/.test(app) && /PROFILE_PRIVATE/.test(app) && /PROFILE_UNAVAILABLE/.test(app) && /setPeerProfile\(null\)/.test(app)],
+  ['peer profile loads recent posts with authenticated viewer credentials', /api\\/social\\/profile\\/.+\\/posts\\?limit=3/.test(preview) && /credentials: "include"/.test(preview)],
+  ['profile timeline enforces profile-level privacy before the content RPC', /getServerProfile\(profileId\)/.test(profilePosts) && /matches-only/.test(profilePosts) && /PROFILE_PRIVATE/.test(profilePosts)],
+  ['direct-message action handles blocked or unavailable conversation creation', /if \(!conversationId\)/.test(app) && /Messaging is unavailable or restricted/.test(app)],
+  ['profile likes persist even when the target is outside discovery cache', /candidates\.some\(\(item\) => String\(item\.id\) === targetId\)/.test(app) && /socialMatchSignal\(targetId, "like"\)/.test(app)],
+  ['profile follow action uses the server-backed relationship workflow', /onFollow=\{\(\) => \{ void followUser\(peerProfile\.id\) \}\}/.test(app)],
   ['share action creates a profile-specific deep link', /\?profile=\$\{encodeURIComponent\(meId\)\}/.test(profile)],
   ['application resolves profile deep links through canonical profile event', /searchParams\.get\("profile"\)/.test(app) && /ghc:open-profile/.test(app)],
   ['owner About presents professional/business portfolio and achievements', /id="gh-profile-about"/.test(profile) && /<ProfileProfessionalShowcase/.test(profile) && /<ProfileAchievementShowcase/.test(profile)],
