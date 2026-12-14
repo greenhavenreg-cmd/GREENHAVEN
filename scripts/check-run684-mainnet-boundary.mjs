@@ -44,7 +44,7 @@ check("root environment remains separately Testnet-fenced", /PI_NETWORK=testnet/
 check("separate Vercel and Supabase projects documented", contract.projectSeparation.vercel.includes("Dedicated Mainnet") && contract.projectSeparation.supabase.includes("Dedicated Mainnet"))
 check("no automatic migration application", plan.automaticApply === false && contract.migrationPolicy.automaticApply === false)
 check("live history mismatch blocks migration release", plan.observedLiveHistory.rows === 128 && plan.observedLiveHistory.unmatchedRows === 127 && plan.observedLiveHistory.unmatchedHistoryAction.startsWith("Do not"))
-check("migration inventory includes all 281 source files", plan.sourceInventory.total === 284 && plan.sourceInventory.excludeFromMainnetCandidate === 14 && manifest.split(/\r?\n/).filter((line) => line.trim().length > 0).length === 283)
+check("migration inventory includes all 284 source files", plan.sourceInventory.total === 284 && plan.sourceInventory.excludeFromMainnetCandidate === 14 && manifest.split(/\r?\n/).filter((line) => line.trim().length > 0).length === 285)
 check("applied auth migrations are marked do-not-replay", plan.observedLiveHistory.nameOnlyIdentityCandidates.length === 2 && plan.observedLiveHistory.exactSourceSha256Matches === 1 && plan.observedLiveHistory.normalizedSqlCandidateMatches === 7)
 check("new Mainnet-only migration exists and hash matches", fs.existsSync(path.join(root, sqlFile)) && crypto.createHash("sha256").update(read(sqlFile)).digest("hex") === plan.newMainnetOnlyMigration.sha256)
 check("Mainnet reservation RPC locks authoritative listing", /gh_marketplace_listings[\s\S]*FOR UPDATE/.test(sql))
