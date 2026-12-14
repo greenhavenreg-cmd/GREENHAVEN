@@ -10,6 +10,7 @@ import { checkRateLimit } from "@/lib/server/economy/rate-limit"
 import { getServerProfile, serverProfileToClientPartial, isProfileStoreDurable } from "@/lib/server/identity/profile-store"
 import { getReputationState } from "@/lib/server/reputation/store"
 import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
+import { canViewProfileByVisibility } from "@/lib/server/social/profile-visibility"
 import { projectPublicProfile, type ServerPrivacySettings } from "@/lib/server/privacy-feed-contract"
 
 export const runtime = "nodejs"
@@ -62,9 +63,9 @@ export async function GET(request: Request, ctx: { params: Promise<{ userId: str
     }
   }
   if (!isOwner && relationship.blocked) return NextResponse.json({ ok: false, error: "PROFILE_UNAVAILABLE" }, { status: 404, headers: { "Cache-Control": "no-store" } })
-  // matches-only remains fail-closed until GreenHaven has a canonical durable match relation.
-  if (!isOwner && privacy.profileVisibility === "hidden") return NextResponse.json({ ok: false, error: "PROFILE_PRIVATE" }, { status: 403, headers: { "Cache-Control": "no-store" } })
-  if (!isOwner && privacy.profileVisibility === "matches-only") return NextResponse.json({ ok: false, error: "PROFILE_PRIVATE" }, { status: 403, headers: { "Cache-Control": "no-store" } })
+  if (!isOwner && !await canViewProfileByVisibility(auth.userId, targetUserId, privacy.profileVisibility)) {
+    return NextResponse.json({ ok: false, error: "PROFILE_PRIVATE" }, { status: 403, headers: { "Cache-Control": "no-store" } })
+  }
 
   const full = serverProfileToClientPartial(record)
   const profile = projectPublicProfile(full, {
