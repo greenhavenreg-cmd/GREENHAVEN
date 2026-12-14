@@ -16,7 +16,7 @@ const checkOnly = process.argv.includes('--check')
 const listOnly = process.argv.includes('--list')
 const diagnosticWrite = process.argv.includes('--write-diagnostic-inventory')
 
-const mainnetOnly = new Set(['20261211220000_run684_mainnet_atomic_pi_marketplace.sql'])
+const mainnetOnly = new Set(['20261211220000_run684_mainnet_atomic_pi_marketplace.sql', '20261214194142_run733_mainnet_community_media_directory_contract.sql'])
 const proposals = new Set([
   '20261022010016_community_join_reasons_proposal.sql',
   '20261022010017_community_governance_log_proposal.sql',
@@ -326,6 +326,7 @@ const notes = {
   '20261203220000_run598_phase7_matching_transactional_outbox.sql': 'RUN598 transactional matching notification outbox. REVIEW_REQUIRED: validate same-transaction signal/event enqueue, event uniqueness, lease claim/heartbeat/ack/fail/replay fencing, retry/backoff/dead-letter behavior, stale signal suppression, block suppression, mutual-match dual-recipient delivery and worker secret authorization on disposable PostgreSQL. Reconcile schema and migration history before any Testnet application; keep migrations unapplied until after Phase 10.',
   '20261207120000_run642_social_privacy_list_rpcs.sql': 'RUN642 service-role-only SECURITY DEFINER list RPCs for block and restrict state. REVIEW_REQUIRED and unapplied: validate exact ghc_user_blocks/gh_user_restricts schema, pinned search_path, service_role-only execute grants, client role revocations, actor-scoped bounded 1000-row projections, and behavior with underlying deny-client RLS intact; client SELECT remains revoked and no direct table grant is added or widened by this migration (existing service_role privileges remain unchanged). Exercise owner/non-owner actor IDs, empty lists, malformed user IDs, pagination ceiling, concurrent block/unblock changes and rollback on disposable PostgreSQL before applying.',
   '20261207110000_run641_messaging_scheduler_expiry.sql': 'RUN641 scheduled-message queue and disappearing-message lifecycle. REVIEW_REQUIRED and unapplied: rehearse clean replay against exact gh_conversations/gh_conversation_members/gh_messages schemas; verify RLS deny-client, service_role-only function ACLs and fixed search_path; test schedule idempotency conflicts, 30-day bounds, active membership, lease expiry/reclaim, duplicate delivery after worker crash, privacy/block changes before send, retry/dead-letter, cancel-vs-claim races, expiry batch locking, redaction semantics and concurrent expiry workers. Storage object deletion is explicitly outside this migration and requires a separate verified lifecycle worker. Enable GH_MESSAGING_SCHEDULED_ENABLED/GH_MESSAGING_EXPIRY_ENABLED only after migration application and worker scheduling are verified.',
+  '20261214193426_run733_testnet_community_rpc_restore.sql': 'RUN733 Testnet Community RPC restoration and private media bucket. Applied only to Testnet under exact remote version 20261214193426. Restores the API-compatible member directory and announcement/event/resource mutation RPCs; preserves service_role-only execution and the private 50 MiB media bucket. Do not replay or promote to Mainnet.',
 }
 
 function classify(file) {
