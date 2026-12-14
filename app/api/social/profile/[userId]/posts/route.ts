@@ -6,6 +6,8 @@
  */
 import { NextResponse } from "next/server"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
+import { getServerProfile } from "@/lib/server/identity/profile-store"
+import { canViewProfileByVisibility } from "@/lib/server/social/profile-visibility"
 import { checkRateLimit } from "@/lib/server/economy/rate-limit"
 import { socialDbConfigured, socialRest, socialRpc } from "@/lib/server/social/rpc"
 import { nonDurableReadResponse } from "@/lib/server/production-guard"
@@ -176,6 +178,26 @@ export async function GET(request: Request, ctx: { params: Promise<{ userId: str
   if (!socialDbConfigured()) {
     const nd = nonDurableReadResponse("Profile content library", { posts: [], hasMore: false, nextBefore: null })
     return NextResponse.json(nd.body, { status: nd.status, headers: { "Cache-Control": "no-store" } })
+  }
+
+  // The content RPC enforces per-post visibility, but older database versions
+  // did not enforce the owner's profile-level privacy setting. Apply the same
+  // fail-closed profile gate as the canonical public identity endpoint here too.
+  const profileRecord = await getServerProfile(profileId)
+  if (!profileRecord || !profileRecord.onboarded) {
+    return NextResponse.json({ ok: false, error: "PROFILE_NOT_FOUND" }, { status: 404, headers: { "Cache-Control": "no-store" } })
+  }
+  if (auth.userId !== profileId) {
+    const payload = profileRecord.profilePayload || {}
+    const rawPrivacy = payload.privacySettings && typeof payload.privacySettings === "object"
+      ? payload.privacySettings as Record<string, unknown>
+      : payload.privacy && typeof payload.privacy === "object"
+        ? payload.privacy as Record<string, unknown>
+        : {}
+    const visibility = String(rawPrivacy.profileVisibility ?? payload.profileVisibility ?? "everyone").trim().toLowerCase()
+    if (!await canViewProfileByVisibility(auth.userId, profileId, visibility)) {
+      return NextResponse.json({ ok: false, error: "PROFILE_PRIVATE" }, { status: 403, headers: { "Cache-Control": "no-store" } })
+    }
   }
 
   const url = new URL(request.url)
