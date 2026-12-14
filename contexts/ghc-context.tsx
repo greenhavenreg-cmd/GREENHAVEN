@@ -38,7 +38,7 @@ import {
   bootstrapCandidates,
   bootstrapLikes,
 } from "@/lib/domains/adapters/session-bootstrap"
-import { canFollowUser as privacyCanFollow, canMessageUser as privacyCanMessage } from "@/lib/privacy-controls"
+import { canMessageUser as privacyCanMessage } from "@/lib/privacy-controls"
 import {
   type LocalProfileRecord,
   readLocalProfiles,
@@ -4534,14 +4534,6 @@ const dismissMatchCelebration = useCallback(() => {
         return
       }
       const already = (state.following || []).includes(userId)
-      if (shouldFollow && !already) {
-        const matchIds = (state.matches || []).map((m) => m.userId)
-        const friendIds = state.friends || []
-        if (!privacyCanFollow(state.settings, "current-user", userId, matchIds, friendIds)) {
-          addToast("Follow is limited by privacy settings", "info")
-          return
-        }
-      }
       // The authenticated Supabase-backed endpoint is the durable source of truth.
       const { socialFollow } = await import("@/lib/social/client")
       const remote = await socialFollow(userId, shouldFollow)
