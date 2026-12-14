@@ -11,6 +11,8 @@ const preview = read('components/ghc/profile-preview-page.tsx')
 const privacy = read('app/api/social/profile/[userId]/route.ts')
 const profilePosts = read('app/api/social/profile/[userId]/posts/route.ts')
 const profileVisibility = read('lib/server/social/profile-visibility.ts')
+const followRoute = read('app/api/social/follows/route.ts')
+const socialContext = read('contexts/ghc-context.tsx')
 const release = read('lib/app-release.ts')
 const pkg = JSON.parse(read('package.json'))
 const checks = [
@@ -24,8 +26,12 @@ const checks = [
   ['matches-only profiles require reciprocal durable like signals', profileVisibility.includes('ghc_match_signals') && profileVisibility.includes('outgoing.data.length > 0') && profileVisibility.includes('incoming.data.length > 0')],
   ['both profile identity and timeline use the shared visibility resolver', /canViewProfileByVisibility/.test(privacy) && /canViewProfileByVisibility/.test(profilePosts)],
   ['direct-message action handles blocked or unavailable conversation creation', /if \(!conversationId\)/.test(app) && /Messaging is unavailable or restricted/.test(app)],
-  ['profile likes persist even when the target is outside discovery cache', /candidates\.some\(\(item\) => String\(item\.id\) === targetId\)/.test(app) && /socialMatchSignal\(targetId, "like"\)/.test(app)],
-  ['profile follow action uses the server-backed relationship workflow', /onFollow=\{\(\) => \{ void followUser\(peerProfile\.id\) \}\}/.test(app)],
+  ['profile likes wait for a durable match-signal response before acknowledging success', /socialMatchSignal\(targetId, "like"\)/.test(app) && /result\.durable === false/.test(app) && /Promise\.resolve\(\)\.then\(onLike\)/.test(preview)],
+  ['profile follow action toggles through the server-backed relationship workflow', /unfollowUser\(peerProfile\.id\)/.test(app) && /followUser\(peerProfile\.id\)/.test(app)],
+  ['profile detail API returns server-authorized follow and direct-message permissions', /canReceiveDirectMessage\(auth\.userId, targetUserId\)/.test(privacy) && /canMessage:/.test(privacy) && /canFollow:/.test(privacy) && /hasMutualMatch/.test(privacy)],
+  ['follow endpoint enforces recipient follow privacy and reciprocal-match requirements', /FOLLOW_RESTRICTED/.test(followRoute) && /whoCanFollow/.test(followRoute) && /hasMutualMatch/.test(followRoute)],
+  ['profile preview gates follow and direct-message controls using server permissions', /disabled=\{!canMessage\}/.test(preview) && /disabled=\{!canFollow \|\| followPending\}/.test(preview) && /canMessage=\{peerProfilePermissions\.canMessage\}/.test(app) && /canFollow=\{peerProfilePermissions\.canFollow\}/.test(app)],
+  ['client follow action does not incorrectly apply the viewer privacy policy to the target', !/privacyCanFollow/.test(socialContext)],
   ['share action creates a profile-specific deep link', /\?profile=\$\{encodeURIComponent\(meId\)\}/.test(profile)],
   ['application resolves profile deep links through canonical profile event', /searchParams\.get\("profile"\)/.test(app) && /ghc:open-profile/.test(app)],
   ['owner About presents professional/business portfolio and achievements', /id="gh-profile-about"/.test(profile) && /<ProfileProfessionalShowcase/.test(profile) && /<ProfileAchievementShowcase/.test(profile)],
