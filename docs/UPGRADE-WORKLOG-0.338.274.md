@@ -29,3 +29,9 @@ The Supabase Cron worker schedule must remain operationally gated until the RUN5
 ## Testnet schema follow-up — matching worker
 
 Read-only inspection of the connected Testnet PostgreSQL 17 schema found the canonical block relation is `public.ghc_user_blocks`, with `blocker_id` and `blocked_id`; the worker had referenced a non-existent `public.gh_user_blocks`. The worker now queries `ghc_user_blocks`, and the RUN598 regression checker asserts this exact relation. Testnet RLS is enabled; service-role SELECT is granted, while `anon` and `authenticated` have no direct SELECT. No SQL was applied and no ledger or user data was changed.
+
+## Current source-only candidate boundary
+
+This is a source-only candidate and does not change runtime payment behavior. Pi withdrawals remain disabled. No Mainnet Portal exposure was introduced. Supabase migration was not performed or approved.
+
+Candidate status: source-only candidate. Full 663-check Vercel prebuild suite: not yet verified. Node 24.15.0 verification remains separate. This is not a build-certified or deployment-approved release. Node.js 24.15.0 is the required verification runtime.
