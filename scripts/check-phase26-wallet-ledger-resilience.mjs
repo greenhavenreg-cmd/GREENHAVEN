@@ -66,12 +66,12 @@ const checks = [
   ['wallet release gate remains registered', (pkg.scripts['verify:static'] || '').includes('check-wallet-phase5-release-gate.mjs')],
   ['migration source manifest covers shared and isolated Mainnet migrations', (() => {
     if (!existsSync(join(root, 'MIGRATION-SOURCE-MANIFEST.csv'))) return false
-    const rows = read('MIGRATION-SOURCE-MANIFEST.csv').trim().split(/\\r?\\n/).slice(1).filter(Boolean)
+    const rows = read('MIGRATION-SOURCE-MANIFEST.csv').trim().split(/\r?\n/).slice(1).filter(Boolean)
     const sharedRows = rows.filter((line) => line.split(',')[1] !== 'MAINNET_ONLY')
     const mainnetOnlyRows = rows.filter((line) => line.split(',')[1] === 'MAINNET_ONLY')
     const verified = read('VERIFIED_MANIFEST.txt')
-    const sharedCount = Number((verified.match(/^canonical_migrations=(\\d+)$/m) || [])[1])
-    const mainnetOnlyCount = Number((verified.match(/^mainnet_only_migrations=(\\d+)$/m) || [])[1])
+    const sharedCount = Number((verified.match(/^canonical_migrations=(\d+)$/m) || [])[1])
+    const mainnetOnlyCount = Number((verified.match(/^mainnet_only_migrations=(\d+)$/m) || [])[1])
     const isolatedFiles = readdirSync(join(root, 'supabase/migrations-mainnet')).filter((name) => name.endsWith('.sql'))
     return sharedRows.length === sharedCount && mainnetOnlyRows.length === mainnetOnlyCount && mainnetOnlyRows.length === isolatedFiles.length
   })()],
