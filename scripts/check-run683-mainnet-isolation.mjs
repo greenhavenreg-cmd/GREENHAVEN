@@ -28,6 +28,8 @@ check("Pi-only Mainnet transaction policy is explicit", contract.mainnetRestrict
 const rows = migrationCsv.trim().split(/\r?\n/).slice(1).map((line) => line.split(","))
 const excluded = rows.filter((row) => row[2] === "EXCLUDE_FROM_MAINNET_CANDIDATE")
 check("Known Testnet-only migrations remain excluded from Mainnet candidate set", excluded.length >= 9 && excluded.every((row) => row[2] !== "MAINNET_REVIEW_REQUIRED_NOT_APPROVED"))
+const profileMigration = rows.find((row) => row[0] === "20261214150000_profile_visibility_and_follow_integrity.sql")
+check("Testnet profile visibility migration is explicitly excluded from Mainnet", profileMigration?.[2] === "EXCLUDE_FROM_MAINNET_CANDIDATE" && profileMigration?.[4] === "8867" && profileMigration?.[5] === "ccdde475abc986e8ed24558af622cbebe710efddd21b1a359f309350153280e6")
 check("No migration is silently promoted from review to auto-apply", rows.every((row) => row[2] !== "AUTO_APPLY" && row[2] !== "APPLY_ON_DEPLOY"))
 check("Mainnet database boundary documents separate storage, backups and migration history", /Mainnet has its own Supabase project/i.test(read("supabase/mainnet/README.md")) && /Never replay an applied migration/i.test(read("supabase/mainnet/README.md")))
 const shellCss = read("app/gh-experience-atlas-run681.css")
