@@ -1,7 +1,7 @@
 # GreenHaven Testnet migration review order
 
 **Generated from:** `supabase/migrations/*.sql`, `supabase/migrations-mainnet/*.sql`, and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
-**Current source inventory:** 284 migrations.
+**Current source inventory:** 285 migrations.
 
 > **This is a review order, not permission to apply.** It does not prove remote migration history, database compatibility, or Testnet/Mainnet readiness. Never run `supabase db push` while any pending migration is held for review, approval, validation, or marked proposal. Supabase CLI does not enforce these classifications.
 
@@ -321,6 +321,8 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 283 | `20261214193426_run733_testnet_community_rpc_restore.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 284 | `20261214194142_run733_mainnet_community_media_directory_contract.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
 
+| 285 | `20261214202239_run734_mainnet_daily_claim_v12_enablement.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+
 ## Classification meanings
 
 - `REQUIRED`: candidate only; review schema/history and test on disposable PostgreSQL/Testnet before explicit approval.
@@ -329,5 +331,3 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 - `PROPOSAL`: do not apply without explicit written approval.
 
 **Never infer applied status from filename order, repository presence, static checks, or this document. Testnet and Mainnet histories must be reconciled independently.**
-
-- Mainnet-only migration `20261214202239_run734_mainnet_daily_claim_v12_enablement.sql` is recorded as applied to Mainnet; never apply it to Testnet.
