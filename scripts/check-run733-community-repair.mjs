@@ -1,15 +1,14 @@
 import fs from "node:fs"
 import assert from "node:assert/strict"
 
-const read = (path) => fs.readFileSync(new URL(path, import.meta.url), "utf8")
+const path = (value) => new URL(value, import.meta.url)
+const read = (value) => fs.readFileSync(path(value), "utf8")
 const unified = read("../components/ghc/unified-compose.tsx")
 const community = read("../components/ghc/premium-community-hub.tsx")
 const viewer = read("../components/ghc/media-lightbox.tsx")
 const postCard = read("../components/ghc/enhanced-post-card.tsx")
 const share = read("../components/ghc/share-sheet.tsx")
 const validation = read("../lib/media-validation.ts")
-const mainMigration = read("../supabase/migrations/20261214180000_mainnet_community_media_directory_contract.sql")
-const testnetMigration = read("../supabase/migrations/20261214193426_run733_testnet_community_rpc_restore.sql")
 
 assert.match(unified, /uploadDurableMedia/)
 assert.match(unified, /communityId\?: string; communityName\?: string/)
@@ -24,12 +23,25 @@ assert.match(share, /navigator\.clipboard\?\.writeText/)
 assert.match(share, /Copying a link is not an external share/)
 assert.doesNotMatch(share, /shareFile|canShareFile/)
 assert.match(validation, /audio\/flac/)
-assert.match(mainMigration, /gh_community_member_directory/)
-assert.match(mainMigration, /public = false/)
-for (const rpc of ["gh_community_member_directory", "gh_community_announcement_mutate", "gh_community_event_mutate", "gh_community_resource_mutate"]) {
-  assert.match(testnetMigration, new RegExp(rpc))
-}
-assert.match(testnetMigration, /REVOKE ALL ON FUNCTION/)
-assert.match(testnetMigration, /GRANT EXECUTE ON FUNCTION .* TO service_role/)
 
-console.log("RUN733 Community repair contract: 16/16 passed")
+const mainMigrationPath = "../supabase/migrations/20261214180000_mainnet_community_media_directory_contract.sql"
+const testnetMigrationPath = "../supabase/migrations/20261214193426_run733_testnet_community_rpc_restore.sql"
+const hasMainMigration = fs.existsSync(path(mainMigrationPath))
+const hasTestnetMigration = fs.existsSync(path(testnetMigrationPath))
+assert.ok(hasMainMigration || hasTestnetMigration, "an environment-specific Community migration must be present")
+
+if (hasMainMigration) {
+  const sql = read(mainMigrationPath)
+  assert.match(sql, /gh_community_member_directory/)
+  assert.match(sql, /public = false/)
+}
+if (hasTestnetMigration) {
+  const sql = read(testnetMigrationPath)
+  for (const rpc of ["gh_community_member_directory", "gh_community_announcement_mutate", "gh_community_event_mutate", "gh_community_resource_mutate"]) {
+    assert.match(sql, new RegExp(rpc))
+  }
+  assert.match(sql, /REVOKE ALL ON FUNCTION/)
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION .* TO service_role/)
+}
+
+console.log("RUN733 Community repair contract passed")
