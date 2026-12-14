@@ -21,6 +21,21 @@ function walk(dir, out = []) {
   }
   return out
 }
+
+function walkText(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name)
+    if (statSync(p).isDirectory()) walkText(p, out)
+    else if (/\\.(tsx?|jsx?|mjs|cjs|json|sql|ya?ml|toml)$/i.test(p)) out.push(p)
+  }
+  return out
+}
+const conflictStart = "<".repeat(7)
+const conflictEnd = ">".repeat(7)
+const conflictFiles = [...new Set(["app", "components", "features", "hooks", "lib", "scripts", "config", "supabase", ".github/workflows"].flatMap((dir) => walkText(dir)))].filter((file) => {
+  const src = read(file)
+  return src.includes(conflictStart) || src.includes(conflictEnd)
+})
 // Buttons without an explicit type submit surrounding forms and are a recurring regression source.
 let untyped = 0
 const offenders = []
@@ -58,6 +73,7 @@ const checks = [
   ["membership confirm sheet scrolls and respects the safe area", /max-h-\[92dvh\]/.test(member) && /safe-area-inset-bottom/.test(member)],
   ["touch text fields are held at 16px to prevent mobile zoom", /pointer: coarse/.test(css) && /font-size: 16px !important/.test(css)],
   ["buttons outside forms declare type=button", untyped === 0],
+  ["no unresolved Git merge markers remain in source and environment configuration", conflictFiles.length === 0],
 ]
 
 let failed = 0
@@ -66,5 +82,6 @@ for (const [label, ok] of checks) {
   if (!ok) failed += 1
 }
 if (untyped) console.log(`  untyped buttons: ${untyped} in ${[...new Set(offenders)].slice(0, 5).join(", ")}`)
+if (conflictFiles.length) console.log(`  unresolved merge markers: ${conflictFiles.slice(0, 20).join(", ")}`)
 console.log(`RUN463 dialog and money UX baseline: ${checks.length - failed}/${checks.length} passed`)
 if (failed) process.exit(1)
