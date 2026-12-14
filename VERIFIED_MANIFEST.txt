@@ -5,13 +5,13 @@ duplicate_version_prefixes=
 project_version=0.338.274
 manifest_format_version=1
 canonical_migrations=276
-mainnet_only_migrations=3
-source_migrations_total=279
+mainnet_only_migrations=4
+source_migrations_total=280
 classification_required=125
 classification_requires_approval=1
 classification_proposal=2
 classification_review_required=148
-classification_mainnet_only=3
+classification_mainnet_only=4
 source=supabase/migrations/*.sql + supabase/migrations-mainnet/*.sql
 
 IMPORTANT: This manifest inventories repository files only. It does NOT prove migrations are applied to any Supabase project.
@@ -305,3 +305,4 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [MAINNET_ONLY] size=3309 path=supabase/migrations-mainnet/20261211220000_run684_mainnet_atomic_pi_marketplace.sql
 [MAINNET_ONLY] size=2924 path=supabase/migrations-mainnet/20261214194142_run733_mainnet_community_media_directory_contract.sql
 [MAINNET_ONLY] size=24831 path=supabase/migrations-mainnet/20261214202239_run734_mainnet_daily_claim_v12_enablement.sql
+[MAINNET_ONLY] size=10317 path=supabase/migrations-mainnet/20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql
