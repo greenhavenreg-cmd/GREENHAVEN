@@ -353,7 +353,7 @@ export function GHConnectApp() {
   const regional = useRegionalContext()
   const { ready, tab, setTab, toasts, addToast, matchCelebration, dismissMatchCelebration, startConversation } = useGHCShell()
   const { profile } = useGHCProfile()
-  const { candidates, following, matches, swipe, followUser, reportUser, blockUser } = useGHCDiscovery()
+  const { candidates, following, matches, swipe, followUser, unfollowUser, reportUser, blockUser } = useGHCDiscovery()
   const { conversations } = useGHCMessaging()
   const [peerProfile, setPeerProfile] = useState<Candidate | null>(null)
   const [peerProfilePermissions, setPeerProfilePermissions] = useState({ canMessage: false, canFollow: false, isMatched: false })
@@ -1888,7 +1888,8 @@ export function GHConnectApp() {
             }}
             onFollow={async () => {
               try {
-                await followUser(peerProfile.id)
+                if (following.includes(peerProfile.id)) await unfollowUser(peerProfile.id)
+                else await followUser(peerProfile.id)
               } catch (error) {
                 addToast("Could not update this follow. Please try again.", "error")
                 throw error
