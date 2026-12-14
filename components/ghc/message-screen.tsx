@@ -297,6 +297,56 @@ export function MessageScreen() {
     events: ["ghc:new-message", "ghc:messaging-reconcile", "ghc:messages-refresh"],
   })
 
+  // A WebSocket transport is optional and currently defaults to LocalTransport
+  // when no realtime endpoint is configured. Poll durable server history while
+  // the app is visible so messages from other devices/users still arrive.
+  // The active thread is reconciled frequently; the inbox is refreshed less often.
+  useEffect(() => {
+    let threadInFlight = false
+    let inboxInFlight = false
+
+    const syncThread = async () => {
+      if (!selectedId || document.visibilityState === "hidden" || threadInFlight) return
+      threadInFlight = true
+      try {
+        await loadConversationMessages?.(selectedId)
+      } catch {
+        // Keep the last confirmed history; the next bounded poll retries.
+      } finally {
+        threadInFlight = false
+      }
+    }
+
+    const syncInbox = async () => {
+      if (document.visibilityState === "hidden" || inboxInFlight) return
+      inboxInFlight = true
+      try {
+        await refreshConversations()
+      } catch {
+        // Preserve the current inbox during transient network failures.
+      } finally {
+        inboxInFlight = false
+      }
+    }
+
+    const threadTimer = window.setInterval(() => { void syncThread() }, 5_000)
+    const inboxTimer = window.setInterval(() => { void syncInbox() }, 15_000)
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return
+      void syncThread()
+      void syncInbox()
+    }
+    document.addEventListener("visibilitychange", onVisible)
+    window.addEventListener("focus", onVisible)
+
+    return () => {
+      window.clearInterval(threadTimer)
+      window.clearInterval(inboxTimer)
+      document.removeEventListener("visibilitychange", onVisible)
+      window.removeEventListener("focus", onVisible)
+    }
+  }, [selectedId, loadConversationMessages, refreshConversations])
+
   useEffect(() => {
     if (!selectedId) return
     const onVis = () => {
@@ -1761,7 +1811,7 @@ export function MessageScreen() {
               try {
                 const input = document.createElement("input")
                 input.type = "file"
-                input.accept = "image/*,video/*,.pdf,.doc,.docx,.txt,.zip"
+                input.accept = "image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav,audio/webm,audio/flac,application/pdf,.jpg,.jpeg,.png,.webp,.gif,.avif,.mp4,.webm,.mov,.mp3,.m4a,.aac,.ogg,.wav,.flac,.pdf"
                 input.multiple = true
                 input.onchange = async () => {
                   const files = Array.from(input.files || []).slice(0, 4)
