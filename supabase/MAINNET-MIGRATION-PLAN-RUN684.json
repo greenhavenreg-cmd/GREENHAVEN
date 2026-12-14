@@ -6,14 +6,21 @@
   "automaticApply": false,
   "productionMigrationExecution": "BLOCKED_PENDING_OWNER_APPROVAL_AND_REHEARSAL",
   "observedLiveHistory": {
-    "rows": 126,
+    "rows": 127,
     "mappedToCurrentSourceManifest": 2,
-    "unmatchedRows": 124,
+    "unmatchedRows": 125,
     "knownAppliedSourceMigrations": [
       "20261211030857_gh_auth_control_plane_durable.sql",
       "20261211164113_gh_auth_control_plane_schema_alignment.sql"
     ],
-    "unmatchedHistoryAction": "Do not generate replay SQL or infer filenames. Reconcile each live version to exact source hash and deployed commit."
+    "unmatchedHistoryAction": "Do not generate replay SQL or infer filenames. Reconcile every live version to exact source hash and deployed commit before migration planning.",
+    "latestObservedUnmatchedHistory": {
+      "version": "20261211215020",
+      "name": "run679_mainnet_policy_index_cleanup",
+      "status": "UNMATCHED_TO_CURRENT_SOURCE_MANIFEST",
+      "action": "Locate exact deployed SQL and hash before classifying; do not replay or synthesize."
+    },
+    "observedAt": "2026-12-14"
   },
   "sourceInventory": {
     "total": 277,
