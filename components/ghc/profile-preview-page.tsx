@@ -87,7 +87,10 @@ export function ProfilePreviewPage({
   const handleFollow = () => {
     if (!canFollow || followPending || !onFollow) return
     setFollowPending(true)
-    void Promise.resolve().then(onFollow).catch(() => undefined).finally(() => setFollowPending(false))
+    void (async () => {
+      try { await onFollow() } catch { /* action owner surfaces the error */ }
+      finally { setFollowPending(false) }
+    })()
   }
   const handleMessage = () => {
     if (canMessage) onMessage()
@@ -370,12 +373,19 @@ export function ProfilePreviewPage({
             onClick={() => {
               if (likePending || liked || isMatched) return
               setLikePending(true)
-              void Promise.resolve().then(onLike).then((result) => {
-                if (result && (result.ok === false || result.durable === false)) {
-                  throw new Error(result.error || "PROFILE_LIKE_NOT_DURABLE")
+              void (async () => {
+                try {
+                  const result = await onLike()
+                  if (result && (result.ok === false || result.durable === false)) {
+                    throw new Error(result.error || "PROFILE_LIKE_NOT_DURABLE")
+                  }
+                  setLiked(true)
+                } catch {
+                  setLiked(false)
+                } finally {
+                  setLikePending(false)
                 }
-                setLiked(true)
-              }).catch(() => setLiked(false)).finally(() => setLikePending(false))
+              })()
             }}
             disabled={likePending || liked || isMatched}
             aria-busy={likePending}
