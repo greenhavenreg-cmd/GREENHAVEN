@@ -48,6 +48,7 @@ export function ProfilePreviewPage({
   publicPosts = [],
   stories = [],
   canMessage = false,
+  canFollow = false,
   isFollowing = false,
   isMatched = false,
   viewerIntents,
@@ -63,10 +64,11 @@ export function ProfilePreviewPage({
   onMute?: () => void
   onBlock?: () => void
   onReport?: (reason: string) => void
-  onFollow?: () => void
+  onFollow?: () => Promise<unknown> | void
   publicPosts?: Array<{ id: string; content?: string; createdAt?: number; images?: string[]; video?: string | null; pdf?: string | null; pdfName?: string | null; visibility?: "public" | "followers" | "mutuals" | "private" }>
   stories?: Array<{ id: string; text?: string; createdAt?: number }>
   canMessage?: boolean
+  canFollow?: boolean
   isFollowing?: boolean
   isMatched?: boolean
   viewerIntents?: string[]
@@ -77,10 +79,19 @@ export function ProfilePreviewPage({
   const [showContentLibrary, setShowContentLibrary] = useState(false)
   const [liked, setLiked] = useState(false)
   const [likePending, setLikePending] = useState(false)
+  const [followPending, setFollowPending] = useState(false)
   const [profilePosts, setProfilePosts] = useState(publicPosts)
   const [postsLoading, setPostsLoading] = useState(false)
   const [postsError, setPostsError] = useState<string | null>(null)
   const closeActions = () => setShowActions(false)
+  const handleFollow = () => {
+    if (!canFollow || followPending || !onFollow) return
+    setFollowPending(true)
+    void Promise.resolve().then(onFollow).catch(() => undefined).finally(() => setFollowPending(false))
+  }
+  const handleMessage = () => {
+    if (canMessage) onMessage()
+  }
 
   // Load the target member's viewer-authorized timeline when their profile opens.
   // The API enforces both profile visibility and each post's own visibility.
@@ -345,12 +356,12 @@ export function ProfilePreviewPage({
           </button>
           <button
             type="button"
-            onClick={() => {
-              onFollow?.()
-            }}
-            className="flex h-14 w-14 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white shadow-lg backdrop-blur-md transition active:scale-95"
+            onClick={handleFollow}
+            disabled={!canFollow || followPending}
+            aria-busy={followPending}
+            className="flex h-14 w-14 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white shadow-lg backdrop-blur-md transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
             aria-label={isFollowing ? "Unfollow" : "Follow"}
-            title={isFollowing ? "Unfollow" : "Follow"}
+            title={!canFollow ? "This member restricts new followers." : isFollowing ? "Unfollow" : "Follow"}
           >
             <UserPlus size={22} />
           </button>
@@ -380,9 +391,11 @@ export function ProfilePreviewPage({
           </button>
           <button
             type="button"
-            onClick={onMessage}
-            className="flex h-14 w-14 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white shadow-lg backdrop-blur-md transition active:scale-95"
-            aria-label={canMessage ? "Message" : "Message request"}
+            onClick={handleMessage}
+            disabled={!canMessage}
+            className="flex h-14 w-14 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white shadow-lg backdrop-blur-md transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label={canMessage ? "Message" : "Messaging restricted"}
+            title={canMessage ? "Send a direct message" : "This member's privacy settings do not allow a message right now."}
           >
             <MessageCircle size={22} />
           </button>
@@ -394,18 +407,23 @@ export function ProfilePreviewPage({
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            onClick={onMessage}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-emerald-600 px-3 text-[13px] font-bold text-white shadow-sm transition active:scale-[0.98]"
-            aria-label={canMessage ? "Message" : "Message request"}
+            onClick={handleMessage}
+            disabled={!canMessage}
+            className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-emerald-600 px-3 text-[13px] font-bold text-white shadow-sm transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label={canMessage ? "Message" : "Messaging restricted"}
+            title={canMessage ? "Send a direct message" : "This member's privacy settings do not allow a message right now."}
           >
             <MessageCircle size={17} />
-            {canMessage ? "Message" : "Message"}
+            {canMessage ? "Message" : "Restricted"}
           </button>
           <button
             type="button"
-            onClick={() => onFollow?.()}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-card px-3 text-[13px] font-bold text-foreground shadow-sm transition hover:bg-muted active:scale-[0.98]"
+            onClick={handleFollow}
+            disabled={!canFollow || followPending}
+            aria-busy={followPending}
+            className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-card px-3 text-[13px] font-bold text-foreground shadow-sm transition hover:bg-muted active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             aria-label={isFollowing ? "Following" : "Follow"}
+            title={!canFollow ? "This member restricts new followers." : isFollowing ? "Following" : "Follow"}
           >
             <UserPlus size={17} />
             {isFollowing ? "Following" : "Follow"}
