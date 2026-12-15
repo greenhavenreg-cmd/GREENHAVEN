@@ -47,6 +47,12 @@ export function inspectMigrationLayout({ root, policy, mainnetContract }) {
     if (!mainnetOnly.has(file)) errors.push(`Unclassified Mainnet migration is present; classify and review it before use: ${file}`)
   }
 
+  const testnetOnly = new Set(policy.testnetOnlyFiles ?? [])
+  for (const file of testnetOnly) {
+    if (!testnetFiles.includes(file)) errors.push(`Declared Testnet-only migration is missing from supabase/migrations: ${file}`)
+    if (mainnetFiles.includes(file) || mainnetOnly.has(file)) errors.push(`Testnet-only migration crosses into Mainnet source classification: ${file}`)
+  }
+
   for (const env of ['testnet', 'mainnet']) {
     const expected = policy.environments?.[env]?.projectRef
     if (typeof expected !== 'string' || !/^[a-z0-9]{20}$/.test(expected)) errors.push(`Migration policy has no valid ${env} project reference.`)
