@@ -16,7 +16,7 @@ const checks = [
   ["execute worker independently requires the execution flag", /PI_EARNINGS_PAYOUT_EXECUTION_ENABLED/.test(read("app/api/economy/earnings/withdrawals/execute/route.ts"))],
   ["request endpoint preflights complete settlement readiness before reserving user value", /a2uTestnetGate\(resolvePiSandbox\(\),\s*\["PI_A2U_ENABLED",\s*"PI_A2U_TESTNET_ONLY",\s*"PI_EARNINGS_PAYOUT_REQUESTS_ENABLED",\s*"PI_EARNINGS_PAYOUT_EXECUTION_ENABLED"\]\)/.test(requestRoute) && /if \(!gate\.open\)/.test(requestRoute) && requestRoute.indexOf("if (!gate.open)") < requestRoute.indexOf("const result = await createPiEarningsPayoutRequest")],
   ["Testnet activation profile keeps outbound payout requests and execution disabled", ["PI_A2U_ENABLED=false", "PI_EARNINGS_PAYOUT_REQUESTS_ENABLED=false", "PI_EARNINGS_PAYOUT_EXECUTION_ENABLED=false", "PI_EARNINGS_AUTO_EXECUTE=false"].every((line) => profile.split(/\r?\n/).includes(line))],
-  ["generic environment defaults remain fail-closed and Testnet payment profile documents disabled outbound payout policy", ["PI_EARNINGS_PAYOUT_REQUESTS_ENABLED=0", "PI_EARNINGS_PAYOUT_EXECUTION_ENABLED=0", "PI_EARNINGS_AUTO_EXECUTE=false"].every((line) => safeDefaults.split(/\r?\n/).includes(line)) && /outbound Pi app-to-user transfers/.test(payments)],
+  ["generic environment defaults remain fail-closed and Testnet payment profile documents disabled outbound payout policy", ["PI_EARNINGS_PAYOUT_REQUESTS_ENABLED=0", "PI_EARNINGS_PAYOUT_EXECUTION_ENABLED=0", "PI_EARNINGS_AUTO_EXECUTE=false"].every((line) => safeDefaults.split(/\r?\n/).includes(line)) && /[Oo]utbound Pi app-to-user transfers/.test(payments)],
 ]
 let failed = 0
 for (const [name, ok] of checks) {
