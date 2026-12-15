@@ -113,6 +113,7 @@ const appliedTestnetOnly = new Set([
   '20261207110000_run641_messaging_scheduler_expiry.sql',
   '20261214150000_profile_visibility_and_follow_integrity.sql',
   '20261214193426_run733_testnet_community_rpc_restore.sql',
+  '20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql',
 ])
 for (let i = 0; i < actual.length; i += 1) {
   const [, name, classification, action] = applyRows[i]
