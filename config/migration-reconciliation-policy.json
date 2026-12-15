@@ -359,10 +359,19 @@
       "sourceFile": "20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql",
       "disposition": "EXACT_TESTNET_SOURCE_APPLIED",
       "reason": "Reviewed Testnet-only daily-claim identity eligibility and pending-response contract applied to the dedicated Testnet database. It preserves Testnet project isolation and must not be replayed or promoted as a Mainnet migration."
+    },
+    {
+      "environment": "testnet",
+      "version": "20261215170935",
+      "name": "run739_testnet_curation_reward_issuance_guard",
+      "sourceFile": "20261215180000_run739_testnet_curation_reward_issuance_guard.sql",
+      "disposition": "EXACT_TESTNET_SOURCE_APPLIED",
+      "reason": "Testnet-only fail-closed GHC issuance guard now accepts curation reward entries only when matched to an in-progress claim, active upvote, live post, valid metadata and remaining daily cap. No Mainnet policy is changed."
     }
   ],
   "testnetOnlyFiles": [
     "20261214193426_run733_testnet_community_rpc_restore.sql",
-    "20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql"
+    "20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql",
+    "20261215180000_run739_testnet_curation_reward_issuance_guard.sql"
   ]
 }
