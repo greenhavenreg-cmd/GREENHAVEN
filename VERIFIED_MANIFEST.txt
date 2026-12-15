@@ -311,3 +311,4 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [REQUIRED] size=9814 path=supabase/migrations/20261214193426_run733_testnet_community_rpc_restore.sql
 [MAINNET_ONLY] size=2924 path=supabase/migrations-mainnet/20261214194142_run733_mainnet_community_media_directory_contract.sql
 [MAINNET_ONLY] size=24831 path=supabase/migrations-mainnet/20261214202239_run734_mainnet_daily_claim_v12_enablement.sql
+[REQUIRED] size=10241 path=supabase/migrations/20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql
