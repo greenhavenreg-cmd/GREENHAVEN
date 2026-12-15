@@ -4,10 +4,10 @@ inventory_status=OK
 duplicate_version_prefixes=
 project_version=0.338.285
 manifest_format_version=1
-canonical_migrations=283
+canonical_migrations=284
 mainnet_only_migrations=3
-source_migrations_total=286
-classification_required=131
+source_migrations_total=287
+classification_required=132
 classification_requires_approval=1
 classification_proposal=2
 classification_review_required=149
@@ -312,3 +312,4 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [MAINNET_ONLY] size=2924 path=supabase/migrations-mainnet/20261214194142_run733_mainnet_community_media_directory_contract.sql
 [MAINNET_ONLY] size=24831 path=supabase/migrations-mainnet/20261214202239_run734_mainnet_daily_claim_v12_enablement.sql
 [REQUIRED] size=10245 path=supabase/migrations/20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql
+[REQUIRED] size=6095 path=supabase/migrations/20261215180000_run739_testnet_curation_reward_issuance_guard.sql
