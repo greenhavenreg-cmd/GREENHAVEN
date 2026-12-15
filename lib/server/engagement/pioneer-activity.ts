@@ -27,12 +27,12 @@ export async function recordPioneerActivity(input: {
   if (!userId) return
 
   try {
-    void touchLastSeen(userId)
+    await touchLastSeen(userId)
   } catch {
-    /* */
+    // Last-seen is a convenience projection; activity telemetry must still be attempted.
   }
 
-  void appendSecurityEvent({
+  appendSecurityEvent({
     eventType: `pioneer.activity.${input.kind}`,
     outcome: "allowed",
     actorUserId: userId,
@@ -40,6 +40,8 @@ export async function recordPioneerActivity(input: {
     resourceId: input.kind,
     metadata: {
       kind: input.kind,
+      source: "authenticated_client_report",
+      verification: "unverified_client_assertion",
       ...(input.metadata || {}),
       at: Date.now(),
     },
@@ -75,7 +77,9 @@ export async function countEngagedPioneers(options?: {
 
   return {
     totalIdentities,
-    engagedEstimate: onboardingCompleted ?? totalIdentities,
+    // Identity count and onboarding completion are not evidence of product engagement.
+    // Until a server-verified engagement ledger is available, report this as unknown.
+    engagedEstimate: null,
     onboardingCompleted,
   }
 }
