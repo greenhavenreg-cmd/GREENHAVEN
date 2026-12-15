@@ -150,7 +150,7 @@ BEGIN
     v_kind, v_event, v_status
     USING ERRCODE = 'check_violation';
 END;
-$function$
+$function$;
 
 
 COMMENT ON FUNCTION public.ghc_enforce_daily_claim_only_issuance() IS
