@@ -351,6 +351,14 @@
       "sourceFile": "20261214202239_run734_mainnet_daily_claim_v12_enablement.sql",
       "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
       "reason": "Applied to Mainnet as an additive environment-specific daily-claim migration after verifying the GHC ledger, Pi profile table, and ECONOMY_VERSION 1.2 contract. Implements server-only claim/streak/population RPCs, 48-hour pending lifecycle, profile eligibility and daily-claim-only issuance guard. Never apply to Testnet or replay older unmatched Mainnet migrations."
+    },
+    {
+      "environment": "testnet",
+      "version": "20261215164503",
+      "name": "run737_testnet_daily_claim_identity_pending_contract",
+      "sourceFile": "20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql",
+      "disposition": "EXACT_TESTNET_SOURCE_APPLIED",
+      "reason": "Reviewed Testnet-only daily-claim identity eligibility and pending-response contract applied to the dedicated Testnet database. It preserves Testnet project isolation and must not be replayed or promoted as a Mainnet migration."
     }
   ],
   "testnetOnlyFiles": [
