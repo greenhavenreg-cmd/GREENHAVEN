@@ -40,9 +40,9 @@ export async function recordPioneerActivity(input: {
     resourceId: input.kind,
     metadata: {
       kind: input.kind,
+      ...(input.metadata || {}),
       source: "authenticated_client_report",
       verification: "unverified_client_assertion",
-      ...(input.metadata || {}),
       at: Date.now(),
     },
   })
