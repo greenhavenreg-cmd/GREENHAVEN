@@ -334,7 +334,7 @@ The earlier audit recorded sixteen missing applied source files and restored thr
 | 284 | `20261214194142_run733_mainnet_community_media_directory_contract.sql` | MAINNET_ONLY |  |
 | 285 | `20261214202239_run734_mainnet_daily_claim_v12_enablement.sql` | MAINNET_ONLY |  |
 
-| 286 | `20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql` | REQUIRED |  |
+| 286 | `20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql` | REQUIRED | RUN737 Testnet daily-claim identity eligibility and pending-response contract. Applied only to Testnet under exact remote version 20261215164503. Enforces canonical Pi identity onboarding and account restrictions and returns the 48-hour pending/redemption response. Do not replay or promote to Mainnet. |
 ## Release-readiness notes
 
 - The current inventory contains **284** migration files. Counts and row order are generated from the Testnet source directory plus the isolated Mainnet-only directory.
