@@ -105,8 +105,13 @@
       5
     ],
     "mainnetApproval": "NOT_APPROVED",
-    "databaseMigrationsApplied": false,
+    "databaseMigrationsApplied": true,
     "deploymentPerformed": false,
-    "githubPushOrMergePerformed": false
+    "githubPushOrMergePerformed": true,
+    "targetedMainnetMigrationsApplied": true,
+    "targetedMainnetMigrationVersions": [
+      "20261215171614",
+      "20261215171741"
+    ]
   }
 }
