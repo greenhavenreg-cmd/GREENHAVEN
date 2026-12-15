@@ -309,7 +309,6 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 279 | `20261214202239_run734_mainnet_daily_claim_v12_enablement.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
 | 280 | `20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
 | 281 | `20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
-
 | 282 | `20261215170000_run738_mainnet_premium_service_subscriptions.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
 ## Classification meanings
 
