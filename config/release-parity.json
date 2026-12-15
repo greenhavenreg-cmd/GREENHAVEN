@@ -45,7 +45,7 @@
       "piRegistrationBonus": "enabled-after-testnet-migration-and-campaign-verification",
       "ghcCurationRewards": "enabled",
       "ghcMembershipUtilitySpend": "enabled",
-      "piA2u": "manual-request-and-guarded-operator-execution; automatic-execution-off",
+      "piA2u": "outbound-transfers-and-payout-requests-disabled-by-owner-policy; incoming-user-to-app-payments-remain-available",
       "marketplaceAndListingFees": "pi-only",
       "ghcTransfersWithdrawalsAndSellerPayouts": "disabled"
     },
