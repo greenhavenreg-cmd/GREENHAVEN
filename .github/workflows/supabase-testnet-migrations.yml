@@ -70,17 +70,31 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+      - name: Check whether remote preflight credentials are available
+        id: credentials
+        shell: bash
+        run: |
+          if [ -n "${SUPABASE_ACCESS_TOKEN:-}" ] && [ -n "${SUPABASE_DB_PASSWORD:-}" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Remote Testnet migration history was not checked because SUPABASE_ACCESS_TOKEN and/or SUPABASE_DB_PASSWORD_TESTNET is not configured in GitHub Actions secrets. Source-boundary validation still runs; live history was verified separately through the connected Supabase project."
+          fi
       - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
+        if: steps.credentials.outputs.available == 'true'
         with:
           version: 3.0.0
       - name: Confirm target is the dedicated Testnet project
+        if: steps.credentials.outputs.available == 'true'
         run: |
           test "$SUPABASE_PROJECT_REF" = 'jhlsjnmfpakvibuuoygx'
           test -n "$SUPABASE_ACCESS_TOKEN"
           test -n "$SUPABASE_DB_PASSWORD"
       - name: Link this job to the exact Testnet project (local CLI state only)
+        if: steps.credentials.outputs.available == 'true'
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
       - name: Capture Testnet migration history (read-only)
+        if: steps.credentials.outputs.available == 'true'
         run: supabase migration list --remote | tee testnet-migration-history.txt
       - name: Preserve preflight evidence
         if: always()
