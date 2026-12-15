@@ -48,6 +48,23 @@
       "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
       "sha256": "3cc90f12e6e270eee2c6d6f75f702eec5986c6a909ceb3e1af70bba1a39b3f1e",
       "bytes": 24831
+    },
+    "dailyClaimEligibilityMigration": {
+      "versions": [
+        "20261214231038",
+        "20261214231349"
+      ],
+      "files": [
+        "20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql",
+        "20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql"
+      ],
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED"
+    },
+    "premiumSubscriptionsMigration": {
+      "version": "20261215170000",
+      "file": "20261215170000_run738_mainnet_premium_service_subscriptions.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "providerServiceId": "573"
     }
   },
   "releaseId": "RUN693",
@@ -59,7 +76,9 @@
     "productionDomain": "https://greenhaven-mauve.vercel.app",
     "testnetFirst": "The exact same source commit and product version must first pass the dedicated Testnet release gates.",
     "additionalMainnetOnlyMigration": "supabase/migrations-mainnet/20261214194142_run733_mainnet_community_media_directory_contract.sql",
-    "dailyClaimMainnetOnlyMigration": "supabase/migrations-mainnet/20261214202239_run734_mainnet_daily_claim_v12_enablement.sql"
+    "dailyClaimMainnetOnlyMigration": "supabase/migrations-mainnet/20261214202239_run734_mainnet_daily_claim_v12_enablement.sql",
+    "dailyClaimEligibilityMainnetOnlyMigrations": "supabase/migrations-mainnet/20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql and supabase/migrations-mainnet/20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql",
+    "premiumSubscriptionsMainnetOnlyMigration": "supabase/migrations-mainnet/20261215170000_run738_mainnet_premium_service_subscriptions.sql"
   },
   "productVersion": "0.338.274",
   "releasePolicy": "same-shared-source-as-testnet; promote-only-after-testnet-acceptance-and-explicit-approval"
