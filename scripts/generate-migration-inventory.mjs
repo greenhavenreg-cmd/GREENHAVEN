@@ -17,7 +17,7 @@ const checkOnly = process.argv.includes('--check')
 const listOnly = process.argv.includes('--list')
 const diagnosticWrite = process.argv.includes('--write-diagnostic-inventory')
 
-const mainnetOnly = new Set(['20261211220000_run684_mainnet_atomic_pi_marketplace.sql', '20261214194142_run733_mainnet_community_media_directory_contract.sql', '20261214202239_run734_mainnet_daily_claim_v12_enablement.sql', '20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql', '20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql'])
+const mainnetOnly = new Set(['20261211220000_run684_mainnet_atomic_pi_marketplace.sql', '20261214194142_run733_mainnet_community_media_directory_contract.sql', '20261214202239_run734_mainnet_daily_claim_v12_enablement.sql', '20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql', '20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql', '20261215170000_run738_mainnet_premium_service_subscriptions.sql'])
 const migrationPath = (file) => mainnetOnly.has(file) ? join(mainnetMigrationDir, file) : join(migrationDir, file)
 const proposals = new Set([
   '20261022010016_community_join_reasons_proposal.sql',
