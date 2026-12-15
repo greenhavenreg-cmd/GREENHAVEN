@@ -73,4 +73,4 @@ const enabledPayoutRequests = run({ PI_EARNINGS_PAYOUT_REQUESTS_ENABLED: 'true' 
 assert.notEqual(enabledPayoutRequests.status, 0, 'Testnet payout requests must remain disabled')
 assert.match(enabledPayoutRequests.stdout, /FAIL Pi earnings payout requests and execution remain disabled/)
 
-console.log('RUN690 Testnet preflight tests: PASS (valid environment + wrong network + wrong database + public-secret exposure + missing wallet seed + weak executor key)')
+console.log('RUN690 Testnet preflight tests: PASS (valid disabled-payout environment + wrong network + wrong database + public-secret exposure + optional payout credentials + rejected outbound payout enablement)')
