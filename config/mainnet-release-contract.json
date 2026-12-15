@@ -65,6 +65,18 @@
       "file": "20261215170000_run738_mainnet_premium_service_subscriptions.sql",
       "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
       "providerServiceId": "573"
+    },
+    "curationVotingMigration": {
+      "version": "20261215171614",
+      "file": "20261215210000_run740_mainnet_curation_voting_pipeline.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "rewardPolicy": "GHC_CURATION_REWARD_HELD_MAINNET_NO_GHC_ISSUANCE"
+    },
+    "referralAttributionMigration": {
+      "version": "20261215171741",
+      "file": "20261215220000_run741_mainnet_referral_attribution_foundation.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "settlementPolicy": "DISABLED_BY_MAINNET_FEATURE_FLAG_AND_DAILY_CLAIM_ONLY_ISSUANCE_GUARD"
     }
   },
   "releaseId": "RUN693",
