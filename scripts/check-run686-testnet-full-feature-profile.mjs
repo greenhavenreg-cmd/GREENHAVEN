@@ -11,8 +11,8 @@ const required = [
   "GHC_REGISTRATION_BONUS_ENABLED=1", "GHC_CURATION_REDISTRIBUTE_ENABLED=1",
   "GHC_REFERRAL_SETTLEMENT_ENABLED=1", "GHC_WITHDRAWALS_ENABLED=false",
   "GHC_MARKETPLACE_GHC_PAYOUTS_ENABLED=false", "GHC_PI_ONLY_COMMERCE=1", "PI_A2U_TESTNET_ONLY=true",
-  "PI_A2U_ENABLED=true", "PI_EARNINGS_PAYOUT_REQUESTS_ENABLED=true",
-  "PI_EARNINGS_PAYOUT_EXECUTION_ENABLED=true", "PI_EARNINGS_AUTO_EXECUTE=false",
+  "PI_A2U_ENABLED=false", "PI_EARNINGS_PAYOUT_REQUESTS_ENABLED=false",
+  "PI_EARNINGS_PAYOUT_EXECUTION_ENABLED=false", "PI_EARNINGS_AUTO_EXECUTE=false",
   "PAYSTACK_TRANSFERS_ENABLED=false", "PAYSTACK_LIVE_TRANSFERS_APPROVED=false",
 ]
 for (const entry of required) assert.ok(profile.includes(entry), `missing Testnet profile value: ${entry}`)
@@ -21,8 +21,8 @@ assert.ok(payments.includes("GHC_BUY_WITH_PI_ENABLED=false"))
 assert.ok(payments.includes("GHC_WITHDRAWALS_ENABLED=false"))
 assert.ok(payments.includes("GHC_MARKETPLACE_GHC_PAYOUTS_ENABLED=false"))
 assert.ok(payments.includes("GHC_PI_ONLY_COMMERCE=1"))
-assert.ok(payments.includes("PI_EARNINGS_PAYOUT_REQUESTS_ENABLED=true"))
-assert.ok(payments.includes("PI_EARNINGS_PAYOUT_EXECUTION_ENABLED=true"))
+assert.ok(payments.includes("PI_EARNINGS_PAYOUT_REQUESTS_ENABLED=false"))
+assert.ok(payments.includes("PI_EARNINGS_PAYOUT_EXECUTION_ENABLED=false"))
 assert.ok(payments.includes("PI_EARNINGS_AUTO_EXECUTE=false"))
 assert.ok(root.includes("NEXT_PUBLIC_PI_SANDBOX=true"), "generic template must remain Testnet-oriented")
 assert.ok(root.includes("GHC_WITHDRAWALS_ENABLED=false"), "generic template must remain fail-closed")
