@@ -5,13 +5,13 @@ duplicate_version_prefixes=
 project_version=0.338.274
 manifest_format_version=1
 canonical_migrations=276
-mainnet_only_migrations=6
-source_migrations_total=282
+mainnet_only_migrations=8
+source_migrations_total=284
 classification_required=125
 classification_requires_approval=1
 classification_proposal=2
 classification_review_required=148
-classification_mainnet_only=6
+classification_mainnet_only=8
 source=supabase/migrations/*.sql + supabase/migrations-mainnet/*.sql
 
 IMPORTANT: This manifest inventories repository files only. It does NOT prove migrations are applied to any Supabase project.
@@ -308,3 +308,5 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [MAINNET_ONLY] size=10321 path=supabase/migrations-mainnet/20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql
 [MAINNET_ONLY] size=10040 path=supabase/migrations-mainnet/20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql
 [MAINNET_ONLY] size=3273 path=supabase/migrations-mainnet/20261215170000_run738_mainnet_premium_service_subscriptions.sql
+[MAINNET_ONLY] size=80006 path=supabase/migrations-mainnet/20261215210000_run740_mainnet_curation_voting_pipeline.sql
+[MAINNET_ONLY] size=21035 path=supabase/migrations-mainnet/20261215220000_run741_mainnet_referral_attribution_foundation.sql
