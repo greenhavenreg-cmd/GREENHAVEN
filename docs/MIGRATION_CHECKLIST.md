@@ -334,6 +334,7 @@ The earlier audit recorded sixteen missing applied source files and restored thr
 | 284 | `20261214194142_run733_mainnet_community_media_directory_contract.sql` | MAINNET_ONLY |  |
 | 285 | `20261214202239_run734_mainnet_daily_claim_v12_enablement.sql` | MAINNET_ONLY |  |
 
+| 282 | `20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql` | REQUIRED |  |
 ## Release-readiness notes
 
 - The current inventory contains **284** migration files. Counts and row order are generated from the Testnet source directory plus the isolated Mainnet-only directory.
