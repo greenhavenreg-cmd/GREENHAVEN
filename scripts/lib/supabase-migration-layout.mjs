@@ -58,8 +58,8 @@ export function inspectMigrationLayout({ root, policy, mainnetContract }) {
     errors.push('RUN684 Mainnet migration must remain held for independent review.')
   }
 
-  if (![276, 277].includes(testnetFiles.length)) warnings.push(`Expected 276 or 277 Testnet source migrations for this environment-specific source tree; found ${testnetFiles.length}. Reconcile before release.`)
-  if (![5, 6].includes(mainnetFiles.length)) warnings.push(`Expected five or six isolated Mainnet-only migrations for this environment-specific source tree; found ${mainnetFiles.length}. Reconcile before release.`)
+  if (testnetFiles.length !== 283) warnings.push(`Expected 283 Testnet source migrations for this Testnet branch; found ${testnetFiles.length}. Reconcile before release.`)
+  if (mainnetFiles.length !== 3) warnings.push(`Expected three isolated Mainnet-only migrations for this Testnet branch; found ${mainnetFiles.length}. Reconcile before release.`)
 
   return {
     ok: errors.length === 0,
