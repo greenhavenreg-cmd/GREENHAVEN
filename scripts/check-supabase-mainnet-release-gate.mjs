@@ -33,9 +33,9 @@ assert.equal(plan.automaticApply, false)
 assert.equal(plan.productionMigrationExecution, 'BLOCKED_PENDING_OWNER_APPROVAL_AND_REHEARSAL')
 assert.equal(plan.observedLiveHistory.rows, 129)
 assert.equal(plan.observedLiveHistory.unmatchedRows, 127)
-assert.equal(sourceRows.length, 282)
+assert.equal(sourceRows.length, 284)
 assert.equal(overlayRows.length, 279)
-assert.equal(mainnetFiles.length, 6)
+assert.equal(mainnetFiles.length, 8)
 assert.deepEqual(mainnetFiles, [
   '20261211220000_run684_mainnet_atomic_pi_marketplace.sql',
   '20261214194142_run733_mainnet_community_media_directory_contract.sql',
@@ -43,6 +43,8 @@ assert.deepEqual(mainnetFiles, [
   '20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql',
   '20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql',
   '20261215170000_run738_mainnet_premium_service_subscriptions.sql',
+  '20261215210000_run740_mainnet_curation_voting_pipeline.sql',
+  '20261215220000_run741_mainnet_referral_attribution_foundation.sql',
 ])
 assert.equal(run684.status, 'HOLD_FOR_DISPOSABLE_PG17_REHEARSAL')
 assert.equal(run684.notApplied, true)
