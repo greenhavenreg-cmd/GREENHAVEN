@@ -16,7 +16,9 @@
     "20261214202239_run734_mainnet_daily_claim_v12_enablement.sql",
     "20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql",
     "20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql",
-    "20261215170000_run738_mainnet_premium_service_subscriptions.sql"
+    "20261215170000_run738_mainnet_premium_service_subscriptions.sql",
+    "20261215210000_run740_mainnet_curation_voting_pipeline.sql",
+    "20261215220000_run741_mainnet_referral_attribution_foundation.sql"
   ],
   "knownRemoteRecords": [
     {
@@ -338,6 +340,22 @@
       "sourceFile": "20261215170000_run738_mainnet_premium_service_subscriptions.sql",
       "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
       "reason": "Reviewed Mainnet-only Premium subscription store applied to the dedicated Mainnet database. Mainnet Pi service ID 573 is retained; no Testnet contract or records were copied."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261215171614",
+      "name": "run740_mainnet_curation_voting_pipeline",
+      "sourceFile": "20261215210000_run740_mainnet_curation_voting_pipeline.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Restores Mainnet curation voting, reputation intelligence, GHPV and soft-delete cleanup. GHC curation reward credit is deliberately held; no GHC issuance is enabled."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261215171741",
+      "name": "run741_mainnet_referral_attribution_foundation",
+      "sourceFile": "20261215220000_run741_mainnet_referral_attribution_foundation.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Restores Mainnet referral codes, immutable attribution, capped pending queue and summary. Settlement remains disabled by the Mainnet feature flag and Daily-Claim-only issuance guard."
     }
   ]
 }
