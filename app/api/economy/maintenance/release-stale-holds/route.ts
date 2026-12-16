@@ -124,6 +124,12 @@ async function settleMaturedRewards(dryRun: boolean) {
   return out
 }
 
+function isTestnetFinancialCleanupRuntime(): boolean {
+  const network = String(process.env.PI_NETWORK || "").trim().toLowerCase()
+  const vercelEnvironment = String(process.env.VERCEL_ENV || "").trim().toLowerCase()
+  return network === "testnet" && vercelEnvironment !== "production"
+}
+
 async function handle(request: Request) {
   const auth = authorized(request)
   if (auth === "unconfigured") return reply({ ok: false, error: "CRON_SECRET_NOT_CONFIGURED" }, 503)
@@ -135,35 +141,73 @@ async function handle(request: Request) {
   }
 
   const dryRun = new URL(request.url).searchParams.get("dryRun") === "1"
+  const testnetFinancialCleanupEnabled = isTestnetFinancialCleanupRuntime()
+  let piReleased = 0
+  let ghcReleased = 0
+  let piHeld = 0
+  let ghcHeld = 0
+  let failed: unknown[] = []
+  let held: { pi: unknown[]; ghc: unknown[] } = { pi: [], ghc: [] }
+  let stalePayouts = { released: 0, providerReleased: 0, queuedForReview: 0, failed: 0, unavailable: false }
+
   try {
-    const response = await fetch(`${env.supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/gh_financial_release_stale_holds`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        apikey: env.supabaseServiceRoleKey,
-        authorization: `Bearer ${env.supabaseServiceRoleKey}`,
-      },
-      body: JSON.stringify({ p_max_age_hours: 24, p_dry_run: dryRun, p_limit: 200 }),
-      signal: AbortSignal.timeout(30_000),
-    })
-    const rawData: unknown = await response.json().catch(() => null)
-    const data: JsonRecord | null = isJsonRecord(rawData) ? rawData : null
-    if (!response.ok || !data || data.ok !== true) {
-      console.error("[stale-hold-reaper] rpc failed", { status: response.status })
-      return reply({ ok: false, error: "STALE_HOLD_RELEASE_FAILED" }, 502)
+    if (testnetFinancialCleanupEnabled) {
+      const response = await fetch(`${env.supabaseUrl.replace(/\\/$/, "")}/rest/v1/rpc/gh_financial_release_stale_holds`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          apikey: env.supabaseServiceRoleKey,
+          authorization: `Bearer ${env.supabaseServiceRoleKey}`,
+        },
+        body: JSON.stringify({ p_max_age_hours: 24, p_dry_run: dryRun, p_limit: 200 }),
+        signal: AbortSignal.timeout(30_000),
+      })
+      const rawData: unknown = await response.json().catch(() => null)
+      const data: JsonRecord | null = isJsonRecord(rawData) ? rawData : null
+      if (!response.ok || !data || data.ok !== true) {
+        console.error("[stale-hold-reaper] testnet financial cleanup rpc failed", { status: response.status })
+        return reply({ ok: false, error: "STALE_HOLD_RELEASE_FAILED" }, 502)
+      }
+      piReleased = Array.isArray(data.piReleased) ? data.piReleased.length : 0
+      ghcReleased = Array.isArray(data.ghcReleased) ? data.ghcReleased.length : 0
+      piHeld = Array.isArray(data.piHeldForReconciliation) ? data.piHeldForReconciliation.length : 0
+      ghcHeld = Array.isArray(data.ghcHeldProcessing) ? data.ghcHeldProcessing.length : 0
+      failed = Array.isArray(data.failed) ? data.failed : []
+      held = {
+        pi: Array.isArray(data.piHeldForReconciliation) ? data.piHeldForReconciliation : [],
+        ghc: Array.isArray(data.ghcHeldProcessing) ? data.ghcHeldProcessing : [],
+      }
+      console.info("[stale-hold-reaper] testnet financial cleanup", { dryRun, piReleased, ghcReleased, piHeld, ghcHeld, failed: failed.length })
+      if (failed.length) console.warn("[stale-hold-reaper] rows not released", failed)
+      stalePayouts = await resolveStalePayouts(
+        { supabaseUrl: env.supabaseUrl, supabaseServiceRoleKey: env.supabaseServiceRoleKey },
+        dryRun,
+      ).catch(() => ({ released: 0, providerReleased: 0, queuedForReview: 0, failed: 0, unavailable: true }))
+    } else {
+      // The financial hold-reaper RPC and Pi A2U cleanup are Testnet-only.
+      // Mainnet withdrawals and Pi transfers remain disabled; do not call a
+      // Testnet-only RPC and block the independent daily-claim settlement below.
+      console.info("[stale-hold-reaper] Testnet-only financial cleanup skipped", {
+        network: String(process.env.PI_NETWORK || "unknown").trim().toLowerCase(),
+        vercelEnvironment: String(process.env.VERCEL_ENV || "unknown").trim().toLowerCase(),
+      })
     }
-    const piReleased = Array.isArray(data.piReleased) ? data.piReleased.length : 0
-    const ghcReleased = Array.isArray(data.ghcReleased) ? data.ghcReleased.length : 0
-    const piHeld = Array.isArray(data.piHeldForReconciliation) ? data.piHeldForReconciliation.length : 0
-    const ghcHeld = Array.isArray(data.ghcHeldProcessing) ? data.ghcHeldProcessing.length : 0
-    const failed = Array.isArray(data.failed) ? data.failed : []
-    console.info("[stale-hold-reaper]", { dryRun, piReleased, ghcReleased, piHeld, ghcHeld, failed: failed.length })
-    if (failed.length) console.warn("[stale-hold-reaper] rows not released", failed)
-    // RUN520 additions never fail the original reaper result: each reports its own outcome.
-    const stalePayouts = await resolveStalePayouts({ supabaseUrl: env.supabaseUrl, supabaseServiceRoleKey: env.supabaseServiceRoleKey }, dryRun).catch(() => ({ released: 0, providerReleased: 0, queuedForReview: 0, failed: 0, unavailable: true }))
+
     const maturedRewards = await settleMaturedRewards(dryRun).catch(() => ({ examined: 0, settled: 0, skipped: 0, unavailable: true }))
-    console.info("[stale-hold-reaper] run520", { dryRun, stalePayouts, maturedRewards })
-    return reply({ ok: true, dryRun, piReleased, ghcReleased, piHeld, ghcHeld, failed, held: { pi: Array.isArray(data.piHeldForReconciliation) ? data.piHeldForReconciliation : [], ghc: Array.isArray(data.ghcHeldProcessing) ? data.ghcHeldProcessing : [] }, stalePayouts, maturedRewards })
+    console.info("[stale-hold-reaper] run520", { dryRun, financialCleanupSkipped: !testnetFinancialCleanupEnabled, stalePayouts, maturedRewards })
+    return reply({
+      ok: true,
+      dryRun,
+      piReleased,
+      ghcReleased,
+      piHeld,
+      ghcHeld,
+      failed,
+      held,
+      financialCleanupSkipped: !testnetFinancialCleanupEnabled,
+      stalePayouts,
+      maturedRewards,
+    })
   } catch {
     return reply({ ok: false, error: "STALE_HOLD_RELEASE_UNAVAILABLE" }, 503)
   }
