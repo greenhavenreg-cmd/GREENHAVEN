@@ -1294,6 +1294,9 @@ function SellListingForm({
               ? "Marketplace prices and payments use Pi in this Pi-only commerce environment. A non-refundable Pi listing fee is charged when you publish."
               : "Priced in ₲ GHC or π Pi. A non-refundable π listing fee is charged when you publish (Pi-only commerce for ecosystem listing)."}
         </p>
+        {isPiOnlyCommerceClient() && mode === "edit" && currency !== "PI" ? (
+          <p role="alert" className="mt-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">This legacy GHC listing cannot be edited under Pi-only commerce. Create a new Pi listing instead; the existing price will not be converted automatically.</p>
+        ) : null}
       </div>
 
       {mode === "create" ? (
@@ -1531,7 +1534,7 @@ function SellListingForm({
         </button>
         <button
           type="button"
-          disabled={busy || photoBusy}
+          disabled={busy || photoBusy || (isPiOnlyCommerceClient() && mode === "edit" && currency !== "PI")}
           onClick={onSubmit}
           className="min-h-11 flex-1 rounded-full bg-[var(--gh-green)] px-3 text-sm font-bold text-white disabled:opacity-50"
         >
@@ -1595,6 +1598,10 @@ function CartPanel({
 
   const checkout = async () => {
     if (busy || !items.length) return
+    if (isPiOnlyCommerceClient() && items.some((item) => String(item.currency || "GHC").toUpperCase() !== "PI")) {
+      setError("Your cart contains legacy GHC-priced listings. They cannot be purchased in this Pi-only environment. Remove those items and add a current Pi listing.");
+      return
+    }
     if (ownItems.length && !purchasableItems.length) {
       setError("You can't buy your own listing. Remove it from the cart to continue.")
       return
@@ -1816,6 +1823,9 @@ function CartPanel({
       </div>
 
       <div className="space-y-2">
+        {isPiOnlyCommerceClient() && items.some((item) => String(item.currency || "GHC").toUpperCase() !== "PI") ? (
+          <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">This cart contains legacy GHC-priced listings. They cannot be checked out here. Remove them individually and add current Pi listings; prices are never converted automatically.</p>
+        ) : null}
         {items.map((item) => {
           const lineTotal = (Number(item.price) || 0) * item.quantity
           const currency = (item.currency || "GHC").toUpperCase()
@@ -1864,7 +1874,7 @@ function CartPanel({
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <div className="flex gap-2"><Truck size={15} className="mt-0.5 shrink-0 text-muted-foreground" /><p className="text-[11px] leading-relaxed text-muted-foreground">Delivery terms stay with each seller and order.</p></div>
           <div className="flex gap-2"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-muted-foreground" /><p className="text-[11px] leading-relaxed text-muted-foreground">Inventory is reserved through the server order flow.</p></div>
-          <div className="flex gap-2"><Zap size={15} className="mt-0.5 shrink-0 text-muted-foreground" /><p className="text-[11px] leading-relaxed text-muted-foreground">GHC and Pi payment rails remain separate.</p></div>
+          <div className="flex gap-2"><Zap size={15} className="mt-0.5 shrink-0 text-muted-foreground" /><p className="text-[11px] leading-relaxed text-muted-foreground">Pi is the only marketplace payment rail here; GHC remains an earn-only in-app utility balance.</p></div>
         </div>
       </div>
 
@@ -1882,9 +1892,9 @@ function CartPanel({
         {error ? <p className="mt-3 rounded-xl bg-red-500/10 p-3 text-xs font-semibold text-red-700 dark:text-red-300">{error}</p> : null}
         <button
           type="button"
-          disabled={busy || purchasableItems.length === 0}
+          disabled={busy || purchasableItems.length === 0 || (isPiOnlyCommerceClient() && items.some((item) => String(item.currency || "GHC").toUpperCase() !== "PI"))}
           aria-busy={busy || undefined}
-          aria-disabled={busy || purchasableItems.length === 0}
+          aria-disabled={busy || purchasableItems.length === 0 || (isPiOnlyCommerceClient() && items.some((item) => String(item.currency || "GHC").toUpperCase() !== "PI"))}
           onClick={() => void checkout()}
           className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--gh-green)] px-5 text-sm font-bold text-white shadow-md shadow-emerald-700/20 transition active:scale-[0.99] disabled:opacity-60 motion-safe:active:scale-[0.99]"
         >

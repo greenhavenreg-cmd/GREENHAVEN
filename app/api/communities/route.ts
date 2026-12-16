@@ -159,7 +159,7 @@ export async function POST(request: Request) {
     return NextResponse.json(nd.body, { status: nd.status })
   }
 
-  // Stage 5: community create fee — collection only when env rates approved.
+  // Stage 5: community create fee — deployed networks are Pi-only for commerce.
   const requestedFeeCurrency = String(body.feeCurrency || "").toUpperCase() === "PI" ? "PI" : "GHC"
   const feeQuote = quoteCommunityCreateFee(isPiOnlyCommerceEnabled() ? "PI" : requestedFeeCurrency)
   const feePaymentIdEarly = String(body.feePaymentId || body.feeIntentId || "").trim()
