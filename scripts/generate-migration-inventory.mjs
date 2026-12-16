@@ -406,7 +406,7 @@ const checklist = `# GreenHaven — Migration Checklist (generated source invent
 **Classification:** REQUIRED **${counts.REQUIRED}** · REQUIRES_APPROVAL **${counts.REQUIRES_APPROVAL}** · PROPOSAL **${counts.PROPOSAL}** · REVIEW_REQUIRED **${counts.REVIEW_REQUIRED}** · MAINNET_ONLY **${counts.MAINNET_ONLY}**
 
 ${blockerNote}
-This inventory records repository migration sources only. It does not prove that any migration has been applied to Testnet or Mainnet.
+This inventory records repository migration sources only. It does **not** prove that any migration has been applied to Testnet or Mainnet.
 
 ## Apply policy
 
