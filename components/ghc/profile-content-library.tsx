@@ -263,8 +263,8 @@ export function ProfileContentLibrary({
 
   return (
     <div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="profile-content-library-title">
-      <section className="flex max-h-[94dvh] min-h-[70dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-border bg-background shadow-2xl sm:rounded-3xl">
-        <header className="flex items-center gap-3 border-b border-border px-4 py-3.5">
+      <section className="flex max-h-[94dvh] min-h-[70dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-border/80 bg-background shadow-2xl sm:rounded-3xl">
+        <header className="flex items-center gap-3 border-b border-border/80 bg-card px-4 py-4">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"><ImageIcon size={20} /></div>
           <div className="min-w-0 flex-1">
             <h2 id="profile-content-library-title" className="truncate text-base font-bold text-foreground">{profileName}'s content</h2>
@@ -272,7 +272,7 @@ export function ProfileContentLibrary({
           </div>
           <button ref={closeButtonRef} type="button" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" aria-label="Close content library"><X size={20} /></button>
         </header>
-        <div className="space-y-3 border-b border-border px-3 py-3 sm:px-4">
+        <div className="space-y-3 border-b border-border/80 bg-card/70 px-3 py-3.5 sm:px-4">
           <label className="flex h-11 items-center gap-2 rounded-xl border border-border bg-muted/30 px-3">
             <Search size={17} className="shrink-0 text-muted-foreground" />
             <input value={query} onChange={(event) => setQuery(event.target.value.slice(0, 120))} maxLength={120} placeholder="Search posts, book titles or documents…" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" aria-label="Search this profile's content" />
@@ -286,14 +286,14 @@ export function ProfileContentLibrary({
             ))}
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/15 p-3 sm:p-4">
           {kind === "history" ? (
             historyItems.length ? (
               <div className="space-y-5">
                 {(["Profile photos", "Cover photos"] as const).map((group) => {
                   const items = historyItems.filter((item) => item.category === group)
                   if (!items.length) return null
-                  return <section key={group}><h3 className="mb-2 flex items-center gap-2 text-sm font-bold"><CalendarDays size={16} />{group}</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{items.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-border bg-card"><button type="button" onClick={() => setLightbox({ src: item.url, alt: item.title })} onContextMenu={(e) => { e.preventDefault(); if (item.url) void downloadMedia(item.url, { kind: "image", filename: item.title }) }} onPointerDown={(e) => { if (e.button !== 0) return; const el = e.currentTarget; const timer = window.setTimeout(() => { if (item.url) void downloadMedia(item.url, { kind: "image", filename: item.title }); try { if ("vibrate" in navigator) navigator.vibrate(10) } catch { /* */ } }, 500); const clear = () => window.clearTimeout(timer); el.addEventListener("pointerup", clear, { once: true }); el.addEventListener("pointercancel", clear, { once: true }) }} className="block w-full cursor-zoom-in" aria-label={`View ${item.title} full screen. Hold to download.`}><DurableImage src={item.url} alt={item.title} loading="lazy" referrerPolicy="no-referrer" className={`w-full bg-muted object-cover pointer-events-none ${group === "Cover photos" ? "aspect-[16/9]" : "aspect-square"}`} /></button><div className="p-2.5"><p className="text-xs font-semibold">{item.title}</p>{item.changedAt ? <p className="mt-1 text-[11px] text-muted-foreground">{formatDate(item.changedAt)}</p> : null}</div></article>)}</div></section>
+                  return <section key={group}><h3 className="mb-2 flex items-center gap-2 text-sm font-bold"><CalendarDays size={16} />{group}</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{items.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm"><button type="button" onClick={() => setLightbox({ src: item.url, alt: item.title })} onContextMenu={(e) => { e.preventDefault(); if (item.url) void downloadMedia(item.url, { kind: "image", filename: item.title }) }} onPointerDown={(e) => { if (e.button !== 0) return; const el = e.currentTarget; const timer = window.setTimeout(() => { if (item.url) void downloadMedia(item.url, { kind: "image", filename: item.title }); try { if ("vibrate" in navigator) navigator.vibrate(10) } catch { /* */ } }, 500); const clear = () => window.clearTimeout(timer); el.addEventListener("pointerup", clear, { once: true }); el.addEventListener("pointercancel", clear, { once: true }) }} className="block w-full cursor-zoom-in" aria-label={`View ${item.title} full screen. Hold to download.`}><DurableImage src={item.url} alt={item.title} loading="lazy" referrerPolicy="no-referrer" className={`w-full bg-muted object-cover pointer-events-none ${group === "Cover photos" ? "aspect-[16/9]" : "aspect-square"}`} /></button><div className="p-2.5"><p className="text-xs font-semibold">{item.title}</p>{item.changedAt ? <p className="mt-1 text-[11px] text-muted-foreground">{formatDate(item.changedAt)}</p> : null}</div></article>)}</div></section>
                 })}
                 {!isOwner ? <p className="text-xs text-muted-foreground">Only profile and cover images shared with you are shown here.</p> : null}
               </div>
