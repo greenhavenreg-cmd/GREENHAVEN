@@ -87,7 +87,9 @@
       "version": "20261216031034",
       "file": "20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql",
       "disposition": "EXACT_MAINNET_SOURCE_APPLIED"
-    }
+    },
+    "normalizedSqlCandidateRows": 7,
+    "unresolvedAfterNormalizedCandidateReview": 120
   },
   "releaseId": "RUN693",
   "sourceBoundary": {
