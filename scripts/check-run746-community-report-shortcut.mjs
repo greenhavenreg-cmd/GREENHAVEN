@@ -4,8 +4,7 @@ import { readFileSync } from "node:fs"
 
 const hub = readFileSync("components/ghc/premium-community-hub.tsx", "utf8")
 const safetySection = hub.indexOf("data-gh-community-safety-report")
-const shortcutLabel = "Report community\\n                </button>"
-const labelAt = hub.lastIndexOf(shortcutLabel)
+const labelAt = hub.lastIndexOf("Report community")
 assert.ok(safetySection >= 0, "Community safety report section must expose a stable navigation target")
 assert.ok(labelAt > safetySection, "Report community shortcut must appear after the safety report section")
 const buttonStart = hub.lastIndexOf("<button", labelAt)
