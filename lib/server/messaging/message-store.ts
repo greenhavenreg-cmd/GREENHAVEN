@@ -1532,3 +1532,42 @@ export async function areUsersBlocked(a: string, b: string): Promise<boolean> {
   if (!ok || !Array.isArray(data)) return true
   return data.length > 0
 }
+
+
+/**
+ * Privacy-filtered presence snapshots for social/profile/feed surfaces.
+ * Only subjects whose persisted online-status preference permits this viewer
+ * are returned. Missing heartbeat rows are represented as offline, not online.
+ */
+export async function getPublicPresenceSnapshots(viewerId: string, subjectIds: string[]): Promise<ConversationPresence[]> {
+  const viewer = String(viewerId || "").trim()
+  const subjects = Array.from(new Set((Array.isArray(subjectIds) ? subjectIds : [])
+    .map((id) => String(id || "").trim())
+    .filter((id) => id && id !== viewer && id.length <= 180)))
+    .slice(0, 50)
+  if (!viewer || !subjects.length) return []
+  const visible = await getVisiblePresencePeerIds(viewer, subjects)
+  const ids = subjects.filter((id) => visible.has(id))
+  if (!ids.length) return []
+  const now = Date.now()
+  const records = new Map<string, { last_seen_at?: string | null; online_until?: string | null }>()
+  if (dbConfigured()) {
+    const inList = ids.map((id) => encodeURIComponent(id)).join(",")
+    const found = await rest<Array<{ user_id: string; last_seen_at: string | null; online_until: string | null }>>(
+      `gh_user_presence?user_id=in.(${inList})&select=user_id,last_seen_at,online_until&limit=50`
+    )
+    if (!found.ok || !Array.isArray(found.data)) return []
+    for (const row of found.data) records.set(row.user_id, row)
+  } else if (isProd()) {
+    return []
+  }
+  return ids.map((userId) => {
+    const row = records.get(userId)
+    const local = dbConfigured() ? undefined : memPresence.get(userId)
+    const rawLastSeen = row?.last_seen_at ? Date.parse(row.last_seen_at) : local?.lastSeenAt ?? null
+    const rawOnlineUntil = row?.online_until ? Date.parse(row.online_until) : local?.onlineUntil ?? 0
+    const lastSeenAt = typeof rawLastSeen === "number" && Number.isFinite(rawLastSeen) ? rawLastSeen : null
+    const onlineUntil = typeof rawOnlineUntil === "number" && Number.isFinite(rawOnlineUntil) ? rawOnlineUntil : 0
+    return { userId, online: onlineUntil > now, lastSeenAt, isTyping: false }
+  })
+}
