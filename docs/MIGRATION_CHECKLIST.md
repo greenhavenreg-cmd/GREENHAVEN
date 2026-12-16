@@ -216,8 +216,8 @@ This inventory records repository migration sources only. It does not prove that
 | 191 | `20261107130001_wallet_security_hardening.sql` | REVIEW_REQUIRED | Review dependencies and target history before applying. |
 | 192 | `20261107160001_membership_active_tier_downgrade_guard.sql` | REVIEW_REQUIRED | Review dependencies and target history before applying. |
 | 193 | `20261107170001_phase7_durable_community_governance.sql` | REQUIRED | Review dependencies and target history before applying. |
-| 194 | `20261107180001_marketplace_sku_variants_atomic_inventory.sql` | REVIEW_REQUIRED | Review dependencies and target history before applying. |
-| 195 | `20261107190001_marketplace_fulfilment_tracking_timeline.sql` | REVIEW_REQUIRED | Review dependencies and target history before applying. |
+| 194 | `20261107180001_marketplace_sku_variants_atomic_inventory.sql` | REVIEW_REQUIRED | REVIEW_REQUIRED; do not enable finite-stock variant sales until validation. |
+| 195 | `20261107190001_marketplace_fulfilment_tracking_timeline.sql` | REVIEW_REQUIRED | REVIEW_REQUIRED; fulfilment migration remains held for validation. |
 | 196 | `20261108110001_phase3_wallet_rewards_membership_concurrency_recovery.sql` | REVIEW_REQUIRED | Review dependencies and target history before applying. |
 | 197 | `20261108120001_gh_community_server_filter_search.sql` | REVIEW_REQUIRED | Review dependencies and target history before applying. |
 | 198 | `20261108150001_repair_pin_storage_and_payout_release.sql` | REVIEW_REQUIRED | Review dependencies and target history before applying. |
