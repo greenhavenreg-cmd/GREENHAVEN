@@ -4,13 +4,13 @@ inventory_status=OK
 duplicate_version_prefixes=
 project_version=0.338.285
 manifest_format_version=1
-canonical_migrations=285
+canonical_migrations=286
 mainnet_only_migrations=3
-source_migrations_total=288
+source_migrations_total=289
 classification_required=133
 classification_requires_approval=1
 classification_proposal=2
-classification_review_required=149
+classification_review_required=150
 classification_mainnet_only=3
 source=supabase/migrations/*.sql + supabase/migrations-mainnet/*.sql
 
@@ -314,3 +314,4 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [REQUIRED] size=10245 path=supabase/migrations/20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql
 [REQUIRED] size=6095 path=supabase/migrations/20261215180000_run739_testnet_curation_reward_issuance_guard.sql
 [REQUIRED] size=202 path=supabase/migrations/20261216031219_run744_testnet_premium_curation_post_fk_index.sql
+[REVIEW_REQUIRED] size=229 path=supabase/migrations/20261216033517_testnet_messaging_conversation_service_role_write_grants.sql
