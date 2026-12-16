@@ -160,7 +160,7 @@ async function handle(request: Request) {
 
   try {
     if (testnetFinancialCleanupEnabled) {
-      const response = await fetch(`${env.supabaseUrl.replace(/\\/$/, "")}/rest/v1/rpc/gh_financial_release_stale_holds`, {
+      const response = await fetch(`${env.supabaseUrl.replace(/\/$/, "")}/rest/v1/rpc/gh_financial_release_stale_holds`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
