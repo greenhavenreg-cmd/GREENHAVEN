@@ -19,6 +19,13 @@ function guessExtension(url: string, kind?: DownloadMediaKind, mimeType?: string
     "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov",
     "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/wav": "wav", "audio/webm": "webm", "audio/flac": "flac",
     "application/pdf": "pdf",
+    "application/rtf": "rtf", "text/rtf": "rtf", "text/plain": "txt", "text/csv": "csv",
+    "application/json": "json", "application/zip": "zip", "application/x-zip-compressed": "zip",
+    "application/msword": "doc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    "application/vnd.ms-excel": "xls", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+    "application/vnd.ms-powerpoint": "ppt", "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+    "application/vnd.oasis.opendocument.text": "odt", "application/vnd.oasis.opendocument.spreadsheet": "ods",
+    "application/vnd.oasis.opendocument.presentation": "odp", "application/octet-stream": "bin",
   }
   if (mimeExtensions[mime]) return mimeExtensions[mime]
   const lower = url.toLowerCase().split("?")[0]
@@ -26,8 +33,19 @@ function guessExtension(url: string, kind?: DownloadMediaKind, mimeType?: string
   if (match) return match[1]
   if (kind === "video") return "mp4"
   if (kind === "audio") return "mp3"
-  if (kind === "file") return "pdf"
+  if (kind === "file") return "bin"
   return "jpg"
+}
+
+function filenameFromContentDisposition(header: string | null): string | undefined {
+  if (!header) return undefined
+  // RFC 5987 filename* takes precedence and may contain UTF-8 characters.
+  const extended = header.match(/filename\\*\\s*=\\s*UTF-8''([^;]+)/i)
+  if (extended?.[1]) {
+    try { return decodeURIComponent(extended[1].trim().replace(/^["']|["']$/g, "")) } catch { /* use regular filename */ }
+  }
+  const regular = header.match(/filename\\s*=\\s*(?:"([^"]+)"|'([^']+)'|([^;]+))/i)
+  return (regular?.[1] || regular?.[2] || regular?.[3])?.trim()
 }
 
 function buildFilename(opts?: { filename?: string; kind?: DownloadMediaKind; url?: string; mimeType?: string }): string {
@@ -96,7 +114,8 @@ export async function downloadMedia(
     {
       const blob = await response.blob()
       const mimeType = blob.type || opts?.mimeType || (opts?.kind === "video" ? "video/mp4" : opts?.kind === "audio" ? "audio/mpeg" : opts?.kind === "file" ? "application/pdf" : "image/jpeg")
-      const filename = buildFilename({ ...opts, url: resolved, mimeType })
+      const responseFilename = filenameFromContentDisposition(response.headers.get("content-disposition"))
+      const filename = buildFilename({ ...opts, filename: opts?.filename || responseFilename, url: resolved, mimeType })
       const objectUrl = URL.createObjectURL(blob)
       try {
         const anchor = document.createElement("a")
