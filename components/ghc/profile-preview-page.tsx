@@ -33,6 +33,7 @@ import { IdentityService } from "@/lib/identity/identity-service"
 import { ProfileContentLibrary } from "./profile-content-library"
 import { ProfileProfessionalShowcase } from "./profile-professional-showcase"
 import { useDialogA11y } from "@/hooks/use-dialog-a11y"
+import { ContentTimestamp, UserPresenceIndicator } from "./user-activity-meta"
 
 export function ProfilePreviewPage({
   candidate,
@@ -301,9 +302,7 @@ export function ProfilePreviewPage({
         {/* Identity overlay on photo */}
         <div className="absolute inset-x-0 bottom-28 px-5 text-white">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            {candidate.online && (
-              <span className="rounded-full bg-emerald-500/95 px-2.5 py-0.5 text-[11px] font-bold">Active</span>
-            )}
+            <UserPresenceIndicator userId={candidate.id} className="rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur" />
             {candidate.verified && (
               <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/95 px-2.5 py-0.5 text-[11px] font-bold">
                 <ShieldCheck size={12} /> Verified
@@ -446,9 +445,8 @@ export function ProfilePreviewPage({
         <button type="button" onClick={() => setShowContentLibrary(true)} className="mb-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-muted/30 px-4 text-sm font-bold text-foreground transition hover:bg-muted" aria-label={`Browse ${name}'s posts and media`}>
           <ImagePlus size={17} /> Browse posts, photos, videos & documents
         </button>
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
-          <span className={`h-2.5 w-2.5 rounded-full ${candidate.online ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />
-          {candidate.online ? "Online now" : "Recently active"}
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
+          <UserPresenceIndicator userId={candidate.id} />
           {candidate.verified && (
             <span className="ml-1 inline-flex items-center gap-1 text-sky-600">
               <CheckCircle2 size={15} /> Verified
@@ -483,6 +481,7 @@ export function ProfilePreviewPage({
               {profilePosts.slice(0, 3).map((post) => (
                 <article key={post.id} className="rounded-2xl border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
                   <p>{post.content || (post.video ? "Shared a video" : post.pdf ? "Shared a document" : "Shared a post")}</p>
+                  <div className="mt-1"><ContentTimestamp value={post.createdAt} prefix="Posted" /></div>
                   {Array.isArray(post.images) && post.images.length > 0 ? (
                     <p className="mt-1 text-[10px] font-semibold text-muted-foreground">{post.images.length} photo{post.images.length === 1 ? "" : "s"}</p>
                   ) : null}
