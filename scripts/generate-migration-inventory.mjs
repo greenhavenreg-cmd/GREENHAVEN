@@ -374,9 +374,13 @@ for (const file of [...mainnetOnly, ...proposals, ...requiresApproval, ...review
 const counts = Object.fromEntries(['REQUIRED', 'REQUIRES_APPROVAL', 'PROPOSAL', 'REVIEW_REQUIRED', 'MAINNET_ONLY'].map((kind) => [kind, files.filter((file) => classify(file) === kind).length]))
 const checklistRows = files.map((file, index) => {
   const kind = classify(file)
-  const note = kind === 'MAINNET_ONLY'
-    ? 'Mainnet-only; never apply to Testnet.'
-    : 'Review dependencies and target history before applying.'
+  const note = file === '20261107180001_marketplace_sku_variants_atomic_inventory.sql'
+    ? 'REVIEW_REQUIRED; do not enable finite-stock variant sales until validation.'
+    : file === '20261107190001_marketplace_fulfilment_tracking_timeline.sql'
+      ? 'REVIEW_REQUIRED; fulfilment migration remains held for validation.'
+      : kind === 'MAINNET_ONLY'
+        ? 'Mainnet-only; never apply to Testnet.'
+        : 'Review dependencies and target history before applying.'
   return `| ${index + 1} | \`${file}\` | ${kind} | ${note} |`
 }).join('\n')
 const blockerNote = duplicateVersions.length ? `\n\n**INVENTORY BLOCKED:** Duplicate Supabase migration version prefixes were found: ${duplicateVersions.map(([version, group]) => `\`${version}\` (${group.join(', ')})`).join('; ')}. This inventory is diagnostic only; do not apply migrations until these identifiers and remote history are reviewed.\n` : ''
