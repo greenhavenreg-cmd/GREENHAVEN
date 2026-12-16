@@ -7,7 +7,7 @@
 import { isMediaFacadeUrl, resolveDisplayMediaUrl, toRelativeMediaFacadeUrl } from "@/lib/media/resolve-display-url"
 
 export type DownloadMediaResult =
-  | { ok: true; filename: string; via: "anchor" | "share" | "open" }
+  | { ok: true; filename: string; via: "anchor" | "open" }
   | { ok: false; error: string }
 
 export type DownloadMediaKind = "image" | "video" | "audio" | "file"
