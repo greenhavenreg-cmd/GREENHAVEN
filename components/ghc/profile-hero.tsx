@@ -15,6 +15,7 @@ import { GreenHavenIdentityCard } from "./greenhaven-identity-card"
 import { SignatureGhIdCard } from "./signature-gh-id"
 import { ExpandableBio } from "./profile-components"
 import { ReputationBadge } from "./reputation-badge"
+import { UserPresenceIndicator } from "./user-activity-meta"
 
 function toHandle(username?: string | null): string {
   // Pi username is the sole public handle. Preserve the verified username's exact spelling; never synthesize @USER from a display name.
@@ -123,6 +124,7 @@ export function ProfileHeroMeta({
             <span className="truncate">{locationLine}</span>
           </p>
         ) : null}
+        <UserPresenceIndicator userId={userId} isSelf className="mt-1 text-[11px] font-semibold" />
       </div>
 
       {/* Bio */}
