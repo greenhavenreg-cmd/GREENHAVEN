@@ -21,6 +21,7 @@ const run736 = policy.knownRemoteRecords.find((row) => row.environment === 'main
 const run738 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261215164546')
 const run742 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261216025908')
 const run743 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261216031034')
+const profileMediaHistory = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261216080734')
 assert.equal(contract.profile, 'mainnet')
 assert.equal(releaseContract.releaseId, contract.releaseId)
 assert.equal(releaseContract.productVersion, packageJson.version)
@@ -39,9 +40,9 @@ assert.equal(plan.automaticApply, false)
 assert.equal(plan.productionMigrationExecution, 'BLOCKED_PENDING_OWNER_APPROVAL_AND_REHEARSAL')
 assert.equal(plan.observedLiveHistory.rows, 136)
 assert.equal(plan.observedLiveHistory.unmatchedRows, 127)
-assert.equal(sourceRows.length, 286)
+assert.equal(sourceRows.length, 287)
 assert.equal(overlayRows.length, 286)
-assert.equal(mainnetFiles.length, 10)
+assert.equal(mainnetFiles.length, 11)
 assert.deepEqual(mainnetFiles, [
   '20261211220000_run684_mainnet_atomic_pi_marketplace.sql',
   '20261214194142_run733_mainnet_community_media_directory_contract.sql',
@@ -53,6 +54,7 @@ assert.deepEqual(mainnetFiles, [
   '20261215220000_run741_mainnet_referral_attribution_foundation.sql',
   '20261216025908_run742_mainnet_premium_curation_collections.sql',
   '20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql',
+  '20261216080734_gh_profile_media_history_authorization.sql',
 ])
 assert.equal(run684.status, 'HOLD_FOR_DISPOSABLE_PG17_REHEARSAL')
 assert.equal(run684.notApplied, true)
@@ -81,6 +83,8 @@ assert.equal(run742?.disposition, 'EXACT_MAINNET_SOURCE_APPLIED')
 assert.equal(run743?.name, 'run743_mainnet_referral_rls_and_fk_perf')
 assert.equal(run743?.sourceFile, '20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql')
 assert.equal(run743?.disposition, 'EXACT_MAINNET_SOURCE_APPLIED')
+assert.equal(profileMediaHistory?.sourceFile, '20261216080734_gh_profile_media_history_authorization.sql')
+assert.equal(profileMediaHistory?.disposition, 'EXACT_MAINNET_SOURCE_APPLIED')
 assert.deepEqual(policy.mainnetOnlyFiles, mainnetFiles)
 const overlayNames = new Set(overlayRows.map((line) => line.split(',')[0]))
 assert.ok(sourceRows.every((line) => overlayNames.has(line.split(',')[0])), 'every Mainnet source migration must have a review overlay classification')
