@@ -64,7 +64,7 @@ check('poll local cache is written only after feed distribution succeeds', poll.
 // Challenge creation — ten controls.
 check('challenge server record is created before the feed announcement', challenge.indexOf('fetch("/api/social/challenges"') < challenge.indexOf('const ok = await createPost'))
 check('challenge is cancelled server-side when feed distribution fails', /else \{[\s\S]*?action: "cancel", challengeId/.test(challenge))
-check('challenge creation is blocked while offline', challenge.includes('navigator.onLine === false') && challenge.includes('disabled={busy || isOffline}'))
+check('challenge creation is blocked while offline', challenge.includes('navigator.onLine === false') && challenge.includes('disabled={busy || isOffline || mediaBusy}'))
 check('challenge submit is protected by a synchronous single-flight ref', challenge.includes('busyRef.current') && challenge.includes('busyRef.current = true'))
 check('custom challenge title has a minimum-length validation', challenge.includes('customTitle.trim().length < 4'))
 check('custom challenge fields have native limits and state guards', challenge.includes('maxLength={80}') && challenge.includes('slice(0, 80)') && challenge.includes('maxLength={240}') && challenge.includes('slice(0, 240)'))
