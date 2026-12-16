@@ -6,7 +6,7 @@
   "automaticApply": false,
   "productionMigrationExecution": "BLOCKED_PENDING_OWNER_APPROVAL_AND_REHEARSAL",
   "observedLiveHistory": {
-    "rows": 129,
+    "rows": 136,
     "mappedToCurrentSourceManifest": 2,
     "exactSourceSha256Matches": 2,
     "normalizedSqlCandidateMatches": 7,
@@ -26,7 +26,8 @@
     "excludeFromMainnetCandidate": 14,
     "holdForDisposablePostgres17Rehearsal": 143,
     "appliedMainnetDoNotReplay": 4,
-    "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1
+    "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1,
+    "appliedMainnetExactSource": 9
   },
   "newMainnetOnlyMigration": {
     "version": "20261211220000",
