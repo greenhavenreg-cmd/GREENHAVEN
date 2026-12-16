@@ -1129,7 +1129,20 @@ function EnhancedPostCardInner({
           </div>
         )}
 
-        {typeof post.video === "string" && isDurableMediaUrl(post.video) ? <button type="button" onClick={handleVideoTap} className="relative mb-2 block aspect-video w-full overflow-hidden rounded-[1.15rem] bg-black text-left" aria-label="Play video full screen"><DurableVideo src={post.video} preload="none" muted playsInline className="absolute inset-0 h-full w-full object-contain" /><span className="absolute inset-0 flex items-center justify-center bg-black/15"><span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/50 bg-black/50 text-2xl text-white shadow-lg">▶</span></span><span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-bold text-white">Play video</span></button> : null}
+        {typeof post.video === "string" && isDurableMediaUrl(post.video) ? (
+          <div className="mb-2 space-y-1.5">
+            <button type="button" onClick={handleVideoTap} className="relative block aspect-video w-full overflow-hidden rounded-[1.15rem] bg-black text-left" aria-label="Play video full screen">
+              <DurableVideo src={post.video} preload="none" muted playsInline className="absolute inset-0 h-full w-full object-contain" />
+              <span className="absolute inset-0 flex items-center justify-center bg-black/15"><span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/50 bg-black/50 text-2xl text-white shadow-lg">▶</span></span>
+              <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-bold text-white">Play video</span>
+            </button>
+            <div className="flex justify-end">
+              <button type="button" onClick={() => void downloadMedia(post.video as string, { kind: "video", filename: `greenhaven-video-${post.id}.mp4` })} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted" aria-label="Download post video">
+                <Download size={15} aria-hidden="true" /> Download video
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         {typeof post.pdf === "string" && isDurableMediaUrl(post.pdf) ? (
           <section className="mb-2 flex items-center gap-3 rounded-2xl border border-border bg-muted/30 p-3" aria-label="PDF attachment">
