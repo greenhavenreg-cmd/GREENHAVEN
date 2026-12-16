@@ -311,7 +311,7 @@ This inventory records repository migration sources only. It does not prove that
 | 286 | `20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql` | REQUIRED | Review dependencies and target history before applying. |
 | 287 | `20261215180000_run739_testnet_curation_reward_issuance_guard.sql` | REQUIRED | Review dependencies and target history before applying. |
 | 288 | `20261216031219_run744_testnet_premium_curation_post_fk_index.sql` | REQUIRED | Testnet-only index; already applied to Testnet; do not apply to Mainnet. |
-| 289 | `20261216033517_testnet_messaging_conversation_service_role_write_grants.sql` | REVIEW_REQUIRED | Review dependencies and target history before applying. |
+| 289 | `20261216033517_testnet_messaging_conversation_service_role_write_grants.sql` | REVIEW_REQUIRED | Testnet-only messaging write grants; already applied to Testnet; do not apply to Mainnet. |
 
 ## Environment boundary
 
