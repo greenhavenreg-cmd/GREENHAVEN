@@ -15,6 +15,7 @@ import { parseProductOptionsText, productOptionsToText } from "@/lib/marketplace
 import { parseProductVariantsText, productVariantsToText } from "@/lib/marketplace/product-variants"
 import { mapMarketplaceListingRecord, mapMarketplaceOrderRecord, mapSavedMarketplaceListingRecord } from "@/lib/marketplace/record-mappers"
 import { kindLabel, statusChip } from "@/lib/marketplace/listing-presentation"
+import { ContentTimestamp, UserPresenceIndicator } from "./user-activity-meta"
 
 /**
  * GreenHaven Marketplace — product surface.
@@ -185,6 +186,10 @@ function ListingCard({
         <p className="text-[15px] font-extrabold tracking-tight text-foreground">
           {formatPrice(listing)}
         </p>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <ContentTimestamp value={listing.createdAt} prefix="Listed" />
+          <UserPresenceIndicator userId={listing.sellerId} className="text-[10px] font-semibold" />
+        </div>
         {listing.shippingInfo || listing.location ? (
           <p className="line-clamp-1 text-[10px] font-medium text-muted-foreground">
             {formatDeliveryLine(listing.shippingInfo, listing.location)}
