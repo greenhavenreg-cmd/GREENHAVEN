@@ -18,7 +18,9 @@
     "20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql",
     "20261215170000_run738_mainnet_premium_service_subscriptions.sql",
     "20261215210000_run740_mainnet_curation_voting_pipeline.sql",
-    "20261215220000_run741_mainnet_referral_attribution_foundation.sql"
+    "20261215220000_run741_mainnet_referral_attribution_foundation.sql",
+    "20261216025908_run742_mainnet_premium_curation_collections.sql",
+    "20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql"
   ],
   "knownRemoteRecords": [
     {
@@ -356,6 +358,22 @@
       "sourceFile": "20261215220000_run741_mainnet_referral_attribution_foundation.sql",
       "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
       "reason": "Restores Mainnet referral codes, immutable attribution, capped pending queue and summary. Settlement remains disabled by the Mainnet feature flag and Daily-Claim-only issuance guard."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261216025908",
+      "name": "run742_mainnet_premium_curation_collections",
+      "sourceFile": "20261216025908_run742_mainnet_premium_curation_collections.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Verified in Mainnet migration history. Creates private owner-scoped Premium Curation collections with RLS and service_role-only grants; do not replay or copy to Testnet."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261216031034",
+      "name": "run743_mainnet_referral_rls_and_fk_perf",
+      "sourceFile": "20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Verified in Mainnet migration history. Tightens referral table client policies and adds supporting indexes without enabling referral settlement or GHC issuance; do not replay or copy to Testnet."
     }
   ]
 }
