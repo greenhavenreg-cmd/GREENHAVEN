@@ -15,4 +15,7 @@ assert.ok(marketplace.includes("the existing price will not be converted automat
 assert.ok(marketplace.includes('disabled={busy || photoBusy || (isPiOnlyCommerceClient() && mode === "edit" && currency !== "PI")}'), "Legacy GHC listing edits must be blocked until safely recreated")
 assert.ok(listingRoute.includes('isPiOnlyCommerceEnabled() && currency !== "PI"'), "Server must independently reject non-Pi listing currency")
 assert.ok(listingRoute.includes("PI_CURRENCY_REQUIRED"), "Server must return the stable Pi-only policy error")
-console.log("RUN747 Pi-only Marketplace UI: PASS (network policy, seller controls, legacy listing safety, server enforcement)")
+assert.ok(marketplace.includes('if (isPiOnlyCommerceClient() && items.some((item) => String(item.currency || "GHC").toUpperCase() !== "PI"))'), "Stale GHC cart items must block checkout")
+assert.ok(marketplace.includes("This cart contains legacy GHC-priced listings. They cannot be checked out here."), "Stale GHC cart items must be clearly explained")
+assert.ok(marketplace.includes('disabled={busy || purchasableItems.length === 0 || (isPiOnlyCommerceClient() && items.some((item) => String(item.currency || "GHC").toUpperCase() !== "PI"))}'), "Checkout must stay disabled until unsupported cart items are removed")
+console.log("RUN747 Pi-only Marketplace UI: PASS (network policy, seller controls, legacy listing safety, cart protection, server enforcement)")
