@@ -6,6 +6,8 @@ const pageTools = read("../components/ghc/page-tools.tsx")
 const wrapper = read("../components/app-wrapper.tsx")
 const download = read("../lib/media/download-media.ts")
 const css = read("../app/globals.css")
+const messages = read("../components/ghc/message-components.tsx")
+const postCard = read("../components/ghc/enhanced-post-card.tsx")
 
 assert.match(pageTools, /Copy selected text/)
 assert.match(pageTools, /Copy page text/)
