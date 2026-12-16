@@ -325,6 +325,8 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 287 | `20261215180000_run739_testnet_curation_reward_issuance_guard.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 288 | `20261216031219_run744_testnet_premium_curation_post_fk_index.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 289 | `20261216033517_testnet_messaging_conversation_service_role_write_grants.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 290 | `20261216080719_gh_profile_media_history_authorization.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 291 | `20261216080909_gh_profile_media_privacy_alignment.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 
 ## Classification meanings
 
