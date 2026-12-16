@@ -589,13 +589,13 @@ function MessageBubbleBase({
                         aria-label="Open or hold to download attachment"
                         onContextMenu={(e) => {
                           e.preventDefault()
-                          if (media.url) void downloadMedia(media.url, { kind: media.type === "video" ? "video" : "image", filename: media.fileName })
+                          if (media.url) void downloadMedia(media.url, { kind: media.type === "video" ? "video" : "image", filename: media.fileName, mimeType: media.mimeType })
                         }}
                         onPointerDown={(e) => {
                           if (e.button !== 0) return
                           const el = e.currentTarget
                           const timer = window.setTimeout(() => {
-                            if (media.url) void downloadMedia(media.url, { kind: media.type === "video" ? "video" : "image", filename: media.fileName })
+                            if (media.url) void downloadMedia(media.url, { kind: media.type === "video" ? "video" : "image", filename: media.fileName, mimeType: media.mimeType })
                             try { if ("vibrate" in navigator) navigator.vibrate(10) } catch { /* */ }
                           }, 500)
                           const clear = () => window.clearTimeout(timer)
@@ -612,7 +612,7 @@ function MessageBubbleBase({
                         aria-label={`Download ${media.fileName || (media.type === "video" ? "video" : "image")}`}
                         onClick={(event) => {
                           event.stopPropagation()
-                          if (media.url) void downloadMedia(media.url, { kind: media.type === "video" ? "video" : "image", filename: media.fileName })
+                          if (media.url) void downloadMedia(media.url, { kind: media.type === "video" ? "video" : "image", filename: media.fileName, mimeType: media.mimeType })
                         }}
                       >
                         <Download size={16} aria-hidden="true" />
