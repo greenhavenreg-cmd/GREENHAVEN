@@ -5,13 +5,13 @@ duplicate_version_prefixes=
 project_version=0.338.274
 manifest_format_version=1
 canonical_migrations=276
-mainnet_only_migrations=10
-source_migrations_total=286
+mainnet_only_migrations=11
+source_migrations_total=287
 classification_required=125
 classification_requires_approval=1
 classification_proposal=2
 classification_review_required=148
-classification_mainnet_only=10
+classification_mainnet_only=11
 source=supabase/migrations/*.sql + supabase/migrations-mainnet/*.sql
 
 IMPORTANT: This manifest inventories repository files only. It does NOT prove migrations are applied to any Supabase project.
@@ -312,3 +312,4 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [MAINNET_ONLY] size=21035 path=supabase/migrations-mainnet/20261215220000_run741_mainnet_referral_attribution_foundation.sql
 [MAINNET_ONLY] size=2186 path=supabase/migrations-mainnet/20261216025908_run742_mainnet_premium_curation_collections.sql
 [MAINNET_ONLY] size=2885 path=supabase/migrations-mainnet/20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql
+[MAINNET_ONLY] size=2191 path=supabase/migrations-mainnet/20261216080734_gh_profile_media_history_authorization.sql
