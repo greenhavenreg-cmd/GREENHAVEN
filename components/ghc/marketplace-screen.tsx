@@ -1292,8 +1292,6 @@ function SellListingForm({
             ? "Updates cost half the listing fee. Listing fees are non-refundable platform charges."
             : isPiOnlyCommerceClient()
               ? "Marketplace prices and payments use Pi in this Pi-only commerce environment. A non-refundable Pi listing fee is charged when you publish."
-              : isPiOnlyCommerceClient()
-              ? "Marketplace prices and payments use Pi in this Pi-only commerce environment. A non-refundable Pi listing fee is charged when you publish."
               : "Priced in ₲ GHC or π Pi. A non-refundable π listing fee is charged when you publish (Pi-only commerce for ecosystem listing)."}
         </p>
         {isPiOnlyCommerceClient() && mode === "edit" && currency !== "PI" ? (
