@@ -1292,8 +1292,13 @@ function SellListingForm({
             ? "Updates cost half the listing fee. Listing fees are non-refundable platform charges."
             : isPiOnlyCommerceClient()
               ? "Marketplace prices and payments use Pi in this Pi-only commerce environment. A non-refundable Pi listing fee is charged when you publish."
+              : isPiOnlyCommerceClient()
+              ? "Marketplace prices and payments use Pi in this Pi-only commerce environment. A non-refundable Pi listing fee is charged when you publish."
               : "Priced in ₲ GHC or π Pi. A non-refundable π listing fee is charged when you publish (Pi-only commerce for ecosystem listing)."}
         </p>
+        {isPiOnlyCommerceClient() && mode === "edit" && currency !== "PI" ? (
+          <p role="alert" className="mt-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">This legacy GHC listing cannot be edited under Pi-only commerce. Create a new Pi listing instead; the existing price will not be converted automatically.</p>
+        ) : null}
       </div>
 
       {mode === "create" ? (
@@ -1531,7 +1536,7 @@ function SellListingForm({
         </button>
         <button
           type="button"
-          disabled={busy || photoBusy}
+          disabled={busy || photoBusy || (isPiOnlyCommerceClient() && mode === "edit" && currency !== "PI")}
           onClick={onSubmit}
           className="min-h-11 flex-1 rounded-full bg-[var(--gh-green)] px-3 text-sm font-bold text-white disabled:opacity-50"
         >
