@@ -28,9 +28,13 @@ check(readme.includes(`Current source version:** \`${pkg.version}\``), 'README b
 check(truth.includes(`**Current source version:** \`${pkg.version}\``), 'project-truth document matches package version')
 check(manifest.includes(`project_version=${pkg.version}`), 'verified manifest matches package version')
 check(manifest.includes(`canonical_migrations=${migrationCount}`) && manifest.includes(`mainnet_only_migrations=${mainnetMigrationCount}`) && manifest.includes(`source_migrations_total=${totalSourceMigrationCount}`), 'verified manifest records separate Testnet, Mainnet-only and total source counts')
+<<<<<<< HEAD
 const totalSourceCountLine = checklist.includes(`**Total source SQL count:** **${totalSourceMigrationCount}**`)
   || checklist.includes(`**Total source SQL count (including isolated Mainnet):** **${totalSourceMigrationCount}**`)
 check(checklist.includes(`**Testnet on-disk count:** **${migrationCount}**`) && totalSourceCountLine, 'migration checklist counts match both environment source directories')
+=======
+check(checklist.includes(`**Testnet on-disk count:** **${migrationCount}**`) && (checklist.includes(`**Total source SQL count:** **${totalSourceMigrationCount}**`) || checklist.includes(`**Total source SQL count (including isolated Mainnet):** **${totalSourceMigrationCount}**`)), 'migration checklist counts match both environment source directories')
+>>>>>>> 141106ae367eede1215316f0f70be2f9b8d2bcd0
 check(truth.includes('NOT APPROVED') && truth.includes('does not establish'), 'release status and verification limits are explicit')
 check(pkg.engines?.node === '^24.15.0' && read('.nvmrc').trim() === '24.15.0', 'runtime pin and package engine agree')
 check(pkg.scripts?.['check:project-truth'] === 'node scripts/check-project-truth.mjs', 'project-truth check is registered')

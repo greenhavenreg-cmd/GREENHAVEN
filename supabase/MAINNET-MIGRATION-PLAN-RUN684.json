@@ -8,6 +8,7 @@
   "observedLiveHistory": {
     "rows": 136,
     "mappedToCurrentSourceManifest": 2,
+<<<<<<< HEAD
     "exactSourceSha256Matches": 2,
     "normalizedSqlCandidateMatches": 7,
     "unmatchedRows": 127,
@@ -28,6 +29,26 @@
     "appliedMainnetDoNotReplay": 4,
     "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1,
     "appliedMainnetExactSource": 9
+=======
+    "unmatchedRows": 127,
+    "knownAppliedSourceMigrations": [
+      "20261211030857_gh_auth_control_plane_durable.sql",
+      "20261211164113_gh_auth_control_plane_schema_alignment.sql"
+    ],
+    "unmatchedHistoryAction": "Do not generate replay SQL or infer filenames. Reconcile each live version to exact source hash and deployed commit.",
+    "exactSourceSha256Matches": 2
+  },
+  "sourceInventory": {
+    "total": 287,
+    "mainnetReviewRequiredNotApproved": 119,
+    "holdForExplicitApproval": 1,
+    "doNotApplyWithoutWrittenApproval": 2,
+    "excludeFromMainnetCandidate": 13,
+    "holdForDisposablePostgres17Rehearsal": 143,
+    "appliedMainnetDoNotReplay": 4,
+    "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1,
+    "appliedMainnetExactSource": 10
+>>>>>>> 141106ae367eede1215316f0f70be2f9b8d2bcd0
   },
   "newMainnetOnlyMigration": {
     "version": "20261211220000",
@@ -65,7 +86,11 @@
   "additionalAppliedMainnetMigration2": {
     "version": "20261214202239",
     "file": "20261214202239_run734_mainnet_daily_claim_v12_enablement.sql",
+<<<<<<< HEAD
     "purpose": "Enable Mainnet Daily Claim v1.2 with profile eligibility, streak idempotency, 48-hour pending redemption and issuance controls.",
+=======
+    "purpose": "Enable the existing Mainnet Daily Claim v1.2 flow with profile eligibility, streak idempotency, 48-hour pending redemption and issuance controls.",
+>>>>>>> 141106ae367eede1215316f0f70be2f9b8d2bcd0
     "status": "APPLIED_EXACT_SOURCE",
     "sha256": "3cc90f12e6e270eee2c6d6f75f702eec5986c6a909ceb3e1af70bba1a39b3f1e",
     "bytes": 24831

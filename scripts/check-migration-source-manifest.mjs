@@ -75,6 +75,7 @@ const appliedTestnetOnly = new Set([
   '20261126090001_run429_durable_community_invitations.sql',
   '20261125140000_run397_referral_quality_caps_and_summary.sql',
   '20261125160000_run406_server_read_privilege_reconciliation.sql',
+<<<<<<< HEAD
   '20261212170000_run701_pi_subscription_service_631.sql',
   '20261212180000_run702_testnet_schema_reconciliation.sql',
   '20261212190000_run701_platform_and_community_membership_statistics.sql',
@@ -119,6 +120,9 @@ const appliedTestnetOnly = new Set([
   '20261215180000_run739_testnet_curation_reward_issuance_guard.sql',
   '20261216031219_run744_testnet_premium_curation_post_fk_index.sql',
   '20261216033517_testnet_messaging_conversation_service_role_write_grants.sql',
+=======
+  '20261214193426_run733_testnet_community_rpc_restore.sql',
+>>>>>>> 141106ae367eede1215316f0f70be2f9b8d2bcd0
 ])
 for (let i = 0; i < actual.length; i += 1) {
   const [, name, classification, action] = applyRows[i]

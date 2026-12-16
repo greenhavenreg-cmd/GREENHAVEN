@@ -4,6 +4,7 @@ inventory_status=OK
 duplicate_version_prefixes=
 project_version=0.338.285
 manifest_format_version=1
+<<<<<<< HEAD
 canonical_migrations=288
 mainnet_only_migrations=3
 source_migrations_total=291
@@ -12,6 +13,16 @@ classification_requires_approval=1
 classification_proposal=2
 classification_review_required=150
 classification_mainnet_only=3
+=======
+canonical_migrations=276
+mainnet_only_migrations=11
+source_migrations_total=287
+classification_required=125
+classification_requires_approval=1
+classification_proposal=2
+classification_review_required=148
+classification_mainnet_only=11
+>>>>>>> 141106ae367eede1215316f0f70be2f9b8d2bcd0
 source=supabase/migrations/*.sql + supabase/migrations-mainnet/*.sql
 
 IMPORTANT: This manifest inventories repository files only. It does NOT prove migrations are applied to any Supabase project.
@@ -303,6 +314,7 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [REVIEW_REQUIRED] size=5384 path=supabase/migrations/20261211030857_gh_auth_control_plane_durable.sql
 [REVIEW_REQUIRED] size=8087 path=supabase/migrations/20261211164113_gh_auth_control_plane_schema_alignment.sql
 [MAINNET_ONLY] size=3309 path=supabase/migrations-mainnet/20261211220000_run684_mainnet_atomic_pi_marketplace.sql
+<<<<<<< HEAD
 [REQUIRED] size=708 path=supabase/migrations/20261212170000_run701_pi_subscription_service_631.sql
 [REVIEW_REQUIRED] size=2071 path=supabase/migrations/20261212180000_run702_testnet_schema_reconciliation.sql
 [REQUIRED] size=3420 path=supabase/migrations/20261212190000_run701_platform_and_community_membership_statistics.sql
@@ -317,3 +329,15 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [REVIEW_REQUIRED] size=229 path=supabase/migrations/20261216033517_testnet_messaging_conversation_service_role_write_grants.sql
 [REQUIRED] size=7471 path=supabase/migrations/20261216080719_gh_profile_media_history_authorization.sql
 [REQUIRED] size=8197 path=supabase/migrations/20261216080909_gh_profile_media_privacy_alignment.sql
+=======
+[MAINNET_ONLY] size=2924 path=supabase/migrations-mainnet/20261214194142_run733_mainnet_community_media_directory_contract.sql
+[MAINNET_ONLY] size=24831 path=supabase/migrations-mainnet/20261214202239_run734_mainnet_daily_claim_v12_enablement.sql
+[MAINNET_ONLY] size=10321 path=supabase/migrations-mainnet/20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql
+[MAINNET_ONLY] size=10040 path=supabase/migrations-mainnet/20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql
+[MAINNET_ONLY] size=3273 path=supabase/migrations-mainnet/20261215170000_run738_mainnet_premium_service_subscriptions.sql
+[MAINNET_ONLY] size=80006 path=supabase/migrations-mainnet/20261215210000_run740_mainnet_curation_voting_pipeline.sql
+[MAINNET_ONLY] size=21035 path=supabase/migrations-mainnet/20261215220000_run741_mainnet_referral_attribution_foundation.sql
+[MAINNET_ONLY] size=2186 path=supabase/migrations-mainnet/20261216025908_run742_mainnet_premium_curation_collections.sql
+[MAINNET_ONLY] size=2885 path=supabase/migrations-mainnet/20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql
+[MAINNET_ONLY] size=2191 path=supabase/migrations-mainnet/20261216080734_gh_profile_media_history_authorization.sql
+>>>>>>> 141106ae367eede1215316f0f70be2f9b8d2bcd0
