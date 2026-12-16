@@ -53,6 +53,7 @@ import { ActionSheet, ActionSheetItem, closeAllActionSheets } from "./action-she
 import { SpecialPostBody, detectSpecialPost } from "./feed-special-blocks"
 import { resolveAvatarUrl } from "@/lib/avatar"
 import { AuthorRepChip } from "./author-rep-chip"
+import { ContentTimestamp, UserPresenceIndicator } from "./user-activity-meta"
 import { authorReputationFromPost } from "@/lib/reputation/display"
 import { isOwnAuthor } from "@/lib/ownership"
 import { IdentityService } from "@/lib/identity/identity-service"
@@ -627,6 +628,8 @@ function EnhancedPostCardInner({
             )}
             <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <AuthorRepChip data={authorReputationFromPost(post as never)} />
+              <UserPresenceIndicator userId={post.authorId} className="text-[10px] font-semibold" />
+              <ContentTimestamp value={post.createdAt} prefix="Posted" />
               {(() => {
                 const p = post as Post & { authorProfession?: string; authorTitle?: string; communityName?: string }
                 const ctx = p.authorProfession || p.authorTitle || p.communityName
