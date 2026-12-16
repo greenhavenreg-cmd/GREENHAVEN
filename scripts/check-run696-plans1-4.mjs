@@ -42,7 +42,7 @@ check('Mainnet secrets in the example remain blank and non-public', mainnet.spli
 const migrationManifestNames = migrationManifest.slice(1).map((line) => line.split(',')[0])
 const migrationManifestUnique = new Set(migrationManifestNames)
 check('all environment-scoped SQL migration files are uniquely represented in the source manifest', migrationManifestNames.length === migrationManifestUnique.size && migrationFiles.every((file) => migrationManifestUnique.has(file)) && migrationManifest.length === migrationManifestNames.length + 1)
-check('migration checklist explicitly states that source inventory is not remote application proof', /does \*\*not\*\* prove that any migration is applied/i.test(read('docs/MIGRATION_CHECKLIST.md')))
+check('migration checklist explicitly states that source inventory is not remote application proof', /does \*\*not\*\* prove that any migration (?:is|has been) applied/i.test(read('docs/MIGRATION_CHECKLIST.md')))
 check('RUN695 real route regression is wired into static verification and prebuild', verifyScript.includes('test-run695-mainnet-route-rpc-isolation.mjs') && prebuildScript.includes('test-run695-mainnet-route-rpc-isolation.mjs'))
 check('RUN696 release evidence report preserves all four plan headings and no-apply boundary', ['Plan 1 — Environment and financial isolation','Plan 2 — Migration and database compatibility','Plan 3 — Full verification','Plan 4 — Release packaging'].every((heading) => report.includes(heading)) && /No Supabase migrations were applied/.test(report))
 check('Plan 4 package identifies itself as a review candidate, not a production release', /REVIEW CANDIDATE — NOT PRODUCTION READY/.test(report) && /Not pushed, merged, production-certified/.test(report))
