@@ -40,11 +40,11 @@ function guessExtension(url: string, kind?: DownloadMediaKind, mimeType?: string
 function filenameFromContentDisposition(header: string | null): string | undefined {
   if (!header) return undefined
   // RFC 5987 filename* takes precedence and may contain UTF-8 characters.
-  const extended = header.match(/filename\\*\\s*=\\s*UTF-8''([^;]+)/i)
+  const extended = header.match(/filename\*\s*=\s*UTF-8''([^;]+)/i)
   if (extended?.[1]) {
     try { return decodeURIComponent(extended[1].trim().replace(/^["']|["']$/g, "")) } catch { /* use regular filename */ }
   }
-  const regular = header.match(/filename\\s*=\\s*(?:"([^"]+)"|'([^']+)'|([^;]+))/i)
+  const regular = header.match(/filename\s*=\s*(?:"([^"]+)"|'([^']+)'|([^;]+))/i)
   return (regular?.[1] || regular?.[2] || regular?.[3])?.trim()
 }
 
@@ -116,10 +116,16 @@ export async function downloadMedia(
     const mimeType = blob.type || opts?.mimeType || (
       opts?.kind === "video" ? "video/mp4"
         : opts?.kind === "audio" ? "audio/mpeg"
-          : opts?.kind === "file" ? "application/pdf"
+          : opts?.kind === "file" ? "application/octet-stream"
             : "image/jpeg"
     )
-    const filename = buildFilename({ ...opts, url: resolved, mimeType })
+    const serverFilename = filenameFromContentDisposition(response.headers.get("content-disposition"))
+    const filename = buildFilename({
+      ...opts,
+      filename: opts?.filename?.trim() || serverFilename,
+      url: resolved,
+      mimeType,
+    })
     const objectUrl = URL.createObjectURL(blob)
     try {
       const anchor = document.createElement("a")
