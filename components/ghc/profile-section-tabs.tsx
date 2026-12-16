@@ -74,7 +74,7 @@ export function ProfileSectionTabs({
       ref={navRef}
       onScroll={measureEdges}
       style={edgeMask ? { WebkitMaskImage: edgeMask, maskImage: edgeMask } : undefined}
-      className="gh-profile-nav sticky top-0 z-[2] mt-3 flex w-full snap-x snap-proximity gap-1 overflow-x-auto border-y border-border/40 bg-background/95 px-2 py-2 backdrop-blur-md scrollbar-hide"
+      className="gh-profile-nav sticky top-0 z-[2] mt-3 flex w-full snap-x snap-proximity gap-1 overflow-x-auto rounded-2xl border border-border/70 bg-card/95 px-2 py-2 shadow-sm backdrop-blur-md scrollbar-hide"
       aria-label="Profile sections"
       role="tablist"
     >
