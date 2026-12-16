@@ -1,0 +1,52 @@
+name: Temporary Greenhaven source export
+on:
+  push:
+    branches:
+      - export/greenhaven-full-source-20261216
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Assemble four source snapshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p export-package/mainnet export-package/testnet export-package/pr-23-mainnet export-package/pr-24-testnet
+          git archive 141106ae367eede1215316f0f70be2f9b8d2bcd0 | tar -x -C export-package/mainnet
+          git archive bd6512cdb7bc9826ac2c79d96fd1be94117acc3a | tar -x -C export-package/testnet
+          git archive e09adee5894a06b142c657ed9357dc72c6124640 | tar -x -C export-package/pr-23-mainnet
+          git archive d98ede8c61eec1c49ceeeba15df7ff7cbf00e4d8 | tar -x -C export-package/pr-24-testnet
+          cat > export-package/EXPORT-MANIFEST.txt <<'EOF'
+          Greenhaven full source export
+          Repository: greenhavenreg-cmd/GREENHAVEN
+
+          mainnet branch snapshot:
+          141106ae367eede1215316f0f70be2f9b8d2bcd0
+
+          testnet branch snapshot:
+          bd6512cdb7bc9826ac2c79d96fd1be94117acc3a
+
+          PR #23 merge commit (Mainnet presence/activity):
+          e09adee5894a06b142c657ed9357dc72c6124640
+
+          PR #24 merge commit (Testnet presence/activity):
+          d98ede8c61eec1c49ceeeba15df7ff7cbf00e4d8
+
+          Each directory is a complete source snapshot from its exact Git commit.
+          Environment secrets and external database contents are not included.
+          EOF
+          cd export-package
+          zip -qr ../GREENHAVEN-FULL-SOURCE-2026-12-16.zip .
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GREENHAVEN-FULL-SOURCE-2026-12-16
+          path: GREENHAVEN-FULL-SOURCE-2026-12-16.zip
+          if-no-files-found: error
+          retention-days: 7
