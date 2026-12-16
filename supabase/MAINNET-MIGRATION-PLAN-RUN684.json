@@ -17,7 +17,7 @@
     "exactSourceSha256Matches": 2
   },
   "sourceInventory": {
-    "total": 286,
+    "total": 287,
     "mainnetReviewRequiredNotApproved": 119,
     "holdForExplicitApproval": 1,
     "doNotApplyWithoutWrittenApproval": 2,
@@ -25,7 +25,7 @@
     "holdForDisposablePostgres17Rehearsal": 143,
     "appliedMainnetDoNotReplay": 4,
     "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1,
-    "appliedMainnetExactSource": 9
+    "appliedMainnetExactSource": 10
   },
   "newMainnetOnlyMigration": {
     "version": "20261211220000",
