@@ -27,7 +27,7 @@ const checks = [
   ['poll network failures are caught and duplicate-retry risk is disclosed', poll.includes('Poll publishing was interrupted') && poll.includes('Check your polls before retrying')],
   ['poll feed-distribution failure no longer refers to a nonexistent draft', !poll.includes('posting again from drafts') && poll.includes('feed announcement could not be published')],
   ['challenge submission is protected by a synchronous single-flight ref', challenge.includes('busyRef.current') && challenge.includes('busyRef.current = true') && challenge.includes('busyRef.current = false')],
-  ['challenge launch is disabled while offline and announces busy state', challenge.includes('isOffline') && challenge.includes('aria-busy={busy}') && challenge.includes('disabled={busy || isOffline}')],
+  ['challenge launch is disabled while offline and announces busy state', challenge.includes('isOffline') && challenge.includes('aria-busy={busy || mediaBusy}') && challenge.includes('disabled={busy || isOffline || mediaBusy}')],
   ['challenge modal tracks online/offline changes and locks fields while busy', challenge.includes('window.addEventListener("offline", sync)') && challenge.includes('window.addEventListener("online", sync)') && challenge.includes('disabled={busy}')],
   ['challenge template choices expose selected state accessibly', challenge.includes('aria-pressed={templateId === t.id}')],
   ['custom challenge fields have native browser length limits', challenge.includes('maxLength={80}') && challenge.includes('maxLength={240}')],
