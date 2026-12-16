@@ -63,7 +63,15 @@ export function UserPresenceIndicator({ userId, isSelf = false, dotOnly = false,
   useEffect(() => {
     if (isSelf) return
     setSnapshot(null)
-    return subscribeUserPresence(userId, setSnapshot)
+    let unsubscribe = subscribeUserPresence(userId, setSnapshot)
+    const refresh = setInterval(() => {
+      unsubscribe()
+      unsubscribe = subscribeUserPresence(userId, setSnapshot)
+    }, 45_000)
+    return () => {
+      clearInterval(refresh)
+      unsubscribe()
+    }
   }, [userId, isSelf])
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000)
