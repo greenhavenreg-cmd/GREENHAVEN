@@ -1137,7 +1137,7 @@ function EnhancedPostCardInner({
               <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-bold text-white">Play video</span>
             </button>
             <div className="flex justify-end">
-              <button type="button" onClick={() => void downloadMedia(post.video as string, { kind: "video", filename: `greenhaven-video-${post.id}.mp4` })} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted" aria-label="Download post video">
+              <button type="button" onClick={() => void downloadMedia(post.video as string, { kind: "video", filename: `greenhaven-video-${post.id}` })} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted" aria-label="Download post video">
                 <Download size={15} aria-hidden="true" /> Download video
               </button>
             </div>
