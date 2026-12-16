@@ -758,20 +758,20 @@ export function EditProfileModal({
         aria-modal="true"
         aria-labelledby="edit-profile-title"
         tabIndex={-1}
-        className="relative w-full bg-card rounded-t-3xl px-5 py-5 max-h-[85dvh] overflow-y-auto space-y-4 sm:px-6"
+        className="relative w-full max-h-[90dvh] space-y-5 overflow-y-auto rounded-t-3xl border border-border/80 bg-background px-4 py-5 shadow-2xl sm:max-w-2xl sm:rounded-3xl sm:px-6"
         aria-busy={isSaving}
         onKeyDownCapture={(event) => {
           if (isSaving && event.key === "Escape") event.stopPropagation()
         }}
       >
-        <div className="flex items-center justify-between">
-          <h2 id="edit-profile-title" className="text-xl font-bold text-foreground">{t("editProfile")}</h2>
+        <div className="sticky top-0 z-10 -mx-4 -mt-5 flex items-center justify-between border-b border-border/80 bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:-mt-5 sm:px-6">
+          <div><h2 id="edit-profile-title" className="text-lg font-black tracking-tight text-foreground">{t("editProfile")}</h2><p className="mt-0.5 text-[11px] text-muted-foreground">Keep your profile clear, current and easy to discover.</p></div>
           <button
             ref={closeButtonRef}
             type="button"
             onClick={() => { if (!isSaving) onClose() }}
             disabled={isSaving}
-            className="rounded-full p-2 text-muted-foreground hover:bg-muted disabled:opacity-50"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition hover:bg-muted disabled:opacity-50"
             aria-label="Close"
           >
             <X size={20} />
@@ -786,7 +786,7 @@ export function EditProfileModal({
                 onClick={() => {
                   onChangePhoto()
                 }}
-                className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-stone-200 bg-stone-50 text-sm font-semibold text-stone-800 hover:bg-white"
+                className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm font-semibold text-foreground transition hover:bg-muted"
               >
                 Change photo
               </button>
@@ -812,7 +812,7 @@ export function EditProfileModal({
             type="text"
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            className="w-full rounded-lg border border-border/70 px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+            className="min-h-11 w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground shadow-sm transition placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
             placeholder={t("yourName")}
             maxLength={60}
           />
@@ -824,7 +824,7 @@ export function EditProfileModal({
           <textarea aria-label="Bio"
             value={bio}
             onChange={(e) => setBio(e.target.value)}
-            className="w-full resize-none rounded-lg border border-border/70 px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+            className="min-h-24 w-full resize-y rounded-xl border border-border bg-card px-3.5 py-3 text-sm text-foreground shadow-sm transition placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
             rows={3}
             placeholder={t("tellAbout")}
             maxLength={500}
@@ -832,7 +832,7 @@ export function EditProfileModal({
         </div>
 
         {/* About details — systematic like Facebook */}
-        <div className="space-y-3 rounded-[1.25rem] bg-muted/40 p-3.5 ring-1 ring-border/50">
+        <div className="space-y-4 rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{t("aboutDetails")}</p>
           <div>
             <label className="mb-1 block text-xs font-semibold text-muted-foreground">{t("profession")}</label>
@@ -840,7 +840,7 @@ export function EditProfileModal({
               type="text"
               value={profession}
               onChange={(e) => setProfession(e.target.value)}
-              className="w-full rounded-lg border border-border/70 bg-card px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+              className="min-h-11 w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               placeholder="e.g. Software Engineer"
               maxLength={80}
             />
@@ -856,7 +856,7 @@ export function EditProfileModal({
               maxLength={100}
             />
           </div>
-          <div className="rounded-xl border border-stone-100 bg-card p-2">
+          <div className="rounded-xl border border-border bg-muted/20 p-3">
             <p className="mb-2 text-xs font-semibold text-muted-foreground">Home location</p>
             <LocationPicker
               variant="light"
@@ -976,12 +976,12 @@ export function EditProfileModal({
           )}
         </div>
 {/* Buttons */}
-        <div className="flex gap-3 pt-2 pb-2">
+        <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-border/80 bg-background/95 px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:-mx-6 sm:px-6">
           <button
             type="button"
             onClick={() => { void handleSave() }}
             disabled={isSaving}
-            className="flex-1 rounded-xl bg-gradient-to-r from-[var(--gh-green)] to-teal-600 py-3 font-bold text-white transition active:scale-95 disabled:cursor-wait disabled:opacity-60"
+            className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
           >
             {isSaving ? "Saving…" : "Save Changes"}
           </button>
@@ -989,7 +989,7 @@ export function EditProfileModal({
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="flex-1 rounded-xl bg-muted py-3 font-bold text-foreground transition hover:bg-muted/80 active:scale-95 disabled:opacity-50"
+            className="flex min-h-12 flex-1 items-center justify-center rounded-xl border border-border bg-card px-4 py-3 text-sm font-bold text-foreground transition hover:bg-muted disabled:opacity-50"
           >
             Cancel
           </button>
