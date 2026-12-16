@@ -97,8 +97,8 @@ export async function downloadMedia(
     return { ok: false, error: "UNAVAILABLE" }
   }
 
-  // Fetch once and reuse the same authorized response for sharing or saving.
-  // Private facade URLs are resolved through the current viewer session first.
+  // Same-origin media facades need the viewer's session cookies. Signed Storage
+  // URLs are cross-origin bearer URLs and must not receive GreenHaven cookies.
   try {
     const requestUrl = new URL(resolved, window.location.href)
     const sameOrigin = requestUrl.origin === window.location.origin
@@ -111,26 +111,31 @@ export async function downloadMedia(
       if (!opts?.silent) toast("Could not download this media. Check access and try again.", "error")
       return { ok: false, error: `HTTP_${response.status}` }
     }
-    {
-      const blob = await response.blob()
-      const mimeType = blob.type || opts?.mimeType || (opts?.kind === "video" ? "video/mp4" : opts?.kind === "audio" ? "audio/mpeg" : opts?.kind === "file" ? "application/pdf" : "image/jpeg")
-      const responseFilename = filenameFromContentDisposition(response.headers.get("content-disposition"))
-      const filename = buildFilename({ ...opts, filename: opts?.filename || responseFilename, url: resolved, mimeType })
-      const objectUrl = URL.createObjectURL(blob)
-      try {
-        const anchor = document.createElement("a")
-        anchor.href = objectUrl
-        anchor.download = filename
-        anchor.rel = "noopener"
-        anchor.style.display = "none"
-        document.body.appendChild(anchor)
-        anchor.click()
-        anchor.remove()
-        if (!opts?.silent) toast("Download started", "success")
-        return { ok: true, filename, via: "anchor" }
-      } finally {
-        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 4_000)
-      }
+
+    const blob = await response.blob()
+    const mimeType = blob.type || opts?.mimeType || (
+      opts?.kind === "video" ? "video/mp4"
+        : opts?.kind === "audio" ? "audio/mpeg"
+          : opts?.kind === "file" ? "application/pdf"
+            : "image/jpeg"
+    )
+    const filename = buildFilename({ ...opts, url: resolved, mimeType })
+    const objectUrl = URL.createObjectURL(blob)
+    try {
+      const anchor = document.createElement("a")
+      anchor.href = objectUrl
+      anchor.download = filename
+      anchor.rel = "noopener"
+      anchor.style.display = "none"
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      if (!opts?.silent) toast("Download started", "success")
+      return { ok: true, filename, via: "anchor" }
+    } finally {
+      // Mobile browsers may begin the download asynchronously; do not revoke
+      // the object URL immediately after the synthetic click.
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000)
     }
   } catch {
     // A CORS-limited browser may still open the authorized URL directly below.
