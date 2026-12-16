@@ -692,7 +692,7 @@ export function ProfileScreen({
               maxInputBytes: 25 * 1024 * 1024,
             })
             const compressedBlob = await urlToBlob(compressedDataUrl)
-            const uploaded = offline ? null : await uploadDurableMedia(compressedBlob, { fileName: `${kind}-${Date.now()}.${compressedBlob.type === "image/webp" ? "webp" : "jpg"}`, category: "avatars" })
+            const uploaded = offline ? null : await uploadDurableMedia(compressedBlob, { fileName: `${kind}-${Date.now()}.${compressedBlob.type === "image/webp" ? "webp" : "jpg"}`, category: kind === "photo" ? "avatars" : "images" })
             if (uploaded?.ok && uploaded.kind === "image") {
               imageUrl = toRelativeMediaFacadeUrl(uploaded.url)
             } else if (offline || (uploaded && !uploaded.ok && isMediaStorageUnavailable(uploaded.error))) {
