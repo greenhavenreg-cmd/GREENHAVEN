@@ -167,9 +167,7 @@ export function ProfileHeroMeta({
         aria-label="Profile stats"
       >
         <StatCell label="Posts" value={postsCount} />
-        <span className="h-6 w-px bg-border" aria-hidden />
         <StatCell label="Friends" value={friendsCount} />
-        <span className="h-6 w-px bg-border" aria-hidden />
         <StatCell label="Following" value={followingCount} />
       </div>
 
