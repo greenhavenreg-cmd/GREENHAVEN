@@ -312,7 +312,6 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 282 | `20261215170000_run738_mainnet_premium_service_subscriptions.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
 | 283 | `20261215210000_run740_mainnet_curation_voting_pipeline.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
 | 284 | `20261215220000_run741_mainnet_referral_attribution_foundation.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
-
 | 285 | `20261216025908_run742_mainnet_premium_curation_collections.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
 
 ## Classification meanings
