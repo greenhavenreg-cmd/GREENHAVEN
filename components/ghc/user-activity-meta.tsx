@@ -77,6 +77,20 @@ export function UserPresenceIndicator({ userId, isSelf = false, dotOnly = false,
     const timer = setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(timer)
   }, [])
+  useEffect(() => {
+    if (!isSelf) return
+    const heartbeat = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return
+      void fetch("/api/messaging/presence", { method: "POST", credentials: "include", cache: "no-store" }).catch(() => {})
+    }
+    heartbeat()
+    const timer = setInterval(heartbeat, 30_000)
+    document.addEventListener("visibilitychange", heartbeat)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener("visibilitychange", heartbeat)
+    }
+  }, [isSelf])
   if (isSelf) {
     const presentation = { label: "Active now", dot: "bg-emerald-500", tone: "text-emerald-700 dark:text-emerald-300", title: "Online now" }
     return <span className={`inline-flex items-center gap-1.5 ${className}`} title={presentation.title} aria-label={presentation.label}>
