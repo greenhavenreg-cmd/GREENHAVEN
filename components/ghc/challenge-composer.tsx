@@ -230,7 +230,7 @@ export function ChallengeComposer({
         <button
           type="button"
           disabled={busy || isOffline || mediaBusy}
-          aria-busy={busy}
+          aria-busy={busy || mediaBusy}
           onClick={() => void publish()}
           className="rounded-full bg-rose-600 px-4 py-1.5 text-[13px] font-bold text-white disabled:opacity-40"
         >
