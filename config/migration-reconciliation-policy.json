@@ -367,6 +367,14 @@
       "sourceFile": "20261215180000_run739_testnet_curation_reward_issuance_guard.sql",
       "disposition": "EXACT_TESTNET_SOURCE_APPLIED",
       "reason": "Testnet-only fail-closed GHC issuance guard now accepts curation reward entries only when matched to an in-progress claim, active upvote, live post, valid metadata and remaining daily cap. No Mainnet policy is changed."
+    },
+    {
+      "environment": "testnet",
+      "version": "20261216031219",
+      "name": "run744_testnet_premium_curation_post_fk_index",
+      "sourceFile": "20261216031219_run744_testnet_premium_curation_post_fk_index.sql",
+      "disposition": "EXACT_TESTNET_SOURCE_APPLIED",
+      "reason": "Testnet-only supporting index verified in the Testnet migration history. Do not include in the Mainnet migration candidate or replay on Mainnet."
     }
   ],
   "testnetOnlyFiles": [
