@@ -19,4 +19,8 @@ assert.match(download, /credentials:\s*sameOrigin\s*\?\s*"include"\s*:\s*"omit"/
 assert.match(download, /if \(!response\.ok\)/)
 assert.match(css, /@media print/)
 assert.match(css, /\.gh-page-tools/)
+assert.match(messages, /media\.type === "gif"/, "GIF message attachments must use the image download path")
+assert.match(messages, /Download \\$\{media\.fileName/, "message attachments must expose a direct download action")
+assert.match(postCard, /Download video/, "post videos must expose a direct download action")
+assert.match(postCard, /kind: "video"/, "post video downloads must preserve the media kind")
 console.log("RUN734 page tools and media-download contract: PASS")
