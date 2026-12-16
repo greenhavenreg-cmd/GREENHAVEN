@@ -321,3 +321,4 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 - `PROPOSAL`: do not apply without explicit written approval.
 
 **Never infer applied status from filename order, repository presence, static checks, or this document. Testnet and Mainnet histories must be reconciled independently.**
+| 285 | `20261216025908_run742_mainnet_premium_curation_collections.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
