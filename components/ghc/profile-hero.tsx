@@ -93,9 +93,9 @@ export function ProfileHeroMeta({
   }, [ghDisplay, onToast])
 
   return (
-    <div className="min-w-0 flex-1 space-y-3 pt-1">
-      {/* Name + verification */}
-      <div>
+    <section aria-label="Profile details" className="min-w-0 flex-1 space-y-4 rounded-3xl border border-border/80 bg-card p-4 shadow-sm shadow-black/[0.03] sm:p-5">
+      {/* Identity — clear name, handle and account identifiers */}
+      <div className="min-w-0 border-b border-border/70 pb-3.5">
         <h1 className="flex flex-wrap items-center gap-1.5 text-[1.35rem] font-black tracking-tight text-foreground sm:text-2xl">
           <span className="truncate">{String(username || "").trim().replace(/^@/, "") || displayName || "Member"}</span>
           {verified ? (
@@ -115,32 +115,37 @@ export function ProfileHeroMeta({
             </button>
           ) : null}
         </p>
-        <p className="mt-0.5 font-mono text-[12px] font-bold tracking-wide text-emerald-800 dark:text-emerald-300">
-          {ghDisplay}
-        </p>
-        {locationLine ? (
-          <p className="mt-1 flex items-center gap-1 text-[12px] font-medium text-muted-foreground">
-            <MapPin size={13} className="shrink-0 text-emerald-600" aria-hidden />
-            <span className="truncate">{locationLine}</span>
-          </p>
-        ) : null}
-        <UserPresenceIndicator userId={userId} isSelf className="mt-1 text-[11px] font-semibold" />
+        <div className="mt-1.5 inline-flex max-w-full items-center rounded-lg border border-emerald-200/70 bg-emerald-50/70 px-2.5 py-1 dark:border-emerald-900/70 dark:bg-emerald-950/30">
+          <span className="truncate font-mono text-[11px] font-bold tracking-wide text-emerald-800 dark:text-emerald-300">{ghDisplay}</span>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {locationLine ? (
+            <span className="inline-flex min-w-0 items-center gap-1 text-[12px] font-medium text-muted-foreground">
+              <MapPin size={13} className="shrink-0 text-emerald-600" aria-hidden />
+              <span className="truncate">{locationLine}</span>
+            </span>
+          ) : null}
+          <UserPresenceIndicator userId={userId} isSelf className="text-[11px] font-semibold" />
+        </div>
       </div>
 
-      {/* Bio */}
-      <ExpandableBio
-        bio={
-          bio?.trim() ||
-          "Add a short bio so people know what makes you unique."
-        }
-      />
+      {/* Bio — visually distinct from account metadata */}
+      <div className="rounded-2xl bg-muted/35 px-3.5 py-3 ring-1 ring-border/50">
+        <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">About</p>
+        <ExpandableBio
+          bio={
+            bio?.trim() ||
+            "Add a short bio so people know what makes you unique."
+          }
+        />
+      </div>
 
       {/* Primary actions */}
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={onEdit}
-          className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-emerald-700 px-4 text-[13px] font-bold text-white shadow-sm transition hover:bg-emerald-800 active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 sm:flex-none"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 text-[13px] font-bold text-white shadow-sm shadow-emerald-900/10 transition hover:bg-emerald-800 active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
         >
           <Pencil size={14} aria-hidden />
           Edit Profile
@@ -148,7 +153,7 @@ export function ProfileHeroMeta({
         <button
           type="button"
           onClick={onShare}
-          className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-4 text-[13px] font-bold text-foreground transition hover:bg-muted active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 sm:flex-none"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-3 text-[13px] font-bold text-foreground transition hover:bg-muted active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
         >
           <Share2 size={14} aria-hidden />
           Share
@@ -157,7 +162,7 @@ export function ProfileHeroMeta({
 
       {/* Compact stats */}
       <div
-        className="flex items-center justify-between gap-1 rounded-xl border border-border/70 bg-muted/40 px-2 py-2.5"
+        className="grid grid-cols-3 divide-x divide-border/70 rounded-2xl border border-border/70 bg-muted/25 px-1 py-3"
         role="group"
         aria-label="Profile stats"
       >
@@ -168,14 +173,17 @@ export function ProfileHeroMeta({
         <StatCell label="Following" value={followingCount} />
       </div>
 
-      <div className="flex flex-col items-start gap-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 px-3 py-2">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold text-foreground">Community reputation</p>
+          <p className="text-[10px] text-muted-foreground">Earned through activity · not a balance</p>
+        </div>
         <ReputationBadge />
-        <p className="text-[10px] text-muted-foreground">From activity · not for sale · not a balance</p>
       </div>
 
       {/* GreenHaven Identity — compact card */}
-      <div className="overflow-hidden rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 to-card dark:border-emerald-900 dark:from-emerald-950/40">
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-emerald-100/80 px-3 py-2 dark:border-emerald-900/50">
+      <div className="overflow-hidden rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/80 via-card to-card shadow-sm dark:border-emerald-900/80 dark:from-emerald-950/35">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-emerald-100/80 px-3.5 py-3 dark:border-emerald-900/50">
           <div className="min-w-0">
             <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
               Social identity · GreenHaven ID
@@ -191,7 +199,7 @@ export function ProfileHeroMeta({
             {copied ? "Copied" : "Copy ID"}
           </button>
         </div>
-        <div className="p-2.5 pt-2">
+        <div className="p-3">
           <SignatureGhIdCard
             userId={userId}
             displayName={displayName}
@@ -211,7 +219,7 @@ export function ProfileHeroMeta({
           />
         </div>
       </div>
-    </div>
+    </section>
   )
 }
 
