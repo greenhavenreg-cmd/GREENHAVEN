@@ -441,8 +441,8 @@ export function ProfilePreviewPage({
       </div>
 
       {/* Scrollable details under hero (optional depth) */}
-      <div className="max-h-[32dvh] shrink-0 overflow-y-auto border-t border-border bg-card px-5 py-4">
-        <button type="button" onClick={() => setShowContentLibrary(true)} className="mb-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-muted/30 px-4 text-sm font-bold text-foreground transition hover:bg-muted" aria-label={`Browse ${name}'s posts and media`}>
+      <div className="max-h-[38dvh] shrink-0 overflow-y-auto border-t border-border bg-background px-4 py-4 sm:px-5">
+        <button type="button" onClick={() => setShowContentLibrary(true)} className="mb-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200/70 bg-emerald-50/60 px-4 text-sm font-bold text-emerald-900 shadow-sm transition hover:bg-emerald-50 dark:border-emerald-900/70 dark:bg-emerald-950/30 dark:text-emerald-100" aria-label={`Browse ${name}'s posts and media`}>
           <ImagePlus size={17} /> Browse posts, photos, videos & documents
         </button>
         <div className="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
@@ -454,11 +454,11 @@ export function ProfilePreviewPage({
           )}
         </div>
         {profileDetails.length > 0 ? (
-          <section className="mb-3 rounded-2xl border border-border bg-muted/30 p-3" aria-label="Profile details">
-            <h2 className="text-sm font-bold text-foreground">About {name}</h2>
-            <dl className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <section className="mb-3 rounded-2xl border border-border/80 bg-card p-4 shadow-sm" aria-label="Profile details">
+            <h2 className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">About {name}</h2>
+            <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {profileDetails.map(([label, value]) => (
-                <div key={label} className="min-w-0">
+                <div key={label} className="min-w-0 rounded-xl bg-muted/35 px-3 py-2.5">
                   <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt>
                   <dd className="mt-0.5 break-words text-[12px] font-medium text-foreground">{value}</dd>
                 </div>
@@ -477,9 +477,9 @@ export function ProfilePreviewPage({
         {profilePosts.length > 0 ? (
           <div>
             <h2 className="text-sm font-bold text-foreground">Recent public posts</h2>
-            <div className="mt-2 space-y-2">
+            <div className="mt-3 space-y-3">
               {profilePosts.slice(0, 3).map((post) => (
-                <article key={post.id} className="rounded-2xl border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
+                <article key={post.id} className="rounded-2xl border border-border/80 bg-card p-3.5 text-sm text-muted-foreground shadow-sm">
                   <p>{post.content || (post.video ? "Shared a video" : post.pdf ? "Shared a document" : "Shared a post")}</p>
                   <div className="mt-1"><ContentTimestamp value={post.createdAt} prefix="Posted" /></div>
                   {Array.isArray(post.images) && post.images.length > 0 ? (
@@ -492,7 +492,7 @@ export function ProfilePreviewPage({
         ) : null}
         {postsError ? <p className="mt-2 text-[11px] text-muted-foreground">{postsError}</p> : null}
         {stories.length > 0 && (
-          <div className="mt-3">
+          <div className="mt-4 rounded-2xl border border-border/80 bg-card p-3.5">
             <h2 className="text-sm font-bold text-foreground">Stories</h2>
             <div className="mt-2 flex gap-2 overflow-x-auto">
               {stories.map((story) => (
