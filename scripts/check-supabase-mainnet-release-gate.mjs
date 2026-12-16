@@ -19,6 +19,8 @@ const run734 = policy.knownRemoteRecords.find((row) => row.environment === 'main
 const run735 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261214231038')
 const run736 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261214231349')
 const run738 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261215164546')
+const run742 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261216025908')
+const run743 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261216031034')
 assert.equal(contract.profile, 'mainnet')
 assert.equal(releaseContract.releaseId, contract.releaseId)
 assert.equal(releaseContract.productVersion, packageJson.version)
@@ -33,9 +35,9 @@ assert.equal(plan.automaticApply, false)
 assert.equal(plan.productionMigrationExecution, 'BLOCKED_PENDING_OWNER_APPROVAL_AND_REHEARSAL')
 assert.equal(plan.observedLiveHistory.rows, 129)
 assert.equal(plan.observedLiveHistory.unmatchedRows, 127)
-assert.equal(sourceRows.length, 284)
-assert.equal(overlayRows.length, 279)
-assert.equal(mainnetFiles.length, 8)
+assert.equal(sourceRows.length, 286)
+assert.equal(overlayRows.length, 286)
+assert.equal(mainnetFiles.length, 10)
 assert.deepEqual(mainnetFiles, [
   '20261211220000_run684_mainnet_atomic_pi_marketplace.sql',
   '20261214194142_run733_mainnet_community_media_directory_contract.sql',
@@ -45,6 +47,8 @@ assert.deepEqual(mainnetFiles, [
   '20261215170000_run738_mainnet_premium_service_subscriptions.sql',
   '20261215210000_run740_mainnet_curation_voting_pipeline.sql',
   '20261215220000_run741_mainnet_referral_attribution_foundation.sql',
+  '20261216025908_run742_mainnet_premium_curation_collections.sql',
+  '20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql',
 ])
 assert.equal(run684.status, 'HOLD_FOR_DISPOSABLE_PG17_REHEARSAL')
 assert.equal(run684.notApplied, true)
@@ -67,6 +71,27 @@ assert.equal(run736?.disposition, 'EXACT_MAINNET_SOURCE_APPLIED')
 assert.equal(run738?.name, 'run738_mainnet_premium_service_subscriptions')
 assert.equal(run738?.sourceFile, '20261215170000_run738_mainnet_premium_service_subscriptions.sql')
 assert.equal(run738?.disposition, 'EXACT_MAINNET_SOURCE_APPLIED')
+assert.equal(run742?.name, 'run742_mainnet_premium_curation_collections')
+assert.equal(run742?.sourceFile, '20261216025908_run742_mainnet_premium_curation_collections.sql')
+assert.equal(run742?.disposition, 'EXACT_MAINNET_SOURCE_APPLIED')
+assert.equal(run743?.name, 'run743_mainnet_referral_rls_and_fk_perf')
+assert.equal(run743?.sourceFile, '20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql')
+assert.equal(run743?.disposition, 'EXACT_MAINNET_SOURCE_APPLIED')
+assert.deepEqual(policy.mainnetOnlyFiles, mainnetFiles)
+const overlayNames = new Set(overlayRows.map((line) => line.split(',')[0]))
+assert.ok(sourceRows.every((line) => overlayNames.has(line.split(',')[0])), 'every Mainnet source migration must have a review overlay classification')
+for (const name of [
+  '20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql',
+  '20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql',
+  '20261215170000_run738_mainnet_premium_service_subscriptions.sql',
+  '20261215210000_run740_mainnet_curation_voting_pipeline.sql',
+  '20261215220000_run741_mainnet_referral_attribution_foundation.sql',
+  '20261216025908_run742_mainnet_premium_curation_collections.sql',
+  '20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql',
+]) {
+  const row = overlayRows.find((line) => line.startsWith(name + ','))
+  assert.match(row || '', /MAINNET_ONLY,APPLIED_MAINNET_EXACT_SOURCE/)
+}
 const run740 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261215171614')
 assert.equal(run740?.name, 'run740_mainnet_curation_voting_pipeline')
 assert.equal(run740?.sourceFile, '20261215210000_run740_mainnet_curation_voting_pipeline.sql')
