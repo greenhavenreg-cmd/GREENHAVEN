@@ -41,7 +41,7 @@ assert.equal(plan.productionMigrationExecution, 'BLOCKED_PENDING_OWNER_APPROVAL_
 assert.equal(plan.observedLiveHistory.rows, 136)
 assert.equal(plan.observedLiveHistory.unmatchedRows, 127)
 assert.equal(sourceRows.length, 287)
-assert.equal(overlayRows.length, 286)
+assert.equal(overlayRows.length, 287)
 assert.equal(mainnetFiles.length, 11)
 assert.deepEqual(mainnetFiles, [
   '20261211220000_run684_mainnet_atomic_pi_marketplace.sql',
