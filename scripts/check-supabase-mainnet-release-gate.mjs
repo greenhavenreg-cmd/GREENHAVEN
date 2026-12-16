@@ -16,6 +16,9 @@ const run679 = policy.knownRemoteRecords.find((row) => row.environment === 'main
 const run684 = plan.newMainnetOnlyMigration
 const run733 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261214194142')
 const run734 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261214202239')
+const run737 = policy.knownRemoteRecords.find((row) => row.environment === 'testnet' && row.version === '20261215164503')
+const run739 = policy.knownRemoteRecords.find((row) => row.environment === 'testnet' && row.version === '20261215170935')
+const run744 = policy.knownRemoteRecords.find((row) => row.environment === 'testnet' && row.version === '20261216031219')
 assert.equal(contract.profile, 'mainnet')
 assert.equal(releaseContract.releaseId, contract.releaseId)
 assert.equal(releaseContract.productVersion, packageJson.version)
@@ -30,7 +33,7 @@ assert.equal(plan.automaticApply, false)
 assert.equal(plan.productionMigrationExecution, 'BLOCKED_PENDING_OWNER_APPROVAL_AND_REHEARSAL')
 assert.equal(plan.observedLiveHistory.rows, 129)
 assert.equal(plan.observedLiveHistory.unmatchedRows, 127)
-assert.equal(sourceRows.length, 287)
+assert.equal(sourceRows.length, 288)
 assert.equal(overlayRows.length, 285)
 assert.equal(mainnetFiles.length, 3)
 assert.deepEqual(mainnetFiles, ['20261211220000_run684_mainnet_atomic_pi_marketplace.sql', '20261214194142_run733_mainnet_community_media_directory_contract.sql', '20261214202239_run734_mainnet_daily_claim_v12_enablement.sql'])
@@ -46,6 +49,27 @@ assert.match(run733Overlay || '', /MAINNET_ONLY,APPLIED_MAINNET_EXACT_SOURCE/)
 assert.equal(run734?.name, 'run734_mainnet_daily_claim_v12_enablement')
 assert.equal(run734?.sourceFile, '20261214202239_run734_mainnet_daily_claim_v12_enablement.sql')
 assert.equal(run734?.disposition, 'EXACT_MAINNET_SOURCE_APPLIED')
+assert.equal(run737?.name, 'run737_testnet_daily_claim_identity_pending_contract')
+assert.equal(run737?.sourceFile, '20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql')
+assert.equal(run737?.disposition, 'EXACT_TESTNET_SOURCE_APPLIED')
+assert.equal(run739?.name, 'run739_testnet_curation_reward_issuance_guard')
+assert.equal(run739?.sourceFile, '20261215180000_run739_testnet_curation_reward_issuance_guard.sql')
+assert.equal(run739?.disposition, 'EXACT_TESTNET_SOURCE_APPLIED')
+assert.equal(run744?.name, 'run744_testnet_premium_curation_post_fk_index')
+assert.equal(run744?.sourceFile, '20261216031219_run744_testnet_premium_curation_post_fk_index.sql')
+assert.equal(run744?.disposition, 'EXACT_TESTNET_SOURCE_APPLIED')
+assert.deepEqual(policy.mainnetOnlyFiles, mainnetFiles)
+const overlayNames = new Set(overlayRows.map((line) => line.split(',')[0]))
+const testnetOnlyFiles = [
+  '20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql',
+  '20261215180000_run739_testnet_curation_reward_issuance_guard.sql',
+  '20261216031219_run744_testnet_premium_curation_post_fk_index.sql',
+]
+for (const name of testnetOnlyFiles) {
+  assert.ok(sourceRows.some((line) => line.startsWith(name + ',')), name + ' must remain in the Testnet source inventory')
+  assert.ok(!overlayNames.has(name), name + ' must never enter the Mainnet migration review overlay')
+}
+assert.ok(sourceRows.every((line) => overlayNames.has(line.split(',')[0]) || testnetOnlyFiles.includes(line.split(',')[0])), 'every source migration must be classified for Mainnet or explicitly excluded as Testnet-only')
 const run734Overlay = overlayRows.find((line) => line.startsWith('20261214202239_run734_mainnet_daily_claim_v12_enablement.sql,'))
 assert.match(run734Overlay || '', /MAINNET_ONLY,APPLIED_MAINNET_EXACT_SOURCE/)
 const run684Overlay = overlayRows.find((line) => line.startsWith(`${mainnetFiles[0]},`))
