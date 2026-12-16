@@ -383,6 +383,22 @@
       "sourceFile": "20261216033517_testnet_messaging_conversation_service_role_write_grants.sql",
       "disposition": "EXACT_TESTNET_SOURCE_APPLIED",
       "reason": "Applied to Testnet under the exact remote version. Grants service_role INSERT and UPDATE on public.gh_conversations for the idempotent messaging REST upsert; no anon or authenticated write grant. Mainnet was not accessed."
+    },
+    {
+      "environment": "testnet",
+      "version": "20261216080719",
+      "name": "gh_profile_media_history_authorization",
+      "sourceFile": "20261216080719_gh_profile_media_history_authorization.sql",
+      "disposition": "EXACT_TESTNET_SOURCE_APPLIED",
+      "reason": "Testnet profile media authorization now recognizes historical profile and cover photo references while retaining existing post, story, message, listing, privacy, and two-way block checks. Applied only to Testnet; do not replay or copy to Mainnet."
+    },
+    {
+      "environment": "testnet",
+      "version": "20261216080909",
+      "name": "gh_profile_media_privacy_alignment",
+      "sourceFile": "20261216080909_gh_profile_media_privacy_alignment.sql",
+      "disposition": "EXACT_TESTNET_SOURCE_APPLIED",
+      "reason": "Aligns Testnet media profile authorization with gh_profile_viewer_can_read so nested profile privacy settings, onboarding visibility, and two-way blocks are consistently enforced. Applied only to Testnet; do not replay or copy to Mainnet."
     }
   ],
   "testnetOnlyFiles": [
@@ -390,6 +406,8 @@
     "20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql",
     "20261215180000_run739_testnet_curation_reward_issuance_guard.sql",
     "20261216031219_run744_testnet_premium_curation_post_fk_index.sql",
-    "20261216033517_testnet_messaging_conversation_service_role_write_grants.sql"
+    "20261216033517_testnet_messaging_conversation_service_role_write_grants.sql",
+    "20261216080719_gh_profile_media_history_authorization.sql",
+    "20261216080909_gh_profile_media_privacy_alignment.sql"
   ]
 }
