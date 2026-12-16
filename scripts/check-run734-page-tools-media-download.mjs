@@ -11,6 +11,8 @@ const postCard = read("../components/ghc/enhanced-post-card.tsx")
 const downloadFunction = download.slice(download.indexOf("export async function downloadMedia("), download.indexOf("/** Share media URL"))
 
 assert.match(pageTools, /Copy selected text/)
+assert.match(pageTools, /selectedTextRef/, "selected text must survive opening the page-tools menu")
+assert.match(pageTools, /onPointerDown=\{captureSelection\}/, "selection must be captured before focus collapses it")
 assert.match(pageTools, /Copy page text/)
 assert.match(pageTools, /window\.print\(\)/)
 assert.match(pageTools, /Download page text/)
