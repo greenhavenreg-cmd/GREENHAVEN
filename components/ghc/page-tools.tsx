@@ -58,7 +58,7 @@ export function PageTools() {
   const copyPageText = async () => {
     const main = document.querySelector("main")
     const content = (main instanceof HTMLElement ? main.innerText : document.body.innerText)
-      .replace(/\\n{3,}/g, "\\n\\n")
+      .replace(/\n{3,}/g, "\n\n")
       .trim()
     if (!content) {
       announce("There is no page text to copy.", "info")
