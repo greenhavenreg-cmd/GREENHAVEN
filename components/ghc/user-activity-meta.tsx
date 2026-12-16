@@ -59,6 +59,7 @@ export function UserPresenceIndicator({ userId, isSelf = false, dotOnly = false,
   className?: string
 }) {
   const [snapshot, setSnapshot] = useState<UserPresenceSnapshot | null>(null)
+  const [selfOnline, setSelfOnline] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (isSelf) return
@@ -81,7 +82,7 @@ export function UserPresenceIndicator({ userId, isSelf = false, dotOnly = false,
     if (!isSelf) return
     const heartbeat = () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return
-      void fetch("/api/messaging/presence", { method: "POST", credentials: "include", cache: "no-store" }).catch(() => {})
+      void fetch("/api/messaging/presence", { method: "POST", credentials: "include", cache: "no-store" }).then((response) => setSelfOnline(response.ok)).catch(() => setSelfOnline(false))
     }
     heartbeat()
     const timer = setInterval(heartbeat, 30_000)
@@ -92,6 +93,7 @@ export function UserPresenceIndicator({ userId, isSelf = false, dotOnly = false,
     }
   }, [isSelf])
   if (isSelf) {
+    if (!selfOnline) return null
     const presentation = { label: "Active now", dot: "bg-emerald-500", tone: "text-emerald-700 dark:text-emerald-300", title: "Online now" }
     return <span className={`inline-flex items-center gap-1.5 ${className}`} title={presentation.title} aria-label={presentation.label}>
       <span className={`h-2 w-2 shrink-0 rounded-full ring-2 ring-background ${presentation.dot}`} />
