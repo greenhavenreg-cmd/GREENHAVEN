@@ -20,7 +20,8 @@
     "20261215210000_run740_mainnet_curation_voting_pipeline.sql",
     "20261215220000_run741_mainnet_referral_attribution_foundation.sql",
     "20261216025908_run742_mainnet_premium_curation_collections.sql",
-    "20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql"
+    "20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql",
+    "20261216080734_gh_profile_media_history_authorization.sql"
   ],
   "knownRemoteRecords": [
     {
@@ -374,6 +375,14 @@
       "sourceFile": "20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql",
       "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
       "reason": "Verified in Mainnet migration history. Tightens referral table client policies and adds supporting indexes without enabling referral settlement or GHC issuance; do not replay or copy to Testnet."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261216080734",
+      "name": "gh_profile_media_history_authorization",
+      "sourceFile": "20261216080734_gh_profile_media_history_authorization.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Mainnet profile media history authorization and stale-link reconciliation. Extends the existing profile media link trigger to cover historical profile/cover photos and removes stale profile links when entries are removed. Applied only to Mainnet; do not replay or copy to Testnet."
     }
   ]
 }
