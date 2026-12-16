@@ -1,9 +1,16 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { ClipboardCopy, Download, FileText, Link2, MoreHorizontal, X } from "lucide-react"
+import { ClipboardCopy, Download, FileDown, FileText, Link2, MoreHorizontal, X } from "lucide-react"
 import { usePathname } from "next/navigation"
 import { copyTextToClipboard } from "@/lib/product/essentials"
+
+function getCurrentPageText(): string {
+  const main = document.querySelector("main")
+  return (main instanceof HTMLElement ? main.innerText : document.body.innerText)
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+}
 
 function announce(message: string, type: "success" | "error" | "info" = "info") {
   try {
@@ -56,10 +63,7 @@ export function PageTools() {
   }
 
   const copyPageText = async () => {
-    const main = document.querySelector("main")
-    const content = (main instanceof HTMLElement ? main.innerText : document.body.innerText)
-      .replace(/\n{3,}/g, "\n\n")
-      .trim()
+    const content = getCurrentPageText()
     if (!content) {
       announce("There is no page text to copy.", "info")
       return
@@ -67,6 +71,32 @@ export function PageTools() {
     const ok = await copyTextToClipboard(content)
     announce(ok ? "Page text copied" : "Could not copy page text", ok ? "success" : "error")
     if (ok) setOpen(false)
+  }
+
+  const downloadPageText = () => {
+    const content = getCurrentPageText()
+    if (!content) {
+      announce("There is no page text to download.", "info")
+      return
+    }
+    const safeTitle = (document.title || "greenhaven-page")
+      .replace(/\s*[·|—-]\s*GreenHaven\s*$/i, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 60) || "greenhaven-page"
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement("a")
+    anchor.href = url
+    anchor.download = `${safeTitle}.txt`
+    anchor.rel = "noopener"
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 2_000)
+    announce("Page text download started", "success")
+    setOpen(false)
   }
 
   const savePageAsPdf = () => {
@@ -94,6 +124,9 @@ export function PageTools() {
           </button>
           <button type="button" role="menuitem" onClick={() => void copyPageText()} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-muted">
             <FileText size={17} aria-hidden /> Copy page text
+          </button>
+          <button type="button" role="menuitem" onClick={downloadPageText} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-muted">
+            <FileDown size={17} aria-hidden /> Download page text
           </button>
           <button type="button" role="menuitem" onClick={savePageAsPdf} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-muted">
             <Download size={17} aria-hidden /> Save page as PDF
