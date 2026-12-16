@@ -7,7 +7,7 @@
 **Classification:** REQUIRED **133** · REQUIRES_APPROVAL **1** · PROPOSAL **2** · REVIEW_REQUIRED **150** · MAINNET_ONLY **3**
 
 
-This inventory records repository migration sources only. It does not prove that any migration has been applied to Testnet or Mainnet.
+This inventory records repository migration sources only. It does **not** prove that any migration has been applied to Testnet or Mainnet.
 
 ## Apply policy
 
