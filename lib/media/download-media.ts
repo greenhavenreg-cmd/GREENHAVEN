@@ -97,6 +97,7 @@ export async function downloadMedia(
     return { ok: false, error: "UNAVAILABLE" }
   }
 
+  // Fetch once and reuse the same authorized response for the download.
   // Same-origin media facades need the viewer's session cookies. Signed Storage
   // URLs are cross-origin bearer URLs and must not receive GreenHaven cookies.
   try {
