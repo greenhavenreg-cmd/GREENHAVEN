@@ -30,6 +30,7 @@ export function PageTools() {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
   const rootRef = useRef<HTMLDivElement>(null)
+  const selectedTextRef = useRef("")
 
   useEffect(() => {
     setOpen(false)
@@ -51,15 +52,23 @@ export function PageTools() {
     }
   }, [open])
 
-  const copySelectedText = async () => {
+  const captureSelection = () => {
     const selected = window.getSelection()?.toString().trim() || ""
+    if (selected) selectedTextRef.current = selected
+  }
+
+  const copySelectedText = async () => {
+    const selected = window.getSelection()?.toString().trim() || selectedTextRef.current
     if (!selected) {
       announce("Select some text first, then use Copy selected text.", "info")
       return
     }
     const ok = await copyTextToClipboard(selected)
     announce(ok ? "Selected text copied" : "Could not copy selected text", ok ? "success" : "error")
-    if (ok) setOpen(false)
+    if (ok) {
+      selectedTextRef.current = ""
+      setOpen(false)
+    }
   }
 
   const copyPageText = async () => {
@@ -102,7 +111,15 @@ export function PageTools() {
   const savePageAsPdf = () => {
     setOpen(false)
     announce("Choose Save as PDF in your browser’s print options.", "info")
-    window.setTimeout(() => window.print(), 80)
+    try {
+      if (typeof window.print === "function") {
+        window.print()
+        return
+      }
+    } catch {
+      // Fall back to a portable text export in restricted embedded browsers.
+    }
+    downloadPageText()
   }
 
   const copyPageLink = async () => {
@@ -119,7 +136,7 @@ export function PageTools() {
           role="menu"
           aria-label="Page tools"
         >
-          <button type="button" role="menuitem" onClick={() => void copySelectedText()} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-muted">
+          <button type="button" role="menuitem" onPointerDown={captureSelection} onClick={() => void copySelectedText()} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-muted">
             <ClipboardCopy size={17} aria-hidden /> Copy selected text
           </button>
           <button type="button" role="menuitem" onClick={() => void copyPageText()} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-muted">
@@ -141,6 +158,7 @@ export function PageTools() {
         aria-label={open ? "Close page tools" : "Open page tools"}
         aria-expanded={open}
         aria-haspopup="menu"
+        onPointerDown={captureSelection}
         onClick={() => setOpen((value) => !value)}
         className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background/95 text-foreground shadow-lg backdrop-blur hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
