@@ -1,12 +1,8 @@
 {
   "schemaVersion": 1,
-<<<<<<< Updated upstream
-  "releaseTrain": "RUN693",
-=======
   "releaseTrain": "RUN734",
->>>>>>> Stashed changes
   "product": "GreenHaven",
-  "productVersion": "0.338.274",
+  "productVersion": "0.338.285",
   "releasePolicy": "testnet-first-mainnet-gated",
   "sourceOfTruth": "single-shared-source-tree",
   "sourceCommit": "resolved-by-ci-from-immutable-commit",
@@ -49,7 +45,7 @@
       "piRegistrationBonus": "enabled-after-testnet-migration-and-campaign-verification",
       "ghcCurationRewards": "enabled",
       "ghcMembershipUtilitySpend": "enabled",
-      "piA2u": "manual-request-and-guarded-operator-execution; automatic-execution-off",
+      "piA2u": "outbound-transfers-and-payout-requests-disabled-by-owner-policy; incoming-user-to-app-payments-remain-available",
       "marketplaceAndListingFees": "pi-only",
       "ghcTransfersWithdrawalsAndSellerPayouts": "disabled"
     },
@@ -85,10 +81,6 @@
     "noAutomaticPayoutExecution": true,
     "noMainnetSecretsInTestnet": true,
     "noTestnetSecretsInMainnet": true
-<<<<<<< Updated upstream
-  }
-=======
   },
   "releaseId": "RUN734"
->>>>>>> Stashed changes
 }

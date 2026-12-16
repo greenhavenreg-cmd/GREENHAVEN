@@ -6,9 +6,11 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { X, Trophy, Target, Flame, Sparkles } from "lucide-react"
+import { X, Trophy, Target, Flame, Sparkles, ImagePlus, Video, FileText, Loader2 } from "lucide-react"
 import { useGHC } from "@/contexts/ghc-context"
 import { useDialogA11y } from "@/hooks/use-dialog-a11y"
+import { uploadDurableMedia } from "@/lib/media/upload-client"
+import { DurableImage } from "./durable-image"
 
 const TEMPLATES = [
   {
@@ -70,6 +72,14 @@ export function ChallengeComposer({
   const [inviteNetwork, setInviteNetwork] = useState(true)
   const [busy, setBusy] = useState(false)
   const [isOffline, setIsOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false)
+  const [challengeImages, setChallengeImages] = useState<string[]>([])
+  const [challengeVideo, setChallengeVideo] = useState<string | null>(null)
+  const [challengePdf, setChallengePdf] = useState<{ url: string; name: string } | null>(null)
+  const [mediaBusy, setMediaBusy] = useState(false)
+  const [mediaProgress, setMediaProgress] = useState("")
+  const imageInputRef = useRef<HTMLInputElement>(null)
+  const videoInputRef = useRef<HTMLInputElement>(null)
+  const pdfInputRef = useRef<HTMLInputElement>(null)
   const busyRef = useRef(false)
 
   useEffect(() => {
@@ -82,13 +92,73 @@ export function ChallengeComposer({
     }
   }, [])
 
+  const uploadImages = async (files: FileList | null) => {
+    const selected = Array.from(files || []).filter((file) => file.type.startsWith("image/")).slice(0, Math.max(0, 4 - challengeImages.length))
+    if (!selected.length || mediaBusy) return
+    setMediaBusy(true)
+    try {
+      for (const file of selected) {
+        const uploaded = await uploadDurableMedia(file, {
+          fileName: file.name,
+          category: "images",
+          onProgress: setMediaProgress,
+        })
+        if (!uploaded.ok) throw new Error(uploaded.userMessage || uploaded.error || "Image upload failed")
+        if (uploaded.kind !== "image") throw new Error("The selected file is not an image")
+        setChallengeImages((current) => [...current, uploaded.url].slice(0, 4))
+      }
+    } catch (error) {
+      addToast?.(error instanceof Error ? error.message : "Could not upload challenge image", "error")
+    } finally {
+      setMediaBusy(false)
+      setMediaProgress("")
+      if (imageInputRef.current) imageInputRef.current.value = ""
+    }
+  }
+
+  const uploadVideo = async (file: File | undefined) => {
+    if (!file || mediaBusy) return
+    if (!file.type.startsWith("video/")) { addToast?.("Choose a valid video file", "error"); return }
+    setMediaBusy(true)
+    try {
+      const uploaded = await uploadDurableMedia(file, { fileName: file.name, category: "videos", onProgress: setMediaProgress })
+      if (!uploaded.ok) throw new Error(uploaded.userMessage || uploaded.error || "Video upload failed")
+      if (uploaded.kind !== "video") throw new Error("The selected file is not a video")
+      setChallengeVideo(uploaded.url)
+    } catch (error) {
+      addToast?.(error instanceof Error ? error.message : "Could not upload challenge video", "error")
+    } finally {
+      setMediaBusy(false)
+      setMediaProgress("")
+      if (videoInputRef.current) videoInputRef.current.value = ""
+    }
+  }
+
+  const uploadPdf = async (file: File | undefined) => {
+    if (!file || mediaBusy) return
+    if (file.type !== "application/pdf") { addToast?.("Choose a PDF document", "error"); return }
+    setMediaBusy(true)
+    try {
+      const uploaded = await uploadDurableMedia(file, { fileName: file.name, category: "documents", onProgress: setMediaProgress })
+      if (!uploaded.ok) throw new Error(uploaded.userMessage || uploaded.error || "Document upload failed")
+      if (uploaded.kind !== "file") throw new Error("The selected file is not a supported document")
+      setChallengePdf({ url: uploaded.url, name: file.name })
+    } catch (error) {
+      addToast?.(error instanceof Error ? error.message : "Could not upload challenge document", "error")
+    } finally {
+      setMediaBusy(false)
+      setMediaProgress("")
+      if (pdfInputRef.current) pdfInputRef.current.value = ""
+    }
+  }
+
   const tpl = useMemo(() => TEMPLATES.find((t) => t.id === templateId) || TEMPLATES[0], [templateId])
 
   const dialogRef = useDialogA11y<HTMLDivElement>(open, () => onOpenChange(false))
   if (!open) return null
 
   const publish = async () => {
-    if (!createPost || busy || busyRef.current) return
+    if (!createPost || busy || mediaBusy || busyRef.current) return
     if (templateId === "custom" && customTitle.trim().length < 4) {
       addToast?.("Give your custom challenge a clear title", "info")
       return
@@ -118,7 +188,7 @@ export function ChallengeComposer({
         `challengeId:${challengeId}`,
       ].join("\n")
 
-      const ok = await createPost(body, [], null, null, null, inviteNetwork ? "public" : "private")
+      const ok = await createPost(body, challengeImages, challengeVideo, challengePdf?.url || null, challengePdf?.name || null, inviteNetwork ? "public" : "private")
       if (ok) {
         try {
           window.dispatchEvent(
@@ -132,6 +202,9 @@ export function ChallengeComposer({
         addToast?.("Challenge launched — track it under Rewards → Missions", "success")
         setCustomTitle("")
         setCustomBlurb("")
+        setChallengeImages([])
+        setChallengeVideo(null)
+        setChallengePdf(null)
         onOpenChange(false)
       } else {
         await fetch("/api/social/challenges", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cancel", challengeId }) }).catch(() => undefined)
@@ -156,12 +229,12 @@ export function ChallengeComposer({
         </h2>
         <button
           type="button"
-          disabled={busy || isOffline}
-          aria-busy={busy}
+          disabled={busy || isOffline || mediaBusy}
+          aria-busy={busy || mediaBusy}
           onClick={() => void publish()}
           className="rounded-full bg-rose-600 px-4 py-1.5 text-[13px] font-bold text-white disabled:opacity-40"
         >
-          {busy ? "Launching…" : "Launch"}
+          {busy ? "Launching…" : mediaBusy ? "Uploading…" : "Launch"}
         </button>
       </header>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
@@ -211,6 +284,25 @@ export function ChallengeComposer({
             />
           </div>
         ) : null}
+
+        <section className="space-y-3 rounded-2xl border border-border/70 bg-card p-3" aria-label="Challenge media attachments">
+          <div>
+            <p className="text-[13px] font-bold">Add challenge media</p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">Images, one video, or a PDF are stored securely and attached to the challenge post.</p>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <button type="button" onClick={() => imageInputRef.current?.click()} disabled={busy || mediaBusy || challengeImages.length >= 4} className="inline-flex min-h-10 items-center justify-center gap-1 rounded-xl border border-border px-2 text-[11px] font-semibold disabled:opacity-50"><ImagePlus size={14}/> Photos</button>
+            <button type="button" onClick={() => videoInputRef.current?.click()} disabled={busy || mediaBusy} className="inline-flex min-h-10 items-center justify-center gap-1 rounded-xl border border-border px-2 text-[11px] font-semibold disabled:opacity-50"><Video size={14}/> Video</button>
+            <button type="button" onClick={() => pdfInputRef.current?.click()} disabled={busy || mediaBusy} className="inline-flex min-h-10 items-center justify-center gap-1 rounded-xl border border-border px-2 text-[11px] font-semibold disabled:opacity-50"><FileText size={14}/> PDF</button>
+          </div>
+          <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple className="hidden" onChange={(event) => void uploadImages(event.target.files)} />
+          <input ref={videoInputRef} type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden" onChange={(event) => void uploadVideo(event.target.files?.[0])} />
+          <input ref={pdfInputRef} type="file" accept="application/pdf" className="hidden" onChange={(event) => void uploadPdf(event.target.files?.[0])} />
+          {mediaBusy ? <p className="inline-flex items-center gap-2 text-[11px] text-muted-foreground" role="status"><Loader2 size={13} className="animate-spin"/>{mediaProgress || "Uploading securely…"}</p> : null}
+          {challengeImages.length ? <div className="grid grid-cols-4 gap-2">{challengeImages.map((url, index) => <div key={url} className="relative overflow-hidden rounded-lg border border-border"><DurableImage src={url} alt={`Challenge image ${index + 1}`} className="aspect-square w-full object-cover"/><button type="button" onClick={() => setChallengeImages((current) => current.filter((item) => item !== url))} disabled={busy || mediaBusy} className="absolute right-1 top-1 rounded-full bg-black/65 p-1 text-white" aria-label={`Remove challenge image ${index + 1}`}><X size={12}/></button></div>)}</div> : null}
+          {challengeVideo ? <div className="flex items-center justify-between rounded-xl border border-border px-3 py-2 text-[11px]"><span className="inline-flex items-center gap-2 font-semibold"><Video size={14}/> Video attached</span><button type="button" onClick={() => setChallengeVideo(null)} disabled={busy || mediaBusy} className="rounded-full p-1 hover:bg-muted" aria-label="Remove challenge video"><X size={14}/></button></div> : null}
+          {challengePdf ? <div className="flex items-center justify-between rounded-xl border border-border px-3 py-2 text-[11px]"><span className="inline-flex min-w-0 items-center gap-2 font-semibold"><FileText size={14}/><span className="truncate">{challengePdf.name}</span></span><button type="button" onClick={() => setChallengePdf(null)} disabled={busy || mediaBusy} className="rounded-full p-1 hover:bg-muted" aria-label="Remove challenge PDF"><X size={14}/></button></div> : null}
+        </section>
         <label className="flex items-center gap-2 text-[13px] font-semibold">
           <input type="checkbox" checked={inviteNetwork} disabled={busy} onChange={(e) => setInviteNetwork(e.target.checked)} />
           Invite network from the feed post

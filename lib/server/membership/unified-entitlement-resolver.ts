@@ -29,7 +29,7 @@ export async function resolveUnifiedEntitlements(userId: string) {
   const status = String(row?.status || "inactive").toLowerCase()
   const validWindow = isoFuture(row?.current_period_end, now) || (status === "trialing" && isoFuture(row?.trial_end, now))
   const verified = Boolean(row?.verified_at && Number.isFinite(Date.parse(row.verified_at)) && Date.parse(row.verified_at) <= now + 60_000)
-  const serviceMatches = row?.provider === "admin_comp" || (row?.provider === "pi_subscription_v1" && row.provider_service_id === "573")
+  const serviceMatches = row?.provider === "admin_comp" || (row?.provider === "pi_subscription_v1" && row.provider_service_id === "631")
   const active = Boolean(row && verified && serviceMatches && ["active", "trialing"].includes(status) && validWindow)
   const premiumKeys = active ? validPremiumKeys(row?.entitlement_keys) : []
   const premium: PremiumServiceAccess = { active, status: active ? (status as "active" | "trialing") : row ? (status === "canceled" || status === "cancelled" ? "expired" : "inactive") : "inactive", periodEnd: row?.current_period_end || row?.trial_end || null, entitlements: premiumKeys }

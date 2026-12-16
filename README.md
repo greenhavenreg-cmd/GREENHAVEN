@@ -1,14 +1,12 @@
 # GreenHaven / GH-CONNECT
 
-**Current source version:** `0.338.274`
-**Working candidate:** RUN693 — Vercel-native Testnet Matching outbox scheduling
+**Current source version:** `0.338.285`
+**Working candidate:** RUN735 — RUN300 README release-identity repair; Testnet review handoff (release gate still blocked)
 **Status:** Source-only shared release candidate — Testnet validation in progress; full build, database reconciliation and live acceptance outstanding; Mainnet promotion NOT APPROVED
 
-RUN693 is the current shared Testnet-first / Mainnet-gated source candidate. It inherits RUN692's wallet-upgrades regression repair and keeps the Matching transactional-outbox worker on a five-minute Supabase Cron schedule after Vercel rejected the five-minute Preview Schedule under its 15-minute jitter window. The worker retains timing-safe CRON_SECRET authorization and Vercel Preview protection; its credentials are read from Supabase Vault, and the daily financial Vercel Cron remains unchanged. The daily financial stale-hold Cron remains unchanged and production-only. No database migration, payout, wallet operation or Mainnet promotion is part of this release. Testnet and Mainnet use the same source tree, product version and feature definitions, with separate Pi apps, Vercel deployments, Supabase projects, credentials and migration histories. The Mainnet environment template is `config/mainnet.env.example`; the repository-root `.env.example` remains Testnet-oriented. Mainnet and Testnet have separate release boundaries under `release/mainnet/` and `release/testnet/`. Use the exact same source commit and product version in both environments, deploying Testnet first.
+RUN735 is the current shared Testnet-first / Mainnet-gated local review candidate, derived from RUN734. This README metadata correction aligns the current package identity with the existing release contract; it does not change runtime behavior. It carries forward the six-plan release controls and adds corrected dual-environment migration source inventory, exact RUN701/RUN702 Testnet history aliases, a fail-closed migration reconciler, source-layout regression tests and separate Testnet read-only history and manual Mainnet source-gate workflows. The connected Testnet and Mainnet Supabase projects remain separate; no migration or history repair was applied. Mainnet remains unapproved, and exact-candidate Node 24.15.0 CI, disposable PostgreSQL 17 rehearsals, schema-difference classification and live acceptance remain outstanding. See `docs/backend/SUPABASE-MIGRATION-AUTOMATION-AND-LIVE-RECONCILIATION-2026-12-12.md` and `docs/releases/RUN700-PLANS1-6-CONTINUATION-2026-12-12.md` for current evidence and blockers.
 
-Mainnet migration history was read-only queried and returned 126 rows. Only two rows map to source migrations in this archive; 124 remain unmatched. The Mainnet migration release is blocked until every live version is reconciled. The new `20261211220000_run684_mainnet_atomic_pi_marketplace.sql` is `MAINNET_ONLY`, un-applied and excluded from Testnet. It adds a service-role-only transaction that locks the listing row and requires PI before inventory reservation.
-
-RUN684 also makes Mainnet marketplace listing and order creation Pi-only, blocks legacy GHC order payment/recovery, starts the Mainnet wallet on its Pi rail, and adds screen-level design changes based on the supplied recording. See `docs/releases/RUN684-MAINNET-INDEPENDENCE-ATOMIC-CHECKOUT-AND-SCREEN-REDESIGN-2026-12-11.md` and `docs/releases/RUN685-WORLD-CLASS-EXPERIENCE-TRANSFORMATION-2026-12-12.md`.
+Live migration history currently reports 270 Testnet rows and 127 Mainnet rows. The repository contains 279 Testnet migration files plus one isolated Mainnet-only candidate (280 source SQL files total). RUN679 is confirmed applied on Mainnet under remote version `20261211215020`; it must not be replayed. Both histories include generated or composite remote records that require exact source, checksum, dependency and effect reconciliation; no missing mapping is guessed. The RUN684 Mainnet-only atomic Pi marketplace migration is held and absent from the observed Mainnet history. No `db push`, migration repair or migration application is authorized. See the RUN697 Plans 1–4 report for the detailed source-to-history limitations and held work.
 
 **Accepted user baseline:** RUN547 (`0.338.200`)
 production status: **NOT APPROVED**
@@ -54,8 +52,11 @@ RUN688 preserves Pi as the only marketplace/external exchange rail, automaticall
 
 ## Unified Testnet-first / Mainnet-gated release policy
 
-GreenHaven is maintained as one shared product release. Testnet is deployed first; Mainnet must use the exact same source commit and product version after Testnet acceptance and explicit human approval. Environment-specific network, credentials, databases and staged feature gates remain separate. See `config/release-parity.json`, `release/testnet/README.md`, `release/mainnet/README.md`, and `docs/RUN693-VERCEL-SCHEDULED-MATCHING-OUTBOX-2026-12-12.md`.
+GreenHaven is maintained as one shared product release. Testnet is deployed first; Mainnet must use the exact same source commit and product version after Testnet acceptance and explicit human approval. Environment-specific network, credentials, databases and staged feature gates remain separate. See `config/release-parity.json`, `release/testnet/README.md`, `release/mainnet/README.md`, and `docs/RUN695-VERCEL-SCHEDULED-MATCHING-OUTBOX-2026-12-12.md`.
 
-Latest source candidate: RUN693 (`0.338.274`). It inherits the RUN692 wallet-upgrades regression repair and uses Supabase Cron for the five-minute Matching outbox schedule while retaining timing-safe worker authorization, Preview protection and the existing daily financial Cron boundary. The RUN547 (`0.338.200`) user-accepted baseline remains unchanged; Mainnet promotion is NOT APPROVED.
+Latest source candidate: RUN700 (`0.338.283`) with RUN725 visual implementation changes. It inherits the RUN692 wallet-upgrades regression repair and uses Supabase Cron for the five-minute Matching outbox schedule while retaining timing-safe worker authorization, Preview protection and the existing daily financial Cron boundary. The RUN547 (`0.338.200`) user-accepted baseline remains unchanged; Mainnet promotion is NOT APPROVED.
 
 Release verification evidence: `release/RUN690-VERIFICATION-REPORT.md`.
+
+
+RUN701 adds the Pi Testnet GreenHaven Premium subscription integration for Service 631. See `RUN701-PI-PREMIUM-SUBSCRIPTION-IMPLEMENTATION-2026-12-12.md`.

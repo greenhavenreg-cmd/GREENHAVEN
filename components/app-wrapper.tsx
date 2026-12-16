@@ -18,6 +18,7 @@ import { offlineSupport } from "@/lib/offline";
 import "@/lib/auth/install-api-auth-fetch";
 import { startWebVitalsCollector } from "@/lib/web-vitals-collector";
 import { isPublicRoutePath } from "@/lib/routing/public-route-policy";
+import { PageTools } from "@/components/ghc/page-tools";
 
 function AccessibilitySetup() {
   useEffect(() => {
@@ -109,6 +110,7 @@ function PublicRouteShell({ children }: { children: ReactNode }) {
       <AccessibilitySetup />
       <OfflineListener />
       {children}
+      <PageTools />
     </>
   )
 }
@@ -121,7 +123,7 @@ function AuthenticatedRouteShell({ children }: { children: ReactNode }) {
           <RegionalContextProvider>
             <AccessibilitySetup />
             <OfflineListener />
-            <AppContent>{children}</AppContent>
+            <AppContent>{children}<PageTools /></AppContent>
             <SuccessMomentHost />
             <IncomingFundsWatcher />
           </RegionalContextProvider>

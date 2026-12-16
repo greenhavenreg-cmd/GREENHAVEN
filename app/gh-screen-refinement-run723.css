@@ -1,0 +1,116 @@
+/* RUN723 — screen-by-screen refinement layer.
+   Deliberately scoped to the twelve roadmap services; presentation only. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="marketplace"] { --gh-ui-accent:#159b72; --gh-ui-accent-2:#75d8b2; --gh-ui-accent-3:#d3bd88; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="feed"],
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="communities"] { --gh-ui-accent:#159b72; --gh-ui-accent-2:#80d9b6; --gh-ui-accent-3:#a8c9a7; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="wallet"] { --gh-ui-accent:#168f78; --gh-ui-accent-2:#75d9c4; --gh-ui-accent-3:#c8b47a; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="jobs"] { --gh-ui-accent:#3b83bd; --gh-ui-accent-2:#80bce8; --gh-ui-accent-3:#d6c18d; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="education"] { --gh-ui-accent:#6478c8; --gh-ui-accent-2:#9da9ee; --gh-ui-accent-3:#d9c18b; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="events"] { --gh-ui-accent:#b47742; --gh-ui-accent-2:#e5bd79; --gh-ui-accent-3:#86c9ae; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="transport"] { --gh-ui-accent:#348ca2; --gh-ui-accent-2:#83c8d7; --gh-ui-accent-3:#d6c28e; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="hospitality"] { --gh-ui-accent:#9a739f; --gh-ui-accent-2:#c9a9cf; --gh-ui-accent-3:#dfc78e; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-service-card="intellectual-marketplace"] { --gh-ui-accent:#7564b8; --gh-ui-accent-2:#aaa0e2; --gh-ui-accent-3:#d9bd7a; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="charity"] { --gh-ui-accent:#168a68; --gh-ui-accent-2:#83d3a9; --gh-ui-accent-3:#d4bd83; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="messages"] { --gh-ui-accent:#138c9c; --gh-ui-accent-2:#66d0d0; --gh-ui-accent-3:#80a7d5; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-service-card="openmind-ai"] { --gh-ui-accent:#7564b8; --gh-ui-accent-2:#a6a0e5; --gh-ui-accent-3:#72c8d4; }
+
+/* Stronger editorial hierarchy, preserving each screen's semantic colors. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(h1) { font-size:clamp(1.18rem,2.8vw,1.55rem); font-weight:850; letter-spacing:-.035em; line-height:1.12; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(h2) { font-size:clamp(1.05rem,2.4vw,1.32rem); font-weight:800; letter-spacing:-.028em; line-height:1.2; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(h3) { font-weight:760; letter-spacing:-.018em; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(p) { line-height:1.55; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(small,[data-meta],.text-xs) { letter-spacing:.005em; }
+
+/* The main service cards receive a restrained pearl surface and a clean stripe. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(
+  [data-gh-card],[data-post-card],.gh-post-card,[data-listing-card],.gh-listing-card,
+  [data-community-card],[data-profile-card],[data-conversation-row],
+  [data-job-card],[data-course-card],[data-event-card]
+) {
+  min-width:0;
+  border-color:color-mix(in srgb,var(--gh-ui-accent,#168a68) 17%,var(--border,#dce6df));
+  border-radius:1.2rem;
+  box-shadow:0 8px 24px rgb(10 35 27 / .055), inset 0 1px 0 rgb(255 255 255 / .34);
+}
+.dark .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(
+  [data-gh-card],[data-post-card],.gh-post-card,[data-listing-card],.gh-listing-card,
+  [data-community-card],[data-profile-card],[data-conversation-row],
+  [data-job-card],[data-course-card],[data-event-card]
+) { box-shadow:0 10px 28px rgb(0 0 0 / .2),inset 0 1px 0 rgb(255 255 255 / .045); }
+
+/* Service directory: distinct identities, consistent information architecture. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-service-card] {
+  border-radius:1.15rem;
+  padding:clamp(.8rem,2vw,1rem);
+  background-image:linear-gradient(145deg,rgb(255 255 255 / .38),transparent 55%);
+  box-shadow:0 8px 22px rgb(12 42 31 / .065),inset 0 1px 0 rgb(255 255 255 / .42);
+}
+.dark .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-service-card] {
+  background-image:linear-gradient(145deg,rgb(255 255 255 / .065),transparent 58%);
+  box-shadow:0 10px 24px rgb(0 0 0 / .2),inset 0 1px 0 rgb(255 255 255 / .055);
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-service-card] :where(span) { min-width:0; }
+
+/* Jobs / Education: record cards and honest empty/error states. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="jobs"] [data-job-card],
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="education"] [data-course-card] {
+  position:relative; overflow:hidden;
+  background-image:linear-gradient(150deg,color-mix(in srgb,var(--gh-ui-accent) 5%,var(--card)) 0%,var(--card) 68%);
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="jobs"] [data-job-card]::before,
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="education"] [data-course-card]::before {
+  content:""; position:absolute; inset:0 0 auto; height:3px; pointer-events:none;
+  background:linear-gradient(90deg,var(--gh-ui-accent) 0 54%,var(--gh-ui-accent-2) 54% 82%,var(--gh-ui-accent-3) 82% 94%,transparent 94%);
+}
+
+/* Events, transport and hospitality: polished planned/active capability tiles. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="events"] [data-event-card],
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="transport"] [data-gh-card],
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="hospitality"] [data-gh-card] {
+  background-image:linear-gradient(145deg,color-mix(in srgb,var(--gh-ui-accent) 5%,var(--card)),var(--card) 72%);
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="transport"] [data-gh-hero],
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="hospitality"] [data-gh-hero] {
+  position:relative; overflow:hidden;
+  background-image:radial-gradient(ellipse at 92% 0%,color-mix(in srgb,var(--gh-ui-accent-2) 18%,transparent),transparent 48%),linear-gradient(145deg,color-mix(in srgb,var(--gh-ui-accent) 8%,var(--card)),var(--card) 70%);
+}
+
+/* Charity: transparency-first records, no implied donation/transaction affordances. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module="charity"] :where([data-gh-card="impact-summary"],[data-gh-card="impact-records"]) {
+  background-image:linear-gradient(145deg,color-mix(in srgb,var(--gh-ui-accent) 5%,var(--card)),var(--card) 70%);
+}
+
+/* Glass is deliberately limited to headers/toolbars; avoid blur on content cards. */
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(header,[data-gh-section-header],[data-module-toolbar]) {
+  border-color:color-mix(in srgb,var(--gh-ui-accent,#168a68) 13%,var(--border,#dce6df));
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(button,a,[role="button"],input,textarea,select) { -webkit-tap-highlight-color:transparent; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(button,[role="button"]) { touch-action:manipulation; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(button,a,input,textarea,select,[role="button"]):focus-visible {
+  outline:2px solid color-mix(in srgb,var(--gh-ui-accent,#168a68) 84%,white); outline-offset:3px;
+}
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(input:not([type="checkbox"]):not([type="radio"]),textarea,select) { min-height:2.75rem; border-radius:.9rem; }
+.gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where(button,[role="button"]) { min-height:max(2.75rem,44px); }
+
+/* Motion stays restrained, and is fully suppressed for reduced-motion users. */
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-gh-card],[data-post-card],[data-listing-card],[data-community-card],[data-event-card],[data-job-card],[data-course-card]) {
+    transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+  }
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-gh-card],[data-post-card],[data-listing-card],[data-community-card],[data-event-card],[data-job-card],[data-course-card]):hover {
+    transform:translateY(-1px); border-color:color-mix(in srgb,var(--gh-ui-accent,#168a68) 34%,var(--border));
+    box-shadow:0 14px 32px color-mix(in srgb,var(--gh-ui-accent,#168a68) 10%,transparent);
+  }
+}
+@media (max-width:639px) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-gh-card],[data-post-card],[data-listing-card],[data-community-card],[data-event-card],[data-job-card],[data-course-card]) { border-radius:1.05rem; }
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-gh-hero],.gh-discovery-hero) { border-radius:1.25rem; }
+}
+@media (min-width:1024px) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] :where([data-card-grid],.gh-card-grid) { gap:clamp(.9rem,1.5vw,1.25rem); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] *,
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] *::before,
+  .gh-app-shell[data-gh-experience="atlas-v4"] [data-gh-module] *::after { animation-duration:.01ms!important; transition-duration:.01ms!important; scroll-behavior:auto!important; }
+}

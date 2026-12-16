@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * RUN512: config/testnet-payments.env.example must enable every flag the code
- * gates withdrawals, curation, referral earnings and the welcome Pi bonus on,
- * must stay Testnet-only, and must never carry secrets.
+ * RUN512: config/testnet-payments.env.example must enable rewards and incoming
+ * Pi payment gates while keeping outbound Pi payout/withdrawal rails disabled.
+ * It must stay Testnet-only and must never carry secrets.
  */
 import assert from "node:assert/strict"
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
@@ -31,7 +31,6 @@ const codeComparesToTrue = (name) =>
 
 // Compared to the exact string "true" in code.
 const strictTrue = [
-  "PI_A2U_ENABLED",
   "PI_A2U_TESTNET_ONLY",
     "PI_EARNINGS_ADAPTERS_ENABLED",
   "NEXT_PUBLIC_PI_SANDBOX",
@@ -44,6 +43,11 @@ const truthy = [
   "GHC_CURATION_REDISTRIBUTE_ENABLED",
   "GHC_ACTIVITY_REWARDS_ENABLED",
 ]
+const strictFalse = [
+  "PI_A2U_ENABLED",
+  "PI_EARNINGS_PAYOUT_REQUESTS_ENABLED",
+  "PI_EARNINGS_PAYOUT_EXECUTION_ENABLED",
+]
 const secrets = [
   "PI_API_KEY", "PI_SERVER_API_KEY", "PI_WALLET_PRIVATE_SEED", "GH_PIN_PROOF_SECRET",
   "PI_EARNINGS_EXECUTOR_KEY", "PAYSTACK_SECRET_KEY", "GHC_PAYOUT_RECONCILIATION_KEY",
@@ -52,13 +56,14 @@ const guard = (p) => readFileSync(p, "utf8")
 
 const checks = [
   ...strictTrue.map((k) => [`${k} is exactly "true" in the Testnet profile`, env.get(k) === "true"]),
+  ...strictFalse.map((k) => [`${k} is exactly "false" in the Testnet profile`, env.get(k) === "false"]),
   ...strictTrue.map((k) => [`code still gates on ${k}`, codeMentions(k)]),
   // RUN513: operator flags resolve through the shared Testnet gate (explicit value wins; unset = on only in a Testnet runtime).
   ...strictTrue.filter((k) => k !== "NEXT_PUBLIC_PI_SANDBOX" && k !== "GHC_WITHDRAWALS_ENABLED").map((k) => [`code gates ${k} ("true" or the shared Testnet gate)`, codeComparesToTrue(k) || (guard("lib/server/economy/testnet-unlock.ts").includes(`"${k}"`) && /testnetOperatorFlag|a2uTestnetGate/.test(guard("lib/server/economy/testnet-unlock.ts")))]),
   ...truthy.map((k) => [`${k} is enabled in the Testnet profile`, ["1", "true", "yes", "on"].includes((env.get(k) || "").toLowerCase())]),
   ...truthy.map((k) => [`code still gates on ${k}`, codeMentions(k)]),
   ["NEXT_PUBLIC curation and referral flags mirror the server flags", env.get("NEXT_PUBLIC_GHC_CURATION_REDISTRIBUTE_ENABLED") === "true" && env.get("NEXT_PUBLIC_GHC_REFERRAL_SETTLEMENT_ENABLED") === "true"],
-  ["Pi payout request intake and guarded execution are enabled while auto-execution remains off", env.get("PI_EARNINGS_PAYOUT_REQUESTS_ENABLED") === "true" && env.get("PI_EARNINGS_PAYOUT_EXECUTION_ENABLED") === "true" && env.get("PI_EARNINGS_AUTO_EXECUTE") === "false"],
+  ["Pi payout request intake and guarded execution remain disabled", env.get("PI_EARNINGS_PAYOUT_REQUESTS_ENABLED") === "false" && env.get("PI_EARNINGS_PAYOUT_EXECUTION_ENABLED") === "false" && env.get("PI_EARNINGS_AUTO_EXECUTE") === "false"],
   ["GHC purchase, tips, withdrawal and seller payouts are disabled", env.get("GHC_BUY_WITH_PI_ENABLED") === "false" && env.get("GHC_TIPS_ENABLED") === "false" && env.get("GHC_WITHDRAWALS_ENABLED") === "false" && env.get("GHC_MARKETPLACE_GHC_PAYOUTS_ENABLED") === "false"],
   ["GHC is earn-only and commerce is Pi-only", env.get("GHC_PI_ONLY_COMMERCE") === "1"],
   ["PI_EARNINGS_AUTO_EXECUTE remains disabled pending explicit approval", env.get("PI_EARNINGS_AUTO_EXECUTE") === "false"],

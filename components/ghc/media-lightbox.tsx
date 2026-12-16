@@ -11,7 +11,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react"
 import { createPortal } from "react-dom"
-import { X, ChevronLeft, ChevronRight, Download, Share2, MoreHorizontal } from "lucide-react"
+import { X, ChevronLeft, ChevronRight, Download, Share2, MoreHorizontal, FileText } from "lucide-react"
 import { onCloseTransientUI } from "@/lib/transient-ui"
 import { useDialogA11y } from "@/hooks/use-dialog-a11y"
 import { isMediaFacadeUrl, resolveDisplayMediaUrl } from "@/lib/media/resolve-display-url"
@@ -21,8 +21,10 @@ import { DurableImage } from "./durable-image"
 
 export type MediaLightboxItem = {
   url: string
-  kind?: "image" | "video"
+  kind?: "image" | "video" | "audio" | "file"
   alt?: string
+  name?: string
+  mimeType?: string
 }
 
 export function MediaLightbox({
@@ -49,7 +51,7 @@ export function MediaLightbox({
       return urls.map((u) =>
         typeof u === "string"
           ? { url: u, kind: "image" as const }
-          : { url: u.url, kind: u.kind || "image", alt: u.alt },
+          : { ...u, kind: u.kind || "image" },
       )
     }
     if (url) return [{ url, kind: "image" as const, alt }]
@@ -169,7 +171,7 @@ export function MediaLightbox({
     if (!current?.url || busy) return
     setBusy(true)
     try {
-      await downloadMedia(current.url, { kind: current.kind === "video" ? "video" : "image" })
+      await downloadMedia(current.url, { kind: current.kind === "video" ? "video" : current.kind === "audio" ? "audio" : current.kind === "file" ? "file" : "image", filename: current.name, mimeType: current.mimeType })
     } finally {
       setBusy(false)
       setToolsOpen(false)
@@ -292,22 +294,25 @@ export function MediaLightbox({
           <div className="h-12 w-12 animate-pulse rounded-full bg-white/20" aria-label="Loading media" />
         ) : current?.kind === "video" && resolved ? (
           <div className="flex h-full max-h-full w-full max-w-full items-center justify-center" onClick={(e) => e.stopPropagation()}>
-            <DurableVideo
-              src={resolved}
-              controls
-              autoPlay
-              playsInline
-              className="max-h-full max-w-full object-contain"
-            />
+            <DurableVideo src={resolved} controls autoPlay playsInline className="max-h-full max-w-full object-contain" />
           </div>
+        ) : current?.kind === "audio" && resolved ? (
+          <div className="w-full max-w-xl rounded-2xl border border-white/15 bg-white/10 p-5" onClick={(e) => e.stopPropagation()}>
+            <p className="mb-3 text-sm font-semibold text-white">{current.name || caption || "Audio attachment"}</p>
+            <audio src={resolved} controls preload="metadata" className="w-full" aria-label={current.name || "Audio attachment"} />
+          </div>
+        ) : current?.kind === "file" && resolved ? (
+          current.mimeType === "application/pdf" ? (
+            <iframe src={resolved} title={current.name || "PDF document"} className="h-[80dvh] w-[min(92vw,60rem)] rounded-xl bg-white" />
+          ) : (
+            <div className="flex max-w-md flex-col items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-8 text-center" onClick={(e) => e.stopPropagation()}>
+              <FileText size={40} className="text-white/80" />
+              <p className="break-all text-sm font-semibold text-white">{current.name || "Document attachment"}</p>
+              <a href={resolved} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-white px-4 py-2 text-sm font-bold text-zinc-900">Open document</a>
+            </div>
+          )
         ) : resolved ? (
-          <DurableImage
-            src={current?.url || resolved}
-            alt={current?.alt || alt || "Full screen media"}
-            className="max-h-full max-w-full object-contain"
-            onClick={(e) => e.stopPropagation()}
-            draggable={false}
-          />
+          <DurableImage src={current?.url || resolved} alt={current?.alt || alt || "Full screen media"} className="max-h-full max-w-full object-contain" onClick={(e) => e.stopPropagation()} draggable={false} />
         ) : (
           <p className="text-sm text-white/70">Media unavailable</p>
         )}
@@ -316,7 +321,7 @@ export function MediaLightbox({
       {(caption || items.length > 1) && (
         <p className="px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1 text-center text-sm text-white/75">
           {caption || `${index + 1} of ${items.length}`}
-          <span className="mt-1 block text-[10px] text-white/45">Hold photo for download & tools</span>
+          <span className="mt-1 block text-[10px] text-white/45">Hold media for download & tools</span>
         </p>
       )}
 

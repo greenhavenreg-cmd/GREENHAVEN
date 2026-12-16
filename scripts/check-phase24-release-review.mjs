@@ -50,8 +50,8 @@ if (manifestCheck.status !== 0) failures.push(`migration classification/apply gu
 
 const migrationFiles = read('MIGRATION-SOURCE-MANIFEST.csv').trim().split(/\r?\n/).slice(1)
 const verifiedManifest = read('VERIFIED_MANIFEST.txt')
-const verifiedCount = Number((verifiedManifest.match(/^canonical_migrations=(\d+)$/m) || [])[1])
-if (migrationFiles.length !== verifiedCount || !verifiedManifest.includes('inventory_status=OK')) failures.push(`migration source manifest does not match verified inventory: ${migrationFiles.length} vs ${verifiedCount}`)
+const verifiedCount = Number((verifiedManifest.match(/^source_migrations_total=(\d+)$/m) || [])[1])
+if (migrationFiles.length !== verifiedCount || !verifiedManifest.includes('inventory_status=OK')) failures.push(`combined Testnet/Mainnet source manifest does not match verified inventory: ${migrationFiles.length} vs ${verifiedCount}`)
 const guide = read('supabase/TESTNET_APPLY_ORDER.md')
 if (!guide.includes('This is a review order, not permission to apply')) failures.push('Testnet migration guide lacks explicit non-approval warning')
 if (!guide.includes('Never run `supabase db push`')) failures.push('Testnet migration guide lacks db push safety warning')

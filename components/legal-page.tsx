@@ -18,7 +18,7 @@ export function LegalPage({
   children: ReactNode
 }) {
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-2xl bg-background px-5 pb-20 pt-[max(1.25rem,env(safe-area-inset-top))] text-foreground">
+    <main id="main-content" tabIndex={-1} className="mx-auto min-h-dvh w-full max-w-2xl bg-background px-5 pb-20 pt-[max(1.25rem,env(safe-area-inset-top))] text-foreground">
       <nav aria-label="Legal navigation" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
         <Link href="/" className="font-bold text-emerald-600">
           ← GreenHaven

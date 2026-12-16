@@ -77,7 +77,7 @@ export function ServicesDirectoryScreen({ onBack, onOpenMarketplace }: { onBack?
   }, [onOpenMarketplace])
 
   return (
-    <section className="flex h-full min-h-0 flex-col bg-background text-foreground" aria-labelledby="services-title">
+    <section className="flex h-full min-h-0 flex-col bg-background text-foreground" data-gh-module="services-directory" aria-labelledby="services-title">
       <header className="flex shrink-0 items-center gap-3 border-b border-border/60 px-4 py-3">
         {onBack ? <button type="button" onClick={onBack} className="min-h-11 min-w-11 rounded-full border border-border text-sm" aria-label="Back">←</button> : null}
         <div className="min-w-0 flex-1"><h1 id="services-title" className="text-base font-semibold">Services</h1><p className="text-xs text-muted-foreground">Browse verified active service listings on Marketplace</p></div>

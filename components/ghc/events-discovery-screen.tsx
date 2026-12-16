@@ -121,7 +121,7 @@ export function EventsDiscoveryScreen({ onBack }: { onBack?: () => void }) {
   const filterLabel = useMemo(() => CATEGORIES.find((item) => item.value === category)?.label || "All events", [category])
 
   return (
-    <section className="flex h-full min-h-0 flex-col bg-background text-foreground" aria-labelledby="events-title">
+    <section className="gh-world-events flex h-full min-h-0 flex-col bg-background text-foreground" data-gh-module="events" aria-labelledby="events-title">
       <header className="flex shrink-0 items-center gap-3 border-b border-border/60 px-4 py-3">
         {onBack ? <button type="button" onClick={onBack} className="min-h-11 min-w-11 rounded-full border border-border text-sm" aria-label="Back">←</button> : null}
         <div className="min-w-0 flex-1">
@@ -160,7 +160,7 @@ export function EventsDiscoveryScreen({ onBack }: { onBack?: () => void }) {
         {loading ? <div className="grid gap-3 sm:grid-cols-2"><div className="h-40 animate-pulse rounded-2xl bg-muted" /><div className="h-40 animate-pulse rounded-2xl bg-muted" /></div> : null}
         {!loading && events.length === 0 && !error ? <div className="mx-auto flex max-w-sm flex-col items-center py-16 text-center"><CalendarDays className="mb-3 h-9 w-9 text-muted-foreground" /><h2 className="text-sm font-semibold">{hasMore ? "No matching events in this batch" : "No upcoming events found"}</h2><p className="mt-1 text-xs text-muted-foreground">{hasMore ? "More event pages are available. Load more to continue searching before concluding there are no matches." : "Try another search or category. Events appear here when communities publish them."}</p></div> : null}
         {!loading && events.length > 0 ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {events.map((event) => <article key={event.id} className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
+          {events.map((event) => <article key={event.id} data-gh-card="event" data-event-card="true" className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
             <div className="mb-3 flex items-center justify-between gap-2"><span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-semibold capitalize">{event.category}</span>{event.status === "ongoing" ? <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">Happening now</span> : null}</div>
             <h2 className="line-clamp-2 text-sm font-semibold">{event.title}</h2>
             <p className="mt-1 line-clamp-3 text-xs leading-5 text-muted-foreground">{event.description}</p>

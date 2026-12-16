@@ -4681,3 +4681,59 @@ input[type="search"]::-webkit-search-decoration {
   .gh-media-upload-pulse { animation: none; }
   .gh-media-attachment-card { transition: none; }
 }
+
+
+/* RUN734: readable page text and browser-native page-to-PDF printing. */
+body {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+@media print {
+  @page { margin: 12mm; }
+  html,
+  body {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #111 !important;
+  }
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .gh-page-tools,
+  nav[aria-label="Main navigation"],
+  .gh-app-header,
+  [data-print-hidden="true"] {
+    display: none !important;
+  }
+  .gh-app-shell,
+  .gh-app-shell main,
+  main,
+  [role="main"],
+  .gh-scroll-root,
+  .gh-scroll-stable {
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    contain: none !important;
+    transform: none !important;
+  }
+  button,
+  [role="button"],
+  input,
+  textarea,
+  select {
+    display: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+  }
+}

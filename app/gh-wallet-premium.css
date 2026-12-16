@@ -117,3 +117,21 @@
 .gh-world-wallet details[open] > summary .details-chevron { transform: rotate(90deg); }
 .gh-world-wallet details > summary { -webkit-tap-highlight-color: transparent; }
 .gh-world-wallet details > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: .9rem; }
+
+
+/* RUN733 — restore readable contrast across the wallet and Pi withdrawal sheet.
+   Scoped overrides only; preserve semantic foreground/background tokens and asset colours. */
+.gh-world-wallet :where(.text-muted-foreground) { color: #4b5563 !important; }
+.dark .gh-world-wallet :where(.text-muted-foreground) { color: #cbd5e1 !important; }
+.gh-world-wallet :where(.text-muted-foreground\/80) { color: #525f70 !important; }
+.dark .gh-world-wallet :where(.text-muted-foreground\/80) { color: #cbd5e1 !important; }
+.gh-world-wallet :where([class*="bg-muted/20"], [class*="bg-muted/30"], [class*="bg-muted/40"]) {
+  border: 1px solid color-mix(in srgb, var(--foreground) 13%, transparent);
+}
+.gh-wsheet { color: var(--foreground); }
+.gh-wsheet :where(.text-muted-foreground) { color: #4b5563 !important; }
+.dark .gh-wsheet :where(.text-muted-foreground) { color: #cbd5e1 !important; }
+.gh-wsheet [role="alert"], .gh-wsheet [role="status"] {
+  font-size: .78rem; line-height: 1.55; overflow-wrap: anywhere;
+}
+.gh-wsheet [data-payout-consent-refresh] { border: 1px solid #f59e0b; }

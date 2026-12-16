@@ -24,6 +24,8 @@ import {
 } from "lucide-react"
 import { openService, navigateTo } from "@/lib/navigation/navigate"
 import { EventsDiscoveryScreen } from "@/components/ghc/events-discovery-screen"
+import { JobsEducationDiscoveryScreen } from "@/components/ghc/jobs-education-discovery-screen"
+import { TransportHospitalityDiscoveryScreen } from "@/components/ghc/transport-hospitality-discovery-screen"
 import { ServicesDirectoryScreen } from "@/components/ghc/services-directory-screen"
 import { CharityImpactScreen } from "@/components/ghc/charity-impact-screen"
 import {
@@ -134,6 +136,7 @@ function ServiceCard({
     <button
       type="button"
       id={`eco-svc-${service.id}`}
+      data-gh-service-card={service.id}
       onClick={() => onSelect(service)}
       disabled={service.status === "UNAVAILABLE"}
       aria-label={interactive ? `Open ${service.title}` : `${service.title}, ${badge?.label || service.status}`}
@@ -248,8 +251,16 @@ export function GreenHavenEcosystemScreen({
   })).filter((category) => category.services.length > 0), [categoryServices])
 
   const handleSelect = useCallback((service: EcosystemService) => {
-    if (service.id === "events" || service.id === "services-ip" || service.id === "impact-history") {
+    if (service.id === "events" || service.id === "services-ip" || service.id === "impact-history" || service.id === "jobs" || service.id === "education") {
       setFocusId(service.id)
+      return
+    }
+    if (["transport", "logistics", "road", "rail", "air", "sea"].includes(service.id)) {
+      setFocusId("transport")
+      return
+    }
+    if (["hotels", "accommodation", "reservations", "travel"].includes(service.id)) {
+      setFocusId("hospitality")
       return
     }
     if (service.id === "field-research") {
@@ -265,6 +276,10 @@ export function GreenHavenEcosystemScreen({
   }, [])
 
   if (focusId === "events") return <EventsDiscoveryScreen onBack={() => setFocusId(null)} />
+  if (focusId === "jobs") return <JobsEducationDiscoveryScreen kind="jobs" onBack={() => setFocusId(null)} />
+  if (focusId === "education") return <JobsEducationDiscoveryScreen kind="education" onBack={() => setFocusId(null)} />
+  if (focusId === "transport") return <TransportHospitalityDiscoveryScreen kind="transport" onBack={() => setFocusId(null)} />
+  if (focusId === "hospitality") return <TransportHospitalityDiscoveryScreen kind="hospitality" onBack={() => setFocusId(null)} />
   if (focusId === "services-ip") return <ServicesDirectoryScreen onBack={() => setFocusId(null)} onOpenMarketplace={(listingId) => navigateTo("marketplace", { listingId })} />
   if (focusId === "impact-history") return <CharityImpactScreen onBack={() => setFocusId(null)} />
   if (detailService) return <ComingSoonPanel service={detailService} onBack={() => setDetailService(null)} />

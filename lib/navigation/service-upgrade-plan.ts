@@ -35,6 +35,7 @@ const SERVICE_CONTEXT: Readonly<Record<string, string>> = {
   "marketplace": "product discovery, verified listings, seller identity, orders, fulfilment, and dispute evidence",
   "seller-centre": "seller onboarding, catalogue ownership, inventory, order operations, and seller analytics",
   "orders": "buyer and seller order views, payment evidence, fulfilment milestones, and dispute resolution",
+  "jobs": "employer and candidate identity, job discovery, applications, hiring workflows, workplace safety, and employment records",
   "services-ip": "professional service profiles, provider verification, scope definition, delivery, and reviews",
   "intellectual-marketplace": "digital ownership, licensing terms, rights verification, secure delivery, and infringement handling",
   "education": "learning programme governance, educator verification, learner pathways, and credentials",

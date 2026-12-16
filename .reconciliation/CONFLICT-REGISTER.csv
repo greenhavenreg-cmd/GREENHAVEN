@@ -1,0 +1,115 @@
+path,comparison,handling
+.env.example,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+.gitignore,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+LATEST-PROJECT-BUNDLE-README.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+MIGRATION-SOURCE-MANIFEST.csv,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+README.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+VERIFIED_MANIFEST.txt,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+app/admin/a2u-qualification/page.tsx,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+app/api/economy/earnings/withdrawable/route.ts,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+app/api/economy/maintenance/release-stale-holds/route.ts,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+app/api/identity/me/route.ts,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+app/api/identity/wallet-authorization/route.ts,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+app/gh-wallet-premium.css,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+app/layout.tsx,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+components/ghc/charity-impact-screen.tsx,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+components/ghc/enhanced-feed-screen.tsx,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+components/ghc/events-discovery-screen.tsx,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+components/ghc/greenhaven-ecosystem-screen.tsx,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+components/ghc/pi-withdraw-sheet.tsx,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+components/ghc/premium-community-hub.tsx,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+components/ghc/premium-membership-screen.tsx,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+components/ghc/services-directory-screen.tsx,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+components/ghc/short-video-screen.tsx,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+components/legal-page.tsx,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+config/mainnet-release-contract.json,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+config/mainnet.env.example,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+config/migration-reconciliation-policy.json,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+config/release-parity.json,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+config/release-plan-status.json,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+docs/CURRENT_BUILD_CONTEXT.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+docs/INDEX.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+docs/MIGRATION_CHECKLIST.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+docs/PI_A2U_ECOSYSTEM_QUALIFICATION.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+docs/PROJECT_TRUTH.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+docs/SOURCE_OF_TRUTH.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+docs/UPGRADE-WORKLOG-0.338.274.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+docs/phase2/RUN580-RUNTIME-SCREEN-MAP.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+docs/phase2/RUN581-SCREEN-DATA-DEPENDENCY-TRACE.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+docs/phase2/RUN584-PHASE1-ARCHITECTURE-AUTHORITY.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+docs/phase2/RUN585-ARCHITECTURE-AUDIT-MACHINE-REPORT.json,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+docs/phase2/RUN585-COMPLETE-DEPENDENCY-COMPONENT-DESIGN-SYSTEM-AUDIT.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+e2e/phase7-experience-quality.spec.ts,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+features/marketplace/sections/browse-section.tsx,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+features/wallet/wallet-balance.tsx,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+lib/app-release.ts,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+lib/architecture/domain-mutation-route-owners.json,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+lib/navigation/service-registry.ts,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+lib/navigation/service-upgrade-plan.ts,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+lib/server/health/withdrawals-health.ts,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+lib/server/membership/unified-entitlement-resolver.ts,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+lib/server/messaging/message-store.ts,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+lib/system-config.ts,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+package-lock.json,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+package.json,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+release/mainnet/.env.example,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+release/mainnet/README.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+release/mainnet/migration-plan.json,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+release/mainnet/release-contract.json,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-doc-hygiene.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-ecosystem-thirty-upgrade-coverage.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-migration-source-manifest.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-phase1-strategic-foundations.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-phase23-migration-integrity.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-phase24-release-review.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-phase26-wallet-ledger-resilience.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-phaseA-premium-entitlements.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-project-truth.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-run300-release-integrity.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-run305-quiet-premium-interface.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-run510-rpc-source-drift.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-run559-membership-production.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-run560-membership-entitlement-hardening.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-run663-experience-quality.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-run683-mainnet-isolation.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-run684-mainnet-boundary.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-run696-plans1-4.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-run700-plan1-4-reconciliation.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/check-supabase-mainnet-release-gate.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/generate-migration-inventory.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/generate-run585-phase1-complete-architecture-audit.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/lib/supabase-migration-layout.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/test-ecosystem-service-registry.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+scripts/test-run272-vercel-build-prep.mjs,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+supabase/MAINNET-MIGRATION-PLAN-RUN684.json,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+supabase/TESTNET_APPLY_ORDER.md,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+vercel.json,main vs testnet,Both versions preserved; Testnet selected in runtime tree; semantic review required
+MIGRATION-SOURCE-MANIFEST.csv,main vs pr23,pr23 alternative preserved; semantic review required
+VERIFIED_MANIFEST.txt,main vs pr23,pr23 alternative preserved; semantic review required
+components/ghc/challenge-composer.tsx,main vs pr23,pr23 alternative preserved; semantic review required
+components/ghc/profile-screen.tsx,main vs pr23,pr23 alternative preserved; semantic review required
+config/migration-reconciliation-policy.json,main vs pr23,pr23 alternative preserved; semantic review required
+docs/MIGRATION_CHECKLIST.md,main vs pr23,pr23 alternative preserved; semantic review required
+scripts/check-run552-composer-production-readiness.mjs,main vs pr23,pr23 alternative preserved; semantic review required
+scripts/check-run553-composer-community-second-pass.mjs,main vs pr23,pr23 alternative preserved; semantic review required
+scripts/check-run684-mainnet-boundary.mjs,main vs pr23,pr23 alternative preserved; semantic review required
+scripts/check-run700-plan1-4-reconciliation.mjs,main vs pr23,pr23 alternative preserved; semantic review required
+scripts/check-supabase-mainnet-release-gate.mjs,main vs pr23,pr23 alternative preserved; semantic review required
+scripts/generate-migration-inventory.mjs,main vs pr23,pr23 alternative preserved; semantic review required
+supabase/MAINNET-MIGRATION-PLAN-RUN684.json,main vs pr23,pr23 alternative preserved; semantic review required
+supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv,main vs pr23,pr23 alternative preserved; semantic review required
+supabase/TESTNET_APPLY_ORDER.md,main vs pr23,pr23 alternative preserved; semantic review required
+MIGRATION-SOURCE-MANIFEST.csv,testnet vs pr24,pr24 alternative preserved; semantic review required
+VERIFIED_MANIFEST.txt,testnet vs pr24,pr24 alternative preserved; semantic review required
+components/ghc/challenge-composer.tsx,testnet vs pr24,pr24 alternative preserved; semantic review required
+components/ghc/profile-screen.tsx,testnet vs pr24,pr24 alternative preserved; semantic review required
+config/migration-reconciliation-policy.json,testnet vs pr24,pr24 alternative preserved; semantic review required
+docs/MIGRATION_CHECKLIST.md,testnet vs pr24,pr24 alternative preserved; semantic review required
+scripts/check-migration-source-manifest.mjs,testnet vs pr24,pr24 alternative preserved; semantic review required
+scripts/check-run552-composer-production-readiness.mjs,testnet vs pr24,pr24 alternative preserved; semantic review required
+scripts/check-run553-composer-community-second-pass.mjs,testnet vs pr24,pr24 alternative preserved; semantic review required
+scripts/check-run700-plan1-4-reconciliation.mjs,testnet vs pr24,pr24 alternative preserved; semantic review required
+scripts/check-supabase-mainnet-release-gate.mjs,testnet vs pr24,pr24 alternative preserved; semantic review required
+scripts/generate-migration-inventory.mjs,testnet vs pr24,pr24 alternative preserved; semantic review required
+supabase/TESTNET_APPLY_ORDER.md,testnet vs pr24,pr24 alternative preserved; semantic review required

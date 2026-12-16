@@ -50,12 +50,12 @@ Onboarding is a separate identity/onboarding gate and is not a primary destinati
 
 | Status | Entries |
 |---|---:|
-| ACTIVE | 16 |
+| ACTIVE | 18 |
 | BETA | 0 |
-| COMING_SOON | 27 |
+| COMING_SOON | 26 |
 | UNAVAILABLE | 0 |
 
-- Registry entries detected: **43**.
+- Registry entries detected: **44**.
 - Service status is registry metadata; it must not be interpreted as proof of backend, operational, or commercial readiness.
 
 ## 5. Traceability still required

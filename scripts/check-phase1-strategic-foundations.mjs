@@ -10,7 +10,7 @@ const assets = read('lib/asset-separation.ts')
 const reconcile = read('lib/server/economy/cross-feature-reconcile.ts')
 const pin = read('lib/server/identity/withdrawal-pin-proof.ts')
 const durable = read('lib/server/economy/durable-emission.ts')
-const migrationFiles = readdirSync(join(root, 'supabase/migrations')).filter((x) => x.endsWith('.sql')).sort()
+const migrationFiles = [...readdirSync(join(root, 'supabase/migrations')).filter((x) => x.endsWith('.sql')), ...readdirSync(join(root, 'supabase/migrations-mainnet')).filter((x) => x.endsWith('.sql'))].sort()
 const mappedPaths = [...owners.matchAll(/\"((?:lib|app|contexts|features|components)\/[^\"]+)\"/g)].map((m) => m[1])
 const manifest = read('MIGRATION-SOURCE-MANIFEST.csv').trim().split(/\r?\n/).slice(1).map((x) => x.split(',')[0]).filter(Boolean).sort()
 const checks = [
@@ -26,7 +26,7 @@ const checks = [
   ['withdrawal PIN proof is short-lived and HMAC-bound', /createHmac\("sha256"/.test(pin) && /TTL_MS/.test(pin) && /timingSafeEqual/.test(pin)],
   ['durable activity grants use database RPC rather than process-local state', /ghc_activity_try_grant/.test(durable) && /isDatabaseConfigured/.test(durable)],
   ['all declared domain ownership paths exist in this source tree', mappedPaths.length > 0 && mappedPaths.every((p) => existsSync(join(root, p)))],
-  ['migration manifest filenames exactly match current SQL migration tree', migrationFiles.length === manifest.length && migrationFiles.every((x, i) => x === manifest[i])],
+  ['migration manifest filenames exactly match combined Testnet and Mainnet source trees', migrationFiles.length === manifest.length && migrationFiles.every((x, i) => x === manifest[i])],
   ['existing migration policy register remains present', existsSync(join(root, 'docs/architecture/MIGRATION_READINESS_STATES.md'))],
   ['backup artifact verifier remains available', existsSync(join(root, 'scripts/verify-database-backup-artifact.mjs'))],
 ]

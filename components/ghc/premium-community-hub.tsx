@@ -13,6 +13,7 @@ import { isStrictlyOlderFeedCursor } from "@/lib/feed/phase5-feed-primitives"
 import type { Post } from "@/lib/ghc-types"
 import { CommunityCanonicalPostCard } from "./community-canonical-post-card"
 import { CommunityReadOnlyPostCard } from "./community-read-only-post-card"
+import { CommunityMembershipHistory } from "./community-membership-history"
 import { useCallback, useMemo, useState, useEffect, useRef } from "react"
 import { onCloseTransientUI } from "@/lib/transient-ui"
 import {
@@ -998,6 +999,8 @@ export function PremiumCommunityHub({
           </div>
         </div>
 
+        <CommunityMembershipHistory communityId={community.id} />
+
         <div className="flex min-h-10 items-center gap-2 px-3 py-1.5">
           <div className="min-w-0 flex-1">
             {tags.length > 0 && (
@@ -1323,6 +1326,17 @@ export function PremiumCommunityHub({
                   className="mt-2 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-emerald-400"
                 />
                 <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={boardPostBusy || !onPost}
+                    onClick={() => {
+                      window.dispatchEvent(new CustomEvent("ghc:open-compose", { detail: { mode: "post", text: composeBody, communityId: community.id, communityName: community.name } }))
+                      setComposeBody("")
+                    }}
+                    className="min-h-9 rounded-xl border border-emerald-600/30 bg-emerald-50 px-3 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-950/30 dark:text-emerald-200"
+                  >
+                    Add media & open full composer
+                  </button>
                   {(["Intro yourself", "Ask a question", "Share a resource"] as const).map((prompt) => (
                     <button
                       key={prompt}
@@ -1709,6 +1723,17 @@ export function PremiumCommunityHub({
                   className="mt-1.5 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                 />
                 {discussionError ? <p className="mt-2 text-xs text-rose-700 dark:text-rose-300" role="alert">Your discussion was not published. Your draft is still here; please try again.</p> : null}
+                <button
+                  type="button"
+                  disabled={discussionBusy || !onPost}
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent("ghc:open-compose", { detail: { mode: "post", text: composeBody, communityId: community.id, communityName: community.name } }))
+                    setComposeBody("")
+                  }}
+                  className="mt-2 min-h-10 rounded-xl border border-emerald-600/30 bg-emerald-50 px-4 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-950/30 dark:text-emerald-200"
+                >
+                  Add media & open full composer
+                </button>
                 <button
                   type="button"
                   disabled={!composeBody.trim() || discussionBusy || composeBody.trim().length > 10000}
@@ -2668,7 +2693,7 @@ export function PremiumCommunityHub({
             ) : null}
 
             {onReportCommunity ? (
-              <section className="rounded-2xl border border-border bg-card p-4" aria-label="Report community">
+              <section data-gh-community-safety-report className="rounded-2xl border border-border bg-card p-4" aria-label="Report community">
                 <h2 className="text-xs font-bold text-foreground">Safety</h2>
                 <p className="mt-1 text-[11px] text-muted-foreground">
                   Report content or this community if it violates GreenHaven guidelines. Reports go to moderators.
@@ -2731,9 +2756,15 @@ export function PremiumCommunityHub({
                   Leave community
                 </button>
               )}
-              <button type="button" className="min-h-10 text-xs font-semibold text-muted-foreground">
-                Report community
-              </button>
+              {onReportCommunity ? (
+                <button
+                  type="button"
+                  onClick={() => document.querySelector<HTMLElement>("[data-gh-community-safety-report]")?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+                  className="min-h-10 text-xs font-semibold text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  Report community
+                </button>
+              ) : null}
             </div>
             {isMod && (
               <button

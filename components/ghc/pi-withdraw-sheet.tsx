@@ -736,7 +736,22 @@ export function PiWithdrawSheet({ open, onClose, availablePi, linkedUsername, on
           finalMsg = "This withdrawal already had an ambiguous Pi provider attempt. It is locked for operator reconciliation; GreenHaven will not create a replacement transfer or release the reservation without authoritative Pi evidence."
         } else if (r?.error === "PI_EARNINGS_PROVIDER_NOT_REACHED" && r.reservationReleased === true) {
           terminalOutcome = true
-          finalMsg = `The withdrawal failed before Pi sent anything, and your Pi was returned to your available balance. You can start a new withdrawal when you are ready.${/USER_NOT_FOUND/.test(String(r.diagnosticCode || "")) ? " Pi did not recognise your Pi account for this app: open GreenHaven in the Pi Browser, sign in with Pi again and allow the payments and wallet permissions first." : ""}${r.diagnosticCode ? ` Reference: ${r.diagnosticCode}` : ""}`
+          const diagnostic = String(r.diagnosticCode || "")
+          if (/MISSING_SCOPE/.test(diagnostic)) {
+            // Pi rejected A2U creation because the recipient wallet_address scope
+            // was not recognized for this exact Testnet app identity. The server
+            // has released the unstarted reservation; require a fresh explicit
+            // consent instead of continuing to show a stale green authorization.
+            setAuth((current) => current ? { ...current, authorizationActive: false, reason: "PI_WALLET_SCOPE_NOT_GRANTED" } : current)
+            setConsentDone(false)
+            setWithdrawalStep("amount")
+            setPinProofValue("")
+            setPinInput("")
+            setPinConfirmInput("")
+            finalMsg = "Pi rejected this payout because wallet-address permission is missing for the Testnet app that created the request. Your Pi was returned to Available; nothing was sent. Re-authorize the linked wallet below. If Pi still rejects it, the Testnet Pi Client ID, Server API Key and app wallet must all belong to the same Testnet Developer Portal app. Mainnet withdrawals remain disabled."
+          } else {
+            finalMsg = `The withdrawal failed before Pi sent anything, and your Pi was returned to your available balance. You can start a new withdrawal when you are ready.${/USER_NOT_FOUND/.test(diagnostic) ? " Pi did not recognise your Pi account for this app: open GreenHaven in the Pi Browser, sign in with Pi again and allow the payments and wallet permissions first." : ""}${diagnostic ? ` Reference: ${diagnostic}` : ""}`
+          }
         } else if (r?.error === "PI_EARNINGS_PROVIDER_NOT_REACHED" && /USER_NOT_FOUND/.test(String(r.diagnosticCode || ""))) {
           finalMsg = `Pi did not recognise your Pi account for this app, so nothing was sent. Your Pi is still reserved and safe. Open GreenHaven in the Pi Browser, sign in with Pi again and allow the payments and wallet permissions, then retry. Reference: ${r.diagnosticCode}`
         } else if (r?.error === "PI_EARNINGS_PROVIDER_NOT_REACHED") {

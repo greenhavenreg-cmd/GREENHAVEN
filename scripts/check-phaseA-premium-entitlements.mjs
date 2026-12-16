@@ -18,7 +18,7 @@ const checks = [
   ['Curation collections and analytics exist', catalog.includes('curation_collections') && catalog.includes('curation_analytics')],
   ['Membership entitlements are retained and unioned', resolver.includes('MEMBERSHIP_TIER_ENTITLEMENTS') && resolver.includes('[...base, ...premiumKeys]')],
   ['Premium requires verified ledger evidence', resolver.includes('row?.verified_at') && resolver.includes('validWindow')],
-  ['Pi Premium access is bound to registered service 573', resolver.includes('provider_service_id === "573"')],
+  ['Pi Premium access is bound to registered service 631', resolver.includes('provider_service_id === "631"')],
   ['Malformed entitlement lists fail closed', resolver.includes('if (!Array.isArray(value)) return []')],
   ['Premium expiry is independently evaluated', resolver.includes('current_period_end') && resolver.includes('trial_end')],
   ['Missing ledger fails closed for Premium', resolver.includes('status: "unavailable"')],

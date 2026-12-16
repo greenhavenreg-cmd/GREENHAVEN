@@ -1,7 +1,7 @@
 # GreenHaven Testnet migration review order
 
-**Generated from:** `supabase/migrations/*.sql` and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
-**Current source inventory:** 277 migrations.
+**Generated from:** `supabase/migrations/*.sql`, `supabase/migrations-mainnet/*.sql`, and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
+**Current source inventory:** 291 migrations.
 
 > **This is a review order, not permission to apply.** It does not prove remote migration history, database compatibility, or Testnet/Mainnet readiness. Never run `supabase db push` while any pending migration is held for review, approval, validation, or marked proposal. Supabase CLI does not enforce these classifications.
 
@@ -12,6 +12,14 @@ Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. Seven operations were applied 
 ## Current Testnet application overlay — RUN657 (8 December 2026)
 
 Target: `jhlsjnmfpakvibuuoygx`, PostgreSQL 17.12. The initial RUN657 overlay applied eleven post-RUN572 migrations (see `docs/testnet/RUN657-TESTNET-APPLICATION-REPORT-2026-12-08.md`). A subsequent Testnet-only follow-up applied RUN641 under remote migration version `20261208051559`; do not replay the local source timestamp or edit migration history. Twelve post-RUN572 migrations are therefore recorded as applied across the initial overlay and follow-up. Six migrations remain held: RUN644, RUN648, RUN649, RUN650, RUN655 and RUN656. RUN655/RUN656 still require PostgreSQL 17 integration and concurrency acceptance. Reconcile source-to-remote version/name/effect mappings before any further application. Mainnet was not accessed; payout execution remains disabled.
+
+## Current Testnet follow-up — RUN701 / RUN702 (12 December 2026)
+
+RUN701 is recorded in the live Testnet history as remote version 20261212172733 / run701_pi_subscription_service_631, mapped to source 20261212170000_run701_pi_subscription_service_631.sql. RUN702 is recorded as remote version 20261212172826 / run702_testnet_schema_reconciliation, mapped to source 20261212180000_run702_testnet_schema_reconciliation.sql. These exact aliases are stored in config/migration-reconciliation-policy.json; do not replay either migration or repair their history. The aliases reconcile identity only and do not replace SQL checksum/effect review. RUN701 membership statistics is recorded as remote version 20261212203721 / 20261212190000_run701_platform_and_community_membership_statistics, mapped to source 20261212190000_run701_platform_and_community_membership_statistics.sql. Its exact alias is also explicit; do not replay it. Identity mapping does not prove SQL checksum/effect equivalence.
+
+## Current Testnet profile-access follow-up — 14 December 2026
+
+The profile visibility and follow-integrity migration is recorded in live Testnet history under generated remote version 20261214141224 / profile_visibility_and_follow_integrity, mapped to source 20261214150000_profile_visibility_and_follow_integrity.sql. The migration was applied only to Testnet and the helper, media authorization and follow-target validation were verified. Do not replay it or promote it to Mainnet; the alias records identity, not independent checksum/effect equivalence.
 
 ## Required operator procedure
 
@@ -262,41 +270,41 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 232 | `20261118194252_testnet_a2u_network_fence.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 233 | `20261122133100_gh_call_sessions_conversation_fk_index.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 234 | `20261123145603_gh_identity_session_service_role_grants.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 235 | `20261124095500_run383_identity_privacy_service_role_grants.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 235 | `20261124095500_run383_identity_privacy_service_role_grants.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 236 | `20261124110000_run384_research_foreign_key_indexes.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 237 | `20261124120000_run384_server_rest_table_grants.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 238 | `20261124143000_run390_marketplace_membership_feed_read_grants.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 239 | `20261124150000_run388_research_atomic_schedule_quota.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 240 | `20261125090000_run407_service_role_earnings_ledger_privileges.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 240 | `20261125090000_run407_service_role_earnings_ledger_privileges.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 241 | `20261125120000_run396_pi_payout_history_rpc.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 242 | `20261125130000_run397_testnet_registration_bonus_100_pi.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 243 | `20261125140000_run397_referral_quality_caps_and_summary.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 244 | `20261125150000_run405_registration_backfill_account_discovery.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 245 | `20261125160000_run406_server_read_privilege_reconciliation.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 246 | `20261126090001_run429_durable_community_invitations.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 247 | `20261128120001_run516_pi_earnings_end_execution_unstarted.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 248 | `20261128150001_run517_preserve_first_payout_failure_code.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 249 | `20261129100001_run518_service_role_select_grants.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 247 | `20261128120001_run516_pi_earnings_end_execution_unstarted.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 248 | `20261128150001_run517_preserve_first_payout_failure_code.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 249 | `20261129100001_run518_service_role_select_grants.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 250 | `20261129120001_run520_payout_failure_auto_refund.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 251 | `20261129130001_platform_checkout_pi_internal_spend.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 252 | `20261129140001_platform_checkout_internal_refunds.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 253 | `20261201170300_run543_community_outgoing_join_requests.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 254 | `20261201170400_run544_durable_community_polls.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 255 | `20261202190000_run566_social_notification_keyset_pagination.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 256 | `20261203090001_gh_post_feed_view_counts.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 257 | `20261203100001_run573_engagement_roster_pagination.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 258 | `20261203110001_run574_unique_post_viewers.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 259 | `20261203190000_run594_atomic_matching_block_boundary.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 260 | `20261203200000_run596_phase7_search_keyset.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 261 | `20261203210000_run597_search_mute_privacy.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 262 | `20261203220000_run598_phase7_matching_transactional_outbox.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 263 | `20261204120000_run616_community_chat_membership_automation.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 264 | `20261205100000_phaseA_premium_service_entitlements.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 265 | `20261205120000_phaseB_creator_research_premium_entitlements.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 266 | `20261207110000_run641_messaging_scheduler_expiry.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 267 | `20261207120000_run642_social_privacy_list_rpcs.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 251 | `20261129130001_platform_checkout_pi_internal_spend.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 252 | `20261129140001_platform_checkout_internal_refunds.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 253 | `20261201170300_run543_community_outgoing_join_requests.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 254 | `20261201170400_run544_durable_community_polls.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 255 | `20261202190000_run566_social_notification_keyset_pagination.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 256 | `20261203090001_gh_post_feed_view_counts.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 257 | `20261203100001_run573_engagement_roster_pagination.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 258 | `20261203110001_run574_unique_post_viewers.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 259 | `20261203190000_run594_atomic_matching_block_boundary.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 260 | `20261203200000_run596_phase7_search_keyset.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 261 | `20261203210000_run597_search_mute_privacy.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 262 | `20261203220000_run598_phase7_matching_transactional_outbox.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 263 | `20261204120000_run616_community_chat_membership_automation.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 264 | `20261205100000_phaseA_premium_service_entitlements.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 265 | `20261205120000_phaseB_creator_research_premium_entitlements.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 266 | `20261207110000_run641_messaging_scheduler_expiry.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 267 | `20261207120000_run642_social_privacy_list_rpcs.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 268 | `20261207130000_run644_community_governance_lifecycle.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
-| 269 | `20261207140000_run645_referral_attribution_concurrency.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
+| 269 | `20261207140000_run645_referral_attribution_concurrency.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 270 | `20261207170000_run648_marketplace_seller_relationships.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 271 | `20261207180000_run649_verified_marketplace_reviews.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 272 | `20261207190000_run650_marketplace_offers_returns_storefront.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
@@ -305,6 +313,20 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 275 | `20261211030857_gh_auth_control_plane_durable.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 276 | `20261211164113_gh_auth_control_plane_schema_alignment.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 277 | `20261211220000_run684_mainnet_atomic_pi_marketplace.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+| 278 | `20261212170000_run701_pi_subscription_service_631.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 279 | `20261212180000_run702_testnet_schema_reconciliation.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 280 | `20261212190000_run701_platform_and_community_membership_statistics.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 281 | `20261213170000_run732_messaging_server_write_acl.sql` | REQUIRED | REVIEW_THEN_APPLY |
+| 282 | `20261214150000_profile_visibility_and_follow_integrity.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 283 | `20261214193426_run733_testnet_community_rpc_restore.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 284 | `20261214194142_run733_mainnet_community_media_directory_contract.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+| 285 | `20261214202239_run734_mainnet_daily_claim_v12_enablement.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+| 286 | `20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 287 | `20261215180000_run739_testnet_curation_reward_issuance_guard.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 288 | `20261216031219_run744_testnet_premium_curation_post_fk_index.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 289 | `20261216033517_testnet_messaging_conversation_service_role_write_grants.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 290 | `20261216080719_gh_profile_media_history_authorization.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 291 | `20261216080909_gh_profile_media_privacy_alignment.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 
 ## Classification meanings
 

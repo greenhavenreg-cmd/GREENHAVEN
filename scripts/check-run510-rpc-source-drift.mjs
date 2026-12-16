@@ -16,10 +16,7 @@ import assert from "node:assert/strict"
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 
-export const KNOWN_SOURCE_GAPS = [
-  "gh_call_incoming_for_user", "gh_discovery_candidates",
-  // These two live RPC dependencies still have no canonical migration or held SQL proposal source.
-]
+export const KNOWN_SOURCE_GAPS = []
 const walk = (dir, out = []) => {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name)

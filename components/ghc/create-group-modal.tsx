@@ -773,7 +773,7 @@ export function CreateGroupModal({ isOpen = true, onClose, onSubmit, isLoading =
                 <div className="space-y-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
                 <p className="text-[12px] font-bold text-foreground">Creation fee (non-refundable)</p>
                 <div className="flex gap-2">
-                  {(["GHC", "PI"] as const).map((rail) => {
+                  {(["GHC", "PI"] as const).filter((rail) => !isPiOnlyCommerceClient() || rail === "PI").map((rail) => {
                     const q = quoteCommunityCreateFeeClient(rail)
                     return (
                       <button

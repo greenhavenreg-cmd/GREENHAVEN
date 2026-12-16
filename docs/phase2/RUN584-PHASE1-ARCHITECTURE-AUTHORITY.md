@@ -11,14 +11,14 @@ RUN584 consolidates source-derived platform inventory, navigation authority, ser
 
 ## 1. Repository topology (source inventory)
 
-- App Router source files: **370**
+- App Router source files: **377**
 - Page files: **14**
 - Layout files: **1**
-- API route handlers: **336**
-- CSS files: **13**
-- Supabase SQL migrations: **277**
+- API route handlers: **338**
+- CSS files: **18**
+- Supabase SQL migrations: **279**
 - Top-level lib domains/modules: **57**
-- Service registry entries detected: **43**
+- Service registry entries detected: **44**
 
 These counts describe the checked-out source tree. They do not establish runtime use, remote migration application or production availability.
 
@@ -34,6 +34,7 @@ These counts describe the checked-out source tree. They do not establish runtime
 | auth | 13 |
 | business | 1 |
 | communities | 14 |
+| community-statistics | 1 |
 | connections | 3 |
 | economy | 52 |
 | ecosystem | 2 |
@@ -53,7 +54,7 @@ These counts describe the checked-out source tree. They do not establish runtime
 | operator | 7 |
 | payments | 17 |
 | pi | 2 |
-| premium | 3 |
+| premium | 4 |
 | productivity | 14 |
 | profile | 2 |
 | public | 2 |
@@ -132,9 +133,9 @@ The canonical catalogue owns destination IDs, destination type, category, status
 
 | Status | Entries detected |
 |---|---:|
-| ACTIVE | 16 |
+| ACTIVE | 18 |
 | BETA | 0 |
-| COMING_SOON | 27 |
+| COMING_SOON | 26 |
 | UNAVAILABLE | 0 |
 
 Service status must remain truthful. ACTIVE is not a substitute for backend, payment, support, operational and compliance readiness. BETA requires an explicit limited-release posture. COMING_SOON and UNAVAILABLE must not expose fake operational journeys.
@@ -222,11 +223,16 @@ This is a first-level ownership proposal derived from directory boundaries, not 
 - `app/gh-experience-atlas-run681.css`
 - `app/gh-experience-elite-run677.css`
 - `app/gh-experience-polish.css`
+- `app/gh-immersive-experience-run725.css`
 - `app/gh-mainnet-experience-run684.css`
 - `app/gh-premium-overhaul.css`
 - `app/gh-premium-system-v3.css`
 - `app/gh-product-experience-v2.css`
+- `app/gh-product-wide-first-wave-run721.css`
+- `app/gh-screen-refinement-run723.css`
+- `app/gh-signature-stripes-run720.css`
 - `app/gh-success-moment.css`
+- `app/gh-unified-liquid-experience-run722.css`
 - `app/gh-wallet-premium.css`
 - `app/gh-world-class-run685.css`
 - `app/globals.css`

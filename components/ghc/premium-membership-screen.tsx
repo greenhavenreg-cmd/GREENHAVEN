@@ -34,11 +34,8 @@ import {
   type MembershipStatus,
 } from "@/lib/domains/membership-domain"
 import { useGHC } from "@/contexts/ghc-context"
-<<<<<<< Updated upstream
 import { isPiPaymentsAvailable } from "@/lib/gh-pay"
-=======
 import { isMainnetClient } from "@/lib/client/pi-only-commerce"
->>>>>>> Stashed changes
 import { runGhPayMembership } from "@/components/ghc/gh-pay-panel"
 import { SurfaceIntro } from "@/components/ghc/ui/product-surface"
 import { notificationSystem } from "@/lib/notifications"
@@ -46,6 +43,7 @@ import { FilterPanel } from "@/components/ghc/filtering/filter-panel"
 import { FilterSummary } from "@/components/ghc/filtering/filter-summary"
 import { matchesFilterQuery } from "@/lib/filtering/filter-utils"
 import { celebrate } from "@/lib/success-moment"
+import { PiPremiumSubscriptionCard } from "@/components/ghc/premium/pi-premium-subscription-card"
 
 function emitMembershipActivated(tier: string, method: "pi" | "ghc" | "external") {
   // RUN524: callers reach this only after the authoritative status read confirmed the tier.
@@ -968,6 +966,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
         className="gh-premium-membership-content min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-3 scrollbar-hide [-webkit-overflow-scrolling:touch] touch-pan-y"
         style={{ paddingBottom: "var(--gh-screen-bottom-inset)" }}
       >
+      <PiPremiumSubscriptionCard />
       {recoverHint ? (
         <div className="mx-3 mt-2 rounded-[1.25rem] border border-border/60 bg-card px-3.5 py-2.5 shadow-sm">
           <p className="text-[11px] leading-snug text-muted-foreground">
@@ -1688,14 +1687,14 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
               {period} paid month{period === 1 ? "" : "s"} · one bonus month · prepaid term
             </p>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Review the two separate payment prices below, then choose one payment method. This is a one-time prepaid purchase for {period} paid month{period === 1 ? "" : "s"} plus one bonus month ({period + 1} months of access). The Pi amount is a separate catalog price, not a conversion of GHC. Benefits activate only after the server verifies payment and confirms the entitlement. This does not change verification or reputation.
+              {isMainnetClient() ? "Review the Pi payment price below, then choose the payment method. This is a one-time prepaid purchase for " : "Review the two separate payment prices below, then choose one payment method. This is a one-time prepaid purchase for "}{period} paid month{period === 1 ? "" : "s"} plus one bonus month ({period + 1} months of access). The Pi amount is a separate catalog price, not a conversion of GHC. Benefits activate only after the server verifies payment and confirms the entitlement. This does not change verification or reputation.
             </p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <div className="rounded-xl border border-border bg-muted/40 px-3 py-2">
+            <div className={isMainnetClient() ? "mt-3 grid grid-cols-1 gap-2" : "mt-3 grid grid-cols-2 gap-2"}>
+              {!isMainnetClient() ? (<div className="rounded-xl border border-border bg-muted/40 px-3 py-2">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">GHC price</p>
                 <p className="mt-1 text-lg font-black text-foreground">{getMembershipGhcPrice(confirmTier, period).chargeGhc.toLocaleString()} GHC</p>
                 <p className="text-[10px] text-muted-foreground">List {getMembershipGhcPrice(confirmTier, period).listPriceGhc.toLocaleString()} · save {getMembershipGhcPrice(confirmTier, period).discountGhc.toLocaleString()} ({getMembershipGhcPrice(confirmTier, period).discountPct}%)</p>
-              </div>
+              </div>) : null}
               <div className="rounded-xl border border-border bg-muted/40 px-3 py-2">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Pi price</p>
                 <p className="mt-1 text-lg font-black text-foreground">{getMembershipPiPrice(confirmTier, period).chargePi.toLocaleString()} π</p>
@@ -1735,7 +1734,6 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
             </div>
             <p className="mt-3 text-[11px] font-semibold text-muted-foreground">Payment methods</p>
             <div className="mt-2 flex flex-col gap-2">
-<<<<<<< Updated upstream
               {isPiPaymentsAvailable() ? (
                 <button
                   type="button"
@@ -1754,22 +1752,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                   Pay with π is available in the Pi Browser after GH Pay is configured.
                 </p>
               )}
-              <button
-=======
-              <button
-                type="button"
-                disabled={isOffline || Boolean(busy) || !rolloutAcknowledged}
-                aria-busy={busy?.tier === confirmTier && busy?.method === "pi"}
-                onClick={() => void purchase(confirmTier, "pi")}
-                className="gh-btn gh-btn-primary flex min-h-11 w-full items-center justify-center gap-2 disabled:pointer-events-none disabled:opacity-60"
-              >
-                {busy?.tier === confirmTier && busy?.method === "pi" ? (
-                  <Loader2 size={16} className="animate-spin" aria-hidden />
-                ) : null}
-                Pay with π · {getMembershipPiPrice(confirmTier, period).chargePi.toLocaleString()} π
-              </button>
               {!isMainnetClient() ? (<button
->>>>>>> Stashed changes
                 type="button"
                 disabled={isOffline || Boolean(busy) || !rolloutAcknowledged}
                 aria-busy={busy?.tier === confirmTier && busy?.method === "ghc"}
@@ -1780,7 +1763,7 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                   <Loader2 size={16} className="animate-spin" aria-hidden />
                 ) : null}
                 Pay with GHC · {getMembershipGhcPrice(confirmTier, period).chargeGhc.toLocaleString()} GHC
-              </button>
+              </button>) : null}
               <button
                 type="button"
                 onClick={() => setConfirmTier(null)}

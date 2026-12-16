@@ -9,7 +9,7 @@ import { getByGhUserId } from "@/lib/server/identity/pi-identity-store"
 import { getWalletAuthorization } from "@/lib/server/identity/wallet-authorization"
 import { ensurePublicIdentity } from "@/lib/server/economy/public-id"
 import { deriveGreenHavenId } from "@/lib/domains/greenhaven-id"
-import { isGhcMembershipUpgradeEnabled, isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
+import { isGhcMembershipUpgradeEnabled, isMainnetDeployment, isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
 import { isPiSandboxEnv } from "@/lib/server/economy/testnet-unlock"
 
 export const runtime = "nodejs"
@@ -46,8 +46,10 @@ export async function GET(request: Request) {
       piAppUidPresent: Boolean(pi?.piAppUid),
       verifiedAt: pi?.verifiedAt || null,
       onboardingCompleted: pi?.onboardingCompleted === true,
-      /** Pi-only fee posture — informational for UI copy */
-      walletAuthorization: await getWalletAuthorization(auth.userId),
+      /** Mainnet outgoing payouts are disabled; never query the Testnet-era authorization RPC. */
+      walletAuthorization: isMainnetDeployment()
+        ? { ok: true, enabled: false, status: "disabled", authorizationActive: false, uidMatchesAuthorization: false, reason: "MAINNET_OUTGOING_WALLET_NOT_APPROVED" }
+        : await getWalletAuthorization(auth.userId),
       piOnlyCommerce: isPiOnlyCommerceEnabled(),
       /** GHC remains off general commerce rails; Testnet may explicitly allow membership utility spend. */
       ghcPaymentRailEnabled: !isPiOnlyCommerceEnabled(),

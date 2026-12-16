@@ -5,7 +5,6 @@ const PUBLIC_ROUTES = [
   { path: "/terms", heading: "Terms of Service" },
   { path: "/privacy", heading: "Privacy Policy" },
   { path: "/support", heading: "Help & Support" },
-  { path: "/portal-setup", heading: /Pi Developer Portal/ },
 ] as const
 const VIEWPORTS = [
   { width: 320, height: 740, name: "compact-phone" },
@@ -96,6 +95,12 @@ test.describe("Phase 25 — public experience, responsive and semantic quality",
     })
   }
 
+  test("portal setup remains protected for unauthenticated visitors", async ({ page }) => {
+    await page.goto("/portal-setup", { waitUntil: "domcontentloaded" })
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/")
+    await expect.poll(() => new URL(page.url()).searchParams.get("auth_required")).toBe("1")
+  })
+
   test("legal and support navigation links resolve to the expected public destinations", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     for (const path of ["/terms", "/privacy", "/support"]) {
@@ -110,6 +115,7 @@ test.describe("Phase 25 — public experience, responsive and semantic quality",
   })
 
   test("keyboard traversal keeps focus on-screen and visible across the support experience", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
     await page.setViewportSize({ width: 320, height: 640 })
     await page.goto("/support", { waitUntil: "domcontentloaded" })
     await page.keyboard.press("Tab")
@@ -185,6 +191,7 @@ test.describe("Phase 25 — public experience, responsive and semantic quality",
   })
 
   test("long legal documents support real anchor navigation and readable scroll position", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto("/terms", { waitUntil: "domcontentloaded" })
     const toc = page.getByRole("navigation", { name: "On this page" })
@@ -195,9 +202,8 @@ test.describe("Phase 25 — public experience, responsive and semantic quality",
     await firstSection.click()
     const target = page.locator(href!)
     await expect(target).toBeVisible()
-    const top = await target.evaluate((node) => node.getBoundingClientRect().top)
-    expect(top).toBeGreaterThanOrEqual(-1)
-    expect(top).toBeLessThan(160)
+    await expect.poll(() => target.evaluate((node) => node.getBoundingClientRect().top), { timeout: 5_000 }).toBeGreaterThanOrEqual(-1)
+    await expect.poll(() => target.evaluate((node) => node.getBoundingClientRect().top), { timeout: 5_000 }).toBeLessThan(160)
   })
 })
 

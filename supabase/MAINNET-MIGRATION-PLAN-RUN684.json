@@ -6,24 +6,28 @@
   "automaticApply": false,
   "productionMigrationExecution": "BLOCKED_PENDING_OWNER_APPROVAL_AND_REHEARSAL",
   "observedLiveHistory": {
-    "rows": 126,
+    "rows": 136,
     "mappedToCurrentSourceManifest": 2,
-    "unmatchedRows": 124,
-    "knownAppliedSourceMigrations": [
+    "exactSourceSha256Matches": 2,
+    "normalizedSqlCandidateMatches": 7,
+    "unmatchedRows": 127,
+    "unresolvedAfterNormalizedCandidateReview": 120,
+    "nameOnlyIdentityCandidates": [
       "20261211030857_gh_auth_control_plane_durable.sql",
       "20261211164113_gh_auth_control_plane_schema_alignment.sql"
     ],
-    "unmatchedHistoryAction": "Do not generate replay SQL or infer filenames. Reconcile each live version to exact source hash and deployed commit."
+    "unmatchedHistoryAction": "Do not generate replay SQL, infer filenames, or create source aliases from names alone. Seven rows have normalized SQL-text candidates only, but all seven raw deployed SHA-256 values differ from the candidate source-file SHA-256. The remaining 120 rows have no normalized-content match in the current source tree. Recover original source/CI artifact and deployed commit evidence before mapping any row."
   },
   "sourceInventory": {
-    "total": 277,
+    "total": 285,
     "mainnetReviewRequiredNotApproved": 119,
     "holdForExplicitApproval": 1,
     "doNotApplyWithoutWrittenApproval": 2,
-    "excludeFromMainnetCandidate": 9,
+    "excludeFromMainnetCandidate": 14,
     "holdForDisposablePostgres17Rehearsal": 143,
-    "appliedMainnetDoNotReplay": 2,
-    "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1
+    "appliedMainnetDoNotReplay": 4,
+    "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1,
+    "appliedMainnetExactSource": 9
   },
   "newMainnetOnlyMigration": {
     "version": "20261211220000",
@@ -49,5 +53,21 @@
     "testnetDatabaseMustNotReceiveMainnetOnlyMigration": true,
     "mainnetMustNotReceiveTestnetMigrations": true,
     "allMigrationChangesRequireExplicitApproval": true
+  },
+  "additionalAppliedMainnetMigration": {
+    "version": "20261214194142",
+    "file": "20261214194142_run733_mainnet_community_media_directory_contract.sql",
+    "purpose": "Create private Community media storage and API-compatible member-directory pagination.",
+    "status": "APPLIED_EXACT_SOURCE",
+    "sha256": "e6c218d2bf674bc3a03bc045597ba8f64911cf654edfd5550a8420ea568e0834",
+    "bytes": 2924
+  },
+  "additionalAppliedMainnetMigration2": {
+    "version": "20261214202239",
+    "file": "20261214202239_run734_mainnet_daily_claim_v12_enablement.sql",
+    "purpose": "Enable Mainnet Daily Claim v1.2 with profile eligibility, streak idempotency, 48-hour pending redemption and issuance controls.",
+    "status": "APPLIED_EXACT_SOURCE",
+    "sha256": "3cc90f12e6e270eee2c6d6f75f702eec5986c6a909ceb3e1af70bba1a39b3f1e",
+    "bytes": 24831
   }
 }

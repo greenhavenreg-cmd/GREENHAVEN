@@ -10,6 +10,8 @@ import { checkRateLimit } from "@/lib/server/economy/rate-limit"
 import { getServerProfile, serverProfileToClientPartial, isProfileStoreDurable } from "@/lib/server/identity/profile-store"
 import { getReputationState } from "@/lib/server/reputation/store"
 import { socialDbConfigured, socialRpc } from "@/lib/server/social/rpc"
+import { canViewProfileByVisibility, hasMutualMatch } from "@/lib/server/social/profile-visibility"
+import { canReceiveDirectMessage } from "@/lib/server/messaging/message-store"
 import { projectPublicProfile, type ServerPrivacySettings } from "@/lib/server/privacy-feed-contract"
 
 export const runtime = "nodejs"
@@ -21,8 +23,15 @@ function privacyFromPayload(payload: Record<string, unknown>): Partial<ServerPri
     : (payload.privacy && typeof payload.privacy === "object")
       ? payload.privacy as Record<string, unknown>
       : {}
+  const visibility = String(raw.profileVisibility ?? payload.profileVisibility ?? "everyone").trim().toLowerCase()
+  const whoCanFollow = String(raw.whoCanFollow ?? payload.whoCanFollow ?? "everyone").trim().toLowerCase()
   return {
-    profileVisibility: raw.profileVisibility === "hidden" || raw.profileVisibility === "matches-only" ? raw.profileVisibility : "everyone",
+    profileVisibility: ["hidden", "private", "no-one", "no_one"].includes(visibility)
+      ? "hidden"
+      : visibility === "matches-only" ? "matches-only" : "everyone",
+    whoCanFollow: ["everyone", "matches-only", "no-one"].includes(whoCanFollow)
+      ? whoCanFollow as ServerPrivacySettings["whoCanFollow"]
+      : "everyone",
     showActivity: raw.showActivity !== false,
     showInterests: raw.showInterests !== false,
     showCommunities: raw.showCommunities !== false,
@@ -47,7 +56,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ userId: str
   const isOwner = auth.userId === targetUserId
   const privacy = privacyFromPayload(record.profilePayload || {})
 
-  let relationship = { isFollowing: false, blocked: false, followersCount: 0, followingCount: 0 }
+  let relationship: { isFollowing: boolean; blocked: boolean; followersCount?: number; followingCount?: number; isMatched?: boolean; canMessage?: boolean; canFollow?: boolean } = { isFollowing: false, blocked: false }
   if (socialDbConfigured()) {
     const status = await socialRpc("gh_follow_status", { p_actor_id: auth.userId, p_target_id: targetUserId })
     if (status.ok && status.data && typeof status.data === "object") {
@@ -59,9 +68,22 @@ export async function GET(request: Request, ctx: { params: Promise<{ userId: str
     }
   }
   if (!isOwner && relationship.blocked) return NextResponse.json({ ok: false, error: "PROFILE_UNAVAILABLE" }, { status: 404, headers: { "Cache-Control": "no-store" } })
-  // matches-only remains fail-closed until GreenHaven has a canonical durable match relation.
-  if (!isOwner && privacy.profileVisibility === "hidden") return NextResponse.json({ ok: false, error: "PROFILE_PRIVATE" }, { status: 403, headers: { "Cache-Control": "no-store" } })
-  if (!isOwner && privacy.profileVisibility === "matches-only") return NextResponse.json({ ok: false, error: "PROFILE_PRIVATE" }, { status: 403, headers: { "Cache-Control": "no-store" } })
+  if (!isOwner && !await canViewProfileByVisibility(auth.userId, targetUserId, privacy.profileVisibility)) {
+    return NextResponse.json({ ok: false, error: "PROFILE_PRIVATE" }, { status: 403, headers: { "Cache-Control": "no-store" } })
+  }
+
+  const isMatched = !isOwner ? await hasMutualMatch(auth.userId, targetUserId) : false
+  const dmPermission = !isOwner ? await canReceiveDirectMessage(auth.userId, targetUserId) : { allowed: false }
+  relationship = {
+    ...relationship,
+    isMatched,
+    canMessage: !isOwner && dmPermission.allowed,
+    canFollow: !isOwner && socialDbConfigured() && !relationship.blocked && (
+      relationship.isFollowing ||
+      privacy.whoCanFollow === "everyone" ||
+      (privacy.whoCanFollow === "matches-only" && isMatched)
+    ),
+  }
 
   const full = serverProfileToClientPartial(record)
   const profile = projectPublicProfile(full, {

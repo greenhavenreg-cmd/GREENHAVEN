@@ -1,0 +1,13 @@
+{
+  "project": "GREENHAVEN",
+  "purpose": "GitHub-ready dual-environment reconciliation candidate; not release-approved",
+  "runtime_baseline": "testnet branch head",
+  "source_commits": {
+    "main": "141106ae367eede1215316f0f70be2f9b8d2bcd0",
+    "testnet": "bd6512cdb7bc9826ac2c79d96fd1be94117acc3a",
+    "pr23": "e09adee5894a06b142c657ed9357dc72c6124640",
+    "pr24": "d98ede8c61eec1c49ceeeba15df7ff7cbf00e4d8"
+  },
+  "selection_policy": "Testnet version selected for shared runtime paths; Mainnet-only files added where paths do not collide. Conflicting Mainnet and PR alternatives retained under .reconciliation/variants.",
+  "unresolved": "Semantic merge of conflicting source files, migration policy/inventory reconciliation, CI/build/deployment and Pi Browser release validation."
+}

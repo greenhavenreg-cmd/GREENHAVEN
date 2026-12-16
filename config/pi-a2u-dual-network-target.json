@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "ownerRequestedOperationalTargetPerNetwork": 11,
+  "targetMeaning": "More than ten independently verified, completed App-to-User payments per network.",
+  "notAnOfficialClaim": "The 11-payment target is GreenHaven's owner-requested operational buffer. It is not asserted to be a universal published Pi listing requirement.",
+  "testnet": {
+    "network": "Pi Testnet",
+    "qualificationRegister": "Testnet-only",
+    "minimumDistinctFullyKycPassedRecipients": 5,
+    "coreTeamGuidanceRecordedInProjectDocs": 5,
+    "operationalTargetCount": 11,
+    "paymentEvidence": [
+      "Pi Platform API getPayment verification",
+      "direction=app_to_user",
+      "network=Pi Testnet",
+      "transaction verified",
+      "developer completed",
+      "provider destination matches server-verified wallet authorization",
+      "GreenHaven A2U metadata and payoutRequestId",
+      "unique provider payment ID and blockchain txid"
+    ],
+    "syntheticOrRecycledPaymentsAllowed": false
+  },
+  "mainnet": {
+    "network": "Pi Mainnet",
+    "operationalTargetCount": 11,
+    "status": "BLOCKED_PENDING_PI_OUTGOING_WALLET_APPROVAL_AND_SEPARATE_MAINNET_IMPLEMENTATION",
+    "a2uExecutionEnabled": false,
+    "qualificationRegisterAvailable": false,
+    "requiredBeforeActivation": [
+      "Pi Developer Portal outgoing-wallet approval for the Mainnet app",
+      "separately reviewed Mainnet wallet-authorization and A2U schema/RPC implementation",
+      "immutable Mainnet migration source and provenance review",
+      "disposable PostgreSQL 17 migration, security and concurrency acceptance",
+      "Mainnet-only provider receipt verification and operator controls",
+      "explicit owner approval after the release gate passes"
+    ],
+    "syntheticOrRecycledPaymentsAllowed": false
+  },
+  "crossEnvironmentRules": {
+    "sharedWalletCredentials": false,
+    "sharedMigrationHistory": false,
+    "testnetPaymentsCountTowardMainnet": false,
+    "mainnetPaymentsCountTowardTestnet": false,
+    "automaticMainnetActivation": false
+  }
+}

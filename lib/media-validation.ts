@@ -36,7 +36,7 @@ export function isAllowedVideoMime(mime: string): boolean {
 
 export function isAllowedAudioMime(mime: string): boolean {
   const m = String(mime || "").toLowerCase()
-  return ["audio/mpeg", "audio/mp4", "audio/aac", "audio/wav", "audio/webm", "audio/ogg"].includes(m)
+  return ["audio/mpeg", "audio/mp4", "audio/aac", "audio/wav", "audio/webm", "audio/ogg", "audio/flac"].includes(m)
 }
 
 export type MediaValidateKind = "image" | "video" | "file" | "audio"

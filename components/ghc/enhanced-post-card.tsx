@@ -33,6 +33,8 @@ import {
   Globe,
   Clock,
   Info,
+  FileText,
+  Download,
 } from "lucide-react"
 import { SafeTextWithLinks } from "./safe-external-links"
 import { absoluteTimeLabel, formatRelativeTime } from "@/lib/product/essentials"
@@ -51,6 +53,7 @@ import { ActionSheet, ActionSheetItem, closeAllActionSheets } from "./action-she
 import { SpecialPostBody, detectSpecialPost } from "./feed-special-blocks"
 import { resolveAvatarUrl } from "@/lib/avatar"
 import { AuthorRepChip } from "./author-rep-chip"
+import { ContentTimestamp, UserPresenceIndicator } from "./user-activity-meta"
 import { authorReputationFromPost } from "@/lib/reputation/display"
 import { isOwnAuthor } from "@/lib/ownership"
 import { IdentityService } from "@/lib/identity/identity-service"
@@ -625,6 +628,8 @@ function EnhancedPostCardInner({
             )}
             <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <AuthorRepChip data={authorReputationFromPost(post as never)} />
+              <UserPresenceIndicator userId={post.authorId} className="text-[10px] font-semibold" />
+              <ContentTimestamp value={post.createdAt} prefix="Posted" />
               {(() => {
                 const p = post as Post & { authorProfession?: string; authorTitle?: string; communityName?: string }
                 const ctx = p.authorProfession || p.authorTitle || p.communityName
@@ -1127,7 +1132,32 @@ function EnhancedPostCardInner({
           </div>
         )}
 
-        {typeof post.video === "string" && isDurableMediaUrl(post.video) ? <button type="button" onClick={handleVideoTap} className="relative mb-2 block aspect-video w-full overflow-hidden rounded-[1.15rem] bg-black text-left" aria-label="Play video full screen"><DurableVideo src={post.video} preload="none" muted playsInline className="absolute inset-0 h-full w-full object-contain" /><span className="absolute inset-0 flex items-center justify-center bg-black/15"><span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/50 bg-black/50 text-2xl text-white shadow-lg">▶</span></span><span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-bold text-white">Play video</span></button> : null}
+        {typeof post.video === "string" && isDurableMediaUrl(post.video) ? (
+          <div className="mb-2 space-y-1.5">
+            <button type="button" onClick={handleVideoTap} className="relative block aspect-video w-full overflow-hidden rounded-[1.15rem] bg-black text-left" aria-label="Play video full screen">
+              <DurableVideo src={post.video} preload="none" muted playsInline className="absolute inset-0 h-full w-full object-contain" />
+              <span className="absolute inset-0 flex items-center justify-center bg-black/15"><span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/50 bg-black/50 text-2xl text-white shadow-lg">▶</span></span>
+              <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-bold text-white">Play video</span>
+            </button>
+            <div className="flex justify-end">
+              <button type="button" onClick={() => void downloadMedia(post.video as string, { kind: "video", filename: `greenhaven-video-${post.id}` })} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted" aria-label="Download post video">
+                <Download size={15} aria-hidden="true" /> Download video
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {typeof post.pdf === "string" && isDurableMediaUrl(post.pdf) ? (
+          <section className="mb-2 flex items-center gap-3 rounded-2xl border border-border bg-muted/30 p-3" aria-label="PDF attachment">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300"><FileText size={21} /></span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-foreground">{post.pdfName || "PDF document"}</p>
+              <p className="text-[11px] text-muted-foreground">PDF attachment · private media access</p>
+            </div>
+            <a href={post.pdf} target="_blank" rel="noopener noreferrer" className="min-h-10 inline-flex items-center rounded-lg border border-border bg-card px-3 text-xs font-bold text-foreground hover:bg-muted">Open</a>
+            <button type="button" onClick={() => void downloadMedia(post.pdf as string, { kind: "file", filename: post.pdfName || "document.pdf", mimeType: "application/pdf" })} className="min-h-10 inline-flex items-center gap-1 rounded-lg bg-sky-700 px-3 text-xs font-bold text-white hover:bg-sky-800" aria-label="Download PDF attachment"><Download size={14} /> Download</button>
+          </section>
+        ) : null}
 
         {/* Shared quote renderer fetches only the referenced post and relies on the
             authenticated post endpoint to enforce current viewer visibility. */}

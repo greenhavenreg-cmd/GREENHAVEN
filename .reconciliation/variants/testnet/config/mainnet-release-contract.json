@@ -1,0 +1,114 @@
+{
+  "profile": "mainnet",
+  "piNetwork": "mainnet",
+  "piSdkSandbox": false,
+  "vercelEnvironment": "production",
+  "projectSeparation": {
+    "piDeveloperPortal": "A separately registered Mainnet app; network selection is immutable",
+    "vercel": "Dedicated Mainnet project; production only; no Preview deployments",
+    "supabase": "Dedicated Mainnet Supabase project with its own credentials, storage and migration history",
+    "testnet": "Separate Developer Portal app, Vercel project, Supabase project, secrets and migration history"
+  },
+  "mainnetRestrictions": {
+    "requirePiBrowser": true,
+    "requirePiAuthentication": true,
+    "piOnlyTransactions": true,
+    "a2uExecutionDefault": false,
+    "ghcSpendAndTransfers": false,
+    "testnetUnlock": false,
+    "automaticMigrationApplication": false,
+    "previewDeployments": false,
+    "piOnlyMarketplaceReservation": "Database row-lock enforced by RUN684 migration",
+    "ghcMembershipUtilitySpend": false,
+    "registrationBonus": false,
+    "piA2uExecutionDefault": false,
+    "testnetFirstPromotionRequired": true
+  },
+  "migrationPolicy": {
+    "sourceOfTruth": "supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv",
+    "automaticApply": false,
+    "testnetOnlyMigrations": "EXCLUDE_FROM_MAINNET_CANDIDATE",
+    "appliedMigrations": "Must be reconciled against the dedicated Mainnet database before any migration run",
+    "reviewManifest": "supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv",
+    "run684Migration": "20261211220000",
+    "run684Status": "REVIEW_REQUIRED_NOT_APPROVED",
+    "liveHistoryRowsObserved": 136,
+    "sourceMappedAppliedRows": 2,
+    "unmatchedLiveHistoryRows": 127,
+    "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_ORIGINAL_SOURCE_SHA256_DEPLOYED_COMMIT_AND_EFFECT_RECONCILIATION",
+    "exactSourceSha256Matches": 2,
+    "normalizedSqlCandidateRows": 7,
+    "unresolvedAfterNormalizedCandidateReview": 120,
+    "additionalAppliedMainnetMigration": {
+      "version": "20261214194142",
+      "file": "20261214194142_run733_mainnet_community_media_directory_contract.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED"
+    },
+    "dailyClaimMigration": {
+      "version": "20261214202239",
+      "file": "20261214202239_run734_mainnet_daily_claim_v12_enablement.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "sha256": "3cc90f12e6e270eee2c6d6f75f702eec5986c6a909ceb3e1af70bba1a39b3f1e",
+      "bytes": 24831
+    },
+    "dailyClaimEligibilityMigration": {
+      "versions": [
+        "20261214231038",
+        "20261214231349"
+      ],
+      "files": [
+        "20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql",
+        "20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql"
+      ],
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED"
+    },
+    "premiumSubscriptionsMigration": {
+      "version": "20261215164546",
+      "file": "20261215170000_run738_mainnet_premium_service_subscriptions.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "providerServiceId": "573"
+    },
+    "curationVotingMigration": {
+      "version": "20261215171614",
+      "file": "20261215210000_run740_mainnet_curation_voting_pipeline.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "rewardPolicy": "GHC_CURATION_REWARD_HELD_MAINNET_NO_GHC_ISSUANCE"
+    },
+    "referralAttributionMigration": {
+      "version": "20261215171741",
+      "file": "20261215220000_run741_mainnet_referral_attribution_foundation.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "settlementPolicy": "DISABLED_BY_MAINNET_FEATURE_FLAG_AND_DAILY_CLAIM_ONLY_ISSUANCE_GUARD"
+    },
+    "premiumCurationCollectionsMigration": {
+      "version": "20261216025908",
+      "file": "20261216025908_run742_mainnet_premium_curation_collections.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED"
+    },
+    "referralRlsAndForeignKeyIndexesMigration": {
+      "version": "20261216031034",
+      "file": "20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED"
+    }
+  },
+  "releaseId": "RUN734",
+  "sourceBoundary": {
+    "mainnetEnvironmentTemplate": "config/mainnet.env.example",
+    "rootEnvironmentTemplate": "Testnet project only; never copy into Mainnet project",
+    "mainnetOnlyMigration": "supabase/migrations/20261211220000_run684_mainnet_atomic_pi_marketplace.sql",
+    "testnetMigrations": "Canonical Testnet migration directory and explicitly classified Testnet-only source files; never run against Mainnet.",
+    "productionDomain": "https://greenhaven-mauve.vercel.app",
+    "testnetFirst": "The exact same source commit and product version must first pass the dedicated Testnet release gates.",
+    "additionalMainnetOnlyMigration": "supabase/migrations-mainnet/20261214194142_run733_mainnet_community_media_directory_contract.sql",
+    "dailyClaimMainnetOnlyMigration": "supabase/migrations-mainnet/20261214202239_run734_mainnet_daily_claim_v12_enablement.sql",
+    "dailyClaimEligibilityMainnetOnlyMigrations": "supabase/migrations-mainnet/20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql and supabase/migrations-mainnet/20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql",
+    "premiumSubscriptionsMainnetOnlyMigration": "supabase/migrations-mainnet/20261215170000_run738_mainnet_premium_service_subscriptions.sql",
+    "curationVotingMainnetOnlyMigration": "supabase/migrations-mainnet/20261215210000_run740_mainnet_curation_voting_pipeline.sql",
+    "referralAttributionMainnetOnlyMigration": "supabase/migrations-mainnet/20261215220000_run741_mainnet_referral_attribution_foundation.sql",
+    "premiumCurationCollectionsMainnetOnlyMigration": "supabase/migrations-mainnet/20261216025908_run742_mainnet_premium_curation_collections.sql",
+    "referralRlsMainnetOnlyMigration": "supabase/migrations-mainnet/20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql"
+  },
+  "productVersion": "0.338.285",
+  "releasePolicy": "same-shared-source-as-testnet; promote-only-after-testnet-acceptance-and-explicit-approval",
+  "releaseTrain": "RUN734"
+}

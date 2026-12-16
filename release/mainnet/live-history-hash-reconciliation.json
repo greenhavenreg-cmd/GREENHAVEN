@@ -1,0 +1,78 @@
+{
+  "environment": "mainnet",
+  "projectRef": "zvxymzwahfafeuyxvpzz",
+  "observedAt": "2026-12-13",
+  "historyRows": 127,
+  "firstVersion": "20261210063512",
+  "latestVersion": "20261211215020",
+  "latestName": "run679_mainnet_policy_index_cleanup",
+  "hashMethod": {
+    "deployedRaw": "SHA-256(array_to_string(supabase_migrations.schema_migrations.statements, E'\\n'))",
+    "normalized": "MD5 after removing SQL -- comments and collapsing whitespace; screening signal only, not a cryptographic source identity proof"
+  },
+  "summary": {
+    "byteExactSourceSha256Matches": 0,
+    "normalizedSqlTextCandidates": 7,
+    "noNormalizedSourceCandidate": 120,
+    "allRowsUnresolvedForExactSourceProvenance": 127
+  },
+  "normalizedCandidates": [
+    {
+      "version": "20261210063603",
+      "sourceFile": "20261022010019_gh_pi_identities.sql",
+      "sourceSha256": "eb8a55adf6e2a77f75fff1522075746805bee143183e4f7a2bb310369fc59e5a",
+      "deployedSqlSha256": "65455d9992f01f65975f75a37e60ede57ef4053c61c471e1be5037ccf57f6f95",
+      "normalizedTextMd5": "a45e48c23805f4f38ea271c7f312a2a6",
+      "status": "CANDIDATE_ONLY_RAW_SHA256_MISMATCH"
+    },
+    {
+      "version": "20261210063605",
+      "sourceFile": "20261022010020_gh_sessions.sql",
+      "sourceSha256": "cca30772144554bb22560b780c0f50f769401d3e4ca146128e34670700f9edaf",
+      "deployedSqlSha256": "4bf32fbb97e03d8d809edd7bcd2177cecec14c9db03aadb776bfba393fd30db3",
+      "normalizedTextMd5": "d689858c6a22aa137c8aa8f64c6ad035",
+      "status": "CANDIDATE_ONLY_RAW_SHA256_MISMATCH"
+    },
+    {
+      "version": "20261210063606",
+      "sourceFile": "20261022010021_gh_step_ups.sql",
+      "sourceSha256": "0394e5db94d8068405c3f6b155a27395eb1566f125f4ab658ab47839864694ab",
+      "deployedSqlSha256": "b0eabb88ca17453e6145e32a2f151b1fda3a86681c0df4b31fe879363cbaaab0",
+      "normalizedTextMd5": "1a1e9a7fd829d81cd0c6d1d240127854",
+      "status": "CANDIDATE_ONLY_RAW_SHA256_MISMATCH"
+    },
+    {
+      "version": "20261210063607",
+      "sourceFile": "20261022010022_gh_webauthn_credentials.sql",
+      "sourceSha256": "dc1f4a165a64f6cb10a8c55ec9c0d7d83ddbd869b9591cd585de080d3adde337",
+      "deployedSqlSha256": "722e79f5df86c38cd3f3810f4117f76869561893ee8181e0f25c64cc1bae7abe",
+      "normalizedTextMd5": "1b094ed5eead43c2cbbb9968a9ae83b2",
+      "status": "CANDIDATE_ONLY_RAW_SHA256_MISMATCH"
+    },
+    {
+      "version": "20261210063610",
+      "sourceFile": "20261123145603_gh_identity_session_service_role_grants.sql",
+      "sourceSha256": "57858ee1e8ff7b4674321f26260b874530d25a1c337095bc724f51c09304e9b0",
+      "deployedSqlSha256": "f39180437eaf4feb122adb3f4569e8ec3462310a604e237260eb853f1dbc1ef6",
+      "normalizedTextMd5": "ce6916d4ac46848ae8789f734a952bf2",
+      "status": "CANDIDATE_ONLY_RAW_SHA256_MISMATCH"
+    },
+    {
+      "version": "20261210063704",
+      "sourceFile": "20261022010031_ghc_ledger_rpc_acl.sql",
+      "sourceSha256": "d5254632eecdecda6a8fbf0c90088331ffa7c126b9881f7f6a59c82ebd05e1e9",
+      "deployedSqlSha256": "2c6ee5a5a70625e56306b92006a40943410e7ff38811abcf69ca2ad3ae486c75",
+      "normalizedTextMd5": "67ee077e3d3e64af01913425d01d0b2f",
+      "status": "CANDIDATE_ONLY_RAW_SHA256_MISMATCH"
+    },
+    {
+      "version": "20261210071820",
+      "sourceFile": "20261022130001_marketplace_commerce_v2.sql",
+      "sourceSha256": "73bf90149a8b5c93851c8354c7c5d6177073e046f9ecba1317c09397eb8e5a1f",
+      "deployedSqlSha256": "c979d9f8d1dc1e4254a35b62d01c281c778b8d1241452d46bd2df25d667bc681",
+      "normalizedTextMd5": "8bcae8a9d31bb4de5185ab2c946dfc12",
+      "status": "CANDIDATE_ONLY_RAW_SHA256_MISMATCH"
+    }
+  ],
+  "policy": "Do not mark any row mapped, do not replay any history row, and do not infer aliases from names. Recover original migration source and immutable CI commit/artifact provenance."
+}
