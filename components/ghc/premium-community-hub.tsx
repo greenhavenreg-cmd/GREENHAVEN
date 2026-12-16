@@ -2693,7 +2693,7 @@ export function PremiumCommunityHub({
             ) : null}
 
             {onReportCommunity ? (
-              <section className="rounded-2xl border border-border bg-card p-4" aria-label="Report community">
+              <section data-gh-community-safety-report className="rounded-2xl border border-border bg-card p-4" aria-label="Report community">
                 <h2 className="text-xs font-bold text-foreground">Safety</h2>
                 <p className="mt-1 text-[11px] text-muted-foreground">
                   Report content or this community if it violates GreenHaven guidelines. Reports go to moderators.
@@ -2756,9 +2756,15 @@ export function PremiumCommunityHub({
                   Leave community
                 </button>
               )}
-              <button type="button" className="min-h-10 text-xs font-semibold text-muted-foreground">
-                Report community
-              </button>
+              {onReportCommunity ? (
+                <button
+                  type="button"
+                  onClick={() => document.querySelector<HTMLElement>("[data-gh-community-safety-report]")?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+                  className="min-h-10 text-xs font-semibold text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  Report community
+                </button>
+              ) : null}
             </div>
             {isMod && (
               <button
