@@ -180,6 +180,7 @@ const reviewRequired = new Set([
   '20261126090001_run429_durable_community_invitations.sql',
   '20261201170300_run543_community_outgoing_join_requests.sql',
   '20261201170400_run544_durable_community_polls.sql',
+  '20261216033517_testnet_messaging_conversation_service_role_write_grants.sql',
 ])
 
 const notes = {
@@ -340,6 +341,7 @@ const notes = {
   '20261214193426_run733_testnet_community_rpc_restore.sql': 'RUN733 Testnet Community RPC restoration and private media bucket. Applied only to Testnet under exact remote version 20261214193426. Restores the API-compatible member directory and announcement/event/resource mutation RPCs; preserves service_role-only execution and the private 50 MiB media bucket. Do not replay or promote to Mainnet.',
   '20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql': 'RUN737 Testnet daily-claim identity eligibility and pending-response contract. Applied only to Testnet under exact remote version 20261215164503. Enforces canonical Pi identity onboarding and account restrictions and returns the 48-hour pending/redemption response. Do not replay or promote to Mainnet.',
   '20261215180000_run739_testnet_curation_reward_issuance_guard.sql': 'RUN739 Testnet curation reward issuance guard. Allows only a matching in-progress claim, an active upvote on a live post, validated server metadata and remaining daily cap. Referral rewards require a matching pending reward row. Testnet-only; no Mainnet issuance policy is changed.',
+  '20261216033517_testnet_messaging_conversation_service_role_write_grants.sql': 'Testnet-only service_role INSERT/UPDATE grant for the messaging conversation upsert path. Not recorded as applied in Testnet history; reconcile the exact target migration history and verify RLS/client-deny grants before explicit Testnet application. Never include in the Mainnet candidate.',
 }
 
 function classify(file) {
