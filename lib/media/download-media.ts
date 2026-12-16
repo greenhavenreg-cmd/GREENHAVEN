@@ -7,7 +7,7 @@
 import { isMediaFacadeUrl, resolveDisplayMediaUrl, toRelativeMediaFacadeUrl } from "@/lib/media/resolve-display-url"
 
 export type DownloadMediaResult =
-  | { ok: true; filename: string; via: "anchor" | "share" | "open" }
+  | { ok: true; filename: string; via: "anchor" | "open" }
   | { ok: false; error: string }
 
 export type DownloadMediaKind = "image" | "video" | "audio" | "file"
@@ -82,24 +82,21 @@ export async function downloadMedia(
   // Fetch once and reuse the same authorized response for sharing or saving.
   // Private facade URLs are resolved through the current viewer session first.
   try {
-    const response = await fetch(resolved, { mode: "cors", credentials: "omit", cache: "no-store" })
-    if (response.ok) {
+    const requestUrl = new URL(resolved, window.location.href)
+    const sameOrigin = requestUrl.origin === window.location.origin
+    const response = await fetch(resolved, {
+      mode: "cors",
+      credentials: sameOrigin ? "include" : "omit",
+      cache: "no-store",
+    })
+    if (!response.ok) {
+      if (!opts?.silent) toast("Could not download this media. Check access and try again.", "error")
+      return { ok: false, error: `HTTP_${response.status}` }
+    }
+    {
       const blob = await response.blob()
       const mimeType = blob.type || opts?.mimeType || (opts?.kind === "video" ? "video/mp4" : opts?.kind === "audio" ? "audio/mpeg" : opts?.kind === "file" ? "application/pdf" : "image/jpeg")
       const filename = buildFilename({ ...opts, url: resolved, mimeType })
-      const file = new File([blob], filename, { type: mimeType })
-
-      // Prefer the native share sheet on Pi Browser and mobile devices.
-      try {
-        if (typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: "GreenHaven media" })
-          if (!opts?.silent) toast("Shared / saved", "success")
-          return { ok: true, filename, via: "share" }
-        }
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return { ok: false, error: "CANCELLED" }
-      }
-
       const objectUrl = URL.createObjectURL(blob)
       try {
         const anchor = document.createElement("a")
