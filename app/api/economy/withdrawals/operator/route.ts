@@ -6,6 +6,7 @@ import { NextResponse } from "next/server"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 import {
   operatorSetWithdrawalStatus,
   type WithdrawalStatus,
@@ -29,6 +30,9 @@ export async function POST(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) {
     return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401, headers: __ghNoStore })
+  }
+  if (isMainnetDeployment()) {
+    return NextResponse.json({ ok: false, error: "MAINNET_WITHDRAWALS_DISABLED" }, { status: 503, headers: __ghNoStore })
   }
   if (!isWithdrawalOperator(auth.userId)) {
     return NextResponse.json({ ok: false, error: "FORBIDDEN" }, { status: 403, headers: __ghNoStore })
