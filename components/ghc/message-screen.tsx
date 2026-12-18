@@ -297,8 +297,10 @@ export function MessageScreen() {
     events: ["ghc:new-message", "ghc:messaging-reconcile", "ghc:messages-refresh"],
   })
 
-  // Reconcile durable server history so messages sent from other devices arrive
-  // even when an optional realtime transport is not configured.
+  // A WebSocket transport is optional and currently defaults to LocalTransport
+  // when no realtime endpoint is configured. Poll durable server history while
+  // the app is visible so messages from other devices/users still arrive.
+  // The active thread is reconciled frequently; the inbox is refreshed less often.
   useEffect(() => {
     let threadInFlight = false
     let inboxInFlight = false
@@ -1280,7 +1282,7 @@ export function MessageScreen() {
     const canDirectCall = !isCommunity && !isGroup
 
     return (
-      <div className="gh-world-messages gh-messages-shell relative flex h-full min-h-0 flex-col bg-background text-foreground contain-content" data-gh-module="messages" data-gh-experience="mainnet-run684" data-gh-design-system="v3" role="region" aria-label="Conversation thread">
+      <div className="gh-world-messages gh-messages-shell relative flex h-full min-h-0 flex-col bg-background text-foreground contain-content" data-gh-experience="mainnet-run684" data-gh-design-system="v3" role="region" aria-label="Conversation thread">
         <ChatHeader
           participantName={selected.groupName || selected.participantName || "Chat"}
           participantPhoto={selected.groupPhoto || selected.participantPhoto || ""}
@@ -1971,7 +1973,7 @@ export function MessageScreen() {
 
 
   return (
-    <div className="gh-world-messages gh-world-inbox flex h-full min-h-0 flex-col bg-background text-foreground contain-content" data-gh-design-system="v3" data-gh-module="messages" role="region" aria-label={msg("messagesTitle")}>
+    <div className="gh-world-messages gh-world-inbox flex h-full min-h-0 flex-col bg-background text-foreground contain-content" data-gh-design-system="v3" data-gh-module="messages" data-gh-experience="mainnet-run684" role="region" aria-label={msg("messagesTitle")}>
       {isOffline ? (
         <div className="px-3 pt-2" role="status">
           <p className="rounded-[1.25rem] border border-amber-200/80 bg-amber-50/90 px-3.5 py-2 text-xs leading-snug text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">

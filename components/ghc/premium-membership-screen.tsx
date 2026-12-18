@@ -1752,7 +1752,6 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                   Pay with π is available in the Pi Browser after GH Pay is configured.
                 </p>
               )}
-<<<<<<< HEAD
               {!isMainnetClient() ? (<button
                 type="button"
                 disabled={isOffline || Boolean(busy) || !rolloutAcknowledged}
@@ -1765,22 +1764,6 @@ export function PremiumMembershipScreen({ onBack }: { onBack: () => void }) {
                 ) : null}
                 Pay with GHC · {getMembershipGhcPrice(confirmTier, period).chargeGhc.toLocaleString()} GHC
               </button>) : null}
-=======
-              {!isMainnetClient() ? (
-                <button
-                  type="button"
-                  disabled={isOffline || Boolean(busy) || !rolloutAcknowledged}
-                  aria-busy={busy?.tier === confirmTier && busy?.method === "ghc"}
-                  onClick={() => void purchase(confirmTier, "ghc")}
-                  className="gh-btn gh-btn-secondary flex min-h-11 w-full items-center justify-center gap-2 disabled:pointer-events-none disabled:opacity-60"
-                >
-                  {busy?.tier === confirmTier && busy?.method === "ghc" ? (
-                    <Loader2 size={16} className="animate-spin" aria-hidden />
-                  ) : null}
-                  Pay with GHC · {getMembershipGhcPrice(confirmTier, period).chargeGhc.toLocaleString()} GHC
-                </button>
-              ) : null}
->>>>>>> 141106ae367eede1215316f0f70be2f9b8d2bcd0
               <button
                 type="button"
                 onClick={() => setConfirmTier(null)}

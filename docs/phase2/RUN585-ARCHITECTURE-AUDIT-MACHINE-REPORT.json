@@ -1,12 +1,12 @@
 {
   "summary": {
-    "sourceFiles": 2298,
-    "appRouteEntrypoints": 356,
+    "sourceFiles": 2322,
+    "appRouteEntrypoints": 357,
     "pageFiles": 14,
-    "apiRouteHandlers": 336,
-    "componentFiles": 239,
+    "apiRouteHandlers": 337,
+    "componentFiles": 241,
     "cssFiles": 18,
-    "localImportEdges": 3992,
+    "localImportEdges": 4016,
     "unresolvedLocalImports": 0,
     "cyclicComponents": 0,
     "typeCoupledComponents": 1,
@@ -14,13 +14,13 @@
     "dynamicImportExpressions": 1,
     "designTokenSourcePresent": true,
     "foundationPrimitiveExports": 10,
-    "componentExportSymbols": 378,
-    "duplicateSelectorGroups": 44,
+    "componentExportSymbols": 381,
+    "duplicateSelectorGroups": 43,
     "designTokenCssVariables": 80
   },
   "topDirs": {
     "app/admin": 2,
-    "app/api": 336,
+    "app/api": 337,
     "app/curation-studio": 1,
     "app/error.tsx": 1,
     "app/field": 3,
@@ -62,7 +62,7 @@
     "components/auth": 1,
     "components/auth-loading-screen.tsx": 1,
     "components/field": 6,
-    "components/ghc": 228,
+    "components/ghc": 230,
     "components/legal-page.tsx": 1,
     "components/theme-provider.tsx": 1,
     "lib/accessibility.ts": 1,
@@ -203,6 +203,7 @@
     "lib/post-comment-unified.ts": 1,
     "lib/post-validation.tsx": 1,
     "lib/premium-service-catalog.ts": 1,
+    "lib/presence": 1,
     "lib/privacy-controls.ts": 1,
     "lib/privacy-health.ts": 1,
     "lib/product": 1,
@@ -228,7 +229,7 @@
     "lib/search-utils.ts": 1,
     "lib/secure-id.ts": 1,
     "lib/security": 1,
-    "lib/server": 177,
+    "lib/server": 178,
     "lib/session-security.ts": 1,
     "lib/settings-persistence.ts": 1,
     "lib/settings-search.ts": 1,
@@ -324,6 +325,7 @@
     "scripts/check-dependency-lock-integrity.mjs": 1,
     "scripts/check-dependency-security-policy.mjs": 1,
     "scripts/check-doc-hygiene.mjs": 1,
+    "scripts/check-documentation-archive-index.mjs": 1,
     "scripts/check-domain-mutation-route-owners.mjs": 1,
     "scripts/check-ecosystem-ten-upgrade-coverage.mjs": 1,
     "scripts/check-ecosystem-thirty-upgrade-coverage.mjs": 1,
@@ -367,6 +369,7 @@
     "scripts/check-migration-release-readiness.mjs": 1,
     "scripts/check-migration-source-manifest.mjs": 1,
     "scripts/check-next-project-root.mjs": 1,
+    "scripts/check-no-merge-conflict-markers.mjs": 1,
     "scripts/check-node-runtime.mjs": 1,
     "scripts/check-notification-center-contract.mjs": 1,
     "scripts/check-notification-list-createdat-order.mjs": 1,
@@ -1016,6 +1019,7 @@
     "scripts/check-run688-testnet-pi-bonus-ghc-membership.mjs": 1,
     "scripts/check-run689-release-parity.mjs": 1,
     "scripts/check-run690-testnet-release-readiness.mjs": 1,
+    "scripts/check-run691-user-messaging-delivery.mjs": 1,
     "scripts/check-run694-mainnet-payout-isolation.mjs": 1,
     "scripts/check-run696-plans1-4.mjs": 1,
     "scripts/check-run697-production-env-purity.mjs": 1,
@@ -1030,6 +1034,18 @@
     "scripts/check-run723-12-service-visual-refinement.mjs": 1,
     "scripts/check-run725-dual-environment-integrity.mjs": 1,
     "scripts/check-run725-immersive-experience.mjs": 1,
+    "scripts/check-run728-authoritative-rpc-source-recovery.mjs": 1,
+    "scripts/check-run730-pi-a2u-dual-network-readiness.mjs": 1,
+    "scripts/check-run732-messaging-write-acl.mjs": 1,
+    "scripts/check-run733-community-repair.mjs": 1,
+    "scripts/check-run733-wallet-pi-scope-and-contrast.mjs": 1,
+    "scripts/check-run734-page-tools-media-download.mjs": 1,
+    "scripts/check-run745-wallet-and-subscription.mjs": 1,
+    "scripts/check-run746-community-report-shortcut.mjs": 1,
+    "scripts/check-run747-pi-only-marketplace-ui.mjs": 1,
+    "scripts/check-run748-pi-only-community-fee.mjs": 1,
+    "scripts/check-run749-mainnet-ghc-commercial-spend-guard.mjs": 1,
+    "scripts/check-run750-vercel-environment-separation.mjs": 1,
     "scripts/check-scoped-evidence-engine.mjs": 1,
     "scripts/check-secret-patterns.mjs": 1,
     "scripts/check-section-refresh.mjs": 1,
@@ -1061,6 +1077,7 @@
     "scripts/check-wallet-upgrades-source.mjs": 1,
     "scripts/check-wallet-utility-reliability.mjs": 1,
     "scripts/check-withdrawals-health.mjs": 1,
+    "scripts/check-workflow-yaml.mjs": 1,
     "scripts/fixtures": 19,
     "scripts/generate-migration-inventory.mjs": 1,
     "scripts/generate-run579-platform-inventory.mjs": 1,
@@ -1070,7 +1087,7 @@
     "scripts/generate-run584-phase1-architecture-authority.mjs": 1,
     "scripts/generate-run585-phase1-complete-architecture-audit.mjs": 1,
     "scripts/generate-web-push-keys.mjs": 1,
-    "scripts/lib": 5,
+    "scripts/lib": 6,
     "scripts/operator-live-e2e-media-dm.mjs": 1,
     "scripts/operator-live-e2e-pi-earnings.mjs": 1,
     "scripts/operator-live-e2e-product.mjs": 1,
@@ -1102,6 +1119,7 @@
     "scripts/test-fee-referral-contract.mjs": 1,
     "scripts/test-held-migrations-readiness.mjs": 1,
     "scripts/test-marketplace-search-normalization.mjs": 1,
+    "scripts/test-no-merge-conflict-markers.mjs": 1,
     "scripts/test-optional-provider-isolation.mjs": 1,
     "scripts/test-pass40-feed-reconciliation.mjs": 1,
     "scripts/test-pass42-marketplace-record-mappers.mjs": 1,
@@ -1210,6 +1228,7 @@
     "scripts/test-run660-transfer-error-normalization.mjs": 1,
     "scripts/test-run661-stale-hold-contract.mjs": 1,
     "scripts/test-run690-testnet-preflight.mjs": 1,
+    "scripts/test-run691-gif-attachment-policy.mjs": 1,
     "scripts/test-run694-mainnet-payout-isolation.mjs": 1,
     "scripts/test-run695-mainnet-route-rpc-isolation.mjs": 1,
     "scripts/test-run697-production-env-purity.mjs": 1,
@@ -1557,6 +1576,7 @@
     "app/api/social/posts/[id]/share/route.ts",
     "app/api/social/posts/[id]/viewers/route.ts",
     "app/api/social/posts/route.ts",
+    "app/api/social/presence/route.ts",
     "app/api/social/profile/[userId]/posts/route.ts",
     "app/api/social/profile/[userId]/route.ts",
     "app/api/social/reputation/intelligence/route.ts",
@@ -1618,7 +1638,7 @@
     "auth": 1,
     "auth-loading-screen.tsx": 1,
     "field": 6,
-    "ghc": 228,
+    "ghc": 230,
     "legal-page.tsx": 1,
     "theme-provider.tsx": 1
   },
@@ -2843,6 +2863,14 @@
       ]
     },
     {
+      "file": "components/ghc/page-tools.tsx",
+      "area": "ghc",
+      "client": true,
+      "exports": [
+        "PageTools"
+      ]
+    },
+    {
       "file": "components/ghc/pagination.tsx",
       "area": "ghc",
       "client": true,
@@ -3608,6 +3636,15 @@
       ]
     },
     {
+      "file": "components/ghc/user-activity-meta.tsx",
+      "area": "ghc",
+      "client": true,
+      "exports": [
+        "ContentTimestamp",
+        "UserPresenceIndicator"
+      ]
+    },
+    {
       "file": "components/ghc/user-card.tsx",
       "area": "ghc",
       "client": true,
@@ -3742,13 +3779,6 @@
         "app/globals.css",
         "app/globals.css",
         "app/globals.css",
-        "app/globals.css"
-      ]
-    },
-    {
-      "selector": "[data-gh-module=\"marketplace\"] :where([data-listing-card], .gh-listing-card)",
-      "owners": [
-        "app/gh-executive-premium.css",
         "app/globals.css"
       ]
     },
@@ -4161,7 +4191,7 @@
       "selectors": 98,
       "important": 4,
       "hardcodedStyleDeclarations": 19,
-      "uniqueLiteralColors": 47,
+      "uniqueLiteralColors": 49,
       "foundationScoped": false,
       "semanticTokenDefinitions": 0
     },
@@ -4187,7 +4217,7 @@
     },
     {
       "file": "app/gh-immersive-experience-run725.css",
-      "bytes": 9101,
+      "bytes": 9059,
       "selectors": 54,
       "important": 2,
       "hardcodedStyleDeclarations": 23,
@@ -4261,7 +4291,7 @@
       "selectors": 21,
       "important": 1,
       "hardcodedStyleDeclarations": 1,
-      "uniqueLiteralColors": 50,
+      "uniqueLiteralColors": 48,
       "foundationScoped": false,
       "semanticTokenDefinitions": 0
     },
@@ -4281,17 +4311,17 @@
       "selectors": 44,
       "important": 4,
       "hardcodedStyleDeclarations": 12,
-      "uniqueLiteralColors": 56,
+      "uniqueLiteralColors": 54,
       "foundationScoped": false,
       "semanticTokenDefinitions": 0
     },
     {
       "file": "app/gh-wallet-premium.css",
-      "bytes": 8076,
-      "selectors": 53,
-      "important": 18,
-      "hardcodedStyleDeclarations": 28,
-      "uniqueLiteralColors": 19,
+      "bytes": 9156,
+      "selectors": 63,
+      "important": 24,
+      "hardcodedStyleDeclarations": 35,
+      "uniqueLiteralColors": 23,
       "foundationScoped": false,
       "semanticTokenDefinitions": 0
     },
@@ -4307,11 +4337,11 @@
     },
     {
       "file": "app/globals.css",
-      "bytes": 184223,
-      "selectors": 1241,
-      "important": 449,
-      "hardcodedStyleDeclarations": 245,
-      "uniqueLiteralColors": 237,
+      "bytes": 175407,
+      "selectors": 1202,
+      "important": 447,
+      "hardcodedStyleDeclarations": 235,
+      "uniqueLiteralColors": 231,
       "foundationScoped": false,
       "semanticTokenDefinitions": 0
     }

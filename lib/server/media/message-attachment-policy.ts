@@ -2,7 +2,7 @@ import { maxMediaBytesForMime } from "./path-policy.mjs"
 
 export type DurableAttachment = {
   id: string
-  type: "image" | "video" | "file"
+  type: "image" | "gif" | "video" | "file"
   url: string
   fileName?: string
   mimeType?: string
@@ -11,7 +11,7 @@ export type DurableAttachment = {
 
 /** Message attachments are limited to types the upload pipeline sniffs and accepts. */
 const MESSAGE_ATTACHMENT_MIME_KIND: Readonly<Record<string, DurableAttachment["type"]>> = Object.freeze({
-  "image/jpeg": "image", "image/png": "image", "image/webp": "image", "image/gif": "image", "image/avif": "image",
+  "image/jpeg": "image", "image/png": "image", "image/webp": "image", "image/gif": "gif", "image/avif": "image",
   "video/mp4": "video", "video/webm": "video", "video/quicktime": "video",
   "application/pdf": "file",
   "audio/mpeg": "file", "audio/mp4": "file", "audio/aac": "file", "audio/ogg": "file",

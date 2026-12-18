@@ -11,13 +11,13 @@ RUN584 consolidates source-derived platform inventory, navigation authority, ser
 
 ## 1. Repository topology (source inventory)
 
-- App Router source files: **377**
+- App Router source files: **378**
 - Page files: **14**
 - Layout files: **1**
-- API route handlers: **338**
-- CSS files: **18**
-- Supabase SQL migrations: **279**
-- Top-level lib domains/modules: **57**
+- API route handlers: **339**
+- CSS files: **20**
+- Supabase SQL migrations: **288**
+- Top-level lib domains/modules: **58**
 - Service registry entries detected: **44**
 
 These counts describe the checked-out source tree. They do not establish runtime use, remote migration application or production availability.
@@ -64,7 +64,7 @@ These counts describe the checked-out source tree. They do not establish runtime
 | reports | 1 |
 | research | 23 |
 | security | 1 |
-| social | 48 |
+| social | 49 |
 | system | 2 |
 | validation-key | 1 |
 | verification | 2 |
@@ -182,6 +182,7 @@ Service status must remain truthful. ACTIVE is not a substitute for backend, pay
 | `lib/offline/` | 2 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/payments/` | 3 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/platform/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
+| `lib/presence/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/product/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/profile/` | 5 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/realtime/` | 8 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
@@ -193,7 +194,7 @@ Service status must remain truthful. ACTIVE is not a substitute for backend, pay
 | `lib/routing/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/search/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/security/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
-| `lib/server/` | 178 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
+| `lib/server/` | 179 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/social/` | 18 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/social-economy/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
 | `lib/theme/` | 1 | Owns domain-specific rules and contracts; shared cross-domain policy belongs in explicit platform/contracts modules. |
@@ -218,6 +219,8 @@ This is a first-level ownership proposal derived from directory boundaries, not 
 
 ### CSS inventory
 
+- `.reconciliation/variants/main/app/gh-wallet-premium.css`
+- `.reconciliation/variants/testnet/app/gh-wallet-premium.css`
 - `app/gh-design-system.css`
 - `app/gh-executive-premium.css`
 - `app/gh-experience-atlas-run681.css`

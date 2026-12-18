@@ -7,6 +7,20 @@
  */
 import { readGhcServerEnv } from "@/lib/server/economy/env"
 import { parseGhcSpendRpcResult } from "@/lib/server/economy/spend-rpc-contract"
+import { isMainnetDeployment, isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
+
+
+const MAINNET_PI_ONLY_BLOCKED_GHC_EVENTS = new Set([
+  "MARKETPLACE_PURCHASE", "MEMBERSHIP_PURCHASE", "LISTING_FEE_PURCHASE",
+  "DIGITAL_PRODUCT_PURCHASE", "SERVICE_PURCHASE", "PREMIUM_UPGRADE_PURCHASE",
+  "COMMUNITY_MEMBERSHIP_PURCHASE", "MESSAGING_PREMIUM", "COMMUNITY_CREATE_FEE",
+  "MARKETPLACE_LISTING_FEE", "PLATFORM_PURCHASE",
+  "boost", "boost_post", "boost_profile", "boost_listing", "feed_spotlight",
+  "community_tools_month", "creator_studio_day", "membership_vip_monthly",
+  "membership_vvip_monthly", "membership_vip_four_months", "membership_vvip_four_months",
+  "membership_vip_eight_months", "membership_vvip_eight_months",
+  "membership_vip_yearly", "membership_vvip_yearly", "marketplace", "other_capped",
+])
 
 export type AuthoritativeSpendRpcInput = {
   userId: string
@@ -32,6 +46,11 @@ export async function executeGhcSpendRpc(
   const referenceId = String(input.referenceId || "").trim()
   if (!userId || !referenceId || !Number.isFinite(input.amount) || input.amount <= 0) {
     return { ok: false, error: "INVALID_SPEND_BINDING" }
+  }
+
+  const sourceEvent = String(input.sourceEvent || "").trim()
+  if (isMainnetDeployment() && isPiOnlyCommerceEnabled() && MAINNET_PI_ONLY_BLOCKED_GHC_EVENTS.has(sourceEvent)) {
+    return { ok: false, error: "GHC_SPEND_DISABLED_ON_MAINNET" }
   }
 
   const env = readGhcServerEnv()
