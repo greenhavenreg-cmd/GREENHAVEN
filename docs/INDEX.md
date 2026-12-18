@@ -1,4 +1,8 @@
-# Documentation index — GreenHaven release engineering (2026-12-12)
+# Documentation index — GreenHaven release engineering (2026-12-18)
+
+## Mainnet withdrawal restrictions
+- [RUN749 — Mainnet withdrawals disabled](releases/RUN749-MAINNET-WITHDRAWALS-DISABLED-2026-12-18.md)
+- [RUN750 — Mainnet withdrawal controls and release-gate hardening](releases/RUN750-MAINNET-WITHDRAWAL-CONTROL-AND-RELEASE-GATE-2026-12-18.md)
 
 ## Current shared source candidate — RUN725 (`0.338.283`)
 
