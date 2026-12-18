@@ -9,6 +9,10 @@ const required = new Set([
   // Only current operating documents are mandatory. Historical reports may be
   // archived or omitted from a clean release bundle without breaking the build.
   'docs/INDEX.md',
+  'docs/BRANCH-RECONCILIATION-2026-12-18.md',
+  'docs/GITHUB-DESKTOP-BRANCH-PUSH-GUIDE.md',
+  'docs/archive/HISTORICAL-ARCHIVE-INDEX.md',
+  'docs/releases/INDEX.md',
   'docs/releases/RUN673-FIVE-SECTION-EXPERIENCE-POLISH-2026-12-11.md',
   'docs/releases/RUN674-PRODUCT-WIDE-EXPERIENCE-UPGRADE-2026-12-11.md',
   'docs/releases/RUN675-PREMIUM-SYSTEM-V3-2026-12-11.md',

@@ -16,7 +16,7 @@ const checks = [
   ['currency validation uses normalized durable order currency', /orderCurrency !== "PI"/.test(route) && /method !== orderCurrency\.toLowerCase\(\)/.test(route)],
   ['verified-payment recovery remains idempotent', /PAYMENT_VERIFIED_RECONCILIATION_REQUIRED/.test(route) && /recordPlatformCommission/.test(route)],
   ['GHC spend remains server-authoritative and reference-idempotent', route.includes('executePlatformInternalSpend') && platformCheckout.includes('executeGhcSpendRpc') && /ghc_execute_spend/.test(spendTransport) && /market_order_\$\{order\.id\}/.test(route)],
-  ['ambiguous GHC spend does not release inventory claim', /if \(spendError === "INSUFFICIENT_BALANCE"\)/.test(route)],
+  ['only definite insufficiency or explicit policy denial releases inventory claim; ambiguous outcomes remain retained', /if \(spendError === "INSUFFICIENT_BALANCE" \|\| spendError === "GHC_SPEND_DISABLED_ON_MAINNET"\)/.test(route)],
   ['order transition persistence failure remains retryable', /ORDER_PERSIST_FAILED/.test(route) && /ORDER_STATE_RECONCILIATION_PENDING/.test(route)],
   ['payment responses are not cached', /Cache-Control": "no-store"/.test(route)],
   ['community PI fee requires authoritative Pi provider and PI currency', /intent\.provider !== "pi"/.test(feeSettlement) && /intent\.currency \\|\| ""/.test(feeSettlement)],

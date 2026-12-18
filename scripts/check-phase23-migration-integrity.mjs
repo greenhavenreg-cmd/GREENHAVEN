@@ -28,23 +28,8 @@ const verifiedManifest = fs.readFileSync('VERIFIED_MANIFEST.txt', 'utf8')
 const verifiedCount = Number((verifiedManifest.match(/^canonical_migrations=(\d+)$/m) || [])[1])
 if (files.length !== verifiedCount || !verifiedManifest.includes('inventory_status=OK')) failures.push(`canonical migration inventory does not match verified manifest: ${files.length} vs ${verifiedCount}`)
 const manifest = fs.readFileSync('MIGRATION-SOURCE-MANIFEST.csv', 'utf8').trim().split(/\r?\n/)
-<<<<<<< HEAD
 const sourceTotal = Number((verifiedManifest.match(/^source_migrations_total=(\d+)$/m) || [])[1])
 if (manifest.length !== sourceTotal + 1) failures.push('migration source manifest row count does not match combined Testnet/Mainnet source SQL files')
-=======
-const manifestRows = manifest.slice(1).filter(Boolean)
-const mainnetOnlyRows = manifestRows.filter((line) => line.split(',')[1] === 'MAINNET_ONLY')
-const sharedManifestRows = manifestRows.length - mainnetOnlyRows.length
-const mainnetOnlyDir = 'supabase/migrations-mainnet'
-const mainnetOnlyFiles = fs.existsSync(mainnetOnlyDir)
-  ? fs.readdirSync(mainnetOnlyDir).filter((name) => name.endsWith('.sql')).sort()
-  : []
-if (sharedManifestRows !== files.length) failures.push(`shared migration source manifest row count does not match canonical SQL files: ${sharedManifestRows} vs ${files.length}`)
-if (mainnetOnlyRows.length !== mainnetOnlyFiles.length) failures.push(`Mainnet-only migration manifest row count does not match isolated SQL files: ${mainnetOnlyRows.length} vs ${mainnetOnlyFiles.length}`)
-for (const file of mainnetOnlyFiles) {
-  if (!mainnetOnlyRows.some((line) => line.startsWith(`${file},MAINNET_ONLY,`))) failures.push(`Mainnet-only migration missing explicit manifest classification: ${file}`)
-}
->>>>>>> 141106ae367eede1215316f0f70be2f9b8d2bcd0
 const phase23 = fs.readFileSync(path.join(dir, '20261104170001_marketplace_order_read_cleanup_separation.sql'), 'utf8')
 if (!phase23) failures.push('Phase 23 migration missing')
 if (/PERFORM\s+public\.gh_marketplace_release_expired_reservations/i.test(phase23)) failures.push('Phase 23 order read must not perform global reservation cleanup')

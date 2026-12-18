@@ -14,7 +14,7 @@ const checks = [
   ['RPC network and timeout failures are contained as unavailable', /catch\s*\{\s*return null\s*\}/.test(store)],
   ['GHC spend RPC has a bounded timeout', /signal:\s*AbortSignal\.timeout\(10_000\)/.test(spendTransport)],
   ['GHC spend RPC bypasses caches', /cache:\s*"no-store"/.test(spendTransport)],
-  ['ambiguous GHC spend retains payment claim for recovery', /if \(spendError === "INSUFFICIENT_BALANCE"\)/.test(pay)],
+  ['ambiguous GHC spend retains claim while deterministic policy denial releases it', /if \(spendError === "INSUFFICIENT_BALANCE" \|\| spendError === "GHC_SPEND_DISABLED_ON_MAINNET"\)/.test(pay)],
   ['GHC spend remains idempotent by order reference', /const referenceId = `market_order_\$\{order\.id\}`/.test(pay)],
   ['production does not fall back to process-local order authority', /DURABLE_REQUIRED: production requires Supabase marketplace orders schema/.test(store)],
   ['order save reports durable write failure', /DURABLE_WRITE_FAILED: gh_marketplace_order_upsert/.test(store)],

@@ -27,7 +27,7 @@ test("package and lockfile Node engine declarations match", Boolean(lockRoot) &&
 test(".nvmrc pins the minimum supported Node runtime", Boolean(minimumNode) && nvmrc === minimumNode, `${nvmrc || "missing"} / ${requiredNode || "missing"}`)
 test("project remains explicitly ESM", pkg.type === "module")
 
-const ignoredDirectories = new Set([".git", ".next", ".vercel", "node_modules", "coverage", "dist", "build"])
+const ignoredDirectories = new Set([".git", ".next", ".vercel", ".reconciliation", "node_modules", "coverage", "dist", "build"])
 const sourceExtensions = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"])
 const moduleExtensions = [
   "", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".css", ".scss",

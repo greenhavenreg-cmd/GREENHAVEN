@@ -581,7 +581,7 @@ function MessageBubbleBase({
             <div className="mb-2 space-y-2">
               {message.mediaAttachments.map((media) => (
                 <div key={media.id} className="gh-media-attachment-card overflow-hidden rounded-xl">
-                  {media.type === "image" || media.type === "video" || media.type === "gif" ? (
+                  {media.type === "image" || media.type === "gif" || media.type === "video" ? (
                     <div className="relative">
                       <button
                         type="button"
@@ -589,13 +589,13 @@ function MessageBubbleBase({
                         aria-label="Open or hold to download attachment"
                         onContextMenu={(e) => {
                           e.preventDefault()
-                          if (media.url) void downloadMedia(media.url, { kind: media.type === "video" ? "video" : "image", filename: media.fileName, mimeType: media.mimeType })
+                          if (media.url) void downloadMedia(media.url, { kind: media.type === "video" ? "video" : "image", filename: media.fileName })
                         }}
                         onPointerDown={(e) => {
                           if (e.button !== 0) return
                           const el = e.currentTarget
                           const timer = window.setTimeout(() => {
-                            if (media.url) void downloadMedia(media.url, { kind: media.type === "video" ? "video" : "image", filename: media.fileName, mimeType: media.mimeType })
+                            if (media.url) void downloadMedia(media.url, { kind: media.type === "video" ? "video" : "image", filename: media.fileName })
                             try { if ("vibrate" in navigator) navigator.vibrate(10) } catch { /* */ }
                           }, 500)
                           const clear = () => window.clearTimeout(timer)
@@ -605,18 +605,7 @@ function MessageBubbleBase({
                       >
                         <LazyImage variant="post-media" src={media.thumbnail || media.url} alt={media.fileName || "Message attachment"} className="max-h-56 w-full rounded-xl object-cover pointer-events-none" />
                       </button>
-                      {media.type === "video" && <span className="pointer-events-none absolute inset-0 flex items-center justify-center"><span className="rounded-full bg-black/55 p-2 text-white"><Play size={16} fill="currentColor" /></span></span>}
-                      <button
-                        type="button"
-                        className="absolute right-2 top-2 rounded-full bg-black/70 p-2 text-white shadow-lg hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                        aria-label={`Download ${media.fileName || (media.type === "video" ? "video" : "image")}`}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          if (media.url) void downloadMedia(media.url, { kind: media.type === "video" ? "video" : "image", filename: media.fileName, mimeType: media.mimeType })
-                        }}
-                      >
-                        <Download size={16} aria-hidden="true" />
-                      </button>
+                      {media.type === "video" && <span className="absolute inset-0 flex items-center justify-center"><span className="rounded-full bg-black/55 p-2 text-white"><Play size={16} fill="currentColor" /></span></span>}
                     </div>
                   ) : media.type === "file" && media.mimeType?.startsWith("audio/") ? (
                     <div className="min-w-[220px] max-w-full px-3 py-2">

@@ -64,21 +64,7 @@ const checks = [
   ['phase gate is registered in prebuild and verify:static', (pkg.scripts['prebuild:checks'] || '').includes('check-phase26-wallet-ledger-resilience.mjs') && (pkg.scripts['verify:static'] || '').includes('check-phase26-wallet-ledger-resilience.mjs')],
   ['package and lockfile versions match', pkg.version === lock.version && pkg.version === lock.packages?.['']?.version],
   ['wallet release gate remains registered', (pkg.scripts['verify:static'] || '').includes('check-wallet-phase5-release-gate.mjs')],
-<<<<<<< HEAD
   ['migration source manifest contains every Testnet and Mainnet source migration', existsSync(join(root, 'MIGRATION-SOURCE-MANIFEST.csv')) && read('MIGRATION-SOURCE-MANIFEST.csv').trim().split(/\r?\n/).length === Number((read('VERIFIED_MANIFEST.txt').match(/^source_migrations_total=(\d+)$/m) || [])[1]) + 1],
-=======
-  ['migration source manifest covers shared and isolated Mainnet migrations', (() => {
-    if (!existsSync(join(root, 'MIGRATION-SOURCE-MANIFEST.csv'))) return false
-    const rows = read('MIGRATION-SOURCE-MANIFEST.csv').trim().split(/\r?\n/).slice(1).filter(Boolean)
-    const sharedRows = rows.filter((line) => line.split(',')[1] !== 'MAINNET_ONLY')
-    const mainnetOnlyRows = rows.filter((line) => line.split(',')[1] === 'MAINNET_ONLY')
-    const verified = read('VERIFIED_MANIFEST.txt')
-    const sharedCount = Number((verified.match(/^canonical_migrations=(\d+)$/m) || [])[1])
-    const mainnetOnlyCount = Number((verified.match(/^mainnet_only_migrations=(\d+)$/m) || [])[1])
-    const isolatedFiles = readdirSync(join(root, 'supabase/migrations-mainnet')).filter((name) => name.endsWith('.sql'))
-    return sharedRows.length === sharedCount && mainnetOnlyRows.length === mainnetOnlyCount && mainnetOnlyRows.length === isolatedFiles.length
-  })()],
->>>>>>> 141106ae367eede1215316f0f70be2f9b8d2bcd0
   ['incremental build cache is excluded from source releases', cachePolicyValid],
   ['local secrets remain ignored while the example template is retained', gitignore.includes('.env.*') && gitignore.includes('!.env.example') && existsSync(join(root, '.env.example'))],
 ]

@@ -5,6 +5,7 @@ import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } f
 import { readGhcServerEnv } from "@/lib/server/economy/env"
 import { requireRecentStepUp } from "@/lib/server/identity/step-up-store"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
+import { isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -23,6 +24,9 @@ export async function POST(request: Request) {
   if (!parsedBody.ok) return reply({ ok: false, error: parsedBody.error }, parsedBody.error === "REQUEST_TOO_LARGE" ? 413 : 400)
   const body = parsedBody.value
   const currency = typeof body.currency === "string" ? body.currency.toUpperCase() : ""
+  if (isPiOnlyCommerceEnabled() && currency !== "PI") {
+    return reply({ ok: false, error: "PI_ONLY_PAYOUT_CURRENCY_REQUIRED", message: "Seller payout requests must be denominated in Pi on this deployment." }, 403)
+  }
   const amountInput = body.amount
   const amount = typeof amountInput === "number" ? amountInput : typeof amountInput === "string" && /^\d+(?:\.\d+)?$/.test(amountInput.trim()) ? Number(amountInput) : Number.NaN
   const headerIdempotencyKey = request.headers.get("Idempotency-Key")
