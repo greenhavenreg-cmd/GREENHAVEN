@@ -22,7 +22,13 @@
     "ghcMembershipUtilitySpend": false,
     "registrationBonus": false,
     "piA2uExecutionDefault": false,
-    "testnetFirstPromotionRequired": true
+    "testnetFirstPromotionRequired": true,
+    "piEarningsWithdrawalsEnabled": false,
+    "ghcToPiWithdrawalsEnabled": false,
+    "withdrawalRequestCreationEnabled": false,
+    "withdrawalExecutionEnabled": false,
+    "withdrawalOperatorSettlementEnabled": false,
+    "outgoingA2uEnabled": false
   },
   "migrationPolicy": {
     "sourceOfTruth": "supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv",
