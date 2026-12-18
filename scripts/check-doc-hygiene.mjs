@@ -9,6 +9,8 @@ const required = new Set([
   // Only current operating documents are mandatory. Historical reports may be
   // archived or omitted from a clean release bundle without breaking the build.
   'docs/INDEX.md',
+  'docs/releases/RUN749-MAINNET-WITHDRAWALS-DISABLED-2026-12-18.md',
+  'docs/releases/RUN750-MAINNET-WITHDRAWAL-CONTROL-AND-RELEASE-GATE-2026-12-18.md',
   'docs/BRANCH-RECONCILIATION-2026-12-18.md',
   'docs/GITHUB-DESKTOP-BRANCH-PUSH-GUIDE.md',
   'docs/archive/HISTORICAL-ARCHIVE-INDEX.md',
