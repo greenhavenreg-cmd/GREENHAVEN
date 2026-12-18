@@ -41,8 +41,17 @@ jobs:
       - name: Dependency lock integrity
         run: node scripts/check-dependency-lock-integrity.mjs
 
+      - name: Merge-conflict marker guard
+        run: node scripts/test-no-merge-conflict-markers.mjs
+
       - name: Install
         run: npm ci --legacy-peer-deps
+
+      - name: Dependency vulnerability audit
+        run: npm run audit:security
+
+      - name: Workflow YAML syntax
+        run: node scripts/check-workflow-yaml.mjs
 
       - name: Static verification suite
         run: npm run verify:static
