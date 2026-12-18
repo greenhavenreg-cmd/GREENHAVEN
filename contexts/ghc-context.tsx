@@ -4568,7 +4568,7 @@ const dismissMatchCelebration = useCallback(() => {
       errorLogger.logError(err instanceof Error ? err : new Error(String(err)))
       addToast("Error updating follow status", "error")
     }
-  }, [domains, addToast, state.following, state.matches, state.friends, state.settings])
+  }, [domains, addToast, state.following])
 
   const followUser = useCallback(async (userId: string) => {
     try {
