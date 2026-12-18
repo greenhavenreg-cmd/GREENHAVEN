@@ -1,6 +1,7 @@
 "use client"
 
 import { PiEarningsSkeleton } from "@/components/ghc/skeleton-loaders"
+import { isMainnetClient } from "@/lib/client/pi-only-commerce"
 
 import { releaseReservedPi, emitWalletBalanceRefresh } from "@/lib/wallet/release-reserved-pi"
 
@@ -830,7 +831,7 @@ export function UnifiedEarningsDashboard({ compact = false }: { compact?: boolea
           </p>
         ) : null}
         {/* Single primary control — hide when compact (wallet rail already owns the CTA). */}
-        {!compact ? (
+        {!compact && !isMainnetClient() ? (
           <>
         <button
           type="button"
@@ -862,11 +863,11 @@ export function UnifiedEarningsDashboard({ compact = false }: { compact?: boolea
           <p className="mt-2 text-center text-[11px] text-muted-foreground" role="status">{releaseStatus}</p>
         ) : null}
           </>
-        ) : (
+        ) : compact && !isMainnetClient() ? (
           <p className="text-center text-[11px] text-muted-foreground" data-compact-withdraw-hint>
             Use <span className="font-semibold text-foreground">Withdraw</span> on the Pi rail above — one path for amount, consent, PIN and submit.
           </p>
-        )}
+        ) : null}
         <p className="text-center text-[10px] text-muted-foreground">
           3% fee is calculated in the withdraw sheet. Manage payout consent in Settings if you need to revoke.
         </p>

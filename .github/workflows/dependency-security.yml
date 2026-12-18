@@ -37,6 +37,9 @@ jobs:
       - name: Verify lockfile before installation
         run: node scripts/check-dependency-lock-integrity.mjs
 
+      - name: Merge-conflict marker guard
+        run: node scripts/test-no-merge-conflict-markers.mjs
+
       - name: Clean install from committed lockfile
         run: npm ci --legacy-peer-deps
 

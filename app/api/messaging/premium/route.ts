@@ -126,12 +126,9 @@ export async function POST(request: Request) {
       description: product.title,
     })
     if (!spend.ok) {
-      const status =
-        spend.error === "SERVER_UNAVAILABLE" || spend.error === "INSUFFICIENT_BALANCE"
-          ? spend.error === "INSUFFICIENT_BALANCE"
-            ? 400
-            : 503
-          : 400
+      const status = spend.error === "GHC_SPEND_DISABLED_ON_MAINNET" ? 403 :
+        spend.error === "SERVER_UNAVAILABLE" ? 503 :
+        spend.error === "INSUFFICIENT_BALANCE" ? 400 : 400
       return NextResponse.json(
         {
           ok: false,
@@ -173,9 +170,11 @@ export async function POST(request: Request) {
 
   const spend = await executeAuthoritativeSpend(getProcessGhcStore(), spendInput)
   if (!spend.ok) {
+    const error = spend.error || "SPEND_FAILED"
+    const status = error === "GHC_SPEND_DISABLED_ON_MAINNET" ? 403 : error === "INSUFFICIENT_BALANCE" ? 402 : 400
     return NextResponse.json(
-      { ok: false, error: spend.error || "SPEND_FAILED", guarantee: MESSAGING_FREE_GUARANTEE },
-      { status: 400 }
+      { ok: false, error, guarantee: MESSAGING_FREE_GUARANTEE },
+      { status, headers: { "Cache-Control": "no-store" } }
     )
   }
 

@@ -3,6 +3,7 @@ import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { checkDurableRateLimit, durableRateLimitStatus, durableRateLimitCode } from "@/lib/server/security/control-plane"
 import { issuePinProof, pinProofConfigured } from "@/lib/server/identity/withdrawal-pin-proof"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 import {
   getWithdrawalPinStatus,
   setWithdrawalPin,
@@ -24,6 +25,7 @@ function reply(body: unknown, status = 200) {
 export async function GET(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return reply({ ok: false, error: "AUTH_REQUIRED" }, 401)
+  if (isMainnetDeployment()) return reply({ ok: true, enabled: false, configured: false, locked: false, error: "MAINNET_WITHDRAWALS_DISABLED" })
   const status = await getWithdrawalPinStatus(auth.userId)
   return reply({
     ok: status.ok,
@@ -43,6 +45,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return reply({ ok: false, error: "AUTH_REQUIRED" }, 401)
+  if (isMainnetDeployment()) return reply({ ok: false, error: "MAINNET_WITHDRAWALS_DISABLED" }, 503)
   // Durable (shared across serverless instances); deny if the limiter is unavailable.
   const limit = await checkDurableRateLimit(`withdrawal-pin:${auth.userId}`, 20, 60_000, { onUnavailable: "deny" })
   if (!limit.ok) return reply({ ok: false, error: durableRateLimitCode(limit), retryAfterSec: limit.retryAfterSec }, durableRateLimitStatus(limit))

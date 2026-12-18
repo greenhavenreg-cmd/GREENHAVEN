@@ -130,7 +130,7 @@ export async function POST(request: Request) {
         sourceEvent: "MARKETPLACE_PURCHASE",
       })
       if (!rpc.ok) {
-        const status = rpc.error === "INSUFFICIENT_BALANCE" ? 402 : 503
+        const status = rpc.error === "GHC_SPEND_DISABLED_ON_MAINNET" ? 403 : rpc.error === "INSUFFICIENT_BALANCE" ? 402 : 503
         return jsonErr(rpc.error || "SPEND_FAILED", rpc.error || "Spend failed", status)
       }
       await attachLedgerCorrelation({ userId: auth.userId, referenceId, envelope: buildCorrelationEnvelope({ kind: "marketplace", event: "MARKETPLACE_PURCHASE", orderId: order.id, listingId: order.listingId }) })
@@ -196,7 +196,7 @@ export async function POST(request: Request) {
       sourceEvent: resolved.entry.purpose,
     })
     if (!rpc.ok) {
-      const status = rpc.error === "INSUFFICIENT_BALANCE" ? 402 : 503
+      const status = rpc.error === "GHC_SPEND_DISABLED_ON_MAINNET" ? 403 : rpc.error === "INSUFFICIENT_BALANCE" ? 402 : 503
       return jsonErr(rpc.error || "SPEND_FAILED", rpc.error || "Spend failed", status)
     }
     return jsonOk({

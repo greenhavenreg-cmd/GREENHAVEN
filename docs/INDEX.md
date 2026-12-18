@@ -1,4 +1,8 @@
-# Documentation index — GreenHaven release engineering (2026-12-12)
+# Documentation index — GreenHaven release engineering (2026-12-18)
+
+## Mainnet withdrawal restrictions
+- [RUN749 — Mainnet withdrawals disabled](releases/RUN749-MAINNET-WITHDRAWALS-DISABLED-2026-12-18.md)
+- [RUN750 — Mainnet withdrawal controls and release-gate hardening](releases/RUN750-MAINNET-WITHDRAWAL-CONTROL-AND-RELEASE-GATE-2026-12-18.md)
 
 ## Current shared source candidate — RUN725 (`0.338.283`)
 
@@ -85,3 +89,14 @@ The documentation-hygiene gate explicitly inventories RUN673–RUN682 as current
 
 - [RUN684 Mainnet release boundary](../release/mainnet/README.md)
 - [Testnet release boundary](../release/testnet/README.md)
+
+- [Full branch reconciliation (2026-12-18)](BRANCH-RECONCILIATION-2026-12-18.md) — all remote branches, open PRs and release holds.
+
+## Complete historical and release archives
+
+- [Historical document archive index](archive/HISTORICAL-ARCHIVE-INDEX.md) — superseded plans, audits, migration records and operator evidence.
+- [Release engineering document index](releases/INDEX.md) — complete index of release notes and implementation records.
+
+## Branch handoff
+
+- [GitHub Desktop branch-push guide](GITHUB-DESKTOP-BRANCH-PUSH-GUIDE.md)

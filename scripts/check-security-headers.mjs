@@ -11,6 +11,7 @@ const headers = new Map((globalRule?.headers ?? []).map(({ key, value }) => [key
 const checks = [
   ['content type sniffing disabled', headers.get('x-content-type-options') === 'nosniff'],
   ['referrer policy is restrictive', headers.get('referrer-policy') === 'strict-origin-when-cross-origin'],
+  ['script policy does not permit dynamic eval execution', !/script-src[^;]*'unsafe-eval'/i.test(headers.get('content-security-policy') ?? '')],
   ['frame ancestors remain compatible with Pi Browser embedding', (headers.get('content-security-policy') ?? '').includes('frame-ancestors') && (headers.get('content-security-policy') ?? '').includes('sandbox.minepi.com')],
   ['HTTPS transport is pinned for at least one year with subdomain coverage', Number((headers.get('strict-transport-security') ?? '').match(/max-age=(\d+)/)?.[1] ?? 0) >= 31536000 && /includeSubDomains/i.test(headers.get('strict-transport-security') ?? '')],
   ['legacy cross-domain policy files disabled', headers.get('x-permitted-cross-domain-policies') === 'none'],

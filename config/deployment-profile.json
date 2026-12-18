@@ -1,0 +1,5 @@
+{
+  "profile": "mainnet",
+  "rootVercelConfig": "mainnet-vercel.json",
+  "mainnetProductionRequiresExplicitApproval": true
+}

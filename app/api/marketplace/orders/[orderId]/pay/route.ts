@@ -281,14 +281,16 @@ export async function POST(
       // Release only on a definite insufficient-balance result. A transport/server error
       // may have happened after the ledger committed; keep the claim for idempotent recovery
       // rather than releasing stock while the payment outcome is ambiguous.
-      if (spendError === "INSUFFICIENT_BALANCE") {
+      if (spendError === "INSUFFICIENT_BALANCE" || spendError === "GHC_SPEND_DISABLED_ON_MAINNET") {
         await releaseOrderPaymentClaim(order.id, auth.userId, spendError)
       }
-      const status = spendError === "INSUFFICIENT_BALANCE"
-        ? 402
-        : spendError === "IDEMPOTENCY_CONFLICT"
-          ? 409
-          : 503
+      const status = spendError === "GHC_SPEND_DISABLED_ON_MAINNET"
+        ? 403
+        : spendError === "INSUFFICIENT_BALANCE"
+          ? 402
+          : spendError === "IDEMPOTENCY_CONFLICT"
+            ? 409
+            : 503
       return NextResponse.json(
         { ok: false, error: spendError, retryable: status === 503 },
         { status, headers: { "Cache-Control": "no-store", "Retry-After": status === 503 ? "5" : "0" } },

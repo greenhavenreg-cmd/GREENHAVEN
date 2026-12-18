@@ -2438,7 +2438,7 @@ const lowBalance = walletConfirmed && balance === 0 && displayPending === 0
 
           {tab === "about" && (
             <div id="ghc-wallet-security" className="space-y-3 rounded-2xl border border-border bg-card p-4 scroll-mt-6">
-              <WalletWithdrawalPinCard />
+              {!isMainnetClient() ? <WalletWithdrawalPinCard /> : null}
               <div className="flex gap-2">
                 <Shield size={16} className="text-emerald-600" />
                 <div>
@@ -2906,7 +2906,7 @@ const lowBalance = walletConfirmed && balance === 0 && displayPending === 0
         tx={selectedTx}
         onClose={() => setSelectedTx(null)}
       />
-      <PiWithdrawSheet
+      {!isMainnetClient() ? <PiWithdrawSheet
         open={piWithdrawOpen}
         onClose={() => setPiWithdrawOpen(false)}
         availablePi={piWithdrawAvailable}
@@ -2923,7 +2923,7 @@ const lowBalance = walletConfirmed && balance === 0 && displayPending === 0
           // Wallet/earnings refresh events were already emitted by the sheet.
           setTick((n) => n + 1)
         }}
-      />
+      /> : null}
     </div>
   )
 }
