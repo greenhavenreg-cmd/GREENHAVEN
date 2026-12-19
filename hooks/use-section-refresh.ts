@@ -36,6 +36,7 @@ export function useSectionRefresh(
         onVisible: opts?.onVisible,
         onOnline: opts?.onOnline,
         events: opts?.events,
+        pollIntervalMs: opts?.pollIntervalMs,
       },
     )
   }, [section, enabled, opts?.minIntervalMs, opts?.onFocus, opts?.onVisible, opts?.onOnline, opts?.events])
