@@ -566,7 +566,7 @@ function ListingDetail({
       window.dispatchEvent(new CustomEvent("ghc:marketplace-saves-changed"))
       window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: result.saved ? "Listing saved" : "Listing removed from saved", type: "success" } }))
     } catch (error) {
-      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: toastSafeMessage(error, "We couldn't update your saved listings. Please try again."), type: "error" } }))
+      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: toastSafeMessage(error, "error", "We couldn't update your saved listings. Please try again."), type: "error" } }))
     } finally {
       setSaveBusy(false)
     }
@@ -3545,7 +3545,7 @@ export function MarketplaceScreen({
                   if (typeof navigator !== "undefined" && navigator.onLine === false) {
                     res = { ok: true }
                   } else {
-                    setSellError(toastSafeMessage(error, "Marketplace is temporarily unavailable. Your listing was not published. Please try again."))
+                    setSellError(toastSafeMessage(error, "error", "Marketplace is temporarily unavailable. Your listing was not published. Please try again."))
                     return
                   }
                 }
