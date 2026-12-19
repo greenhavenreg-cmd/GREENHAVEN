@@ -2169,6 +2169,26 @@ export function PremiumCommunityHub({
                       {isOwnerRow ? "Owner" : roleKey}
                     </span>
                   </div>
+                  {!isSelf ? (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => window.dispatchEvent(new CustomEvent("ghc:open-profile", { detail: { userId: m.id } }))}
+                        className="min-h-9 rounded-full border border-border px-3 text-[10px] font-bold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                        aria-label={`View ${m.name}'s profile`}
+                      >
+                        View profile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => window.dispatchEvent(new CustomEvent("ghc:start-chat", { detail: { userId: m.id, userName: m.name, userPhoto: m.photo || "" } }))}
+                        className="min-h-9 rounded-full bg-emerald-600 px-3 text-[10px] font-bold text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                        aria-label={`Message ${m.name}`}
+                      >
+                        Message
+                      </button>
+                    </div>
+                  ) : null}
                   {canManage ? (
                     <div className="flex w-full flex-wrap gap-1.5 sm:w-auto sm:justify-end">
                       {roleKey !== "admin" ? (
