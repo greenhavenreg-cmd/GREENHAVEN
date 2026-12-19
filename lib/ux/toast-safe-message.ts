@@ -9,15 +9,15 @@ const GENERIC_ERROR = "Something went wrong. Please try again."
  * language. Ordinary sentences pass through unchanged (only whitespace is collapsed and very long
  * text is shortened).
  */
-export function toastSafeMessage(raw: unknown, type: "success" | "error" | "info" = "error"): string {
+export function toastSafeMessage(raw: unknown, type: "success" | "error" | "info" = "error", fallback = GENERIC_ERROR): string {
   const text = String(raw ?? "").replace(/\s+/g, " ").trim()
-  if (!text) return type === "error" ? GENERIC_ERROR : ""
+  if (!text) return type === "error" ? fallback : ""
   if (CODE_LIKE.test(text)) {
     const mapped = userFacingError(text, "")
     if (mapped) return mapped
     // An unmapped upper-case word in a success/info toast may be an ordinary label; only errors are masked.
-    return type === "error" ? humanizeClientErrorCode(text, GENERIC_ERROR) : text
+    return type === "error" ? humanizeClientErrorCode(text, fallback) : text
   }
-  const safe = toClientSafeErrorMessage(text, GENERIC_ERROR)
+  const safe = toClientSafeErrorMessage(text, fallback)
   return safe.length > 160 ? `${safe.slice(0, 157)}…` : safe
 }
