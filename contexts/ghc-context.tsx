@@ -4735,12 +4735,9 @@ const dismissMatchCelebration = useCallback(() => {
         addToast("You cannot start this conversation because of your block settings.", "info")
         return null
       }
-      const existingConv = state.conversations.find(c => c.participantId === userId && c.conversationType === "private")
-      if (existingConv) {
-        setState((s) => ({ ...s, tab: "messages" as Tab }))
-        return existingConv.id
-      }
-
+      // Resolve the server's canonical direct-thread ID before reusing a local row.
+      // Older/offline conversations can have device-local IDs; returning one here
+      // would open a thread whose durable messages endpoint cannot find.
       const online = typeof navigator === "undefined" ? true : navigator.onLine !== false
       let durableId: string | null = null
       if (online) {
@@ -4759,6 +4756,30 @@ const dismissMatchCelebration = useCallback(() => {
           addToast("Could not reach the server to start this conversation", "error")
           return null
         }
+      }
+
+      const existingConv = state.conversations.find(c => c.participantId === userId && c.conversationType === "private")
+      if (existingConv) {
+        const focusedConversation = ensureConversation({
+          ...existingConv,
+          id: durableId || existingConv.id,
+          participantId: userId,
+          participantName: userName || existingConv.participantName,
+          participantPhoto: userPhoto || existingConv.participantPhoto,
+          conversationType: "private",
+        })
+        setState((s) => ({
+          ...s,
+          conversations: [
+            focusedConversation,
+            ...s.conversations.filter(
+              (c) => c.id !== focusedConversation.id &&
+                !(c.participantId === userId && c.conversationType === "private")
+            ),
+          ],
+          tab: "messages" as Tab,
+        }))
+        return focusedConversation.id
       }
 
       const result = await domains.messaging.createConversation({
