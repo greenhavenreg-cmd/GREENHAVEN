@@ -68,6 +68,8 @@ export type SoftRefreshOptions = {
   onOnline?: boolean
   /** Extra event names to listen for (in addition to section event). */
   events?: string[]
+  /** Optional foreground polling fallback for cross-device changes. */
+  pollIntervalMs?: number
 }
 
 /**
@@ -138,7 +140,14 @@ export function attachSoftRefresh(
     window.addEventListener(name, onEvent)
   }
 
+  const poll = opts.pollIntervalMs && Number.isFinite(opts.pollIntervalMs) && opts.pollIntervalMs >= 5_000
+    ? window.setInterval(() => {
+        if (document.visibilityState === "visible" && navigator.onLine !== false) run("poll")
+      }, opts.pollIntervalMs)
+    : null
+
   return () => {
+    if (poll !== null) window.clearInterval(poll)
     window.removeEventListener("focus", onFocus)
     document.removeEventListener("visibilitychange", onVis)
     window.removeEventListener("online", onOnline)
