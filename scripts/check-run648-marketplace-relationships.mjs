@@ -8,6 +8,7 @@ const questionsUi = read('components/ghc/marketplace/listing-questions-panel.tsx
 const questionsRoute = read('app/api/marketplace/listings/[listingId]/questions/route.ts')
 const answerRoute = read('app/api/marketplace/listings/[listingId]/questions/[questionId]/answer/route.ts')
 const screen = read('components/ghc/marketplace-screen.tsx')
+const commerceActions = read('lib/marketplace/commerce-actions.ts')
 const pkg = JSON.parse(read('package.json'))
 const manifest = read('MIGRATION-SOURCE-MANIFEST.csv')
 const checks = [
@@ -49,6 +50,8 @@ const checks = [
   ['seller answer endpoint enforces authorization failures', answerRoute.includes('error === "FORBIDDEN"')],
   ['listing Q&A UI supports asking and seller answers', questionsUi.includes('Ask seller') && questionsUi.includes('Publish answer')],
   ['listing Q&A UI refreshes durable state and distinguishes outages', questionsUi.includes('cache: "no-store"') && questionsUi.includes('Retry questions')],
+  ['listing detail provides a privacy-aware route to the seller public profile', screen.includes('View seller profile') && screen.includes('ghc:open-profile')],
+  ['marketplace seller direct messaging uses the canonical Messages navigation', screen.includes('messageListingSeller({') && commerceActions.includes('openChat(sellerId') && commerceActions.includes('navigateTo("messages", { userId, userName, userPhoto })')],
   ['listing Q&A is integrated into listing detail', screen.includes('<ListingQuestionsPanel listingId={listing.id} isSeller={isOwner} />')],
 ]
 for (const [name, ok] of checks) { assert.ok(ok, name); console.log(`PASS ${name}`) }
