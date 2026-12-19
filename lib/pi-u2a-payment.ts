@@ -6,7 +6,7 @@
  * Works without intent for Pi Developer checklist / 0.01 π verification.
  */
 
-import { getPiSandbox } from "@/lib/pi-runtime"
+import { ensurePiPaymentsScope, getPiSandbox } from "@/lib/pi-runtime"
 import { recoverIncompletePayment } from "@/lib/pi-incomplete-payment"
 
 export type U2APaymentResult =
@@ -174,12 +174,16 @@ export async function startUserToAppPayment(options?: {
   /** Auth headers for API calls */
   authHeaders?: Record<string, string>
 }): Promise<U2APaymentResult> {
-  // Pi Core Team guidance requires Pi.init() to complete before any other SDK
-  // method. Fail closed here; continuing after an init error can route a payment
-  // to the wrong network or invoke a partially initialized bridge.
+  // Start the payment-scope prompt synchronously in the caller's user-gesture
+  // task. Dynamic import / initialization awaits before Pi.authenticate can
+  // consume the tap, leaving Pi.createPayment without the required permission.
+  // ensurePiPaymentsScope handles initialization itself when the SDK is not ready.
+  const paymentScopePromise = ensurePiPaymentsScope()
   try {
     const { ensurePiInitialized } = await import("@/lib/pi-runtime")
     await ensurePiInitialized()
+    const scoped = await paymentScopePromise
+    if (!scoped.ok) return { ok: false, error: scoped.error }
   } catch (error) {
     return {
       ok: false,
@@ -201,16 +205,6 @@ export async function startUserToAppPayment(options?: {
         ? "Pi SDK initialized, but createPayment is unavailable for this app or host. Verify the Developer Portal app network and reopen GreenHaven in Pi Browser."
         : "Pi payments require the official Pi SDK inside the registered Pi Browser app. Open GreenHaven using its Developer Portal URL.",
     }
-  }
-
-  // RUN523: payments need the "payments" scope on this page's latest Pi.authenticate. The wallet-consent step
-  // authenticates with wallet_address only, so re-authorize payments first instead of failing at createPayment.
-  try {
-    const { ensurePiPaymentsScope } = await import("@/lib/pi-runtime")
-    const scoped = await ensurePiPaymentsScope()
-    if (!scoped.ok) return { ok: false, error: scoped.error }
-  } catch (error) {
-    return { ok: false, error: error instanceof Error && error.message ? error.message : "Pi payment permission could not be confirmed. Please try again." }
   }
 
   const amount = options?.amount ?? 0.01
