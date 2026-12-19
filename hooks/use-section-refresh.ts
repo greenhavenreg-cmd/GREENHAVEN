@@ -39,5 +39,5 @@ export function useSectionRefresh(
         pollIntervalMs: opts?.pollIntervalMs,
       },
     )
-  }, [section, enabled, opts?.minIntervalMs, opts?.onFocus, opts?.onVisible, opts?.onOnline, opts?.events])
+  }, [section, enabled, opts?.minIntervalMs, opts?.onFocus, opts?.onVisible, opts?.onOnline, opts?.events, opts?.pollIntervalMs])
 }
