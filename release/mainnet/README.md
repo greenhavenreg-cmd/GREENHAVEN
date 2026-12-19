@@ -39,6 +39,7 @@ individually gated:
   in-app utility does not itself establish compliance.
 - Marketplace listings, listing fees, purchases and seller settlement use Pi only.
 - GHC transfer, tip, withdrawal and seller-payout rails remain disabled.
+- Pi earnings withdrawal requests, reservation creation, A2U execution, legacy GHC-to-Pi settlement, and operator settlement transitions are all disabled on Mainnet. The Mainnet withdrawable-balance endpoint returns a zeroed disabled snapshot without querying the earnings ledger or wallet-authorization RPC.
 
 ## Migration boundary
 The live Mainnet ledger contains 127 rows. Comparing deployed SQL SHA-256 values with the current 279 migration SQL files found zero byte-exact source matches, seven normalized SQL-text candidates (all with different raw SHA-256 values), and 120 rows with no normalized-content candidate. All 127 rows remain unresolved for exact source/commit/effect provenance. Do not map or replay any row based on a filename or normalized text alone. The RUN684 Mainnet-only atomic checkout migration remains `REVIEW_REQUIRED_NOT_APPROVED` and must not be applied until PostgreSQL 17 rehearsal, concurrency testing and explicit approval pass. Never run `supabase db push` or bulk replay migrations.

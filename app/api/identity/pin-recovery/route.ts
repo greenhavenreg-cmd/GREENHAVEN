@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { checkDurableRateLimit, durableRateLimitStatus, durableRateLimitCode } from "@/lib/server/security/control-plane"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 import { isValidPinFormat, isWeakPin } from "@/lib/server/identity/withdrawal-pin"
 import { drawQuestionIds, getRecoveryStatus, questionsFor, resetPinWithAnswers, setupRecovery } from "@/lib/server/identity/pin-recovery"
 
@@ -14,6 +15,7 @@ const reply = (body: unknown, status = 200) => NextResponse.json(body, { status,
 export async function GET(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return reply({ ok: false, error: "AUTH_REQUIRED" }, 401)
+  if (isMainnetDeployment()) return reply({ ok: true, enabled: false, configured: false, locked: false, questions: [], error: "MAINNET_WITHDRAWALS_DISABLED" })
   const rl = await checkDurableRateLimit(`pin-recovery-status:${auth.userId}`, 30, 60_000, { onUnavailable: "deny" })
   if (!rl.ok) return reply({ ok: false, error: durableRateLimitCode(rl), retryAfterSec: rl.retryAfterSec }, durableRateLimitStatus(rl))
   const s = await getRecoveryStatus(auth.userId)
@@ -30,6 +32,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return reply({ ok: false, error: "AUTH_REQUIRED" }, 401)
+  if (isMainnetDeployment()) return reply({ ok: false, error: "MAINNET_WITHDRAWALS_DISABLED" }, 503)
   const rl = await checkDurableRateLimit(`pin-recovery:${auth.userId}`, 10, 60_000, { onUnavailable: "deny" })
   if (!rl.ok) return reply({ ok: false, error: durableRateLimitCode(rl), retryAfterSec: rl.retryAfterSec }, durableRateLimitStatus(rl))
   const parsed = await readBoundedJson(request, 4 * 1024)

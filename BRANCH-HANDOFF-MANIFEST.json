@@ -1,0 +1,11 @@
+{
+  "project": "GreenHaven",
+  "source_version": "0.338.285",
+  "feature_run": "RUN754",
+  "target_branch": "mainnet",
+  "vercel_config": "vercel.json",
+  "supabase_mutations_performed": false,
+  "github_push_performed": false,
+  "release_certified": false,
+  "note": "Prepared branch handoff package; follow GITHUB-DESKTOP-HANDOFF.md."
+}

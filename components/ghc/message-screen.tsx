@@ -780,7 +780,7 @@ export function MessageScreen() {
       window.dispatchEvent(new CustomEvent("ghc:group-invites-refresh"))
       window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: `Group created. ${Number(payload.invitedCount) || 0} invitations sent; members join after accepting.`, type: "success" } }))
     } catch (error) {
-      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: error instanceof Error ? error.message : "Could not create group", type: "error" } }))
+      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: userFacingError(error instanceof Error ? error.message : "", "We couldn't create the group. Please try again."), type: "error" } }))
     } finally { setGroupCreateBusy(false) }
   }
 
@@ -802,7 +802,7 @@ export function MessageScreen() {
       setContactShareRequest(null)
       window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: "Your public GreenHaven profile was shared", type: "success" } }))
     } catch (error) {
-      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: error instanceof Error ? error.message : "Could not share profile", type: "error" } }))
+      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: userFacingError(error instanceof Error ? error.message : "", "We couldn't share this profile. Please try again."), type: "error" } }))
     } finally { setContactShareBusy(false) }
   }
 
@@ -854,7 +854,7 @@ export function MessageScreen() {
       else { setOlderHasMore(false); olderScrollRef.current = null }
     } catch (error) {
       if (!controller.signal.aborted) {
-        setOlderError(error instanceof Error ? error.message : "Could not load earlier messages")
+        setOlderError(userFacingError(error instanceof Error ? error.message : "", "Earlier messages couldn't be loaded. Please try again."))
         olderScrollRef.current = null
       }
     } finally {
@@ -964,7 +964,7 @@ export function MessageScreen() {
         }))
         if (!controller.signal.aborted) { setServerSearchResults(mapped); setServerSearchTotal(Number(payload.total) || mapped.length) }
       } catch (error) {
-        if (!controller.signal.aborted) { setServerSearchResults([]); setServerSearchTotal(0); setServerSearchError(error instanceof Error ? error.message : "SEARCH_FAILED") }
+        if (!controller.signal.aborted) { setServerSearchResults([]); setServerSearchTotal(0); setServerSearchError(userFacingError(error instanceof Error ? error.message : "SEARCH_FAILED", "Message search is temporarily unavailable. Please try again.")) }
       } finally { if (!controller.signal.aborted) setServerSearchLoading(false) }
     }, 250)
     return () => { window.clearTimeout(timer); controller.abort() }
@@ -1177,7 +1177,7 @@ export function MessageScreen() {
         toastError(
           isOffline
             ? "You are offline. Message kept — send again when online."
-            : "Message could not be delivered. If this is a community chat, open Communities and rejoin, then try again."
+            : "Your message was not confirmed by the server. Your draft has been restored; check your connection and try again."
         )
         return
       }
@@ -1201,7 +1201,7 @@ export function MessageScreen() {
             detail: {
               message: isOffline
                 ? "You are offline. Message kept in the composer — send again when online."
-                : userFacingError("FORBIDDEN", "Message couldn't be confirmed. Check your connection and try again."),
+                : userFacingError("MESSAGE_SEND_FAILED"),
               type: "error",
             },
           })

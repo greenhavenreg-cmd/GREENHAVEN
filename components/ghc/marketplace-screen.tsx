@@ -9,6 +9,7 @@ import { isMainnetClient, isPiOnlyCommerceClient } from "@/lib/client/pi-only-co
 import { useRegionalContext } from "@/contexts/regional-context"
 import { getProductMessage } from "@/lib/i18n/product"
 import { getWorkflowMessage } from "@/lib/i18n/workflows"
+import { toastSafeMessage } from "@/lib/ux/toast-safe-message"
 
 import { formatPrice, listedWhen, relatedSearchTokens, relatedListingsFor, suggestedCommunitiesFor } from "@/lib/marketplace/discovery-presentation"
 import { parseProductOptionsText, productOptionsToText } from "@/lib/marketplace/product-options"
@@ -565,7 +566,7 @@ function ListingDetail({
       window.dispatchEvent(new CustomEvent("ghc:marketplace-saves-changed"))
       window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: result.saved ? "Listing saved" : "Listing removed from saved", type: "success" } }))
     } catch (error) {
-      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: error instanceof Error ? error.message : "Could not update saved listing", type: "error" } }))
+      window.dispatchEvent(new CustomEvent("ghc:toast", { detail: { message: toastSafeMessage(error, "We couldn't update your saved listings. Please try again."), type: "error" } }))
     } finally {
       setSaveBusy(false)
     }
@@ -3544,7 +3545,7 @@ export function MarketplaceScreen({
                   if (typeof navigator !== "undefined" && navigator.onLine === false) {
                     res = { ok: true }
                   } else {
-                    setSellError(error instanceof Error ? error.message : "Could not reach the marketplace server. Check your Orders/Payments before retrying.")
+                    setSellError(toastSafeMessage(error, "Marketplace is temporarily unavailable. Your listing was not published. Please try again."))
                     return
                   }
                 }

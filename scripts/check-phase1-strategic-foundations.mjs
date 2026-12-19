@@ -10,14 +10,7 @@ const assets = read('lib/asset-separation.ts')
 const reconcile = read('lib/server/economy/cross-feature-reconcile.ts')
 const pin = read('lib/server/identity/withdrawal-pin-proof.ts')
 const durable = read('lib/server/economy/durable-emission.ts')
-<<<<<<< HEAD
 const migrationFiles = [...readdirSync(join(root, 'supabase/migrations')).filter((x) => x.endsWith('.sql')), ...readdirSync(join(root, 'supabase/migrations-mainnet')).filter((x) => x.endsWith('.sql'))].sort()
-=======
-const migrationFiles = [
-  ...readdirSync(join(root, 'supabase/migrations')).filter((x) => x.endsWith('.sql')),
-  ...readdirSync(join(root, 'supabase/migrations-mainnet')).filter((x) => x.endsWith('.sql')),
-].sort()
->>>>>>> 141106ae367eede1215316f0f70be2f9b8d2bcd0
 const mappedPaths = [...owners.matchAll(/\"((?:lib|app|contexts|features|components)\/[^\"]+)\"/g)].map((m) => m[1])
 const manifest = read('MIGRATION-SOURCE-MANIFEST.csv').trim().split(/\r?\n/).slice(1).map((x) => x.split(',')[0]).filter(Boolean).sort()
 const checks = [

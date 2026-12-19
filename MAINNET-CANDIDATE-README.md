@@ -1,3 +1,5 @@
+> **Inventory supersession notice — 17 December 2026:** This document preserves earlier RUN684-era Mainnet candidate context. Its historical migration counts and source-match totals below are superseded by `DUAL-ENVIRONMENT-RECONCILIATION-REPORT.md` and `supabase/MAINNET-MIGRATION-PLAN-RUN684.json`. The 16 December snapshot records 137 Mainnet history rows, 10 exact source mappings, 127 unmatched rows, 11 isolated Mainnet-only source files, and RUN684 still held for rehearsal/approval. Do not use older counts below as current release evidence.
+
 # RUN684 — Dedicated Pi Mainnet source candidate
 
 RUN684 extends the supplied RUN683 archive with a Mainnet-specific environment contract, an explicitly classified Mainnet-only atomic Pi marketplace reservation migration, Mainnet order/payment/listing enforcement, a Pi-first wallet surface, and screen-level redesign work based on the supplied mobile preview recording.

@@ -1,0 +1,117 @@
+{
+  "product": "GREENHAVEN",
+  "sourceInventory": "database/migrations/<environment> (reconciled snapshot); deployment source remains supabase/migrations + supabase/migrations-mainnet",
+  "sourceManifest": "database/migration-metadata/<environment>/MIGRATION-SOURCE-MANIFEST.csv",
+  "environments": {
+    "testnet": {
+      "projectRef": "jhlsjnmfpakvibuuoygx"
+    },
+    "mainnet": {
+      "projectRef": "zvxymzwahfafeuyxvpzz"
+    }
+  },
+  "mainnetOnlyFiles": [
+    "20261211220000_run684_mainnet_atomic_pi_marketplace.sql",
+    "20261214194142_run733_mainnet_community_media_directory_contract.sql",
+    "20261214202239_run734_mainnet_daily_claim_v12_enablement.sql",
+    "20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql",
+    "20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql",
+    "20261215170000_run738_mainnet_premium_service_subscriptions.sql",
+    "20261215210000_run740_mainnet_curation_voting_pipeline.sql",
+    "20261215220000_run741_mainnet_referral_attribution_foundation.sql",
+    "20261216025908_run742_mainnet_premium_curation_collections.sql",
+    "20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql",
+    "20261216080734_gh_profile_media_history_authorization.sql"
+  ],
+  "knownRemoteRecords": [
+    {
+      "environment": "mainnet",
+      "version": "20261211215020",
+      "name": "run679_mainnet_policy_index_cleanup",
+      "sourceFile": null,
+      "disposition": "SOURCE_SQL_MISSING_DO_NOT_REPLAY",
+      "reason": "Confirmed in live Mainnet migration history, but its SQL source is absent from the current 279-file source inventory. Recover and hash the exact original SQL before any future source reconciliation; never replay this record."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261214194142",
+      "name": "run733_mainnet_community_media_directory_contract",
+      "sourceFile": "20261214194142_run733_mainnet_community_media_directory_contract.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Applied to Mainnet as a new additive environment-specific migration after verifying the existing member-directory signature and absent private media bucket. This record does not reconcile or authorize replay of older unmatched Mainnet migration history."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261214202239",
+      "name": "run734_mainnet_daily_claim_v12_enablement",
+      "sourceFile": "20261214202239_run734_mainnet_daily_claim_v12_enablement.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Applied to Mainnet as an additive environment-specific daily-claim migration after verifying the existing GHC ledger, Pi profile table, and application ECONOMY_VERSION 1.2 contract. Implements server-only claim/streak/population RPCs, 48-hour pending lifecycle, profile eligibility and daily-claim-only issuance guard. Never apply to Testnet or replay older unmatched Mainnet migrations."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261214231038",
+      "name": "run735_daily_claim_identity_eligibility",
+      "sourceFile": "20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Exact Mainnet daily-claim identity eligibility migration applied to the dedicated Mainnet database; do not replay or apply to Testnet."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261214231349",
+      "name": "run736_daily_claim_pending_response_contract",
+      "sourceFile": "20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Exact Mainnet daily-claim pending response contract migration applied to the dedicated Mainnet database; do not replay or apply to Testnet."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261215164546",
+      "name": "run738_mainnet_premium_service_subscriptions",
+      "sourceFile": "20261215170000_run738_mainnet_premium_service_subscriptions.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Reviewed Mainnet-only Premium subscription store applied to the dedicated Mainnet database. Mainnet Pi service ID 573 is retained; no Testnet contract or records were copied."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261215171614",
+      "name": "run740_mainnet_curation_voting_pipeline",
+      "sourceFile": "20261215210000_run740_mainnet_curation_voting_pipeline.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Restores Mainnet curation voting, reputation intelligence, GHPV and soft-delete cleanup. GHC curation reward credit is deliberately held; no GHC issuance is enabled."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261215171741",
+      "name": "run741_mainnet_referral_attribution_foundation",
+      "sourceFile": "20261215220000_run741_mainnet_referral_attribution_foundation.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Restores Mainnet referral codes, immutable attribution, capped pending queue and summary. Settlement remains disabled by the Mainnet feature flag and Daily-Claim-only issuance guard."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261216025908",
+      "name": "run742_mainnet_premium_curation_collections",
+      "sourceFile": "20261216025908_run742_mainnet_premium_curation_collections.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Verified in Mainnet migration history. Creates private owner-scoped Premium Curation collections with RLS and service_role-only grants; do not replay or copy to Testnet."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261216031034",
+      "name": "run743_mainnet_referral_rls_and_fk_perf",
+      "sourceFile": "20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Verified in Mainnet migration history. Tightens referral table client policies and adds supporting indexes without enabling referral settlement or GHC issuance; do not replay or copy to Testnet."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261216080734",
+      "name": "gh_profile_media_history_authorization",
+      "sourceFile": "20261216080734_gh_profile_media_history_authorization.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Mainnet profile media history authorization and stale-link reconciliation. Extends the existing profile media link trigger to cover historical profile/cover photos and removes stale profile links when entries are removed. Applied only to Mainnet; do not replay or copy to Testnet."
+    }
+  ],
+  "testnetOnlyFiles": []
+}

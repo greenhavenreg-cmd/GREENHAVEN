@@ -29,6 +29,12 @@ const prebuildScript = pkg.scripts['prebuild:checks'] || ''
 const report = read('docs/releases/RUN696-PLANS1-4-RECONCILIATION-2026-12-12.md')
 const releaseManifest = JSON.parse(read('RELEASE-SOURCE-MANIFEST.json'))
 const checksumLines = read('SHA256SUMS.txt').trim().split(/\r?\n/)
+const checksumEntries = checksumLines.map((line) => { const match = line.match(/^([a-f0-9]{64})\s+(.+)$/); return match ? { sha256: match[1], path: match[2].replace(/^\*/, '') } : null })
+const checksumPaths = checksumEntries.filter(Boolean).map((item) => item.path)
+const checksumByPath = new Map(checksumEntries.filter(Boolean).map((item) => [item.path, item.sha256]))
+const releaseManifestPaths = (releaseManifest.files ?? []).map((item) => item.path)
+const manifestChecksumCoverage = releaseManifest.files?.every((item) => checksumByPath.has(item.path)) === true
+const checksumStructureValid = checksumEntries.every(Boolean) && checksumPaths.length === new Set(checksumPaths).size
 const verifyPackageHashes = process.argv.includes('--verify-package-hashes')
 
 check('package, lockfile and in-app release identity agree on the current patch version', /^0\.338\.\d+$/.test(pkg.version) && lock.version === pkg.version && lock.packages?.['']?.version === pkg.version && read('lib/app-release.ts').includes(`APP_RELEASE_VERSION = \"${pkg.version}\"`))
@@ -42,19 +48,15 @@ check('Mainnet secrets in the example remain blank and non-public', mainnet.spli
 const migrationManifestNames = migrationManifest.slice(1).map((line) => line.split(',')[0])
 const migrationManifestUnique = new Set(migrationManifestNames)
 check('all environment-scoped SQL migration files are uniquely represented in the source manifest', migrationManifestNames.length === migrationManifestUnique.size && migrationFiles.every((file) => migrationManifestUnique.has(file)) && migrationManifest.length === migrationManifestNames.length + 1)
-<<<<<<< HEAD
 check('migration checklist explicitly states that source inventory is not remote application proof', /does \*\*not\*\* prove that any migration (?:is|has been) applied/i.test(read('docs/MIGRATION_CHECKLIST.md')))
-=======
-check('migration checklist explicitly states that source inventory is not remote application proof', /does \*\*not\*\* prove that any migration is applied/i.test(read('docs/MIGRATION_CHECKLIST.md')))
->>>>>>> 141106ae367eede1215316f0f70be2f9b8d2bcd0
 check('RUN695 real route regression is wired into static verification and prebuild', verifyScript.includes('test-run695-mainnet-route-rpc-isolation.mjs') && prebuildScript.includes('test-run695-mainnet-route-rpc-isolation.mjs'))
 check('RUN696 release evidence report preserves all four plan headings and no-apply boundary', ['Plan 1 — Environment and financial isolation','Plan 2 — Migration and database compatibility','Plan 3 — Full verification','Plan 4 — Release packaging'].every((heading) => report.includes(heading)) && /No Supabase migrations were applied/.test(report))
 check('Plan 4 package identifies itself as a review candidate, not a production release', /REVIEW CANDIDATE — NOT PRODUCTION READY/.test(report) && /Not pushed, merged, production-certified/.test(report))
 check('RUN697 production environment purity checker and regression are mandatory in static and prebuild gates', ['verify:static','prebuild:checks'].every((key) => pkg.scripts[key]?.includes('check-run697-production-env-purity.mjs') && pkg.scripts[key]?.includes('test-run697-production-env-purity.mjs')))
-check('Plan 4 source manifest is structurally complete; final version binding is deferred to Plan 6', releaseManifest.files_included_in_manifest === releaseManifest.files?.length && releaseManifest.files?.length === checksumLines.length)
+check('Plan 4 source manifest is structurally complete and every manifest path is represented in the checksum inventory', releaseManifest.files_included_in_manifest === releaseManifest.files?.length && releaseManifestPaths.length === new Set(releaseManifestPaths).size && checksumStructureValid && manifestChecksumCoverage)
 const manifestHashesValid = !verifyPackageHashes || releaseManifest.files?.every((item) => { try { const bytes = readFileSync(item.path); return bytes.length === item.size_bytes && createHash('sha256').update(bytes).digest('hex') === item.sha256 } catch { return false } }) === true
 check(verifyPackageHashes ? 'Plan 4 per-file SHA-256 manifest verifies every packaged source file' : 'Plan 4 per-file SHA-256 verification is correctly deferred until Plan 6 packaging', manifestHashesValid)
-check('Plan 4 checksum list structure mirrors the source manifest (final hashes deferred until Plan 6)', checksumLines.length === releaseManifest.files?.length)
+check('Plan 4 checksum inventory is unique, well-formed and covers the manifest while allowing audit-only extras', checksumStructureValid && checksumPaths.length >= releaseManifestPaths.length && manifestChecksumCoverage)
 
 const failed = checks.filter((item) => !item.ok)
 console.log(`\nRUN696 Plans 1–4 evidence contract: ${checks.length - failed.length}/${checks.length} passed`)

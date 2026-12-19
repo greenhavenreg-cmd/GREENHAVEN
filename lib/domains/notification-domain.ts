@@ -233,39 +233,50 @@ export function mapEventToNotification(
       }
     case "COMMENT_CREATED":
       return {
-        category: p.replyTo ? "comments" : "comments",
-        type: "comment",
+        category: "comments", type: p.replyTo ? "comment_reply" : "post_comment",
         title: p.replyTo ? "New reply" : "New comment",
-        message: p.replyTo ? "Someone replied to a comment" : "Someone commented on your post",
+        message: p.message || (p.replyTo ? "Someone replied to your comment." : "Someone commented on your post."),
         icon: "💬",
-        data: p,
+        data: { ...p, open: "feed", deepLink: { open: "feed", tab: "home", section: "comments", postId: p.postId, commentId: p.commentId, parentId: p.replyTo || p.parentId } },
       }
     case "LIKE_ADDED":
       return {
-        category: "comments",
-        type: "like",
-        title: "New reaction",
-        message: "Someone liked your content",
-        icon: "❤️",
-        data: p,
+        category: "comments", type: "post_like", title: "New reaction",
+        message: p.message || "Someone reacted to your post.", icon: "❤️",
+        data: { ...p, open: "feed", deepLink: { open: "feed", tab: "home", section: "post", postId: p.postId } },
       }
-    case "MESSAGE_CREATED":
+    case "MESSAGE_CREATED": {
+      const isGroupMessage = Boolean(p.groupId || p.communityId || p.kind === "community" || p.kind === "group")
       return {
-        category: "messages",
-        type: "message",
-        title: "New message",
-        message: "You received a message",
-        icon: "✉️",
-        data: p,
+        category: isGroupMessage ? "communities" : "messages",
+        type: isGroupMessage ? "group" : "message",
+        title: isGroupMessage ? "New group message" : "New message",
+        message: isGroupMessage ? (p.preview || "There is a new message in your group conversation") : (p.preview || "You received a message"),
+        icon: isGroupMessage ? "👥" : "✉️",
+        data: {
+          ...p,
+          open: "messages",
+          deepLink: {
+            open: "messages",
+            tab: "messages",
+            conversationId: p.conversationId || p.threadId,
+            groupId: p.groupId || p.communityId,
+            userId: p.senderId || p.fromUserId || p.userId,
+          },
+        },
       }
+    }
     case "STORY_CREATED":
       return {
-        category: "stories",
-        type: "story_reply",
-        title: "New story",
-        message: "Someone you follow posted a story",
-        icon: "📱",
-        data: p,
+        category: "stories", type: "story_reply", title: "New story",
+        message: "Someone you follow posted a story", icon: "📱",
+        data: { ...p, open: "discover", deepLink: { open: "discover", tab: "discover", userId: p.userId || p.actorUserId } },
+      }
+    case "STORY_REACTION":
+      return {
+        category: "stories", type: "story_reply", title: "New story reaction",
+        message: p.message || "Someone reacted to your story.", icon: "💗",
+        data: { ...p, open: "discover", deepLink: { open: "discover", tab: "discover", userId: p.actorUserId || p.fromUserId, id: p.storyId } },
       }
     case "CONVERSATION_CREATED":
       if (p.kind === "community") {
@@ -275,7 +286,7 @@ export function mapEventToNotification(
           title: "Community",
           message: "Community conversation opened",
           icon: "🏘️",
-          data: p,
+          data: { ...p, open: "messages", deepLink: { open: "messages", tab: "messages", conversationId: p.conversationId, groupId: p.groupId || p.communityId } },
         }
       }
       return null
@@ -288,6 +299,33 @@ export function mapEventToNotification(
         icon: "🏘️",
         data: p,
       }
+    case "COMMUNITY_INVITED":
+      return {
+        category: "communities", type: "group", title: "Community invitation",
+        message: p.communityName ? `You were invited to ${p.communityName}.` : "You have a community invitation to review.",
+        icon: "👥",
+        data: { ...p, open: "communities", deepLink: { open: "communities", tab: "communities", groupId: p.communityId || p.groupId, section: "group-request", requestId: p.inviteId || p.requestId } },
+      }
+    case "COMMUNITY_JOIN_APPROVED":
+    case "COMMUNITY_JOIN_DECLINED":
+    case "COMMUNITY_INVITE_DECLINED":
+      return {
+        category: "communities", type: "group",
+        title: event.type === "COMMUNITY_JOIN_APPROVED" ? "Community request approved" : event.type === "COMMUNITY_INVITE_DECLINED" ? "Community invitation declined" : "Community request update",
+        message: event.type === "COMMUNITY_JOIN_APPROVED" ? "Your request to join the community was approved." : event.type === "COMMUNITY_INVITE_DECLINED" ? "A community invitation was declined." : "There is an update to your community join request.",
+        icon: event.type === "COMMUNITY_JOIN_APPROVED" ? "✓" : "👥",
+        data: { ...p, open: "communities", deepLink: { open: "communities", tab: "communities", groupId: p.communityId || p.groupId, section: "group-request", requestId: p.requestId || p.joinRequestId } },
+      }
+    case "COMMUNITY_EVENT":
+    case "COMMUNITY_POLL":
+    case "COMMUNITY_ROLE_CHANGED":
+      return {
+        category: "communities", type: "group",
+        title: event.type === "COMMUNITY_EVENT" ? "Community event update" : event.type === "COMMUNITY_POLL" ? "Community poll" : "Community role updated",
+        message: p.title || (event.type === "COMMUNITY_EVENT" ? "There is a new community event." : event.type === "COMMUNITY_POLL" ? "A new poll is available in your community." : "Your community role has changed."),
+        icon: event.type === "COMMUNITY_POLL" ? "📊" : "👥",
+        data: { ...p, open: "communities", deepLink: { open: "communities", tab: "communities", groupId: p.communityId || p.groupId } },
+      }
     case "COMMUNITY_ANNOUNCEMENT":
       return {
         category: "communities",
@@ -295,22 +333,33 @@ export function mapEventToNotification(
         title: "Community announcement",
         message: p.title || "New announcement in a community",
         icon: "📢",
-        data: p,
+        data: { ...p, open: "communities", deepLink: { open: "communities", tab: "communities", groupId: p.communityId || p.groupId } },
+      }
+    case "MARKETPLACE_LISTING_CREATED":
+    case "MARKETPLACE_LISTING_UPDATED":
+    case "MARKETPLACE_LISTING_SHARED":
+      return {
+        category: "marketplace", type: "marketplace_listing",
+        title: event.type === "MARKETPLACE_LISTING_CREATED" ? "Listing published" : event.type === "MARKETPLACE_LISTING_SHARED" ? "Listing shared" : "Listing updated",
+        message: p.title || (event.type === "MARKETPLACE_LISTING_CREATED" ? "Your marketplace listing is now available." : "There is an update to a marketplace listing."),
+        icon: "🛍️",
+        data: { ...p, open: "marketplace", deepLink: { open: "marketplace", tab: "marketplace", section: "listing", listingId: p.listingId || p.id } },
       }
     case "MARKETPLACE_ORDER_CREATED":
     case "MARKETPLACE_ORDER_UPDATED":
     case "MARKETPLACE_ORDER_COMPLETED":
       return {
-        category: "marketplace",
-        type: "system",
-        title: "Marketplace",
-        message: "Your order status was updated",
+        category: "marketplace", type: "marketplace_order",
+        title: event.type === "MARKETPLACE_ORDER_CREATED" ? "New marketplace order" : event.type === "MARKETPLACE_ORDER_COMPLETED" ? "Order completed" : "Order update",
+        message: p.message || (event.type === "MARKETPLACE_ORDER_CREATED" ? "A marketplace order needs your attention." : event.type === "MARKETPLACE_ORDER_COMPLETED" ? "Your marketplace order has been completed." : "Your marketplace order status has changed."),
         icon: "🛍️",
-        data: {
-          ...p,
-          open: "discover",
-          deepLink: { open: "discover", tab: "discover" },
-        },
+        data: { ...p, open: "marketplace", deepLink: { open: "marketplace", tab: "marketplace", section: "order", orderId: p.orderId || p.id, listingId: p.listingId } },
+      }
+    case "MARKETPLACE_REVIEW":
+      return {
+        category: "marketplace", type: "marketplace_comment", title: "New marketplace review",
+        message: p.message || "A buyer left a review on your marketplace profile.", icon: "⭐",
+        data: { ...p, open: "marketplace", deepLink: { open: "marketplace", tab: "marketplace", section: "listing", listingId: p.listingId || p.productId } },
       }
     case "WALLET_TRANSFER_COMPLETED": {
       const amount = p.amount != null ? Number(p.amount) : null
@@ -350,6 +399,29 @@ export function mapEventToNotification(
           ghcEvent: "GHC_SENT",
           deepLink: { open: "wallet", tab: "wallet", section: "transaction", transactionId: ref },
         },
+      }
+    }
+    case "PAYMENT_INITIATED":
+    case "PAYMENT_COMPLETED":
+    case "PAYMENT_VERIFIED":
+    case "PAYMENT_FAILED":
+    case "PAYMENT_REFUNDED":
+    case "GHC_PURCHASED":
+    case "PREMIUM_PURCHASE":
+    case "MARKETPLACE_SPEND": {
+      const failed = event.type === "PAYMENT_FAILED"
+      const refunded = event.type === "PAYMENT_REFUNDED"
+      const completed = event.type === "PAYMENT_COMPLETED" || event.type === "PAYMENT_VERIFIED" || event.type === "GHC_PURCHASED" || event.type === "PREMIUM_PURCHASE" || event.type === "MARKETPLACE_SPEND"
+      const ref = p.transactionId || p.paymentIntentId || p.paymentId || p.referenceId || event.requestId
+      const marketplace = event.type === "MARKETPLACE_SPEND" || Boolean(p.orderId)
+      return {
+        category: marketplace ? "marketplace" : "wallet", type: marketplace ? "marketplace_order" : "payment",
+        title: failed ? "Payment needs attention" : refunded ? "Payment refunded" : completed ? "Payment confirmed" : "Payment started",
+        message: p.message || (failed ? "Your payment could not be completed. Please review the payment details." : refunded ? "Your payment refund has been recorded." : completed ? "Your payment has been confirmed." : "Your payment is being processed."),
+        icon: failed ? "⚠️" : "💳",
+        data: { ...p, open: marketplace ? "marketplace" : "wallet", deepLink: marketplace
+          ? { open: "marketplace", tab: "marketplace", section: "order", orderId: p.orderId, listingId: p.listingId }
+          : { open: "wallet", tab: "wallet", section: "payment", transactionId: ref, paymentIntentId: p.paymentIntentId || p.paymentId, referenceId: ref } },
       }
     }
     case "WALLET_TRANSFER_FAILED":

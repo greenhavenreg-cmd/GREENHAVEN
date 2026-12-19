@@ -45,7 +45,6 @@ try {
     mkdirSync(join(destination, ".."), { recursive: true })
     cpSync(join(sourceRoot, file), destination)
   }
-  cpSync(join(sourceRoot, "supabase/migrations-mainnet"), join(fixture, "supabase/migrations-mainnet"), { recursive: true })
   const gitInit = spawnSync("git", ["init", "-q"], { cwd: fixture, encoding: "utf8" })
   assert(gitInit.status === 0, "incremental-cache fixture initializes a Git worktree")
   spawnSync("git", ["config", "user.email", "test@example.invalid"], { cwd: fixture })
@@ -69,7 +68,6 @@ try {
     mkdirSync(join(destination, ".."), { recursive: true })
     cpSync(join(sourceRoot, file), destination)
   }
-  cpSync(join(sourceRoot, "supabase/migrations-mainnet"), join(archiveFixture, "supabase/migrations-mainnet"), { recursive: true })
   mkdirSync(join(archiveFixture, ".cache"), { recursive: true })
   writeFileSync(join(archiveFixture, ".cache", "tsconfig.tsbuildinfo"), "{}")
   const archiveCacheCheck = spawnSync(process.execPath, [join(archiveFixture, "scripts/check-phase26-wallet-ledger-resilience.mjs")], { cwd: archiveFixture, encoding: "utf8" })

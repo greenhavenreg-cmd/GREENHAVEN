@@ -36,6 +36,18 @@ export function userFacingError(
     CREATE_FAILED: "Couldn't create this. Please try again.",
     PRIVACY_RESTRICTED: "This person only accepts messages from connections.",
     BLOCKED: "Messaging isn't available with this account.",
+    MESSAGE_SEND_FAILED: "Your message wasn't sent. Check your connection and try again.",
+    MESSAGE_NOT_DELIVERED: "Your message couldn't be delivered. Please try again shortly.",
+    CONVERSATION_UNAVAILABLE: "This conversation is temporarily unavailable. Refresh and try again.",
+    RECIPIENT_UNAVAILABLE: "This person is not available for messaging right now.",
+    MESSAGE_REQUEST_REQUIRED: "Send a message request first. You can continue once it's accepted.",
+    MESSAGE_REQUEST_PENDING: "Your message request is waiting for a response.",
+    MEDIA_UPLOAD_FAILED: "We couldn't upload that file. Check your connection and try again.",
+    MEDIA_TYPE_UNSUPPORTED: "This file type isn't supported. Choose a supported photo, video, audio file or PDF.",
+    MEDIA_TOO_LARGE: "This file is too large to share. Choose a smaller file.",
+    MARKETPLACE_UNAVAILABLE: "Marketplace is temporarily unavailable. Please try again shortly.",
+    LISTING_SAVE_FAILED: "We couldn't update your saved listings. Please try again.",
+    MARKETPLACE_REPORTS_UNAVAILABLE: "The report service is temporarily unavailable. Your report wasn't submitted.",
   }
 
   if (map[c]) return map[c]

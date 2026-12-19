@@ -1,11 +1,7 @@
 # GreenHaven Testnet migration review order
 
 **Generated from:** `supabase/migrations/*.sql`, `supabase/migrations-mainnet/*.sql`, and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
-<<<<<<< HEAD
-**Current source inventory:** 291 migrations.
-=======
-**Current source inventory:** 287 migrations.
->>>>>>> 141106ae367eede1215316f0f70be2f9b8d2bcd0
+**Current source inventory:** 299 migrations.
 
 > **This is a review order, not permission to apply.** It does not prove remote migration history, database compatibility, or Testnet/Mainnet readiness. Never run `supabase db push` while any pending migration is held for review, approval, validation, or marked proposal. Supabase CLI does not enforce these classifications.
 
@@ -317,33 +313,28 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 275 | `20261211030857_gh_auth_control_plane_durable.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 276 | `20261211164113_gh_auth_control_plane_schema_alignment.sql` | REVIEW_REQUIRED | HOLD_VALIDATION |
 | 277 | `20261211220000_run684_mainnet_atomic_pi_marketplace.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
-<<<<<<< HEAD
 | 278 | `20261212170000_run701_pi_subscription_service_631.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 279 | `20261212180000_run702_testnet_schema_reconciliation.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 280 | `20261212190000_run701_platform_and_community_membership_statistics.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 281 | `20261213170000_run732_messaging_server_write_acl.sql` | REQUIRED | REVIEW_THEN_APPLY |
+| 281 | `20261213170000_run732_messaging_server_write_acl.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 282 | `20261214150000_profile_visibility_and_follow_integrity.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 283 | `20261214193426_run733_testnet_community_rpc_restore.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 284 | `20261214194142_run733_mainnet_community_media_directory_contract.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
 | 285 | `20261214202239_run734_mainnet_daily_claim_v12_enablement.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
-| 286 | `20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 287 | `20261215180000_run739_testnet_curation_reward_issuance_guard.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 288 | `20261216031219_run744_testnet_premium_curation_post_fk_index.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 289 | `20261216033517_testnet_messaging_conversation_service_role_write_grants.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 290 | `20261216080719_gh_profile_media_history_authorization.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 291 | `20261216080909_gh_profile_media_privacy_alignment.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-=======
-| 278 | `20261214194142_run733_mainnet_community_media_directory_contract.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
-| 279 | `20261214202239_run734_mainnet_daily_claim_v12_enablement.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
-| 280 | `20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
-| 281 | `20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
-| 282 | `20261215170000_run738_mainnet_premium_service_subscriptions.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
-| 283 | `20261215210000_run740_mainnet_curation_voting_pipeline.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
-| 284 | `20261215220000_run741_mainnet_referral_attribution_foundation.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
-| 285 | `20261216025908_run742_mainnet_premium_curation_collections.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
-| 286 | `20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
-| 287 | `20261216080734_gh_profile_media_history_authorization.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
->>>>>>> 141106ae367eede1215316f0f70be2f9b8d2bcd0
+| 286 | `20261215090000_run735_mainnet_daily_claim_identity_eligibility.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+| 287 | `20261215093000_run736_mainnet_daily_claim_pending_response_contract.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+| 288 | `20261215100000_run737_testnet_daily_claim_identity_pending_contract.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 289 | `20261215170000_run738_mainnet_premium_service_subscriptions.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+| 290 | `20261215180000_run739_testnet_curation_reward_issuance_guard.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 291 | `20261215210000_run740_mainnet_curation_voting_pipeline.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+| 292 | `20261215220000_run741_mainnet_referral_attribution_foundation.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+| 293 | `20261216025908_run742_mainnet_premium_curation_collections.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+| 294 | `20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+| 295 | `20261216031219_run744_testnet_premium_curation_post_fk_index.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 296 | `20261216033517_testnet_messaging_conversation_service_role_write_grants.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 297 | `20261216080719_gh_profile_media_history_authorization.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 298 | `20261216080734_gh_profile_media_history_authorization.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
+| 299 | `20261216080909_gh_profile_media_privacy_alignment.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 
 ## Classification meanings
 

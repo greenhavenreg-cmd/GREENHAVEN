@@ -34,6 +34,9 @@ jobs:
       - name: Assert supported Node runtime
         run: node -e "if (process.versions.node !== '24.15.0') throw new Error('Expected Node 24.15.0; received ' + process.versions.node)"
 
+      - name: Merge-conflict marker guard
+        run: node scripts/check-no-merge-conflict-markers.mjs
+
       - name: Verify lockfile before installation
         run: node scripts/check-dependency-lock-integrity.mjs
 

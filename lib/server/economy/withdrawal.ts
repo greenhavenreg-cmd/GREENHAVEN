@@ -9,6 +9,7 @@
 import { REFERENCE_GHC_PER_PI } from "@/lib/server/economy/economic-config"
 import { readGhcServerEnv } from "@/lib/server/economy/env"
 import { supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 
 export const WITHDRAWAL_MIN_PI = 100 as const
 
@@ -21,8 +22,10 @@ export const WITHDRAWAL_MIN_PI = 100 as const
 export function areGhcPiWithdrawalsEnabled(): boolean {
   // External GHC→Pi settlement is available only on a non-Production Pi
   // Testnet deployment. Mainnet activation requires a separate reviewed gate.
-  return process.env.GHC_WITHDRAWALS_ENABLED === "true" &&
+  return !isMainnetDeployment() &&
+    process.env.GHC_WITHDRAWALS_ENABLED === "true" &&
     process.env.PI_NETWORK === "testnet" &&
+    process.env.GH_DEPLOYMENT_PROFILE === "testnet" &&
     process.env.VERCEL_ENV !== "production"
 }
 

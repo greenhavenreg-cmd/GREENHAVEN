@@ -1533,10 +1533,6 @@ export async function areUsersBlocked(a: string, b: string): Promise<boolean> {
   return data.length > 0
 }
 
-<<<<<<< HEAD
-=======
-
->>>>>>> 141106ae367eede1215316f0f70be2f9b8d2bcd0
 /**
  * Privacy-filtered presence snapshots for social/profile/feed surfaces.
  * Only subjects whose persisted online-status preference permits this viewer

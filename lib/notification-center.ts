@@ -90,8 +90,9 @@ export function bucketForNotification(n: Notification): Exclude<NotificationCent
     return "ghc"
   }
 
-  if (isCommunityNotification(n) || cat === "community" || cat === "communities" || open === "communities") {
-    // Community invite/join/announcement — distinct from friend requests
+  const activeGroupChatMessage = n.type === "group" && open === "messages" && Boolean(data.conversationId) && !Boolean(data.pendingAction)
+  if (!activeGroupChatMessage && (isCommunityNotification(n) || cat === "community" || cat === "communities" || open === "communities")) {
+    // Community invite/join/announcement — distinct from group-chat messages.
     return "community"
   }
 
@@ -245,7 +246,6 @@ export function navigateNotificationDeepLink(rawLink: NotificationDeepLink): voi
       navigateTo("home")
     }
 
-    if (link.groupId && surface !== "communities" && link.tab !== "communities") openCommunity(link.groupId)
     if (link.section === "friend-request" || link.section === "connection_requests") {
       window.setTimeout(() => window.dispatchEvent(new CustomEvent("ghc:open-connection-inbox", {
         detail: { focus: "incoming", userId: link.userId },

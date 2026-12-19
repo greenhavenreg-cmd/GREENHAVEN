@@ -935,8 +935,8 @@ export function ChatHeader({
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   return (
-    <div className="flex min-h-14 items-center justify-between border-b border-border bg-card px-2 py-2 sm:px-3">
-      <div className="flex min-w-0 items-center gap-3">
+    <header data-gh-chat-header="responsive-v2" className="flex min-h-14 w-full min-w-0 items-center justify-between gap-1 border-b border-border bg-card px-2 py-2 sm:gap-2 sm:px-3">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
         <button
           type="button"
           onClick={onBack}
@@ -974,6 +974,7 @@ export function ChatHeader({
       </div>
 
       <div className="relative flex shrink-0 items-center gap-0">
+        <div className="hidden shrink-0 items-center gap-0 sm:flex" data-gh-chat-primary-actions="true">
         {onDetails && (
           <button
             type="button"
@@ -1029,6 +1030,7 @@ export function ChatHeader({
             <Video size={20} strokeWidth={2} />
           </button>
         )}
+        </div>
         {onOpenProfile && (
           <button
             type="button"
@@ -1060,6 +1062,21 @@ export function ChatHeader({
               >
                 View profile
               </button>
+            )}
+            {onDetails && (
+              <button type="button" className="w-full px-3 py-2.5 text-left text-[12px] font-semibold text-foreground hover:bg-muted sm:hidden" onClick={() => { setMenuOpen(false); onDetails() }}>Conversation details</button>
+            )}
+            {onSharedMedia && (
+              <button type="button" className="w-full px-3 py-2.5 text-left text-[12px] font-semibold text-foreground hover:bg-muted sm:hidden" onClick={() => { setMenuOpen(false); onSharedMedia() }}>Shared media</button>
+            )}
+            {onSearch && (
+              <button type="button" className="w-full px-3 py-2.5 text-left text-[12px] font-semibold text-foreground hover:bg-muted sm:hidden" onClick={() => { setMenuOpen(false); onSearch() }}>Search messages</button>
+            )}
+            {onCall && !isCommunity && !isGroup && (
+              <button type="button" className="w-full px-3 py-2.5 text-left text-[12px] font-semibold text-foreground hover:bg-muted sm:hidden" onClick={() => { setMenuOpen(false); onCall() }}>Voice call</button>
+            )}
+            {onVideo && !isCommunity && !isGroup && (
+              <button type="button" className="w-full px-3 py-2.5 text-left text-[12px] font-semibold text-foreground hover:bg-muted sm:hidden" onClick={() => { setMenuOpen(false); onVideo() }}>Video call</button>
             )}
             {onReport && (
               <button
@@ -1095,6 +1112,6 @@ export function ChatHeader({
           </div>
         )}
       </div>
-    </div>
+    </header>
   )
 }

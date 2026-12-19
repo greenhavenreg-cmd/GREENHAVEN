@@ -1,3 +1,5 @@
+> **Inventory update — 17 December 2026:** The source counts and Testnet history totals in older paragraphs below are historical. Use `DUAL-ENVIRONMENT-RECONCILIATION-REPORT.md` for the 16 December snapshot: 288 Testnet source files, 11 isolated Mainnet-only files, 279 Testnet history rows and 137 Mainnet history rows. Testnet and Mainnet remain independently gated; no bulk replay or automatic migration application is authorized.
+
 # GreenHaven Supabase migration boundaries
 
 ## Testnet

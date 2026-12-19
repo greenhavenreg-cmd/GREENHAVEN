@@ -251,7 +251,7 @@ export function NotificationBell({
     void (async () => {
       setListLoading(true)
       try {
-        const [unifiedRes, economyRes, socialRes, announcementsRes, unifiedCountRes] = await Promise.all([
+        const [unifiedRes, economyRes, socialRes, announcementsRes, unifiedCountRes, connectionRequestsRes, matchingInboxRes, groupInvitesRes, marketplaceOrdersRes] = await Promise.all([
           fetch("/api/notifications?limit=80", {
             credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal,
           }).catch(() => null),
@@ -267,19 +267,39 @@ export function NotificationBell({
           fetch("/api/notifications?countOnly=1", {
             credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal,
           }).catch(() => null),
+          fetch("/api/connections/request", {
+            credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal,
+          }).catch(() => null),
+          fetch("/api/matching/inbox", {
+            credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal,
+          }).catch(() => null),
+          fetch("/api/messaging/group-invites", {
+            credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal,
+          }).catch(() => null),
+          fetch("/api/marketplace/orders", {
+            credentials: "include", cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal,
+          }).catch(() => null),
         ])
-        const [unifiedData, economyData, socialData, announcementsData, unifiedCountData] = await Promise.all([
+        const [unifiedData, economyData, socialData, announcementsData, unifiedCountData, connectionRequestsData, matchingInboxData, groupInvitesData, marketplaceOrdersData] = await Promise.all([
           unifiedRes?.json().catch(() => ({})) || {},
           economyRes?.json().catch(() => ({})) || {},
           socialRes?.json().catch(() => ({})) || {},
           announcementsRes?.json().catch(() => ({})) || {},
           unifiedCountRes?.json().catch(() => ({})) || {},
+          connectionRequestsRes?.json().catch(() => ({})) || {},
+          matchingInboxRes?.json().catch(() => ({})) || {},
+          groupInvitesRes?.json().catch(() => ({})) || {},
+          marketplaceOrdersRes?.json().catch(() => ({})) || {},
         ]) as [
           { ok?: boolean; durable?: boolean; hasMore?: boolean; notifications?: Array<{ id?: string; type?: string; title?: string; body?: string; createdAt?: string; readAt?: string | null; actorUserId?: string; sourceId?: string; sourceType?: string; metadata?: Record<string, unknown>; correlationId?: string | null; requestId?: string | null }> },
           { ok?: boolean; hasMore?: boolean; items?: Array<{ id?: string; eventType?: string; title?: string; body?: string; createdAt?: number; readAt?: number | string | null; referenceId?: string; requestId?: string; metadata?: Record<string, unknown> }> },
           { ok?: boolean; durable?: boolean; hasMore?: boolean; notifications?: Array<{ id?: string; type?: string; title?: string; body?: string; createdAt?: string | number; readAt?: string | null; actorUserId?: string; sourceId?: string; sourceType?: string; metadata?: Record<string, unknown>; correlationId?: string | null; entityType?: string; entityId?: string; requestId?: string }> },
           { ok?: boolean; hasMore?: boolean; announcements?: Array<{ id?: string; title?: string; body?: string; severity?: string; actionPath?: string | null; publishedAt?: number; read?: boolean }>; unreadCount?: number },
           { ok?: boolean; durable?: boolean; unreadCount?: number },
+          { ok?: boolean; durable?: boolean; incoming?: Array<{ id?: string; fromUserId?: string; createdAt?: number; intents?: unknown[] }> },
+          { ok?: boolean; durable?: boolean; incomingLikes?: Array<{ fromUserId?: string; createdAt?: number; signal?: string }> },
+          { ok?: boolean; durable?: boolean; invites?: Array<{ id?: string; conversationId?: string; title?: string; invitedBy?: string; createdAt?: number }> },
+          { ok?: boolean; orders?: Array<{ id?: string; listingId?: string; listingTitle?: string; buyerId?: string; sellerId?: string; status?: string; paymentStatus?: string; updatedAt?: number; createdAt?: number }> },
         ]
 
         // A response belongs only to the identity that initiated it. Account switches
@@ -476,6 +496,73 @@ export function NotificationBell({
           }
         })
 
+        // Pending requests and incoming matching interests remain actionable until
+        // the underlying request is accepted/declined or the interest is resolved.
+        // They are projected with stable IDs and deliberately remain unread so a
+        // routine refresh continues to surface outstanding work without creating
+        // duplicate rows or changing server-side relationship permissions.
+        const knownRequestIds = new Set([...mappedUnified, ...mappedSocial].map((item) => String(item.data?.requestId || "")).filter(Boolean))
+        const knownMatchUsers = new Set([...mappedUnified, ...mappedSocial].filter((item) => item.type === "match").map((item) => String(item.data?.userId || item.data?.actorUserId || "")).filter(Boolean))
+        const pendingConnectionRows: Notification[] = connectionRequestsRes?.ok && connectionRequestsData.ok && Array.isArray(connectionRequestsData.incoming)
+          ? connectionRequestsData.incoming.filter((row) => row.id && row.fromUserId && !knownRequestIds.has(String(row.id))).map((row) => ({
+              id: `pending-connection:${String(row.id)}`,
+              type: "connection_request" as NotificationType,
+              title: "Friend request waiting for you",
+              message: "Review this request and choose whether to connect.",
+              icon: "🤝",
+              timestamp: Number(row.createdAt) || Date.now(),
+              read: false,
+              data: { durable: true, pendingAction: true, requestId: String(row.id), userId: String(row.fromUserId), actorUserId: String(row.fromUserId), open: "matches", section: "friend-request", category: "connections" },
+            }))
+          : []
+        const pendingMatchRows: Notification[] = matchingInboxRes?.ok && matchingInboxData.ok && Array.isArray(matchingInboxData.incomingLikes)
+          ? matchingInboxData.incomingLikes.filter((row) => row.fromUserId && !knownMatchUsers.has(String(row.fromUserId))).map((row) => ({
+              id: `pending-match:${String(row.fromUserId)}`,
+              type: "match" as NotificationType,
+              title: "Someone is interested in you",
+              message: "Open your matching inbox to review this interest.",
+              icon: "💚",
+              timestamp: Number(row.createdAt) || Date.now(),
+              read: false,
+              data: { durable: true, pendingAction: true, userId: String(row.fromUserId), actorUserId: String(row.fromUserId), open: "matches", category: "matches" },
+            }))
+          : []
+        const pendingGroupInviteRows: Notification[] = groupInvitesRes?.ok && groupInvitesData.ok && Array.isArray(groupInvitesData.invites)
+          ? groupInvitesData.invites.filter((row) => row.id && row.conversationId).map((row) => ({
+              id: `pending-group-invite:${String(row.id)}`,
+              type: "group" as NotificationType,
+              title: "Group invitation waiting for you",
+              message: `Review your invitation to ${String(row.title || "a group conversation")}.`,
+              icon: "👥",
+              timestamp: Number(row.createdAt) || Date.now(),
+              read: false,
+              data: { durable: true, pendingAction: true, inviteId: String(row.id), conversationId: String(row.conversationId), groupId: String(row.conversationId), userId: String(row.invitedBy || ""), open: "messages", category: "communities" },
+            }))
+          : []
+        const pendingMarketplaceOrderRows: Notification[] = marketplaceOrdersRes?.ok && marketplaceOrdersData.ok && Array.isArray(marketplaceOrdersData.orders)
+          ? marketplaceOrdersData.orders.flatMap((row) => {
+              const orderId = String(row.id || "")
+              const status = String(row.status || "").toLowerCase()
+              if (!orderId) return []
+              const isSeller = String(row.sellerId || "") === requestIdentity
+              const isBuyer = String(row.buyerId || "") === requestIdentity
+              const sellerNeedsAttention = isSeller && ["created", "payment_pending", "payment_verified", "paid", "confirmed", "fulfilling", "disputed"].includes(status)
+              const buyerNeedsPayment = isBuyer && status === "payment_pending" && String(row.paymentStatus || "pending").toLowerCase() !== "verified"
+              if (!sellerNeedsAttention && !buyerNeedsPayment) return []
+              const action = buyerNeedsPayment ? "payment" : "seller-review"
+              return [{
+                id: `pending-market-order:${orderId}:${action}`,
+                type: "marketplace_order" as NotificationType,
+                title: buyerNeedsPayment ? "Order payment needs your attention" : "Marketplace order needs attention",
+                message: buyerNeedsPayment ? `Complete payment for ${String(row.listingTitle || "your order")}.` : `Review the order for ${String(row.listingTitle || "your listing")} and take the next step.`,
+                icon: "🛍️",
+                timestamp: Number(row.updatedAt || row.createdAt) || Date.now(),
+                read: false,
+                data: { durable: true, pendingAction: true, orderId, listingId: String(row.listingId || ""), open: "marketplace", category: "marketplace", responseAction: action },
+              }]
+            })
+          : []
+
         const suppress = new Set([...blockedUsers, ...mutedUsers].map(String))
         // gh_notification_inbox is the canonical projection of social + economy rows.
         // Fetch legacy feeds only as recovery lanes; merging all three duplicates every
@@ -517,13 +604,13 @@ export function NotificationBell({
             return !d?.durable && !d?.durableEconomy && !d?.durableAnnouncement
           })
           const byId = new Map<string, Notification>()
-          for (const x of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...staleStoreRows, ...historyLoadedRowsRef.current.values(), ...localOnly]) {
+          for (const x of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...pendingConnectionRows, ...pendingMatchRows, ...pendingGroupInviteRows, ...pendingMarketplaceOrderRows, ...staleStoreRows, ...historyLoadedRowsRef.current.values(), ...localOnly]) {
             if (x.id && !byId.has(x.id)) byId.set(x.id, x)
           }
           return Array.from(byId.values())
             .filter((x) => {
               try {
-                return !notificationSystem.isDeleted?.(x.id)
+                return Boolean((x.data as { pendingAction?: boolean } | undefined)?.pendingAction) || !notificationSystem.isDeleted?.(x.id)
               } catch {
                 return true
               }
@@ -535,11 +622,12 @@ export function NotificationBell({
         // behind a just-completed mark-read operation. Count the same deduplicated
         // rows the user can actually see instead of summing independent counters.
         const durableById = new Map<string, Notification>()
-        for (const item of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...staleStoreRows, ...historyLoadedRowsRef.current.values()]) {
+        for (const item of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...pendingConnectionRows, ...pendingMatchRows, ...pendingGroupInviteRows, ...pendingMarketplaceOrderRows, ...staleStoreRows, ...historyLoadedRowsRef.current.values()]) {
           if (!item.id || durableById.has(item.id)) continue
           let deleted = false
           try { deleted = Boolean(notificationSystem.isDeleted?.(item.id)) } catch { /* */ }
-          if (!deleted) durableById.set(item.id, item)
+          const pendingAction = Boolean((item.data as { pendingAction?: boolean } | undefined)?.pendingAction)
+          if (!deleted || pendingAction) durableById.set(item.id, item)
         }
         const loadedDurableUnread = Array.from(durableById.values()).filter((item) => !item.read).length
         const exactUnifiedUnread = unifiedCountRes?.ok && unifiedCountData.ok === true
@@ -552,8 +640,11 @@ export function NotificationBell({
         // The unified projection is canonical for social + economy and its count
         // endpoint is exact; use it instead of undercounting at the visible page cap.
         // Independent announcements and local-only alerts are added separately.
+        const pendingActionUnread = Array.from(durableById.values()).filter((item) =>
+          !item.read && Boolean((item.data as { pendingAction?: boolean } | undefined)?.pendingAction)
+        ).length
         const durableUnread = unifiedAvailable && exactUnifiedUnread !== null
-          ? exactUnifiedUnread + announcementUnread
+          ? exactUnifiedUnread + announcementUnread + pendingActionUnread
           : loadedDurableUnread
         const durableIds = new Set(durableById.keys())
         const localUnreadOnly = notificationSystem.getVisibleNotifications(blockedUsers, mutedUsers)
@@ -932,7 +1023,8 @@ export function NotificationBell({
   }
 
   const openTarget = (n: Notification) => {
-    markOneRead(n)
+    const pendingAction = Boolean((n.data as { pendingAction?: boolean } | undefined)?.pendingAction)
+    if (!pendingAction) markOneRead(n)
     const notificationData = (n.data || {}) as { actionPath?: string; durableAnnouncement?: boolean }
     const link = resolveNotificationDeepLink(n)
     if (notificationData.durableAnnouncement && isSafeInternalNotificationPath(notificationData.actionPath)) {

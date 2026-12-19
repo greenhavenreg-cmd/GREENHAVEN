@@ -15,6 +15,8 @@ const assertions = [
   ['RLS source coverage is mandatory', ci.includes('check-database-rls-coverage.mjs')],
   ['security-definer ACL audit is mandatory', ci.includes('check-security-definer-acl.mjs')],
   ['dependency audit rejects nonzero findings', security.includes('if (total > 0)')],
+  ['merge-conflict guard runs before lock parsing in both CI jobs and dependency audit', (ci.match(/check-no-merge-conflict-markers\.mjs/g) ?? []).length === 2 && (security.match(/check-no-merge-conflict-markers\.mjs/g) ?? []).length === 1 && ci.indexOf('check-no-merge-conflict-markers.mjs') < ci.indexOf('check-dependency-lock-integrity.mjs') && security.indexOf('check-no-merge-conflict-markers.mjs') < security.indexOf('check-dependency-lock-integrity.mjs')],
+  ['static and prebuild gates begin with conflict scan and its regression', ['verify:static','prebuild:checks'].every((key) => { const pkg = JSON.parse(readFileSync('package.json','utf8')); return pkg.scripts[key].startsWith('node scripts/check-no-merge-conflict-markers.mjs && node scripts/test-no-merge-conflict-markers.mjs && ') })],
   ['workflow retains read-only content permission', /permissions:\s*contents: read/.test(ci)],
 ]
 for (const [name, ok] of assertions) console.log(`${ok?'PASS':'FAIL'} ${name}`)

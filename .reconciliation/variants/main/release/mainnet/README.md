@@ -39,6 +39,7 @@ individually gated:
   in-app utility does not itself establish compliance.
 - Marketplace listings, listing fees, purchases and seller settlement use Pi only.
 - GHC transfer, tip, withdrawal and seller-payout rails remain disabled.
+- Pi earnings withdrawal requests, reservation creation, A2U execution, legacy GHC-to-Pi settlement, and operator settlement transitions are all disabled on Mainnet. The Mainnet withdrawable-balance endpoint returns a zeroed disabled snapshot without querying the earnings ledger or wallet-authorization RPC.
 
 ## Migration boundary
 The live Mainnet migration history must be reconciled to exact source files before any migration

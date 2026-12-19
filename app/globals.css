@@ -4737,3 +4737,50 @@ body {
     box-shadow: none !important;
   }
 }
+
+
+/* RUN751 — compact, resilient conversation header for Pi Browser and narrow phones. */
+.gh-world-messages [data-gh-chat-header="responsive-v2"] {
+  flex: 0 0 auto;
+  min-width: 0;
+  isolation: isolate;
+}
+.gh-world-messages [data-gh-chat-header="responsive-v2"] > :first-child { min-width: 0; }
+.gh-world-messages [data-gh-chat-header="responsive-v2"] > :first-child > button:last-child { min-width: 0; max-width: 100%; }
+.gh-world-messages [data-gh-chat-header="responsive-v2"] > :first-child > button:last-child > div:last-child { min-width: 0; max-width: min(44vw, 18rem); }
+.gh-world-messages [data-gh-chat-header="responsive-v2"] > :first-child > button:last-child p {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal;
+}
+.gh-world-messages [data-gh-chat-header="responsive-v2"] [data-gh-chat-primary-actions="true"] { flex: 0 0 auto; }
+@media (max-width: 639px) {
+  .gh-world-messages [data-gh-chat-header="responsive-v2"] { gap: .25rem; padding-inline: .375rem; }
+  .gh-world-messages [data-gh-chat-header="responsive-v2"] > :first-child { gap: .25rem; }
+  .gh-world-messages [data-gh-chat-header="responsive-v2"] > :first-child > button:last-child > div:last-child { max-width: min(46vw, 13rem); }
+  .gh-world-messages [data-gh-chat-header="responsive-v2"] > :last-child > button[aria-label="Chat safety menu"] { width: 2.75rem; height: 2.75rem; flex: 0 0 2.75rem; }
+}
+
+/* RUN751 — marketplace browsing polish: consistent product rhythm without changing commerce authority. */
+.gh-world-marketplace .gh-marketplace-listing-grid {
+  align-items: stretch;
+  gap: clamp(.55rem, 1.8vw, .9rem);
+}
+.gh-world-marketplace .gh-marketplace-listing-grid > * { min-width: 0; }
+.gh-world-marketplace .gh-marketplace-listing-grid .gh-card-interactive {
+  height: 100%;
+  border-color: color-mix(in srgb, var(--border) 78%, transparent);
+  box-shadow: 0 1px 2px rgb(15 23 42 / .035), 0 8px 24px rgb(15 23 42 / .035);
+}
+.gh-world-marketplace .gh-marketplace-listing-grid .gh-card-interactive:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 72%, transparent);
+  outline-offset: 3px;
+}
+.gh-world-marketplace .gh-marketplace-content { min-width: 0; overscroll-behavior: contain; }
+.gh-world-marketplace .gh-marketplace-content :where(section, article) { min-width: 0; }
+.gh-world-marketplace .gh-marketplace-content :where(h1, h2, h3, p) { overflow-wrap: anywhere; }
+@media (max-width: 420px) {
+  .gh-world-marketplace .gh-marketplace-listing-grid { gap: .5rem; }
+  .gh-world-marketplace .gh-marketplace-listing-grid .gh-card-interactive > div:last-child { padding: .65rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-world-marketplace .gh-marketplace-listing-grid .gh-card-interactive { transition: none !important; }
+}
