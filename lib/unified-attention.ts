@@ -25,7 +25,7 @@ export function buildAttentionSignals(items: Notification[]): AttentionSignal[] 
   }
   return [
     signal("messages", "Messages", "Conversations waiting for you", "messages", (n) => n.type === "message" || (n.type === "group" && openTarget(n) === "messages" && !Boolean((n.data as { pendingAction?: boolean } | undefined)?.pendingAction))),
-    signal("requests", "Requests", "People waiting for a response", "matches", (n) => n.type === "friend_request" || n.type === "connection_request" || Boolean((n.data as { pendingAction?: boolean } | undefined)?.pendingAction) || openTarget(n) === "requests"),
+    signal("requests", "Requests", "People waiting for a response", "matches", (n) => n.type === "friend_request" || n.type === "connection_request" || (Boolean((n.data as { pendingAction?: boolean } | undefined)?.pendingAction) && category(n) !== "community") || openTarget(n) === "requests"),
     signal("marketplace", "Marketplace", "Orders or commerce activity", "marketplace", (n) => n.type === "marketplace_order" || category(n) === "marketplace"),
     signal("wallet", "Wallet", "Financial activity to review", "wallet", (n) => n.type === "payment" || n.type === "ghc_received" || n.type === "ghc_sent" || category(n) === "wallet" || openTarget(n) === "wallet" || openTarget(n) === "transaction"),
     signal("community", "Communities", "Community activity that may need you", "communities", (n) => (category(n) === "community" || category(n) === "communities") && !(n.type === "group" && openTarget(n) === "messages" && !Boolean((n.data as { pendingAction?: boolean } | undefined)?.pendingAction)) || (n.type === "group" && openTarget(n) === "community")),
