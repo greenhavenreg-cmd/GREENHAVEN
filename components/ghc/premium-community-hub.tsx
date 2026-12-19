@@ -460,8 +460,25 @@ export function PremiumCommunityHub({
       if (!detail?.communityId || detail.communityId === community.id) void loadCanonicalBoardPosts()
     }
     window.addEventListener("ghc:community-refresh", refresh)
+    // Cross-device board reconciliation: poll only while this community is visible
+    // and the browser is online; preserve the last durable snapshot on failures.
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible" && navigator.onLine !== false) {
+        void loadCanonicalBoardPosts()
+      }
+    }, 20_000)
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && navigator.onLine !== false) {
+        void loadCanonicalBoardPosts()
+      }
+    }
+    document.addEventListener("visibilitychange", onVisible)
+    window.addEventListener("online", onVisible)
     return () => {
       canonicalBoardRequestRef.current += 1
+      window.clearInterval(poll)
+      document.removeEventListener("visibilitychange", onVisible)
+      window.removeEventListener("online", onVisible)
       window.removeEventListener("ghc:community-refresh", refresh)
     }
   }, [community.id, loadCanonicalBoardPosts])
