@@ -187,7 +187,7 @@ export function ProfileScreen({
   const [profileSoftTick, setProfileSoftTick] = useState(0)
   useSectionRefresh("profile", () => {
     setProfileSoftTick((n) => n + 1)
-  }, { minIntervalMs: 8_000 })
+  }, { minIntervalMs: 8_000, pollIntervalMs: 30_000 })
 
 
 
