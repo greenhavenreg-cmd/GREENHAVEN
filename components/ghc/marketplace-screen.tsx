@@ -2564,7 +2564,7 @@ export function MarketplaceScreen({
         void loadMineListings?.()
       }
     },
-    { minIntervalMs: 12_000 },
+    { minIntervalMs: 12_000, pollIntervalMs: 20_000 },
   )
 
 
