@@ -98,3 +98,5 @@ The documentation-hygiene gate explicitly inventories RUN673–RUN682 as current
 - [RUN751 messaging and marketplace mobile repair](releases/RUN751-MESSAGING-MARKETPLACE-MOBILE-REPAIR-2026-12-18.md)
 
 - [RUN752 Messaging and Marketplace user-facing error improvements](releases/RUN752-MESSAGING-MARKETPLACE-USER-FACING-ERRORS-2026-12-19.md)
+- [RUN753 — Persistent pending-action notifications](releases/RUN753-PERSISTENT-PENDING-ACTION-NOTIFICATIONS-2026-12-19.md)
+- [RUN754 — Cross-service actionable notifications](releases/RUN754-CROSS-SERVICE-ACTIONABLE-NOTIFICATIONS-2026-12-19.md)
