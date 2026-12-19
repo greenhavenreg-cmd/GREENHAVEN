@@ -41,6 +41,12 @@ jobs:
       - name: Merge-conflict marker guard
         run: node scripts/check-no-merge-conflict-markers.mjs
 
+      - name: Merge-conflict regression test
+        run: node scripts/test-no-merge-conflict-markers.mjs
+
+      - name: GitHub Actions workflow syntax
+        run: node scripts/check-workflow-yaml.mjs
+
       - name: Dependency lock integrity
         run: node scripts/check-dependency-lock-integrity.mjs
 
