@@ -11,6 +11,8 @@ const expiry = read('app/api/messaging/conversations/[conversationId]/expiry/rou
 const worker = read('app/api/internal/messaging/worker/route.ts')
 const store = read('lib/server/messaging/message-store.ts')
 const screen = read('components/ghc/message-screen.tsx')
+const messagingContext = read('contexts/ghc-context.tsx')
+const startConversation = messagingContext.slice(messagingContext.indexOf("const startConversation = useCallback"), messagingContext.indexOf("const acceptMatch = useCallback"))
 const calls = read('app/api/messaging/calls/route.ts')
 const security = read('docs/RUN641-MESSAGING-LIFECYCLE-AND-SECURITY-2026-12-07.md')
 const crypto = read('docs/RUN641-ENCRYPTION-AND-GROUP-CALL-ARCHITECTURE.md')
@@ -35,6 +37,8 @@ const checks = [
   ['message store stamps expiry only behind feature gate', store.includes('GH_MESSAGING_EXPIRY_ENABLED === "true"') && store.includes('expires_at: expiresAt')],
   ['composer exposes scheduled message controls', screen.includes('Schedule message') && screen.includes('scheduleMessage') && screen.includes('scheduledItems') && screen.includes('cancelScheduledMessage')],
   ['conversation details expose expiry controls', screen.includes('Disappearing messages') && screen.includes('saveExpiryPolicy') && screen.includes('expiryFeatureAvailable')],
+  ['online direct-message reuse resolves the durable server thread before checking local conversations', startConversation.indexOf('apiCreateDirectConversation(userId)') >= 0 && startConversation.indexOf('apiCreateDirectConversation(userId)') < startConversation.indexOf('const existingConv = state.conversations.find')],
+  ['reused local direct messages are reconciled to the canonical server conversation ID', startConversation.includes('id: durableId || existingConv.id') && startConversation.includes('focusedConversation.id')],
   ['direct call membership remains exactly two', calls.includes('ids.length !== 2')],
   ['group call implementation is not falsely claimed', security.includes('does not misrepresent group calls as available')],
   ['E2EE is not falsely claimed', security.includes('not end-to-end encrypted') && crypto.includes('Do not implement a home-grown ratchet')],
