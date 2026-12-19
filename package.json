@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint . --max-warnings 100",
+    "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "vercel-build": "node scripts/check-next-project-root.mjs && node scripts/prepare-vercel-build.mjs && npm run build",
     "prebuild": "node scripts/run-prebuild-checks.mjs",
