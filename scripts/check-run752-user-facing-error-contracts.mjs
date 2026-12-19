@@ -18,8 +18,8 @@ const checks = [
   ['toast safety continues to mask infrastructure and secret-bearing errors', /toClientSafeErrorMessage/.test(toast) && /CODE_LIKE/.test(toast)],
   ['message send failure no longer mislabels a delivery problem as forbidden access', /userFacingError\("MESSAGE_SEND_FAILED"\)/.test(messages) && !/userFacingError\("FORBIDDEN", "Message/.test(messages)],
   ['group, profile-share, history and search errors are normalized before display', /userFacingError\(error instanceof Error \? error\.message : "", "We couldn't create the group/.test(messages) && /Earlier messages couldn't be loaded/.test(messages) && /Message search is temporarily unavailable/.test(messages)],
-  ['marketplace saved-listing failures pass through the safe-message boundary', /toastSafeMessage\(error, "We couldn't update your saved listings/.test(marketplace)],
-  ['marketplace publish failures use safe, non-technical language', /toastSafeMessage\(error, "Marketplace is temporarily unavailable\. Your listing was not published/.test(marketplace)],
+  ['marketplace saved-listing failures pass through the safe-message boundary', /toastSafeMessage\(error, "error", "We couldn't update your saved listings/.test(marketplace)],
+  ['marketplace publish failures use safe, non-technical language', /toastSafeMessage\(error, "error", "Marketplace is temporarily unavailable\. Your listing was not published/.test(marketplace)],
   ['RUN752 checks are mandatory in static verification and prebuild gates', ['verify:static','prebuild:checks'].every((key) => pkg.scripts[key]?.includes('check-run752-user-facing-error-contracts.mjs'))],
 ]
 for (const [label, pass] of checks) { assert.ok(pass, label); console.log(`PASS ${label}`) }
