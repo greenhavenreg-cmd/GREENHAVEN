@@ -604,7 +604,7 @@ export function NotificationBell({
             return !d?.durable && !d?.durableEconomy && !d?.durableAnnouncement
           })
           const byId = new Map<string, Notification>()
-          for (const x of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...pendingConnectionRows, ...pendingMatchRows, ...pendingGroupInviteRows, ...pendingMarketplaceOrderRows, ...staleStoreRows, ...historyLoadedRowsRef.current.values(), ...localOnly]) {
+          for (const x of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...staleStoreRows, ...historyLoadedRowsRef.current.values(), ...localOnly, ...pendingConnectionRows, ...pendingMatchRows, ...pendingGroupInviteRows, ...pendingMarketplaceOrderRows]) {
             if (x.id && !byId.has(x.id)) byId.set(x.id, x)
           }
           return Array.from(byId.values())
@@ -622,7 +622,7 @@ export function NotificationBell({
         // behind a just-completed mark-read operation. Count the same deduplicated
         // rows the user can actually see instead of summing independent counters.
         const durableById = new Map<string, Notification>()
-        for (const item of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...pendingConnectionRows, ...pendingMatchRows, ...pendingGroupInviteRows, ...pendingMarketplaceOrderRows, ...staleStoreRows, ...historyLoadedRowsRef.current.values()]) {
+        for (const item of [...mappedUnified, ...durableSocialVisible, ...durableEconomyVisible, ...mappedAnnouncements, ...staleStoreRows, ...historyLoadedRowsRef.current.values(), ...pendingConnectionRows, ...pendingMatchRows, ...pendingGroupInviteRows, ...pendingMarketplaceOrderRows]) {
           if (!item.id || durableById.has(item.id)) continue
           let deleted = false
           try { deleted = Boolean(notificationSystem.isDeleted?.(item.id)) } catch { /* */ }
