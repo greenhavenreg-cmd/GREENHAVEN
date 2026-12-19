@@ -7,7 +7,8 @@ let pass = 0, fail = 0
 const t = (n, ok) => { console.log(`${ok ? "PASS" : "FAIL"} ${n}`); ok ? pass++ : fail++ }
 t("runtime records the scopes of the last successful Pi.authenticate", /lastAuthenticatedScopes = scopes\.filter/.test(rt))
 t("ensurePiPaymentsScope re-authorizes with username+payments only when payments is missing", /export async function ensurePiPaymentsScope/.test(rt) && /piAuthenticateOfficial\(\["username", "payments"\]\)/.test(rt) && /if \(piScopesCoverPayments\(lastAuthenticatedScopes\)\) return \{ ok: true, reauthorized: false \}/.test(rt))
-t("every U2A payment (marketplace listing, curation, membership) passes through the scope gate before createPayment", /ensurePiPaymentsScope/.test(pay) && pay.indexOf("ensurePiPaymentsScope") < pay.indexOf("Pi.createPayment("))
+t("payment permission is requested synchronously before the first await so Pi can present its authorization prompt", /const paymentScopePromise = ensurePiPaymentsScope\(\)/.test(pay) && pay.indexOf("const paymentScopePromise = ensurePiPaymentsScope()") < pay.indexOf("await "))
+t("every U2A payment (marketplace listing, curation, membership) awaits the scope gate before createPayment", /const scoped = await paymentScopePromise/.test(pay) && pay.indexOf("const scoped = await paymentScopePromise") < pay.indexOf("Pi.createPayment("))
 t("payment errors about the payments scope become a safe, actionable message", (pay.match(/payments\.\{0,12\}scope/g) || []).length >= 2 && /Nothing was charged/.test(pay))
 t("wallet consent still requests only wallet_address (unchanged by design)", /piAuthenticateOfficial\(\["wallet_address"\]\)/.test(consent))
 t("exported to the three payment surfaces through one helper", ["components/ghc/marketplace-screen.tsx", "contexts/ghc-context.tsx", "lib/gh-pay/client.ts"].every((f) => /startUserToAppPayment/.test(readFileSync(f, "utf8"))))
