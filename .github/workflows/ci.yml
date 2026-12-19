@@ -44,14 +44,14 @@ jobs:
       - name: Merge-conflict regression test
         run: node scripts/test-no-merge-conflict-markers.mjs
 
-      - name: GitHub Actions workflow syntax
-        run: node scripts/check-workflow-yaml.mjs
-
       - name: Dependency lock integrity
         run: node scripts/check-dependency-lock-integrity.mjs
 
       - name: Install
         run: npm ci --legacy-peer-deps
+
+      - name: GitHub Actions workflow syntax
+        run: node scripts/check-workflow-yaml.mjs
 
       - name: Static verification suite
         run: npm run verify:static
