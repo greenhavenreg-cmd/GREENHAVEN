@@ -715,8 +715,18 @@ function ListingDetail({
           </section>
         ) : null}
 
-        {/* Message seller card */}
+        {/* Seller identity and private contact actions */}
         <div className="mx-4 mt-2 rounded-2xl border border-border/60 bg-card p-3 shadow-sm">
+          {!isOwner && listing.sellerId ? (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent("ghc:open-profile", { detail: { userId: listing.sellerId } }))}
+              className="mb-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full border border-border px-4 text-xs font-bold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              aria-label="View seller profile"
+            >
+              View seller profile
+            </button>
+          ) : null}
           <p className="mb-2 flex items-center gap-2 text-[13px] font-bold text-foreground">
             <MessageCircle size={16} className="text-sky-600" aria-hidden />
             Message seller
