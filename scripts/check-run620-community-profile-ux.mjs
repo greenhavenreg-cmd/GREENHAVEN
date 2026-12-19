@@ -19,6 +19,8 @@ const checks = [
   ["Profile comment/share/insights actions use the app-level replay-safe post request bridge", (profile.match(/ghc:open-post-request/g) || []).length >= 4 && !/ghc:open-post"/.test(profile)],
   ["Like action displays the Like count rather than the sum of all reactions", /likeCount=\{visibleLikeCount\}/.test(postCard)],
   ["Share totals are surfaced when a durable share count exists", /visibleShareCount > 0[\s\S]*?shares/.test(postCard)],
+  ["Community member directory exposes profile navigation for other members", hub.includes("View profile") && hub.includes('ghc:open-profile')],
+  ["Community member directory starts DMs through the authenticated app chat bridge", hub.includes("ghc:start-chat") && hub.includes("userPhoto: m.photo || \"\"")],
   ["Community Members-policy chat explanation matches automatic membership sync", /active community members automatically get access when the chat is set to Members/.test(hub) && /Members-policy chat access is synchronized/.test(hub)],
 ]
 let failed = 0
