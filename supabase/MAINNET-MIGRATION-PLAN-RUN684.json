@@ -6,8 +6,8 @@
   "automaticApply": false,
   "productionMigrationExecution": "BLOCKED_PENDING_OWNER_APPROVAL_AND_REHEARSAL",
   "observedLiveHistory": {
-    "rows": 137,
-    "mappedToCurrentSourceManifest": 10,
+    "rows": 138,
+    "mappedToCurrentSourceManifest": 11,
     "exactSourceSha256Matches": 10,
     "normalizedSqlCandidateMatches": 7,
     "unmatchedRows": 127,
@@ -20,7 +20,7 @@
     "snapshotDate": "2026-12-16"
   },
   "sourceInventory": {
-    "total": 287,
+    "total": 288,
     "mainnetReviewRequiredNotApproved": 119,
     "holdForExplicitApproval": 1,
     "doNotApplyWithoutWrittenApproval": 2,
@@ -28,7 +28,7 @@
     "holdForDisposablePostgres17Rehearsal": 144,
     "appliedMainnetDoNotReplay": 2,
     "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1,
-    "appliedMainnetExactSource": 10
+    "appliedMainnetExactSource": 11
   },
   "newMainnetOnlyMigration": {
     "version": "20261211220000",
@@ -70,5 +70,12 @@
     "status": "APPLIED_EXACT_SOURCE",
     "sha256": "3cc90f12e6e270eee2c6d6f75f702eec5986c6a909ceb3e1af70bba1a39b3f1e",
     "bytes": 24831
+  },
+  "additionalAppliedMainnetMigration3": {
+    "version": "20261220215256",
+    "file": "20261220120000_run755_mainnet_media_authorize_viewer_rpc_arg_alignment.sql",
+    "purpose": "Align Mainnet media viewer authorization RPC argument names with the shared API contract.",
+    "status": "APPLIED_EXACT_SOURCE",
+    "bytes": 4560
   }
 }
