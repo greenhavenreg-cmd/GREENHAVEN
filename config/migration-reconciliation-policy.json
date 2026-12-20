@@ -21,7 +21,8 @@
     "20261215220000_run741_mainnet_referral_attribution_foundation.sql",
     "20261216025908_run742_mainnet_premium_curation_collections.sql",
     "20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql",
-    "20261216080734_gh_profile_media_history_authorization.sql"
+    "20261216080734_gh_profile_media_history_authorization.sql",
+    "20261220120000_run755_mainnet_media_authorize_viewer_rpc_arg_alignment.sql"
   ],
   "knownRemoteRecords": [
     {
@@ -471,6 +472,14 @@
       "sourceFile": "20261216080734_gh_profile_media_history_authorization.sql",
       "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
       "reason": "Mainnet profile media history authorization and stale-link reconciliation. Extends the existing profile media link trigger to cover historical profile/cover photos and removes stale profile links when entries are removed. Applied only to Mainnet; do not replay or copy to Testnet."
+    },
+    {
+      "environment": "mainnet",
+      "version": "20261220215256",
+      "name": "run755_mainnet_media_authorize_viewer_rpc_arg_alignment",
+      "sourceFile": "20261220120000_run755_mainnet_media_authorize_viewer_rpc_arg_alignment.sql",
+      "disposition": "EXACT_MAINNET_SOURCE_APPLIED",
+      "reason": "Aligns Mainnet gh_media_authorize_viewer named arguments with the shared API contract; preserves viewer-aware authorization and service_role-only execution. Applied directly to Mainnet; never apply to Testnet."
     }
   ],
   "testnetOnlyFiles": [
