@@ -37,9 +37,9 @@ assert.equal(plan.observedLiveHistory.rows, 137)
 assert.equal(plan.observedLiveHistory.mappedToCurrentSourceManifest, 10)
 assert.equal(plan.observedLiveHistory.exactSourceSha256Matches, 10)
 assert.equal(plan.observedLiveHistory.unmatchedRows, 127)
-assert.equal(sourceRows.length, 299)
-assert.equal(overlayRows.length, 287)
-assert.equal(mainnetFiles.length, 11)
+assert.equal(sourceRows.length, 300)
+assert.equal(overlayRows.length, 288)
+assert.equal(mainnetFiles.length, 12)
 assert.deepEqual(mainnetFiles, [
   '20261211220000_run684_mainnet_atomic_pi_marketplace.sql',
   '20261214194142_run733_mainnet_community_media_directory_contract.sql',
@@ -52,6 +52,7 @@ assert.deepEqual(mainnetFiles, [
   '20261216025908_run742_mainnet_premium_curation_collections.sql',
   '20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql',
   '20261216080734_gh_profile_media_history_authorization.sql',
+  '20261220120000_run755_mainnet_media_authorize_viewer_rpc_arg_alignment.sql',
 ])
 assert.equal(run684.status, 'HOLD_FOR_DISPOSABLE_PG17_REHEARSAL')
 assert.equal(run684.notApplied, true)
@@ -74,6 +75,7 @@ for (const [version, filename] of [
   ['20261216025908', '20261216025908_run742_mainnet_premium_curation_collections.sql'],
   ['20261216031034', '20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql'],
   ['20261216080734', '20261216080734_gh_profile_media_history_authorization.sql'],
+  ['20261220215256', '20261220120000_run755_mainnet_media_authorize_viewer_rpc_arg_alignment.sql'],
 ]) {
   const record = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === version)
   assert.equal(record?.sourceFile, filename)
