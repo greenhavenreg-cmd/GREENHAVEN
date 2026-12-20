@@ -5,7 +5,7 @@
 import { NextResponse } from "next/server"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
-import { checkRateLimit } from "@/lib/server/economy/rate-limit"
+import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 import { readGhcServerEnv } from "@/lib/server/economy/env"
 import { createMediaAssetRecord } from "@/lib/server/media/asset-store"
 import { isSafeMediaBucket, mediaCategoryMatches, mediaExtensionMatchesMime, maxMediaBytesForMime, parseOwnedMediaPath, validateMediaMetadata } from "@/lib/server/media/path-policy.mjs"
@@ -24,9 +24,12 @@ export async function POST(request: Request) {
   if (!auth) {
     return jsonNoStore({ ok: false, error: "AUTH_REQUIRED" }, { status: 401 })
   }
-  const rl = checkRateLimit(`media-complete:${auth.userId}`, 40, 60_000)
+  const rl = await checkDurableRateLimit(`media-complete:${auth.userId}`, 40, 60_000, { onUnavailable: "deny" })
   if (!rl.ok) {
-    return jsonNoStore({ ok: false, error: "RATE_LIMITED" }, { status: 429 })
+    return jsonNoStore(
+      { ok: false, error: durableRateLimitCode(rl), retryAfterSec: rl.retryAfterSec },
+      { status: durableRateLimitStatus(rl), headers: { "Retry-After": String(rl.retryAfterSec) } }
+    )
   }
 
   const env = readGhcServerEnv()
