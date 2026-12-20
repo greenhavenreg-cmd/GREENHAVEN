@@ -34,6 +34,7 @@ const mainnetOnly = new Set([
   '20261216025908_run742_mainnet_premium_curation_collections.sql',
   '20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql',
   '20261216080734_gh_profile_media_history_authorization.sql',
+  '20261220120000_run755_mainnet_media_authorize_viewer_rpc_arg_alignment.sql',
 ])
 const proposals = new Set([
   '20261022010016_community_join_reasons_proposal.sql',
