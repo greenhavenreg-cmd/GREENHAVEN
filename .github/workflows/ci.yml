@@ -44,6 +44,9 @@ jobs:
       - name: Merge-conflict regression test
         run: node scripts/test-no-merge-conflict-markers.mjs
 
+      - name: Mainnet/Testnet feature parity contract
+        run: node scripts/check-run756-feature-parity.mjs
+
       - name: Dependency lock integrity
         run: node scripts/check-dependency-lock-integrity.mjs
 
