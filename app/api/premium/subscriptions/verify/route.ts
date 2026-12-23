@@ -9,7 +9,6 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 const SERVICE_ID = "631"
-const CONTRACT = "CCUF75B6W3HRJTJD6O7OXNI72HGJ7DERZ5MUNOMFMSK23ME5GUIKPFYV"
 const TRIAL_SECS = 86400
 const ENTITLEMENTS = ["marketplace_pro_dashboard", "marketplace_bulk_tools", "marketplace_inventory_intelligence", "curation_studio", "curation_collections", "curation_analytics", "creator_analytics", "creator_content_export", "research_report_export", "openmind_ai_assistant", "productivity_workspace"]
 
