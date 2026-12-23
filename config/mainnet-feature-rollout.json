@@ -10,37 +10,79 @@
       "id": "pi_identity_and_read_only_access",
       "class": "non_financial",
       "status": "HOLD_FOR_PHASE6_ACCEPTANCE",
-      "requires": ["independent_security_review", "mainnet_runtime_config_verification", "pi_browser_acceptance", "rollback_drill", "owner_feature_approval"]
+      "requires": [
+        "independent_security_review",
+        "mainnet_runtime_config_verification",
+        "pi_browser_acceptance",
+        "rollback_drill",
+        "owner_feature_approval"
+      ]
     },
     {
       "id": "pi_incoming_payments",
       "class": "financial",
       "status": "HOLD_FOR_PI_U2A_APPROVAL",
-      "requires": ["independent_security_review", "pi_developer_portal_mainnet_validation", "incoming_wallet_approval", "payment_reconciliation_test", "idempotency_and_replay_test", "owner_feature_approval"]
+      "requires": [
+        "independent_security_review",
+        "pi_developer_portal_mainnet_validation",
+        "incoming_wallet_approval",
+        "payment_reconciliation_test",
+        "idempotency_and_replay_test",
+        "owner_feature_approval"
+      ]
     },
     {
       "id": "premium_subscriptions",
       "class": "financial_entitlement",
       "status": "HOLD_FOR_MAINNET_SUBSCRIPTION_PROOF",
-      "requires": ["independent_security_review", "mainnet_contract_identity", "server_verified_transaction_proof", "durable_entitlement_test", "refund_and_expiry_test", "owner_feature_approval"]
+      "requires": [
+        "independent_security_review",
+        "mainnet_contract_identity",
+        "server_verified_transaction_proof",
+        "durable_entitlement_test",
+        "refund_and_expiry_test",
+        "owner_feature_approval"
+      ]
     },
     {
       "id": "marketplace_escrow_and_disputes",
       "class": "custody_and_settlement",
       "status": "HOLD_FOR_INDEPENDENT_CONTRACT_AUDIT",
-      "requires": ["independent_smart_contract_audit", "audited_deployment_artifact", "durable_atomic_state_machine", "dispute_and_refund_drill", "custody_and_settlement_approval", "owner_feature_approval"]
+      "requires": [
+        "independent_smart_contract_audit",
+        "audited_deployment_artifact",
+        "durable_atomic_state_machine",
+        "dispute_and_refund_drill",
+        "custody_and_settlement_approval",
+        "owner_feature_approval"
+      ]
     },
     {
       "id": "governance_reputation_creator_integrity",
       "class": "trust_and_moderation",
       "status": "HOLD_FOR_DURABLE_AUTHORIZATION",
-      "requires": ["independent_security_review", "durable_storage_and_rls", "anti_sybil_review", "appeals_and_moderation_controls", "privacy_and_fairness_review", "owner_feature_approval"]
+      "requires": [
+        "independent_security_review",
+        "durable_storage_and_rls",
+        "anti_sybil_review",
+        "appeals_and_moderation_controls",
+        "privacy_and_fairness_review",
+        "owner_feature_approval"
+      ]
     },
     {
       "id": "outgoing_payouts_and_withdrawals",
       "class": "financial_execution",
       "status": "DISABLED_PENDING_SEPARATE_WRITTEN_APPROVAL",
-      "requires": ["independent_security_review", "pi_outgoing_wallet_approval", "operator_dual_control", "liquidity_and_reconciliation_controls", "incident_and_rollback_drill", "explicit_financial_release_approval"]
+      "requires": [
+        "independent_security_review",
+        "pi_outgoing_wallet_approval",
+        "operator_dual_control",
+        "liquidity_and_reconciliation_controls",
+        "incident_and_rollback_drill",
+        "explicit_financial_release_approval",
+        "owner_feature_approval"
+      ]
     }
   ],
   "globalBlockers": [
