@@ -42,3 +42,13 @@ No Mainnet runtime, credentials, contract addresses, database, Vercel configurat
 ## Phase 6 status
 
 **Implemented — automated boundary suite added; acceptance remains conditional.** The Phase 6 branch now adds an escrow authorization/dispute-freeze/settlement-boundary regression and static checks for Testnet RPC pinning, absence of Mainnet fallback and financial-settlement isolation. These checks are wired into Testnet `pretypecheck`; their CI run is pending. Live Testnet acceptance, persistence/RLS review, operational exercises and independent external security review remain open.
+
+
+## Live Testnet Supabase review — read-only evidence (2026-12-23)
+
+- Dedicated project `jhlsjnmfpakvibuuoygx` is `ACTIVE_HEALTHY`, PostgreSQL 17.12.0.000.
+- The live project reports 279 applied migration records and 180 public tables; all 180 reported tables have RLS enabled.
+- Supabase security checks completed with one informational finding: 42 tables have RLS enabled but no policies. A read-only ACL review confirmed none of those tables grant table privileges to `PUBLIC`, `anon`, or `authenticated`; 40 are explicitly service-role-granted and two have no grants in the inspected roles. This is consistent with a server-only boundary, but application authorization and service-role handling still require code review.
+- The same ACL query found no public-schema `SECURITY DEFINER` functions executable by `PUBLIC`, `anon`, or `authenticated`.
+- Performance checks reported informational unused-index findings (182 affected index entries); no performance warnings/critical findings and no health findings were returned.
+- No schema, migration, data, grants, policies, storage buckets or project settings were changed during this review.
