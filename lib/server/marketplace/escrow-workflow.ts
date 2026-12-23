@@ -86,9 +86,13 @@ export function createEscrowCase(input: {
   paymentIntentId: string; paymentId: string; txHash: string; deliveryDueAt: number; now?: number
 }): EscrowCase {
   const now = input.now ?? Date.now()
-  if (!input.id || !input.orderId || !input.buyerId || !input.sellerId || input.buyerId === input.sellerId ||
-      !Number.isFinite(input.amount) || input.amount <= 0 || !input.paymentIntentId || !input.paymentId ||
-      !/^[a-f0-9]{64}$/i.test(input.txHash) || !Number.isSafeInteger(input.deliveryDueAt) || input.deliveryDueAt <= now) {
+  if (!Number.isSafeInteger(now) || now <= 0 ||
+      !input.id || input.id.length > 128 || !input.orderId || input.orderId.length > 128 ||
+      !input.buyerId || input.buyerId.length > 128 || !input.sellerId || input.sellerId.length > 128 || input.buyerId === input.sellerId ||
+      !Number.isFinite(input.amount) || input.amount <= 0 || input.amount > Number.MAX_SAFE_INTEGER ||
+      !input.paymentIntentId || input.paymentIntentId.length > 160 || !input.paymentId || input.paymentId.length > 160 ||
+      typeof input.txHash !== "string" || !/^[a-f0-9]{64}$/i.test(input.txHash) ||
+      !Number.isSafeInteger(input.deliveryDueAt) || input.deliveryDueAt <= now) {
     throw new Error("ESCROW_CASE_INVALID")
   }
   return {
@@ -107,8 +111,10 @@ export function transitionEscrow(current: EscrowCase, command: EscrowCommand): E
     case "payment_verified": {
       if (command.actor !== "system") return reject("ACTOR_NOT_AUTHORIZED")
       if (current.state !== "awaiting_payment") return reject("INVALID_STATE")
-      if (command.paymentIntentId !== current.paymentIntentId || !command.paymentId ||
-          command.paymentId !== current.paymentId || command.txHash.toLowerCase() !== current.txHash) return reject("PAYMENT_NOT_VERIFIED")
+      if (typeof command.paymentIntentId !== "string" || command.paymentIntentId !== current.paymentIntentId ||
+          typeof command.paymentId !== "string" || !command.paymentId || command.paymentId !== current.paymentId ||
+          typeof command.txHash !== "string" || !/^[a-f0-9]{64}$/i.test(command.txHash) ||
+          command.txHash.toLowerCase() !== current.txHash) return reject("PAYMENT_NOT_VERIFIED")
       return { ok: true, escrow: { ...next(current, "funds_held", "system", "PAYMENT_VERIFIED", command.paymentId, now), paymentVerified: true } }
     }
     case "seller_started_fulfilment":
@@ -134,7 +140,7 @@ export function transitionEscrow(current: EscrowCase, command: EscrowCommand): E
       const expected = command.type === "seller_responded" ? "seller" : "buyer"
       if (command.actor !== expected) return reject("ACTOR_NOT_AUTHORIZED")
       if (current.state !== "disputed") return reject("INVALID_STATE")
-      if (!validEvidence(command.evidence, expected)) return reject("EVIDENCE_INVALID")
+      if (!validEvidence(command.evidence, expected) || current.evidence.length >= 100) return reject("EVIDENCE_INVALID")
       const priorEvidence = current.evidence.find(e => e.id === command.evidence.id)
       if (priorEvidence) {
         const exactRetry = priorEvidence.submittedBy === command.evidence.submittedBy &&
@@ -153,7 +159,9 @@ export function transitionEscrow(current: EscrowCase, command: EscrowCommand): E
     case "moderator_resolved":
       if (command.actor !== "moderator") return reject("ACTOR_NOT_AUTHORIZED")
       if (current.state !== "disputed" || !current.paymentVerified) return reject("INVALID_STATE")
-      if (!command.moderatorId || command.moderatorId === current.buyerId || command.moderatorId === current.sellerId || !validReason(command.reason)) return reject("INVALID_INPUT")
+      if ((command.outcome !== "release_to_seller" && command.outcome !== "refund_to_buyer") ||
+          !command.moderatorId || command.moderatorId.length > 128 ||
+          command.moderatorId === current.buyerId || command.moderatorId === current.sellerId || !validReason(command.reason)) return reject("INVALID_INPUT")
       return { ok: true, escrow: {
         ...next(current, command.outcome === "release_to_seller" ? "release_eligible" : "refund_eligible", "moderator", "DISPUTE_RESOLVED", command.reason.trim(), now),
         decision: { outcome: command.outcome, decidedBy: command.moderatorId, reason: command.reason.trim(), decidedAt: now },
