@@ -12,7 +12,7 @@ const [rpc, events, escrow, governance, subscription] = await Promise.all([
 
 assert.match(rpc, /https:\/\/rpc\.testnet\.minepi\.com/)
 assert.match(rpc, /network: "Pi Testnet"/)
-assert.match(rpc, /PI_TESTNET_NETWORK_MISMATCH/)
+assert.match(rpc, /PI_TESTNET_RPC_NETWORK_MISMATCH/)
 assert.match(rpc, /AbortSignal\.timeout\(REQUEST_TIMEOUT_MS\)/)
 assert.doesNotMatch(rpc, /rpc\.mainnet|Pi Mainnet|PI_MAINNET/i)
 assert.match(events, /never grants an entitlement or settles an order/)
