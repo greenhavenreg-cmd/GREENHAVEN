@@ -102,7 +102,7 @@ export function createEscrowCase(input: {
 
 export function transitionEscrow(current: EscrowCase, command: EscrowCommand): EscrowTransition {
   const now = command.type === "system_dispute_window_elapsed" || command.type === "moderator_resolved" ? command.now : Date.now()
-  if (!Number.isSafeInteger(now) || now <= 0) return reject("INVALID_INPUT")
+  if (!Number.isSafeInteger(now) || now <= 0 || now < current.updatedAt) return reject("INVALID_INPUT")
   switch (command.type) {
     case "payment_verified": {
       if (command.actor !== "system") return reject("ACTOR_NOT_AUTHORIZED")
@@ -135,7 +135,14 @@ export function transitionEscrow(current: EscrowCase, command: EscrowCommand): E
       if (command.actor !== expected) return reject("ACTOR_NOT_AUTHORIZED")
       if (current.state !== "disputed") return reject("INVALID_STATE")
       if (!validEvidence(command.evidence, expected)) return reject("EVIDENCE_INVALID")
-      if (current.evidence.some(e => e.id === command.evidence.id)) return { ok: true, escrow: current }
+      const priorEvidence = current.evidence.find(e => e.id === command.evidence.id)
+      if (priorEvidence) {
+        const exactRetry = priorEvidence.submittedBy === command.evidence.submittedBy &&
+          priorEvidence.kind === command.evidence.kind &&
+          priorEvidence.reference === command.evidence.reference &&
+          priorEvidence.createdAt === command.evidence.createdAt
+        return exactRetry ? { ok: true, escrow: current } : reject("EVIDENCE_INVALID")
+      }
       return { ok: true, escrow: { ...next(current, current.state, expected, "EVIDENCE_ADDED", command.evidence.id, now), evidence: [...current.evidence, command.evidence].slice(-100) } }
     }
     case "system_dispute_window_elapsed":
