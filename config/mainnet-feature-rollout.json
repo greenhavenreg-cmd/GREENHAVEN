@@ -87,7 +87,6 @@
   ],
   "globalBlockers": [
     "Mainnet migration reconciliation: 127 unmatched live history rows remain unresolved.",
-    "Exact current Vercel Production environment values and deployment identity have not been re-verified.",
     "Independent external smart-contract and application security review is not yet evidenced.",
     "Real Pi Browser Mainnet acceptance and rollback drills are outstanding."
   ],
