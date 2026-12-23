@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const file = join(root, 'config', 'feature-parity.json')
-const required = [
+const requiredCapabilities = [
   'identity-profiles',
   'social-feed-stories',
   'messaging-presence-calls',
@@ -17,6 +17,23 @@ const required = [
   'wallet-ledger-transparency',
   'security-privacy-controls',
   'performance-accessibility',
+]
+const requiredIsolation = [
+  'SUPABASE_URL',
+  'SUPABASE_ANON_KEY',
+  'SUPABASE_SERVICE_ROLE_KEY',
+  'PI_NETWORK',
+  'PI_API_KEY',
+  'PAYMENT_PROVIDER_CREDENTIALS',
+  'STORAGE_BUCKETS',
+  'DATABASE_MIGRATIONS',
+]
+const requiredRules = [
+  'sharedFeatureChangesRequireBothBranches',
+  'mainnetProductionMigrationsRequireOwnerApproval',
+  'testnetMustNotUseMainnetCredentials',
+  'mainnetMustNotUseTestnetCredentials',
+  'noBlindBranchMerge',
 ]
 const fail = (message) => {
   console.error('[RUN756 feature parity] FAIL: ' + message)
@@ -31,12 +48,13 @@ try {
 }
 
 if (contract.contractVersion !== 1) fail('Unsupported contractVersion.')
+if (contract.run !== 'RUN756') fail('Unexpected contract run identifier.')
 if (contract.policy !== 'SHARED_FEATURE_PARITY_WITH_ENVIRONMENT_ISOLATION') fail('Unexpected parity policy.')
 if (!Array.isArray(contract.sharedCapabilities)) fail('sharedCapabilities must be an array.')
 
 const ids = contract.sharedCapabilities.map((item) => item?.id)
 if (new Set(ids).size !== ids.length) fail('Duplicate shared capability IDs.')
-for (const id of required) {
+for (const id of requiredCapabilities) {
   const item = contract.sharedCapabilities.find((entry) => entry?.id === id)
   if (!item || item.required !== true) fail('Missing required shared capability: ' + id)
 }
@@ -44,27 +62,17 @@ if (contract.sharedCapabilities.some((item) => item.required !== true)) {
   fail('Every declared shared capability must remain required in both environments.')
 }
 
-const isolated = new Set(contract.isolatedEnvironmentResources ?? [])
-for (const resource of [
-  'SUPABASE_URL',
-  'SUPABASE_SERVICE_ROLE_KEY',
-  'PI_NETWORK',
-  'PI_API_KEY',
-  'STORAGE_BUCKETS',
-  'DATABASE_MIGRATIONS',
-]) {
+if (!Array.isArray(contract.isolatedEnvironmentResources)) {
+  fail('isolatedEnvironmentResources must be an array.')
+}
+const isolated = new Set(contract.isolatedEnvironmentResources)
+for (const resource of requiredIsolation) {
   if (!isolated.has(resource)) fail('Missing environment-isolation boundary: ' + resource)
 }
 
 const rules = contract.releaseRules ?? {}
-for (const key of [
-  'sharedFeatureChangesRequireBothBranches',
-  'mainnetProductionMigrationsRequireOwnerApproval',
-  'testnetMustNotUseMainnetCredentials',
-  'mainnetMustNotUseTestnetCredentials',
-  'noBlindBranchMerge',
-]) {
+for (const key of requiredRules) {
   if (rules[key] !== true) fail('Release safety rule must remain enabled: ' + key)
 }
 
-console.log('[RUN756 feature parity] PASS: ' + required.length + ' shared capability domains and environment-isolation rules verified.')
+console.log('[RUN756 feature parity] PASS: ' + requiredCapabilities.length + ' shared capability domains, ' + requiredIsolation.length + ' isolated resources and ' + requiredRules.length + ' release rules verified.')
