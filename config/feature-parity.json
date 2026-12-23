@@ -1,0 +1,35 @@
+{
+  "contractVersion": 1,
+  "run": "RUN756",
+  "policy": "SHARED_FEATURE_PARITY_WITH_ENVIRONMENT_ISOLATION",
+  "sharedCapabilities": [
+    { "id": "identity-profiles", "required": true },
+    { "id": "social-feed-stories", "required": true },
+    { "id": "messaging-presence-calls", "required": true },
+    { "id": "communities-governance", "required": true },
+    { "id": "marketplace-orders-reviews", "required": true },
+    { "id": "media-upload-download", "required": true },
+    { "id": "notifications-delivery", "required": true },
+    { "id": "pi-payment-workflows", "required": true },
+    { "id": "wallet-ledger-transparency", "required": true },
+    { "id": "security-privacy-controls", "required": true },
+    { "id": "performance-accessibility", "required": true }
+  ],
+  "isolatedEnvironmentResources": [
+    "SUPABASE_URL",
+    "SUPABASE_ANON_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "PI_NETWORK",
+    "PI_API_KEY",
+    "PAYMENT_PROVIDER_CREDENTIALS",
+    "STORAGE_BUCKETS",
+    "DATABASE_MIGRATIONS"
+  ],
+  "releaseRules": {
+    "sharedFeatureChangesRequireBothBranches": true,
+    "mainnetProductionMigrationsRequireOwnerApproval": true,
+    "testnetMustNotUseMainnetCredentials": true,
+    "mainnetMustNotUseTestnetCredentials": true,
+    "noBlindBranchMerge": true
+  }
+}
