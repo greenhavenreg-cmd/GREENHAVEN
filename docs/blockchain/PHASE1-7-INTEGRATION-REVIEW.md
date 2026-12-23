@@ -25,6 +25,15 @@ The Phase 6 Testnet feature branch is a superset of the Phase 1–5 Testnet sour
 
 The Phase 7 branch includes the Phase 1 Mainnet architecture/threat-model/decision records, Phase 6 Mainnet security and migration boundary updates, and the Phase 7 manual rollout registry/gate. It does not import Testnet RPC endpoints, Testnet service IDs, Testnet contract addresses, Testnet credentials, or Testnet database data.
 
+## Vercel environment and deployment review
+
+Read-only Vercel metadata confirms two distinct projects linked to the repository:
+- Mainnet project greenhaven has Production-scoped environment variables. PI_NETWORK=mainnet, PI_ENV=production, NEXT_PUBLIC_PI_SANDBOX=false and PI_A2U_ENABLED=0. The legacy Testnet unlock/A2U marker variables that remain in Mainnet Production are explicitly false; no Testnet wallet seed or service identity is enabled by those flags.
+- Testnet project greenhaven-testnet has Preview variables scoped to Git branch testnet. PI_NETWORK=testnet, NEXT_PUBLIC_PI_SANDBOX=true and Testnet unlock/A2U-test-only flags are enabled only for that branch.
+- Feature branches are currently skipped by the projects' Ignored Build Step. Their Vercel status checks may show success while the deployment itself is CANCELED; this is not a deployed Preview. The Mainnet project has no Preview deployment for these feature branches.
+- The current Mainnet Production deployment on main is ERROR because the live migration-history count is 138 while the deployed source checker expected 137. Phase 6/7 source branches correct that stale count to 138; Production remains unreleased until the reviewed changes are merged and the Mainnet gate is otherwise satisfied.
+- No Vercel settings, environment variables, domains or deployments were changed during this review. Secret values were not read.
+
 ## Release blockers that must remain fail-closed
 
 1. Mainnet migration reconciliation: 138 live history records observed; 127 unmatched rows remain unresolved. No aliasing, guessing, replay or automatic migration application.
