@@ -36,3 +36,13 @@ The previously identified historical migration reconciliation blocker remains un
 ## Status
 
 **Phase 6 started — Mainnet review boundary and acceptance checklist recorded. Not passed.** No fresh live production configuration, database, migration or operational evidence has been collected in this documentation-only change. The historical migration reconciliation blocker remains in force.
+
+
+## Live Mainnet Supabase review — read-only evidence (2026-12-23)
+
+- Dedicated project `zvxymzwahfafeuyxvpzz` is `ACTIVE_HEALTHY`, PostgreSQL 17.12.0.002. It is distinct from the Testnet project.
+- The live project reports 138 applied migration records and 121 public tables; all 121 reported tables have RLS enabled.
+- The 138 live migration records reconcile to 11 source-mapped rows in the current source manifest, 10 exact SHA-256 matches, seven normalized-SQL candidates and 127 unmatched history rows (120 still unresolved after candidate review). This is still a hard release blocker; no aliases or replay SQL were generated.
+- Supabase security checks returned one informational finding: six tables have RLS enabled but no policies. Read-only ACL inspection found no table grants to `PUBLIC`, `anon`, or `authenticated`; five are service-role-granted and one has no grants in the inspected roles. The same query found no public-schema `SECURITY DEFINER` functions executable by `PUBLIC`, `anon`, or `authenticated`.
+- Performance checks returned informational unused-index findings (134 affected index entries). No performance warnings/critical findings or health findings were returned.
+- No schema, migration, data, grants, policies, storage buckets, project settings, financial rails or deployment settings were changed during this review.
