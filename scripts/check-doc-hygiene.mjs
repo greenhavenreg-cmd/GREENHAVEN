@@ -438,7 +438,7 @@ const walk=(dir)=>{
       const generatedMigrationAudit = /^docs\/backend\/(?:MIGRATION-STRUCTURAL-INVENTORY|PHASE-2-MIGRATION-STRUCTURAL-AUDIT)-\d{4}-\d{2}-\d{2}\.(?:csv|md)$/.test(rel)
       if (generatedMigrationAudit) continue
       const archivedWorklog = rel.startsWith('docs/archive/upgrade-worklogs/')
-      const blockchainPhaseRecord = /^docs\/blockchain\/PHASE[1-6]-/.test(rel)
+      const blockchainPhaseRecord = /^docs\/blockchain\/PHASE[1-7]-/.test(rel)
       if(!archivedWorklog && !blockchainPhaseRecord && !required.has(rel) && !['docs/ENVIRONMENT-VARIABLES.md','docs/PROJECT-SOURCE-OF-TRUTH.md'].includes(rel) && !s.startsWith('> **LEGACY VERIFICATION FIXTURE')) {
         // Non-required docs must be explicitly current; this prevents silent historical-document growth.
         // Allow: Pass48 baseline date, intermediate worklogs, and active Nov-2026 engineering notes.
