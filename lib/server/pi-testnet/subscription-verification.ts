@@ -15,7 +15,7 @@ type HorizonTransactionProof = {
 type HorizonOperationProof = Record<string, unknown>
 
 function containsExact(value: unknown, target: string): boolean {
-  if (value === target) return true
+  if (value === target || value === Number(target)) return true
   if (Array.isArray(value)) return value.some((item) => containsExact(item, target))
   if (value && typeof value === "object") {
     return Object.values(value as Record<string, unknown>).some((item) => containsExact(item, target))
@@ -44,7 +44,7 @@ export function verifyPiTestnetSubscriptionProof(input: {
     return { ok: false, reason: "INVALID_REFERENCE" }
   }
   const tx = input.transaction
-  if (!tx || tx.successful !== true || tx.hash !== hash || tx.source_account !== wallet) {
+  if (!tx || tx.successful !== true || typeof tx.hash !== "string" || tx.hash.toLowerCase() !== hash.toLowerCase() || tx.source_account !== wallet) {
     return { ok: false, reason: "TRANSACTION_MISMATCH" }
   }
   const invokeOperations = input.operations.filter((op) => op.type === "invoke_host_function")
