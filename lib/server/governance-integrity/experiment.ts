@@ -92,7 +92,10 @@ export function castGovernanceVote(input: {
 export function tallyGovernanceVotes(votes: GovernanceVote[]) {
   const unique = new Map<string, GovernanceVote>()
   for (const vote of votes) {
-    const key = `${vote.proposalId}:${vote.voterId}`
+    if (!vote || typeof vote.proposalId !== "string" || !vote.proposalId.trim() ||
+        typeof vote.voterId !== "string" || !vote.voterId.trim() ||
+        !["support", "oppose", "abstain"].includes(vote.choice)) continue
+    const key = JSON.stringify([vote.proposalId, vote.voterId])
     if (!unique.has(key)) unique.set(key, vote)
   }
   const result = { support: 0, oppose: 0, abstain: 0, total: unique.size }
