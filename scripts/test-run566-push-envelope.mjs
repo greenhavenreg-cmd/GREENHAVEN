@@ -27,15 +27,18 @@ tamperedParts[2] = `${tamperedParts[2][0] === 'A' ? 'B' : 'A'}${tamperedParts[2]
 await assert.rejects(() => decryptEnvelope(tamperedParts.join('.'), keyBytes))
 await assert.rejects(() => decryptEnvelope('v2.a.b.c', keyBytes))
 
+// Fixed valid P-256 scalars make this crypto contract deterministic across Node/OpenSSL builds.
+const privateScalar = Buffer.alloc(32)
+privateScalar[31] = 1
 const ecdh = createECDH('prime256v1')
-ecdh.generateKeys()
+ecdh.setPrivateKey(privateScalar)
 const publicKey = ecdh.getPublicKey('base64url', 'uncompressed')
-const privateKey = ecdh.getPrivateKey().toString('base64url')
+const privateKey = privateScalar.toString('base64url')
 const appValidation = validateVapidConfiguration(publicKey, privateKey, 'mailto:push-ops@greenhaven.example')
 assert.equal(appValidation.valid, true, 'application accepts matching P-256 VAPID keypair')
 assert.equal(await validateVapidPair(publicKey, privateKey), true, 'Edge worker verifies matching VAPID keypair')
-const other = createECDH('prime256v1')
-other.generateKeys()
-assert.equal(await validateVapidPair(publicKey, other.getPrivateKey().toString('base64url')), false, 'Edge worker rejects mismatched VAPID keypair')
+const otherScalar = Buffer.alloc(32)
+otherScalar[31] = 2
+assert.equal(await validateVapidPair(publicKey, otherScalar.toString('base64url')), false, 'Edge worker rejects mismatched VAPID keypair')
 
 console.log('RUN566 push envelope/VAPID runtime invariants: 14/14 passed')
