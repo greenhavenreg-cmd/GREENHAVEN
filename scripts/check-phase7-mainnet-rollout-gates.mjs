@@ -27,7 +27,7 @@ assert.ok(registry.features.every((feature) => feature.requires.includes('owner_
 assert.ok(registry.features.find((feature) => feature.id === 'outgoing_payouts_and_withdrawals').status.startsWith('DISABLED'))
 assert.ok(registry.globalBlockers.some((item) => item.includes('127 unmatched')))
 assert.equal(release.migrationPolicy.liveHistoryRowsObserved, 138)
-assert.equal(release.migrationPolicy.unmatchedRows, 127)
+assert.equal(release.migrationPolicy.unmatchedLiveHistoryRows, 127)
 assert.equal(plan.observedLiveHistory.unmatchedRows, 127)
 assert.equal(plan.automaticApply, false)
 assert.equal(plan.productionMigrationExecution, 'BLOCKED_PENDING_OWNER_APPROVAL_AND_REHEARSAL')
