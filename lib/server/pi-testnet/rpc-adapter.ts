@@ -90,5 +90,5 @@ export async function getPiTestnetTransaction(txHash: string): Promise<RpcTransa
 
 /** A successful chain lookup is necessary but not sufficient for business settlement. */
 export function isSuccessfulPiTestnetTransaction(tx: RpcTransaction, expectedHash: string): boolean {
-  return tx.status === "SUCCESS" && String(tx.txHash || expectedHash).toLowerCase() === expectedHash.toLowerCase()
+  return tx.status === "SUCCESS" && typeof tx.txHash === "string" && tx.txHash.toLowerCase() === expectedHash.toLowerCase()
 }
