@@ -23,6 +23,11 @@ const wrongPayment = transitionEscrow(base, {
   paymentId: "pi-payment-1", txHash,
 })
 assert.deepEqual(wrongPayment, { ok: false, error: "PAYMENT_NOT_VERIFIED" })
+const malformedPaymentProof = transitionEscrow(base, {
+  type: "payment_verified", actor: "system", paymentIntentId: "intent-1",
+  paymentId: "pi-payment-1", txHash: null,
+})
+assert.deepEqual(malformedPaymentProof, { ok: false, error: "PAYMENT_NOT_VERIFIED" })
 const paid = transitionEscrow(base, {
   type: "payment_verified", actor: "system", paymentIntentId: "intent-1",
   paymentId: "pi-payment-1", txHash,
@@ -81,6 +86,11 @@ const selfDecision = transitionEscrow(evidenceAdded.escrow, {
   outcome: "release_to_seller", reason: "Reviewed the case and evidence.", now: Date.now() + 1000,
 })
 assert.deepEqual(selfDecision, { ok: false, error: "INVALID_INPUT" })
+const malformedOutcome = transitionEscrow(evidenceAdded.escrow, {
+  type: "moderator_resolved", actor: "moderator", moderatorId: "independent-moderator",
+  outcome: "release_to_unknown", reason: "Invalid outcome must be rejected.", now: Date.now() + 1500,
+})
+assert.deepEqual(malformedOutcome, { ok: false, error: "INVALID_INPUT" })
 const decision = transitionEscrow(evidenceAdded.escrow, {
   type: "moderator_resolved", actor: "moderator", moderatorId: "independent-moderator",
   outcome: "refund_to_buyer", reason: "Evidence supports the buyer's dispute.", now: Date.now() + 2000,
