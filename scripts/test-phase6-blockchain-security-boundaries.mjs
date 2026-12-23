@@ -5,7 +5,7 @@ import {
   settlementReadiness,
 } from "../lib/server/marketplace/escrow-workflow.ts"
 
-const now = Date.parse("2026-12-23T05:00:00.000Z")
+const now = Date.now()
 const txHash = "a".repeat(64)
 const base = createEscrowCase({
   id: "escrow-0001", orderId: "order-0001", buyerId: "buyer-1", sellerId: "seller-1",
@@ -51,14 +51,39 @@ assert.equal(dispute.escrow.state, "disputed")
 assert.deepEqual(settlementReadiness(dispute.escrow), {
   eligible: false, action: null, reason: "DISPUTE_FREEZE_ACTIVE",
 })
-const selfDecision = transitionEscrow(dispute.escrow, {
+const evidence = {
+  id: "evidence-0001", submittedBy: "seller", kind: "tracking",
+  reference: "tracking:carrier-123", createdAt: Date.now(),
+}
+const evidenceAdded = transitionEscrow(dispute.escrow, {
+  type: "seller_responded", actor: "seller", evidence,
+})
+assert.equal(evidenceAdded.ok, true)
+if (!evidenceAdded.ok) throw new Error("seller evidence should be accepted")
+const evidenceRetry = transitionEscrow(evidenceAdded.escrow, {
+  type: "seller_responded", actor: "seller", evidence,
+})
+assert.equal(evidenceRetry.ok, true)
+if (!evidenceRetry.ok) throw new Error("exact evidence retry should be idempotent")
+assert.equal(evidenceRetry.escrow.evidence.length, 1)
+const evidenceCollision = transitionEscrow(evidenceAdded.escrow, {
+  type: "seller_responded", actor: "seller", evidence: { ...evidence, reference: "tracking:tampered" },
+})
+assert.deepEqual(evidenceCollision, { ok: false, error: "EVIDENCE_INVALID" })
+const staleDecision = transitionEscrow(evidenceAdded.escrow, {
+  type: "moderator_resolved", actor: "moderator", moderatorId: "independent-moderator",
+  outcome: "release_to_seller", reason: "Reviewed the case and evidence.",
+  now: evidenceAdded.escrow.updatedAt - 1,
+})
+assert.deepEqual(staleDecision, { ok: false, error: "INVALID_INPUT" })
+const selfDecision = transitionEscrow(evidenceAdded.escrow, {
   type: "moderator_resolved", actor: "moderator", moderatorId: "buyer-1",
-  outcome: "release_to_seller", reason: "Reviewed the case and evidence.", now: now + 1000,
+  outcome: "release_to_seller", reason: "Reviewed the case and evidence.", now: Date.now() + 1000,
 })
 assert.deepEqual(selfDecision, { ok: false, error: "INVALID_INPUT" })
-const decision = transitionEscrow(dispute.escrow, {
+const decision = transitionEscrow(evidenceAdded.escrow, {
   type: "moderator_resolved", actor: "moderator", moderatorId: "independent-moderator",
-  outcome: "refund_to_buyer", reason: "Evidence supports the buyer's dispute.", now: now + 2000,
+  outcome: "refund_to_buyer", reason: "Evidence supports the buyer's dispute.", now: Date.now() + 2000,
 })
 assert.equal(decision.ok, true)
 if (!decision.ok) throw new Error("independent moderator decision should pass")
@@ -68,4 +93,4 @@ assert.deepEqual(settlementReadiness(decision.escrow), {
 })
 assert.equal(decision.escrow.state === "refunded", false)
 assert.equal(decision.escrow.audit.at(-1)?.action, "DISPUTE_RESOLVED")
-console.log("Phase 6 escrow security-boundary regression: 18 assertions passed.")
+console.log("Phase 6 escrow security-boundary regression: authorization, evidence idempotency, timestamp and settlement-boundary assertions passed.")
