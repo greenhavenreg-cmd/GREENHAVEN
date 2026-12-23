@@ -19,6 +19,8 @@ This is an initial source-level review and test plan, not an independent third-p
 
 ### Findings requiring remediation or evidence
 
+0. **RPC transaction-hash proof — FIX APPLIED, CI PENDING.** The earlier success helper treated a missing RPC-returned transaction hash as if it matched the requested hash. It now requires an explicit `txHash` returned by the pinned Pi Testnet RPC and an exact case-insensitive match; the Phase 6 static guard rejects the old fallback.
+
 1. **Vote persistence and race safety — BLOCKER.** A pure helper cannot enforce one-person-one-vote across concurrent requests. Before any live use, derive voter identity from authenticated server context, persist votes transactionally, and enforce a unique database constraint on `(proposal_id, voter_id)`. Exact retries must be idempotent; conflicting retries must be rejected at the database boundary.
 2. **Reputation provenance — BLOCKER.** The `verified` boolean is not proof. Only server-generated, immutable, uniquely identified events from authoritative completed-trade and moderation records may enter the calculation. Add provenance, replay protection, correction/appeal handling and auditable recomputation.
 3. **Creator-review authorization — BLOCKER.** Reviewer separation in the helper is not role authorization. Enforce moderator permissions server-side, prevent self-review and collusion where practical, retain a reasoned audit trail, and provide creator challenge/appeal paths.
