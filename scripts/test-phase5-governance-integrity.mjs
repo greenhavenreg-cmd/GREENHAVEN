@@ -30,6 +30,11 @@ assert.equal(retry.ok && retry.duplicate, true)
 assert.equal(castGovernanceVote({ proposal: active, voterId: "member-1", choice: "oppose", now: start, existingVotes: [vote.vote] }).ok, false)
 assert.equal(castGovernanceVote({ proposal: active, voterId: "member-2", choice: "support", now: close, existingVotes: [] }).ok, false)
 assert.deepEqual(tallyGovernanceVotes([vote.vote, vote.vote]), { support: 1, oppose: 0, abstain: 0, total: 1 })
+assert.deepEqual(tallyGovernanceVotes([
+  { proposalId: "proposal:one", voterId: "member", choice: "support", castAt: start },
+  { proposalId: "proposal", voterId: "one:member", choice: "oppose", castAt: start },
+  { proposalId: "proposal", voterId: "member-2", choice: "unknown", castAt: start },
+]), { support: 1, oppose: 1, abstain: 0, total: 2 })
 
 const signals = [
   { subjectId: "seller-1", eventId: "trade-1", type: "completed_trade", verified: true, occurredAt: start },
