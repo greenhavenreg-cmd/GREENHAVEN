@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Crown, Loader2, ShieldCheck } from "lucide-react"
-import { ensurePiInitialized, ensurePiPaymentsScope } from "@/lib/pi-runtime"
+import { ensurePiInitialized, ensurePiPaymentsScope, piAuthenticateOfficial } from "@/lib/pi-runtime"
 
 const SERVICE_ID = "631"
 const SERVICE_SLUG = "greenhaven-7s39"
@@ -18,6 +18,24 @@ type PiSubscriptionApi = {
 }
 
 type PiWindow = Window & { Pi?: { SmartContract?: { Subscription?: PiSubscriptionApi; pollTransaction?: (hash: string) => Promise<{ status: string }> } } }
+
+async function authenticateSubscriptionWallet(expectedAddress: string): Promise<string> {
+  const identity = await piAuthenticateOfficial(["username", "payments", "wallet_address"])
+  if (!identity.accessToken || !identity.walletAddress || identity.walletAddress.toUpperCase() !== expectedAddress.toUpperCase()) {
+    throw new Error("Pi identity and subscription wallet do not match. Reopen Pi Browser and authenticate the correct wallet.")
+  }
+  return identity.accessToken
+}
+
+async function submitSubscriptionVerification(txHash: string, walletAddress: string) {
+  const accessToken = await authenticateSubscriptionWallet(walletAddress)
+  return fetch("/api/premium/subscriptions/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+    credentials: "same-origin",
+    body: JSON.stringify({ txHash, walletAddress }),
+  })
+}
 
 export function PiPremiumSubscriptionCard() {
   const [wallet, setWallet] = useState("")
@@ -37,6 +55,7 @@ export function PiPremiumSubscriptionCard() {
       await ensurePiInitialized()
       const permission = await ensurePiPaymentsScope()
       if (!permission.ok) throw new Error(permission.error)
+      const accessToken = await authenticateSubscriptionWallet(address)
       const smartContract = (window as PiWindow).Pi?.SmartContract
       const api = smartContract?.Subscription
       if (!api || typeof smartContract?.pollTransaction !== "function") {
@@ -62,7 +81,7 @@ export function PiPremiumSubscriptionCard() {
         return
       }
       setMessage("Transaction confirmed. GreenHaven is verifying the subscription before enabling Premium…")
-      const response = await fetch("/api/premium/subscriptions/verify", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ txHash: hash, walletAddress: address }) })
+      const response = await fetch("/api/premium/subscriptions/verify", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, credentials: "same-origin", body: JSON.stringify({ txHash: hash, walletAddress: address }) })
       const data = await response.json().catch(() => ({}))
       if (!response.ok || data?.ok !== true) throw new Error(data?.message || "Payment is confirmed, but server verification is pending. Premium remains locked until verification completes.")
       setMessage("GreenHaven Premium trial activated. Your one-day trial and renewal status are now recorded.")
@@ -89,7 +108,7 @@ export function PiPremiumSubscriptionCard() {
         return setMessage("Pi confirms that this subscription transaction failed. No Premium access was granted; you may try again.")
       }
       if (status !== "SUCCESS") return setMessage("The transaction is not confirmed yet. Do not subscribe again; check its status again shortly.")
-      const response = await fetch("/api/premium/subscriptions/verify", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ txHash: pendingHash, walletAddress: wallet.trim() }) })
+      const response = await submitSubscriptionVerification(pendingHash, wallet.trim())
       const data = await response.json().catch(() => ({}))
       if (!response.ok || data?.ok !== true) throw new Error(data?.message || "Server verification is still pending.")
       setPendingHash("")
