@@ -10,8 +10,8 @@
 | 1. Architecture/security audit | Testnet + Mainnet | Architecture decision, threat model and readiness reports | Documentation and design baseline. Not an independent audit or deployment certification. |
 | 2. Pi RPC and reconciliation | Testnet | Server-only pinned RPC adapter and deterministic verification helper | Prototype only. No durable event inbox/outbox, scheduled worker, retry/dead-letter process, metrics, or business-event consumer is connected. |
 | 3. Escrow/disputes | Testnet | Buyer/seller/moderator state-machine policy and regression tests | Prototype only. No durable escrow repository/API, atomic DB transitions, private evidence storage, deployed escrow contract, custody or settlement integration. |
-| 4. Pi subscriptions/entitlements | Testnet | Verification API, fixed Testnet service/contract proof policy, durable subscription row, additive entitlement resolver and client card | Source-integrated. Server now re-verifies Pi identity, binds the app UID to the authenticated GreenHaven user, checks the wallet from Pi Platform /v2/me, and binds idempotent retries to that same user/service/wallet. Live Pi Browser and Testnet acceptance remains outstanding. |
-| 5. Governance/reputation/creator integrity | Testnet | Pure proposal/vote/reputation/attestation policy helpers and regression tests | Experiment only. No API endpoints, durable tables/RLS, atomic vote uniqueness, moderator authorization, appeal workflow, anti-Sybil controls or production creator review workflow. |
+| 4. Pi subscriptions/entitlements | Testnet | Verification API, fixed Testnet service/contract proof policy, durable subscription row, additive entitlement resolver and client card | Source-integrated. Testnet migration RUN701 is present in live Testnet migration history; the subscription table has wallet_address, RLS enabled and service-role-only grants (no anon/authenticated table grants). Server re-verifies Pi identity and binds the wallet to the authenticated GH user. Live Pi Browser acceptance remains outstanding. |
+| 5. Governance/reputation/creator integrity | Testnet | Pure proposal/vote/reputation/attestation policy helpers and regression tests | Experiment only. Both databases already contain general gh_reputation_events/state/snapshots/intelligence tables with RLS and policies, but the Phase 5 helper is not wired into those stores. No proposal/vote/creator-attestation tables or API, atomic governance voting, moderator authorization, appeals or anti-Sybil workflow is integrated. |
 | 6. Security/operational review | Both | Static security boundaries, regression tests, source audit and read-only Supabase findings | Engineering checks pass on the reviewed Phase 6 heads. This is not an independent third-party audit, live end-to-end acceptance or rollback certification. |
 | 7. Mainnet rollout | Mainnet | Manual feature registry, machine-checked release gate and rollout runbook | Release-control integration only. No feature is activated, no deployment is authorized and no financial rail is enabled. |
 
@@ -19,7 +19,7 @@
 
 ### Testnet
 
-The Phase 6 Testnet feature branch is a superset of the Phase 1–5 Testnet source changes and Phase 6 security hardening. Phase 4's subscription route is integrated into the existing membership entitlement flow. The Phase 2, 3 and 5 modules remain isolated policy/prototype components until their persistence, APIs, workers and operational consumers are implemented.
+The Phase 6 Testnet feature branch is a superset of the Phase 1–5 Testnet source changes and Phase 6 security hardening. Phase 4's subscription route is integrated into the existing membership entitlement flow. The Phase 2 and 3 modules remain isolated policy/prototype components until their persistence, APIs, workers and operational consumers are implemented. Phase 5 remains a separate policy experiment and is not connected to the platform's existing general reputation tables.
 
 ### Mainnet
 
@@ -36,7 +36,7 @@ The Phase 7 branch includes the Phase 1 Mainnet architecture/threat-model/decisi
 
 ## Financial and environment boundaries
 
-Mainnet A2U, withdrawals, GHC transfers/settlement and Paystack transfers remain disabled/fail-closed. No Testnet secrets, IDs, contracts, RPC endpoints or data may cross into Mainnet. No Supabase migration or live data/policy mutation is performed by this source review.
+Mainnet A2U, withdrawals, GHC transfers/settlement and Paystack transfers remain disabled/fail-closed. No Testnet secrets, IDs, contracts, RPC endpoints or data may cross into Mainnet. Read-only live metadata review confirmed the Testnet RUN701 migration and subscription table boundary. No Supabase migration or live data/policy mutation is performed by this source review.
 
 ## Acceptance statement
 
