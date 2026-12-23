@@ -28,11 +28,14 @@ export async function POST(request: Request) {
   const walletAddress = typeof body.walletAddress === "string" ? body.walletAddress.trim() : ""
   if (!/^[a-fA-F0-9]{64}$/.test(txHash) || !/^G[A-Z2-7]{55}$/.test(walletAddress)) return NextResponse.json({ ok: false, error: "INVALID_SUBSCRIPTION_REFERENCE" }, { status: 400 })
 
-  const existingQuery = new URLSearchParams({ select: "id,user_id,provider_service_id", provider: "eq.pi_subscription_v1", provider_payment_id: `eq.${txHash}`, limit: "1" })
-  const existing = await supabaseRest<Array<{ id: string; user_id: string; provider_service_id: string }>>(`premium_service_subscriptions?${existingQuery}`, { timeoutMs: 8000, maxResponseBytes: 16 * 1024 })
+  const existingQuery = new URLSearchParams({ select: "id,user_id,provider_service_id,wallet_address", provider: "eq.pi_subscription_v1", provider_payment_id: `eq.${txHash}`, limit: "1" })
+  const existing = await supabaseRest<Array<{ id: string; user_id: string; provider_service_id: string; wallet_address: string }>>(`premium_service_subscriptions?${existingQuery}`, { timeoutMs: 8000, maxResponseBytes: 16 * 1024 })
   if (!existing.ok) return NextResponse.json({ ok: false, error: "SUBSCRIPTION_STORE_UNAVAILABLE", message: "Subscription verification storage is unavailable. No access was granted." }, { status: 503 })
   if (existing.data?.length) {
-    if (existing.data[0].user_id !== auth.userId || existing.data[0].provider_service_id !== SERVICE_ID) return NextResponse.json({ ok: false, error: "TRANSACTION_ALREADY_CLAIMED" }, { status: 409 })
+    const prior = existing.data[0]
+    if (prior.user_id !== auth.userId || prior.provider_service_id !== SERVICE_ID || prior.wallet_address !== walletAddress) {
+      return NextResponse.json({ ok: false, error: "TRANSACTION_ALREADY_CLAIMED" }, { status: 409 })
+    }
     return NextResponse.json({ ok: true, idempotent: true }, { headers: { "Cache-Control": "no-store" } })
   }
 
