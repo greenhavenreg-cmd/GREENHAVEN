@@ -63,4 +63,4 @@ assert.equal(reviewed?.status, "verified")
 assert.equal(reviewCreatorIntegrityAttestation({
   attestation: reviewed, reviewerId: "moderator-2", decision: "reject", evidenceRef: "private-evidence:2", now: start,
 }), null)
-console.log("Phase 5 governance, reputation and creator-integrity regression: 20 assertions passed.")
+console.log("Phase 5 governance, reputation and creator-integrity regression: 18 assertions passed.")
