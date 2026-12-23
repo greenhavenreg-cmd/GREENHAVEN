@@ -9,7 +9,7 @@
 
 Phase 5 is complete **as a non-persistent Testnet policy experiment**. The delivered scope comprises proposal lifecycle helpers, immutable-vote policy helpers, defensive vote tallying, bounded explainable reputation calculations, creator-integrity attestations, source-policy checks and executable regression coverage wired into `pretypecheck`.
 
-A final code inspection identified a delimiter-collision risk in the vote-tally deduplication key and insufficient runtime filtering of malformed vote choices. The Phase 5 branch now uses a JSON tuple key and ignores malformed tally records. Regression coverage includes identifiers containing delimiters and an invalid choice. This is a source-level fix; execution of the regression script is still pending CI/runtime evidence.
+A final code inspection identified a delimiter-collision risk in the vote-tally deduplication key and insufficient runtime filtering of malformed vote choices. The Phase 5 branch now uses a JSON tuple key and ignores malformed tally records. Regression coverage includes identifiers containing delimiters and an invalid choice. The updated Phase 5 regression script ran as part of the successful CI pretypecheck on commit `a9867ede43679e23898a59e6a5ea5007d0ade548`; the full CI run, including static verification, TypeScript, lint and build, passed.
 
 **Phase 5 is not production governance.** It has no database persistence, API authorization, RLS, atomic write boundary, Sybil resistance, appeals workflow, or independently verified reputation-event ingestion. A `verified: true` field in a pure helper is data supplied by its caller, not cryptographic proof. Creator review helpers do not themselves authenticate reviewer roles. No reputation or governance result may affect funds, escrow settlement, payout, membership, ranking, account access or other economic eligibility.
 
@@ -41,4 +41,4 @@ No Mainnet runtime, credentials, contract addresses, database, Vercel configurat
 
 ## Phase 6 status
 
-**Started — preliminary source review documented. Not passed.** Full automated checks, live Testnet acceptance, persistence/RLS review, operational exercises and independent external security review remain open.
+**Implemented — automated boundary suite added; acceptance remains conditional.** The Phase 6 branch now adds an escrow authorization/dispute-freeze/settlement-boundary regression and static checks for Testnet RPC pinning, absence of Mainnet fallback and financial-settlement isolation. These checks are wired into Testnet `pretypecheck`; their CI run is pending. Live Testnet acceptance, persistence/RLS review, operational exercises and independent external security review remain open.
