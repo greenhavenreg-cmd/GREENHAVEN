@@ -10,7 +10,6 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 const SERVICE_ID = "631"
-const CONTRACT = "CCUF75B6W3HRJTJD6O7OXNI72HGJ7DERZ5MUNOMFMSK23ME5GUIKPFYV"
 const TRIAL_SECS = 86400
 const ENTITLEMENTS = ["marketplace_pro_dashboard", "marketplace_bulk_tools", "marketplace_inventory_intelligence", "curation_studio", "curation_collections", "curation_analytics", "creator_analytics", "creator_content_export", "research_report_export", "openmind_ai_assistant", "productivity_workspace"]
 
@@ -25,7 +24,7 @@ export async function POST(request: Request) {
   // wallet supplied in the request body. Re-verify the Pi Platform token and
   // its durable app-UID mapping before attaching a subscription to this user.
   const bearer = request.headers.get("authorization") || ""
-  const bearerMatch = bearer.match(/^Bearer\\s+(.+)$/i)
+  const bearerMatch = bearer.match(/^Bearer\s+(.+)$/i)
   if (!bearerMatch?.[1]?.trim()) {
     return NextResponse.json({ ok: false, error: "PI_REAUTH_REQUIRED" }, { status: 401, headers: { "Cache-Control": "no-store" } })
   }
@@ -49,7 +48,7 @@ export async function POST(request: Request) {
   const parsed = await readBoundedJson(request, 8 * 1024)
   if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 })
   const body = parsed.value as Record<string, unknown>
-  const txHash = typeof body.txHash === "string" ? body.txHash.trim() : ""
+  const txHash = typeof body.txHash === "string" ? body.txHash.trim().toLowerCase() : ""
   const requestedWalletAddress = typeof body.walletAddress === "string" ? body.walletAddress.trim().toUpperCase() : ""
   const walletAddress = verifiedWalletAddress
   if (!/^[a-fA-F0-9]{64}$/.test(txHash) || !/^G[A-Z2-7]{55}$/.test(walletAddress) || requestedWalletAddress !== walletAddress) return NextResponse.json({ ok: false, error: "INVALID_SUBSCRIPTION_REFERENCE" }, { status: 400 })
