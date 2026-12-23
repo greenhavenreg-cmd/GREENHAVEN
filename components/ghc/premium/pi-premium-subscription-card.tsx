@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Crown, Loader2, ShieldCheck } from "lucide-react"
-import { ensurePiInitialized, piAuthenticateOfficial } from "@/lib/pi-runtime"
+import { ensurePiInitialized, ensurePiPaymentsScope, piAuthenticateOfficial } from "@/lib/pi-runtime"
 
 const SERVICE_ID = "631"
 const SERVICE_SLUG = "greenhaven-7s39"
@@ -53,6 +53,8 @@ export function PiPremiumSubscriptionCard() {
     setMessage("Preparing secure Pi subscription…")
     try {
       await ensurePiInitialized()
+      const permission = await ensurePiPaymentsScope()
+      if (!permission.ok) throw new Error(permission.error)
       const accessToken = await authenticateSubscriptionWallet(address)
       const smartContract = (window as PiWindow).Pi?.SmartContract
       const api = smartContract?.Subscription
