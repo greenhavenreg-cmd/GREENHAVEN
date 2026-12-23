@@ -3,6 +3,7 @@ import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { supabaseRest } from "@/lib/server/supabase/rest-client"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { enforceUserMutationRateLimit } from "@/lib/server/security/user-rate-limit"
+import { verifyPiTestnetSubscriptionProof } from "@/lib/server/pi-testnet/subscription-verification"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -12,21 +13,8 @@ const CONTRACT = "CCUF75B6W3HRJTJD6O7OXNI72HGJ7DERZ5MUNOMFMSK23ME5GUIKPFYV"
 const TRIAL_SECS = 86400
 const ENTITLEMENTS = ["marketplace_pro_dashboard", "marketplace_bulk_tools", "marketplace_inventory_intelligence", "curation_studio", "curation_collections", "curation_analytics", "creator_analytics", "creator_content_export", "research_report_export", "openmind_ai_assistant", "productivity_workspace"]
 
-type HorizonTransaction = { successful?: boolean; source_account?: string; created_at?: string }
+type HorizonTransaction = { hash?: string; successful?: boolean; source_account?: string; created_at?: string }
 type HorizonOperation = Record<string, unknown>
-
-function containsExact(value: unknown, target: string): boolean {
-  if (value === target || value === Number(target)) return true
-  if (Array.isArray(value)) return value.some((item) => containsExact(item, target))
-  if (value && typeof value === "object") return Object.values(value as Record<string, unknown>).some((item) => containsExact(item, target))
-  return false
-}
-function hasFunction(value: unknown, name: string): boolean {
-  if (value === name) return true
-  if (Array.isArray(value)) return value.some((item) => hasFunction(item, name))
-  if (value && typeof value === "object") return Object.entries(value as Record<string, unknown>).some(([key, item]) => key === "function" && item === name || hasFunction(item, name))
-  return false
-}
 
 export async function POST(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
@@ -57,12 +45,14 @@ export async function POST(request: Request) {
   const tx = await txResponse.json().catch(() => null) as HorizonTransaction | null
   const operationsPayload = await opsResponse.json().catch(() => null) as { _embedded?: { records?: HorizonOperation[] } } | null
   const operations = operationsPayload?._embedded?.records || []
-  const invoke = operations.find((operation) => String(operation.type || "") === "invoke_host_function")
-  if (!tx?.successful || tx.source_account !== walletAddress || !invoke) return NextResponse.json({ ok: false, error: "SUBSCRIPTION_TRANSACTION_NOT_VALID", message: "The confirmed transaction does not prove this wallet subscribed to GreenHaven Premium." }, { status: 400 })
-  const serialized = JSON.stringify(invoke)
-  if (!serialized.includes(CONTRACT) || !hasFunction(invoke, "subscribe") || !containsExact(invoke, SERVICE_ID)) return NextResponse.json({ ok: false, error: "SUBSCRIPTION_CALL_MISMATCH", message: "The transaction is not a verified subscribe call for GreenHaven service 631." }, { status: 400 })
-  const created = Date.parse(String(tx.created_at || ""))
-  if (!Number.isFinite(created) || created > Date.now() + 5 * 60_000 || created < Date.now() - 15 * 60_000) return NextResponse.json({ ok: false, error: "SUBSCRIPTION_TRANSACTION_TIME_INVALID" }, { status: 400 })
+  const proof = verifyPiTestnetSubscriptionProof({ requestedHash: txHash, walletAddress, transaction: tx, operations, nowMs: Date.now() })
+  if (!proof.ok) {
+    const error = proof.reason === "SUBSCRIPTION_CALL_MISMATCH" ? "SUBSCRIPTION_CALL_MISMATCH"
+      : proof.reason === "TRANSACTION_TIME_INVALID" ? "SUBSCRIPTION_TRANSACTION_TIME_INVALID"
+      : "SUBSCRIPTION_TRANSACTION_NOT_VALID"
+    return NextResponse.json({ ok: false, error, message: "The Pi Testnet transaction could not be verified as a current GreenHaven Premium subscription by this wallet." }, { status: 400 })
+  }
+  const created = proof.createdAtMs
   const trialEnd = new Date(created + TRIAL_SECS * 1000).toISOString()
   const periodEnd = trialEnd // No paid month is granted until the merchant processes and verifies the first renewal.
   const row = {
