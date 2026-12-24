@@ -34,7 +34,7 @@ assert.equal(plan.automaticApply, false)
 assert.equal(plan.productionMigrationExecution, 'BLOCKED_PENDING_OWNER_APPROVAL_AND_REHEARSAL')
 assert.equal(plan.observedLiveHistory.rows, 136)
 assert.equal(plan.observedLiveHistory.unmatchedRows, 127)
-assert.equal(sourceRows.length, 291)
+assert.equal(sourceRows.length, 292)
 assert.equal(overlayRows.length, 285)
 assert.equal(mainnetFiles.length, 3)
 assert.deepEqual(mainnetFiles, ['20261211220000_run684_mainnet_atomic_pi_marketplace.sql', '20261214194142_run733_mainnet_community_media_directory_contract.sql', '20261214202239_run734_mainnet_daily_claim_v12_enablement.sql'])
@@ -71,6 +71,7 @@ const testnetOnlyFiles = [
   '20261216033517_testnet_messaging_conversation_service_role_write_grants.sql',
   '20261216080719_gh_profile_media_history_authorization.sql',
   '20261216080909_gh_profile_media_privacy_alignment.sql',
+  '20261224110000_run757_testnet_messaging_message_insert_grant.sql',
 ]
 for (const name of testnetOnlyFiles) {
   assert.ok(sourceRows.some((line) => line.startsWith(name + ',')), name + ' must remain in the Testnet source inventory')

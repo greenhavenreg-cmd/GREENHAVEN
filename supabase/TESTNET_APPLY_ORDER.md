@@ -1,7 +1,7 @@
 # GreenHaven Testnet migration review order
 
 **Generated from:** `supabase/migrations/*.sql`, `supabase/migrations-mainnet/*.sql`, and the canonical classification policy in `scripts/generate-migration-inventory.mjs`.
-**Current source inventory:** 291 migrations.
+**Current source inventory:** 292 migrations.
 
 > **This is a review order, not permission to apply.** It does not prove remote migration history, database compatibility, or Testnet/Mainnet readiness. Never run `supabase db push` while any pending migration is held for review, approval, validation, or marked proposal. Supabase CLI does not enforce these classifications.
 
@@ -20,6 +20,14 @@ RUN701 is recorded in the live Testnet history as remote version 20261212172733 
 ## Current Testnet profile-access follow-up — 14 December 2026
 
 The profile visibility and follow-integrity migration is recorded in live Testnet history under generated remote version 20261214141224 / profile_visibility_and_follow_integrity, mapped to source 20261214150000_profile_visibility_and_follow_integrity.sql. The migration was applied only to Testnet and the helper, media authorization and follow-target validation were verified. Do not replay it or promote it to Mainnet; the alias records identity, not independent checksum/effect equivalence.
+
+## Current Testnet messaging write-grant repair — RUN757 (24 December 2026)
+
+A read-only privilege audit found `service_role` can read `public.gh_messages` but cannot insert into it on Testnet. Mainnet has the insert grant. Testnet already has the conversation INSERT/UPDATE grant from `20261216033517_testnet_messaging_conversation_service_role_write_grants.sql`; that migration does not grant message INSERT. The client roles remain denied and `gh_messages` RLS is enabled.
+
+RUN757 is a forward-only Testnet migration that grants **INSERT only** on `public.gh_messages` to `service_role`. It does not grant UPDATE/DELETE, alter RLS, or grant client access. The older RUN732 source migration is marked `SUPERSEDED_DO_NOT_REPLAY`: its conversation grant is already applied through the Testnet-specific migration, and RUN757 supplies the missing message-insert effect. Do not replay RUN732 out of order.
+
+This is a source migration and review record only. The live Testnet database has not been changed by this audit. Apply RUN757 only after CI, backup, and explicit operator approval through the controlled migration process.
 
 ## Required operator procedure
 
@@ -316,7 +324,7 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 278 | `20261212170000_run701_pi_subscription_service_631.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 279 | `20261212180000_run702_testnet_schema_reconciliation.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 280 | `20261212190000_run701_platform_and_community_membership_statistics.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 281 | `20261213170000_run732_messaging_server_write_acl.sql` | REQUIRED | REVIEW_THEN_APPLY |
+| 281 | `20261213170000_run732_messaging_server_write_acl.sql` | REVIEW_REQUIRED | SUPERSEDED_DO_NOT_REPLAY |
 | 282 | `20261214150000_profile_visibility_and_follow_integrity.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 283 | `20261214193426_run733_testnet_community_rpc_restore.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 284 | `20261214194142_run733_mainnet_community_media_directory_contract.sql` | MAINNET_ONLY | DO_NOT_APPLY_TESTNET |
@@ -327,6 +335,7 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 289 | `20261216033517_testnet_messaging_conversation_service_role_write_grants.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 290 | `20261216080719_gh_profile_media_history_authorization.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 291 | `20261216080909_gh_profile_media_privacy_alignment.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
+| 292 | `20261224110000_run757_testnet_messaging_message_insert_grant.sql` | REQUIRED | REVIEW_THEN_APPLY |
 
 ## Classification meanings
 
@@ -336,3 +345,6 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 - `PROPOSAL`: do not apply without explicit written approval.
 
 **Never infer applied status from filename order, repository presence, static checks, or this document. Testnet and Mainnet histories must be reconciled independently.**
+
+- `SUPERSEDED_DO_NOT_REPLAY`: a historical source migration whose effects are covered by named applied/replacement migrations; never apply it out of order.
+- `REVIEW_THEN_APPLY`: a candidate only; apply after CI, backup, target-history reconciliation, and explicit operator approval.
