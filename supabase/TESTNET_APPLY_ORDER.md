@@ -347,4 +347,4 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 **Never infer applied status from filename order, repository presence, static checks, or this document. Testnet and Mainnet histories must be reconciled independently.**
 
 - `SUPERSEDED_DO_NOT_REPLAY`: a historical source migration whose effects are covered by named applied/replacement migrations; never apply it out of order.
-- `REVIEW_THEN_APPLY_AFTER_CI_AND_OPERATOR_APPROVAL`: a forward-only migration held until CI, backup, schema review, and explicit operator approval pass.
+- `REVIEW_THEN_APPLY`: a candidate only; apply after CI, backup, target-history reconciliation, and explicit operator approval.
