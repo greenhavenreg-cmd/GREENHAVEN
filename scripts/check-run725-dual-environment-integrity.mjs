@@ -11,6 +11,9 @@ const mainnetContract = JSON.parse(read('config/mainnet-release-contract.json'))
 const testnetWorkflow = read('.github/workflows/supabase-testnet-migrations.yml')
 const mainnetWorkflow = read('.github/workflows/supabase-mainnet-migration-preflight.yml')
 const applyOrder = read('supabase/TESTNET_APPLY_ORDER.md')
+const sourceManifest = read('MIGRATION-SOURCE-MANIFEST.csv')
+const messagingGrantFile = '20261224110000_run757_testnet_messaging_message_insert_grant.sql'
+const messagingGrantSql = read('supabase/migrations/' + messagingGrantFile)
 const scripts = JSON.parse(read('package.json')).scripts
 const checks = []
 const add = (name, ok) => { checks.push(Boolean(ok)); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`) }
@@ -37,6 +40,9 @@ add('Mainnet workflow is manual, source-only and has no DB credentials or mutati
 add('Testnet apply order explicitly excludes Mainnet-only migration', /20261211220000_run684_mainnet_atomic_pi_marketplace\.sql` \| MAINNET_ONLY \| DO_NOT_APPLY_TESTNET/.test(applyOrder))
 add('shared release contract requires separate projects, credentials, histories and human Mainnet promotion', parity.nonNegotiable?.separateVercelProjects === true && parity.nonNegotiable?.separateSupabaseProjectsAndMigrationHistory === true && parity.nonNegotiable?.noTestnetSecretsInMainnet === true && parity.nonNegotiable?.noMainnetSecretsInTestnet === true && parity.nonNegotiable?.noAutomaticMainnetPromotion === true && mainnetContract.releasePolicy.includes('promote-only-after-testnet-acceptance-and-explicit-approval'))
 add('dual-environment integrity gate is wired into static and prebuild verification', ['verify:static','prebuild:checks'].every(k => scripts[k]?.includes('check-run725-dual-environment-integrity.mjs')))
+add('RUN757 Testnet messaging repair is isolated and grants only server-side INSERT', policy.testnetOnlyFiles?.includes(messagingGrantFile) && messagingGrantSql.includes('GRANT INSERT ON TABLE public.gh_messages TO service_role;') && messagingGrantSql.includes('gh_messages RLS is not enabled') && !/\\bGRANT\\b[^\\n]*\\bTO\\s+(?:PUBLIC|anon|authenticated)\\b/i.test(messagingGrantSql))
+add('old RUN732 messaging migration is held from out-of-order replay', policy.supersededSourceFiles?.some(x => x.sourceFile === '20261213170000_run732_messaging_server_write_acl.sql' && x.disposition === 'SUPERSEDED_DO_NOT_REPLAY') && sourceManifest.includes('20261213170000_run732_messaging_server_write_acl.sql,REVIEW_REQUIRED,') && applyOrder.includes('SUPERSEDED_DO_NOT_REPLAY'))
+add('RUN757 appears in the Testnet migration source manifest and review order', sourceManifest.includes(messagingGrantFile + ',REQUIRED,') && applyOrder.includes(messagingGrantFile))
 const passed = checks.filter(Boolean).length
 console.log(`\nRUN725 dual-environment integrity: ${passed}/${checks.length} passed`)
 if (passed !== checks.length) process.exit(1)
