@@ -408,6 +408,19 @@
     "20261216031219_run744_testnet_premium_curation_post_fk_index.sql",
     "20261216033517_testnet_messaging_conversation_service_role_write_grants.sql",
     "20261216080719_gh_profile_media_history_authorization.sql",
-    "20261216080909_gh_profile_media_privacy_alignment.sql"
+    "20261216080909_gh_profile_media_privacy_alignment.sql",
+    "20261224110000_run757_testnet_messaging_message_insert_grant.sql"
+  ],
+  "supersededSourceFiles": [
+    {
+      "environment": "testnet",
+      "sourceFile": "20261213170000_run732_messaging_server_write_acl.sql",
+      "replacementFiles": [
+        "20261216033517_testnet_messaging_conversation_service_role_write_grants.sql",
+        "20261224110000_run757_testnet_messaging_message_insert_grant.sql"
+      ],
+      "disposition": "SUPERSEDED_DO_NOT_REPLAY",
+      "reason": "The Testnet-specific conversation grant is already applied; RUN757 adds the only missing effect, service_role INSERT on gh_messages. Do not replay the older RUN732 migration out of order."
+    }
   ]
 }
