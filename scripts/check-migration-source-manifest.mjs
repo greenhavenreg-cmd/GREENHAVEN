@@ -122,7 +122,7 @@ const appliedTestnetOnly = new Set([
 ])
 for (let i = 0; i < actual.length; i += 1) {
   const [, name, classification, action] = applyRows[i]
-  const expectedAction = classification === 'MAINNET_ONLY' ? 'DO_NOT_APPLY_TESTNET' : appliedTestnetOnly.has(name) ? 'APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS' : name === '20261108120001_gh_community_server_filter_search.sql' ? 'SUPERSEDED_BY_COMMUNITY_SEARCH_TESTNET_PATCH_HOLD_OTHER_TARGETS' : classification === 'REQUIRED' ? 'REVIEW_THEN_APPLY' : classification === 'REQUIRES_APPROVAL' ? 'HOLD_APPROVAL' : classification === 'PROPOSAL' ? 'DO_NOT_APPLY' : 'HOLD_VALIDATION'
+  const expectedAction = classification === 'MAINNET_ONLY' ? 'DO_NOT_APPLY_TESTNET' : appliedTestnetOnly.has(name) ? 'APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS' : name === '20261213170000_run732_messaging_server_write_acl.sql' ? 'SUPERSEDED_DO_NOT_REPLAY' : name === '20261108120001_gh_community_server_filter_search.sql' ? 'SUPERSEDED_BY_COMMUNITY_SEARCH_TESTNET_PATCH_HOLD_OTHER_TARGETS' : classification === 'REQUIRED' ? 'REVIEW_THEN_APPLY' : classification === 'REQUIRES_APPROVAL' ? 'HOLD_APPROVAL' : classification === 'PROPOSAL' ? 'DO_NOT_APPLY' : 'HOLD_VALIDATION'
   if (name !== actual[i].file || classification !== sourceClasses.get(actual[i].file) || action !== expectedAction) {
     throw new Error(`Testnet apply guide drift at row ${i + 1}: ${name}/${classification}/${action}`)
   }
