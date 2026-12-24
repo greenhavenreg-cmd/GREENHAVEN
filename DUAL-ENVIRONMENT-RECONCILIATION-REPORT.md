@@ -57,3 +57,16 @@ The archive ZIP was integrity-tested. Each per-environment manifest and SHA-256 
 - Disposable PostgreSQL 17 replay, schema-difference classification, Pi Browser/device acceptance and full live Testnet/Mainnet acceptance remain separate release gates.
 
 **Important:** This is a consolidated source and reconciliation bundle. It is not permission to run `supabase db push`, replay archived migrations, promote Mainnet or enable live financial execution.
+
+
+## Current source-tree refresh — 24 December 2026
+
+A fresh read-only inspection of the current `main` source tree found:
+
+- `supabase/migrations/`: 288 SQL source files (276 shared + 12 Testnet-only).
+- `supabase/migrations-mainnet/`: 12 SQL source files classified Mainnet-only.
+- Combined source inventory: 300 SQL files.
+- Mainnet release projection: 288 candidates (276 shared + 12 Mainnet-only), excluding all 12 Testnet-only migrations.
+- The current `config/migration-reconciliation-policy.json` declares 12 Mainnet-only and 12 Testnet-only files; `VERIFIED_MANIFEST.txt` reports 288 canonical, 12 Mainnet-only and 300 combined.
+
+The 11/287/299 counts in the 17 December bundle section above are retained as historical snapshot values, not current counts. The 16 December remote migration-history figures remain dated evidence and have not been refreshed against either live Supabase project. This source-tree refresh does not prove live migration application state and does not authorize applying or repairing any migration.
