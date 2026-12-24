@@ -65,7 +65,7 @@ export function inspectMigrationLayout({ root, policy, mainnetContract }) {
   }
 
   if (testnetFiles.length !== 288) warnings.push(`Expected 288 Testnet source migrations for this Testnet branch; found ${testnetFiles.length}. Reconcile before release.`)
-  if (mainnetFiles.length !== 11) warnings.push(`Expected eleven isolated Mainnet-only migrations for this Testnet branch; found ${mainnetFiles.length}. Reconcile before release.`)
+  if (mainnetFiles.length !== 12) warnings.push(`Expected twelve isolated Mainnet-only migrations for this Mainnet branch; found ${mainnetFiles.length}. Reconcile before release.`)
 
   return {
     ok: errors.length === 0,
