@@ -104,3 +104,15 @@ Read-only checks against the connected services confirmed:
 - No schema, data, migration history, secrets or Vercel settings were changed during this audit. No real Pi Browser two-account acceptance test was performed.
 
 This live snapshot is evidence for reconciliation planning, not authorization to apply migrations or release either environment.
+
+
+### Column-level drift across common tables
+
+A verbose read-only table inventory found 109 public tables present in both databases. Four of those common tables have different column sets:
+
+- `gh_marketplace_orders`: Mainnet has `negotiated_offer_id`; Testnet does not. The held RUN650 migration adds this offer linkage alongside the missing offer/storefront/return/checkout tables.
+- `gh_creator_profiles`: Testnet has `settings`; Mainnet instead has `creator_enabled`, `category`, `website_url` and `payout_status`. Preserve the Testnet settings field and Mainnet payout-status restriction while aligning shared creator-profile fields.
+- `gh_tip_intents`: Testnet uses `tipper_id`, `amount_units`, `payment_intent_id`, `metadata` and `updated_at`; Mainnet also has `sender_id`, `amount`, `reference_id`, `request_id`, `expires_at` and `settled_at`. This needs API/ledger semantics review before schema consolidation; do not copy columns blindly.
+- `gh_domain_outbox`: Testnet has `replayed_at` and an ALWAYS identity; Mainnet lacks `replayed_at` and uses BY DEFAULT identity. Align event replay semantics and ID-generation compatibility before changing either database.
+
+This is a column-set comparison of common public tables, not a complete comparison of constraints, indexes, functions, triggers, storage policies or RLS expressions. It identifies concrete reconciliation work, not permission to alter production schemas.
