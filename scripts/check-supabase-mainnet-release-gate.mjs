@@ -71,6 +71,7 @@ const testnetOnlyFiles = [
   '20261216033517_testnet_messaging_conversation_service_role_write_grants.sql',
   '20261216080719_gh_profile_media_history_authorization.sql',
   '20261216080909_gh_profile_media_privacy_alignment.sql',
+  '20261224110000_run757_testnet_messaging_message_insert_grant.sql',
 ]
 for (const name of testnetOnlyFiles) {
   assert.ok(sourceRows.some((line) => line.startsWith(name + ',')), name + ' must remain in the Testnet source inventory')
