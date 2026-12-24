@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** RUN680 whole-project media upload/download and Storage readiness contract. */
 import assert from "node:assert/strict"
+import { mediaMimeMatchesSignature, sniffMediaMime } from "../lib/server/media/path-policy.mjs"
 import { readFileSync } from "node:fs"
 const read = (path) => readFileSync(path, "utf8")
 const upload = read("lib/media/upload-client.ts")
@@ -12,6 +13,7 @@ const comments = read("components/ghc/comment-sheet.tsx")
 const feedComments = read("components/ghc/feed-enhancements.tsx")
 const styles = read("app/globals.css")
 const docs = read("docs/SUPABASE-STORAGE-OPERATIONS.md")
+const directComplete = read("app/api/media/direct-upload-complete/route.ts")
 const checks = [
   ["large uploads use XMLHttpRequest byte progress without sending cookies to Storage", upload.includes("xhr.upload.onprogress") && upload.includes("xhr.withCredentials = false") && upload.includes("Uploading… ${percent}%")],
   ["signed uploads retain abort handling and account-switch fences", upload.includes('signal?.addEventListener("abort"') && upload.includes("AUTH_CONTEXT_CHANGED") && upload.includes("UPLOAD_CANCELLED")],
@@ -24,6 +26,8 @@ const checks = [
   ["feed comment media exposes explicit download actions across attachment types", feedComments.includes("downloadMedia(media.url") && feedComments.includes("media.type === \"video\"")],
   ["media attachment cards provide colour, interaction feedback and reduced-motion support", styles.includes(".gh-media-attachment-card") && styles.includes("prefers-reduced-motion: reduce") && styles.includes("gh-media-pulse")],
   ["Mainnet missing-bucket state and safe operator provisioning are documented", docs.includes("zvxymzwahfafeuyxvpzz") && docs.includes("audit-supabase-storage.mjs --provision") && docs.includes("Do not make the bucket public")],
+  ["direct signed uploads verify object bytes before finalization", directComplete.includes("Range: \"bytes=0-15\"") && directComplete.includes("sniffMediaMime(objectPrefix)") && directComplete.includes("UPLOADED_OBJECT_SIGNATURE_MISMATCH")],
+  ["shared MIME signature policy rejects mismatches and accepts supported signatures", sniffMediaMime(Buffer.from([0xff,0xd8,0xff,0xe0,0,16,0x4a,0x46,0x49,0x46,0,1])) === "image/jpeg" && sniffMediaMime(Buffer.from("%PDF-1.7\\n1234")) === "application/pdf" && sniffMediaMime(Buffer.from([0,0,0,24,0x66,0x74,0x79,0x70,0x61,0x76,0x69,0x66,0,0,0,0])) === "image/avif" && sniffMediaMime(Buffer.from([0x1a,0x45,0xdf,0xa3,0,0,0,0,0,0,0,0])) === "video/webm" && mediaMimeMatchesSignature("audio/webm", "video/webm") && !mediaMimeMatchesSignature("image/png", "image/jpeg") && sniffMediaMime(Buffer.alloc(16)) === null],
 ]
 let failed = 0
 for (const [label, ok] of checks) { console.log(`${ok ? "PASS" : "FAIL"} ${label}`); if (!ok) failed++ }
