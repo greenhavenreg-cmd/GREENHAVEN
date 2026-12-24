@@ -70,3 +70,37 @@ A fresh read-only inspection of the current `main` source tree found:
 - The current `config/migration-reconciliation-policy.json` declares 12 Mainnet-only and 12 Testnet-only files; `VERIFIED_MANIFEST.txt` reports 288 canonical, 12 Mainnet-only and 300 combined.
 
 The 11/287/299 counts in the 17 December bundle section above are retained as historical snapshot values, not current counts. The 16 December remote migration-history figures remain dated evidence and have not been refreshed against either live Supabase project. This source-tree refresh does not prove live migration application state and does not authorize applying or repairing any migration.
+
+
+## Live environment verification — 24 December 2026
+
+Read-only checks against the connected services confirmed:
+
+### Supabase project identity and migration history
+
+- Testnet project `jhlsjnmfpakvibuuoygx` is `ACTIVE_HEALTHY`; its live migration history contains 279 rows.
+- Mainnet project `zvxymzwahfafeuyxvpzz` is `ACTIVE_HEALTHY`; its live migration history contains 138 rows.
+- Testnet history has the duplicate remote name `run406_server_read_privilege_reconciliation` at versions `20261125075911` and `20261125075936`.
+- Mainnet history has the duplicate remote name `run672_mainnet_financial_execution_guards` at versions `20261210084543` and `20261210084646`.
+- Mainnet currently has 11 exact source mappings and 127 history rows still unmatched; RUN679 remains a source-missing record. Do not repair, delete, mark applied, replay or bulk-push migrations on either live project until each history row is reconciled to source SQL and effects.
+
+### Live public-schema table inventory
+
+- Testnet: 180 public tables.
+- Mainnet: 121 public tables.
+- Twelve tables exist on Mainnet but not Testnet: `gh_marketplace_seller_follows`, `gh_marketplace_listing_questions`, `gh_marketplace_reviews`, `gh_marketplace_offers`, `gh_marketplace_storefronts`, `gh_marketplace_return_cases`, `gh_marketplace_checkout_groups`, `gh_media_asset_links`, `gh_messaging_group_create_requests`, `gh_messaging_group_invites`, `gh_messaging_contact_share_requests`, and `gh_creator_scheduled_posts`.
+- Sixty-seven tables exist on Testnet but not Mainnet. These include Testnet payout/cashback/A2U and research/evidence tables; each must be classified as shared product capability or deliberately environment-specific before any promotion. They must not be copied wholesale.
+- The Testnet apply-order document still holds RUN648, RUN649, RUN650, RUN655 and RUN656 pending migration-history reconciliation and PostgreSQL 17 integration/concurrency review. RUN648–RUN650 create the marketplace seller relationship, verified review, offer, storefront, return-case and checkout-group capabilities; their absence from the live Testnet schema is consistent with those holds.
+
+### Vercel deployment and environment binding
+
+- Mainnet project `greenhaven` (`prj_Pl1B1Ho0ltvqIfC65sHpzRQPDhti`) has a READY Production deployment from branch `main`, commit `1f9329e34eb1fb681894617e7a66dc46c857623e`. Its verified domain is `greenhaven-mauve.vercel.app`; both `SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_URL` point to `zvxymzwahfafeuyxvpzz`.
+- Testnet project `greenhaven-testnet` (`prj_16pxyeNEBw7UPbiotf1xGmMnsTU5`) has a READY Preview deployment from branch `testnet`, commit `a8130d10eb1a03662772c878aa495dfe537f519b`. Its verified branch domain is `greenhaven-testnet.vercel.app`; both Supabase URL variables point to `jhlsjnmfpakvibuuoygx`.
+- Mainnet Pi network is `mainnet`; Testnet is `testnet`. Mainnet A2U approval, outgoing-wallet approval, A2U, payout requests, payout execution and GHC withdrawals are all disabled. Testnet A2U and payout request/execution flags are also disabled in the inspected Preview environment.
+
+### Supabase advisor status and acceptance
+
+- Both projects reported security, performance and health checks as complete, with no warning-or-higher findings at this read. Informational findings (including RLS-enabled/no-policy server-only tables and unused indexes) remain for intentionality review; do not weaken RLS to clear informational lint.
+- No schema, data, migration history, secrets or Vercel settings were changed during this audit. No real Pi Browser two-account acceptance test was performed.
+
+This live snapshot is evidence for reconciliation planning, not authorization to apply migrations or release either environment.
