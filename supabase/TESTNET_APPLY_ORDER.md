@@ -335,7 +335,7 @@ The rows are sorted by the canonical migration identifier for review. Dependenci
 | 289 | `20261216033517_testnet_messaging_conversation_service_role_write_grants.sql` | REVIEW_REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 290 | `20261216080719_gh_profile_media_history_authorization.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
 | 291 | `20261216080909_gh_profile_media_privacy_alignment.sql` | REQUIRED | APPLIED_TESTNET_ONLY_HOLD_OTHER_TARGETS |
-| 292 | `20261224110000_run757_testnet_messaging_message_insert_grant.sql` | REQUIRED | REVIEW_THEN_APPLY_AFTER_CI_AND_OPERATOR_APPROVAL |
+| 292 | `20261224110000_run757_testnet_messaging_message_insert_grant.sql` | REQUIRED | REVIEW_THEN_APPLY |
 
 ## Classification meanings
 
