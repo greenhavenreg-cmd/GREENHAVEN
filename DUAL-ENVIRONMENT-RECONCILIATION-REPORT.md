@@ -132,3 +132,8 @@ A fresh GitHub compare of the actual `main` and `testnet` branch heads confirms 
 - a large set of experience/design-system styles.
 
 The compare also contains Mainnet-specific payment, withdrawal, identity and compliance protections that must remain effective after shared features are ported. Therefore neither a bulk merge nor a branch reset is safe. Every shared feature needs a scoped source/dependency/schema review, while the Mainnet financial execution gates remain environment-specific. The 300-path comparison is the current code-level parity blocker; this report does not claim those features have been integrated.
+
+
+### Productivity feature is source-code-only at present
+
+The Testnet branch contains 14 productivity API routes and a workspace page. The routes call `gh_productivity_projects`, `gh_productivity_project_members`, `gh_productivity_tasks` and `gh_productivity_workflows` (plus related activity/automation tables). None of the two live public schemas contains productivity/task/workflow tables. The Testnet tree stores the SQL in `docs/database-proposals/RUN631`–`RUN638` and `supabase/proposals/`, not in the applied migration chain. As a result, the UI/API feature is not backed by the live databases and can return unavailable responses. It must be converted from proposals into reviewed, tested, environment-specific migrations before this feature is claimed as complete or ported to Mainnet.
