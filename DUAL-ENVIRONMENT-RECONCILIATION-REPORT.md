@@ -116,3 +116,19 @@ A verbose read-only table inventory found 109 public tables present in both data
 - `gh_domain_outbox`: Testnet has `replayed_at` and an ALWAYS identity; Mainnet lacks `replayed_at` and uses BY DEFAULT identity. Align event replay semantics and ID-generation compatibility before changing either database.
 
 This is a column-set comparison of common public tables, not a complete comparison of constraints, indexes, functions, triggers, storage policies or RLS expressions. It identifies concrete reconciliation work, not permission to alter production schemas.
+
+
+### Current application-source divergence
+
+A fresh GitHub compare of the actual `main` and `testnet` branch heads confirms 601 commits ahead / 406 behind and 300 changed paths: 108 added, 189 modified and 3 removed. Of these, 260 paths are under application/API/component code. Major Testnet-side additions include:
+
+- 14 productivity API routes plus the productivity page;
+- marketplace seller follows/questions, verified reviews, offers, storefronts, returns and checkout groups;
+- community invitations, join requests, polls and statistics;
+- creator drafts, scheduled publishing and creator analytics/export;
+- messaging scheduled/expiry routes and additional group workflows;
+- research workspace, advanced analytics and evidence workflows;
+- social presence, profile/feed and notification improvements; and
+- a large set of experience/design-system styles.
+
+The compare also contains Mainnet-specific payment, withdrawal, identity and compliance protections that must remain effective after shared features are ported. Therefore neither a bulk merge nor a branch reset is safe. Every shared feature needs a scoped source/dependency/schema review, while the Mainnet financial execution gates remain environment-specific. The 300-path comparison is the current code-level parity blocker; this report does not claim those features have been integrated.
