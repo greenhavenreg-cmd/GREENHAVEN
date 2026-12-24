@@ -155,3 +155,15 @@ The Testnet branch contains 14 productivity API routes and a workspace page. The
 | #45 | This audit's migration-layout count correction and reconciliation report; 2 files / 7 commits. | Keep draft. The Vercel status context is green but the corresponding deployment is actually CANCELED by the ignored-build-step rule; this is not a successful build. |
 
 PR #25 was closed without merging after a direct commit comparison established that PR #27 is its descendant and contains all five PR #25 commits plus 20 additional commits. Its branch remains available for reference. The nine existing PRs above plus this new audit PR #45 are the current ten open PRs. No PR was merged in this pass.
+
+
+### Current Testnet branch source inventory
+
+The current `testnet` branch is a separate source snapshot and has its own internally consistent manifest:
+
+- `supabase/migrations/`: 289 SQL files.
+- `supabase/migrations-mainnet/`: 3 Mainnet-only SQL files, all held from Testnet application.
+- Combined source inventory: 292 SQL files; `MIGRATION-SOURCE-MANIFEST.csv` has 292 data rows and `VERIFIED_MANIFEST.txt` / `supabase/TESTNET_APPLY_ORDER.md` both report 292.
+- Its policy classifies 12 Testnet-only files and 3 Mainnet-only files. The extra Testnet source migration relative to the Mainnet branch is the Testnet-specific RUN757 message INSERT grant.
+
+This is distinct from the current `main` branch source inventory (288 canonical + 12 Mainnet-only = 300). The branch-specific counts are not interchangeable; use the environment's own branch, manifest, release gate and remote migration history when preparing a deployment.
