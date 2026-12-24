@@ -107,9 +107,9 @@ RUN680 keeps the single private `gh-media` bucket and routes every application u
 
 The shared download helper supports images, video, audio, and PDF/file attachments. It resolves the current viewer's private media facade, fetches once for the native share/download path, preserves the supplied filename, and derives a safe extension from the returned MIME type when needed. Messaging file and voice attachments expose explicit download controls; audio attachments also expose native playback controls.
 
-**Mainnet provisioning is a release prerequisite.** The live read-only audit on 2026-12-11 found the Testnet project `jhlsjnmfpakvibuuoygx` has the canonical private `gh-media` bucket, while the Mainnet project `zvxymzwahfafeuyxvpzz` returned an empty `storage.buckets` inventory. Mainnet media metadata tables had RLS enabled; neither project returned broad `storage.objects` policies, which is consistent with the server-mediated service-role architecture. Do not make the bucket public or add broad client Storage policies to compensate.
+**Current live status (2026-12-24).** A read-only audit confirms both the Mainnet project `zvxymzwahfafeuyxvpzz` and Testnet project `jhlsjnmfpakvibuuoygx` have the canonical private `gh-media` bucket, `public=false`, a 50 MiB limit, and the complete 16-type MIME allowlist. The Mainnet bucket absence recorded on 2026-12-11 has been resolved. Neither project returned broad `storage.objects` policies, consistent with server-mediated access. Do not make the bucket public or add broad client Storage policies.
 
-Before enabling Mainnet media uploads, run the existing operator audit with the Mainnet URL and server-only service-role key in a trusted operator environment:
+The Mainnet bucket is currently present. Use the read-only audit for routine verification. Only if a future audit reports the bucket missing should an operator use the `--provision` command below; it creates only a missing bucket and does not modify an existing one:
 
 ```bash
 read -rsp "Mainnet service-role key: " SUPABASE_SERVICE_ROLE_KEY
@@ -121,4 +121,4 @@ unset SUPABASE_SERVICE_ROLE_KEY
 
 The command creates only a missing bucket, then reads it back and verifies `public=false`, the 50 MiB ceiling, and the exact MIME allowlist. It does not update an existing bucket. Never put the key in a browser variable, source file, chat message, or repository. Re-run without `--provision` for the final read-only verification. This provisioning step is Storage API configuration, not a SQL migration; the Phase 10 migration hold remains unchanged.
 
-Live project evidence is not a substitute for end-to-end acceptance. After provisioning, test with two distinct Pi-authenticated accounts and verify upload, preview, playback, download, cross-account denial, expired-session denial, retry, and cancellation on Pi Browser and mobile. Keep Mainnet production release blocked until those tests pass.
+Live project evidence is not a substitute for end-to-end acceptance. Before relying on Mainnet media uploads, test with two distinct Pi-authenticated accounts and verify upload, preview, playback, download, cross-account denial, expired-session denial, retry, and cancellation on Pi Browser and mobile. Keep Mainnet production release blocked until those tests pass.

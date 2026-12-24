@@ -8,7 +8,7 @@ import { resolveAuthenticatedUser } from "@/lib/server/economy/auth"
 import { checkDurableRateLimit, durableRateLimitCode, durableRateLimitStatus } from "@/lib/server/security/control-plane"
 import { readGhcServerEnv } from "@/lib/server/economy/env"
 import { createMediaAssetRecord } from "@/lib/server/media/asset-store"
-import { isSafeMediaBucket, mediaCategoryMatches, mediaExtensionMatchesMime, maxMediaBytesForMime, parseOwnedMediaPath, validateMediaMetadata } from "@/lib/server/media/path-policy.mjs"
+import { isSafeMediaBucket, mediaCategoryMatches, mediaExtensionMatchesMime, maxMediaBytesForMime, mediaMimeMatchesSignature, parseOwnedMediaPath, sniffMediaMime, validateMediaMetadata } from "@/lib/server/media/path-policy.mjs"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -17,6 +17,50 @@ function jsonNoStore(body: unknown, init: ResponseInit = {}) {
   const headers = new Headers(init.headers)
   headers.set("Cache-Control", "no-store")
   return NextResponse.json(body, { ...init, headers })
+}
+
+/** Read at most the first 16 object bytes; never buffer the full uploaded file. */
+async function readStorageObjectPrefix(input: {
+  supabaseUrl: string
+  bucket: string
+  objectPath: string
+  serviceRoleKey: string
+}): Promise<Uint8Array | null> {
+  const root = input.supabaseUrl.replace(/\/$/, "")
+  const objectUrl = root + "/storage/v1/object/" + encodeURIComponent(input.bucket) + "/" + input.objectPath.split("/").map(encodeURIComponent).join("/")
+  const response = await fetch(objectUrl, {
+    headers: { Authorization: "Bearer " + input.serviceRoleKey, apikey: input.serviceRoleKey, Range: "bytes=0-15" },
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(8_000),
+  })
+  if (!response.ok || (response.status !== 200 && response.status !== 206) || !response.body) {
+    await response.body?.cancel().catch(() => {})
+    return null
+  }
+  if (response.status === 206 && !/^bytes 0-\d+\//i.test(response.headers.get("content-range") || "")) {
+    await response.body.cancel().catch(() => {})
+    return null
+  }
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let length = 0
+  try {
+    while (length < 16) {
+      const { done, value } = await reader.read()
+      if (done) break
+      const chunk = value.subarray(0, Math.min(value.byteLength, 16 - length))
+      chunks.push(chunk)
+      length += chunk.byteLength
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
+  if (length === 0) return null
+  const prefix = new Uint8Array(length)
+  let offset = 0
+  for (const chunk of chunks) { prefix.set(chunk, offset); offset += chunk.byteLength }
+  return prefix
 }
 
 export async function POST(request: Request) {
@@ -130,6 +174,22 @@ export async function POST(request: Request) {
     }
   } catch {
     return jsonNoStore({ ok: false, error: "UPLOADED_OBJECT_NOT_VERIFIED" }, { status: 503 })
+  }
+
+  // Storage metadata can be supplied by the uploader. Verify actual bytes before
+  // creating a durable media record or making the object viewer-accessible.
+  let objectPrefix: Uint8Array | null
+  try {
+    objectPrefix = await readStorageObjectPrefix({
+      supabaseUrl: env.supabaseUrl, bucket, objectPath, serviceRoleKey: env.supabaseServiceRoleKey,
+    })
+  } catch {
+    return jsonNoStore({ ok: false, error: "UPLOADED_OBJECT_SIGNATURE_UNAVAILABLE" }, { status: 503 })
+  }
+  if (!objectPrefix) return jsonNoStore({ ok: false, error: "UPLOADED_OBJECT_SIGNATURE_UNAVAILABLE" }, { status: 503 })
+  const signatureMime = sniffMediaMime(objectPrefix)
+  if (!signatureMime || !mediaMimeMatchesSignature(mime, signatureMime)) {
+    return jsonNoStore({ ok: false, error: "UPLOADED_OBJECT_SIGNATURE_MISMATCH" }, { status: 400 })
   }
 
   const record = await createMediaAssetRecord({
