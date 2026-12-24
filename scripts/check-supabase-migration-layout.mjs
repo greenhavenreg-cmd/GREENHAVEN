@@ -22,7 +22,7 @@ if (!messagingGrantSql.includes('GRANT INSERT ON TABLE public.gh_messages TO ser
   console.error('BLOCK: RUN757 must preserve RLS and grant only the server-side message INSERT path.')
   process.exit(1)
 }
-if (/\\bGRANT\\b[^\\n]*\\bTO\\s+(?:PUBLIC|anon|authenticated)\\b/i.test(messagingGrantSql)) {
+if (/\bGRANT\b[^\n]*\bTO\s+(?:PUBLIC|anon|authenticated)\b/i.test(messagingGrantSql)) {
   console.error('BLOCK: RUN757 must not grant message writes to client roles.')
   process.exit(1)
 }
