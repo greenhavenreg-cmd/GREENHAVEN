@@ -137,3 +137,21 @@ The compare also contains Mainnet-specific payment, withdrawal, identity and com
 ### Productivity feature is source-code-only at present
 
 The Testnet branch contains 14 productivity API routes and a workspace page. The routes call `gh_productivity_projects`, `gh_productivity_project_members`, `gh_productivity_tasks` and `gh_productivity_workflows` (plus related activity/automation tables). None of the two live public schemas contains productivity/task/workflow tables. The Testnet tree stores the SQL in `docs/database-proposals/RUN631`–`RUN638` and `supabase/proposals/`, not in the applied migration chain. As a result, the UI/API feature is not backed by the live databases and can return unavailable responses. It must be converted from proposals into reviewed, tested, environment-specific migrations before this feature is claimed as complete or ported to Mainnet.
+
+
+### Individual open-PR triage — 24 December 2026
+
+| PR | Scope and evidence | Disposition |
+|---|---|---|
+| #41 | Phase 7 Mainnet controlled-rollout gates; 15 files / 26 commits; branch base is 7 commits behind current `main`. | Keep draft. Useful release-gate work, but rebase and execute the new checks before merge; it does not close the feature-parity gap. |
+| #27 | Mainnet withdrawal lockdown and release gates; 84 files / 25 commits; 48 commits behind current `main`. Its 18 December Testnet preview reported 673/673 prebuild checks and a READY build at that earlier head. | Keep as the single candidate for this scope. Rebase and rerun all checks; preserve fail-closed Mainnet withdrawals/A2U. |
+| #12 | Mainnet live-schema reconciliation; 2 files / 3 commits. | Keep as a readiness blocker. Update its dated inventory with the live 24 December history/table evidence and complete per-row mapping; do not apply migrations from this PR. |
+| #11 | Cross-user profiles, follow, likes and direct messaging; 26 files / 31 commits. The Testnet profile migration is already recorded under its generated remote version and must not be replayed. | Keep. The migration-manifest validator correction is on its branch, but there is no fresh executable CI result and the branch is stale. Rebase and validate before merge. |
+| #10 | Public profile viewing/social profile; 31 files / 59 commits. A direct comparison with #11 shows 33 changed paths and neither branch is a superset of the other. | Keep. Review and integrate its unique UI/profile changes separately; do not close as a duplicate or merge both branches wholesale. |
+| #7 | Mainnet Pi-only compliance and deployment hardening; 25 files / 30 commits. It carries the RUN679 SQL source candidate missing from current `main`. | Keep. The 12 index effects are present in live Mainnet, but the source artifact is not in current `main`; restore/reconcile its provenance and hash before classifying it as exact source. Never replay it. |
+| #6 | Vercel prebuild and dependency-security gates; 15 files / 22 commits. | Keep. It is distinct from #7 (the branches diverge in both directions); rebase and rerun lockfile, workflow and dependency audits. |
+| #5 | Mainnet authentication/control-plane wiring; 8 files / 22 commits. | Keep. Review its Mainnet-applied schema-alignment migration and Testnet hold separately; no replay or bulk history repair. Rebase and rerun CI. |
+| #1 | Testnet identity regression-test isolation; 5 files / 5 commits. | Keep. Rebase onto current `testnet`; its prior dependency audit failure must be rerun and resolved. |
+| #45 | This audit's migration-layout count correction and reconciliation report; 2 files / 7 commits. | Keep draft. The Vercel status context is green but the corresponding deployment is actually CANCELED by the ignored-build-step rule; this is not a successful build. |
+
+PR #25 was closed without merging after a direct commit comparison established that PR #27 is its descendant and contains all five PR #25 commits plus 20 additional commits. Its branch remains available for reference. The nine existing PRs above plus this new audit PR #45 are the current ten open PRs. No PR was merged in this pass.
