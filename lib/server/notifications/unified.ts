@@ -1,4 +1,5 @@
 import { readGhcServerEnv } from "@/lib/server/economy/env"
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 import { randomUUID } from "node:crypto"
 import { supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
 
@@ -46,12 +47,77 @@ async function rpc(name: string, body: Record<string, unknown>): Promise<RpcResu
   return { ok: true, data }
 }
 
+
+async function listMainnetNotifications(userId: string, opts?: {
+  limit?: number
+  beforeCreatedAt?: string | null
+  beforeId?: string | null
+  unreadOnly?: boolean
+}): Promise<RpcResult<{ notifications: unknown[]; hasMore: boolean }>> {
+  const uid = String(userId || "").trim()
+  if (!/^[A-Za-z0-9._:-]{1,160}$/.test(uid)) return { ok: false, data: null, error: "INVALID_RECIPIENT" }
+  const limit = Math.min(Math.max(opts?.limit ?? 60, 1), 100)
+  const beforeCreatedAt = opts?.beforeCreatedAt ? new Date(opts.beforeCreatedAt) : null
+  const beforeId = String(opts?.beforeId || "").trim()
+  if (Boolean(beforeCreatedAt) !== Boolean(beforeId) ||
+      (beforeCreatedAt && !Number.isFinite(beforeCreatedAt.getTime())) ||
+      (beforeId && !/^[A-Za-z0-9._:-]{1,160}$/.test(beforeId))) {
+    return { ok: false, data: null, error: "INVALID_NOTIFICATION_CURSOR" }
+  }
+  const now = new Date().toISOString()
+  const filters = [`or(expires_at.is.null,expires_at.gt.${now})`]
+  if (beforeCreatedAt && beforeId) {
+    const cursor = beforeCreatedAt.toISOString()
+    filters.push(`or(created_at.lt.${cursor},and(created_at.eq.${cursor},id.lt.${beforeId}))`)
+  }
+  const params = new URLSearchParams({
+    select: "id,recipient_user_id,actor_user_id,source_type,source_id,notification_type,title,body,metadata,correlation_id,request_id,read_at,created_at,expires_at",
+    recipient_user_id: `eq.${uid}`,
+    order: "created_at.desc,id.desc",
+    limit: String(limit + 1),
+    and: `(${filters.join(",")})`,
+  })
+  if (opts?.unreadOnly) params.set("read_at", "is.null")
+  const result = await supabaseRest<Array<Record<string, unknown>>>(`gh_notification_inbox?${params.toString()}`, {
+    method: "GET",
+    timeoutMs: 10_000,
+    maxResponseBytes: 2 * 1024 * 1024,
+  })
+  if (!result.ok || !Array.isArray(result.data)) return { ok: false, data: null, error: result.ok ? "INVALID_NOTIFICATION_LIST_RESPONSE" : result.error }
+  const rows = result.data.filter((row) => row && typeof row === "object" &&
+    row.recipient_user_id === uid &&
+    (row.expires_at == null || (typeof row.expires_at === "string" && Date.parse(row.expires_at) > Date.now())) &&
+    (!opts?.unreadOnly || row.read_at == null))
+  const hasMore = rows.length > limit
+  const notifications = rows.slice(0, limit).map((row) => ({
+    id: String(row.id || ""),
+    recipientUserId: uid,
+    actorUserId: row.actor_user_id == null ? null : String(row.actor_user_id),
+    sourceType: String(row.source_type || "system"),
+    sourceId: row.source_id == null ? null : String(row.source_id),
+    type: String(row.notification_type || ""),
+    title: String(row.title || ""),
+    body: String(row.body || ""),
+    metadata: isRpcRecord(row.metadata) ? row.metadata : {},
+    correlationId: row.correlation_id == null ? null : String(row.correlation_id),
+    requestId: row.request_id == null ? null : String(row.request_id),
+    readAt: row.read_at == null ? null : String(row.read_at),
+    createdAt: String(row.created_at || ""),
+    expiresAt: row.expires_at == null ? null : String(row.expires_at),
+  }))
+  if (notifications.some((row) => !row.id || !row.createdAt || !row.type)) {
+    return { ok: false, data: null, error: "INVALID_NOTIFICATION_LIST_RESPONSE" }
+  }
+  return { ok: true, data: { notifications, hasMore } }
+}
+
 export async function listUnifiedNotifications(userId: string, opts?: {
   limit?: number
   beforeCreatedAt?: string | null
   beforeId?: string | null
   unreadOnly?: boolean
 }): Promise<RpcResult<{ notifications: unknown[]; hasMore: boolean }>> {
+  if (isMainnetDeployment()) return listMainnetNotifications(userId, opts)
   const result = await rpc("gh_notification_inbox_list", {
     p_recipient_user_id: userId,
     p_limit: Math.min(Math.max(opts?.limit ?? 60, 1), 100),

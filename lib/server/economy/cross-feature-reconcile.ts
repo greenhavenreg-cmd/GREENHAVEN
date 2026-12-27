@@ -6,8 +6,9 @@
 import { getWithdrawableBalance, getEarningsBalances } from "@/lib/server/earnings/unified-ledger"
 import { getCharityUserSummary } from "@/lib/server/earnings/platform-utility"
 import { readGhcServerEnv, hasPrivilegedDatabase } from "@/lib/server/economy/env"
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 import { ASSET_POLICY } from "@/lib/asset-separation"
-import { supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
+import { supabaseRpc } from "@/lib/server/supabase/rest-client"
 
 export type CrossFeatureFinding = {
   code: string
@@ -80,6 +81,7 @@ async function probeCashback(userId: string): Promise<{
   needsReviewAtomic?: string
   error?: string
 }> {
+  if (isMainnetDeployment()) return { probed: false, featureAvailable: false, error: "DISABLED_ON_MAINNET" }
   const env = readGhcServerEnv()
   if (!env.supabaseUrl || !env.supabaseServiceRoleKey || !hasPrivilegedDatabase()) {
     return { probed: false, featureAvailable: false, error: "CASHBACK_DATABASE_UNAVAILABLE" }
@@ -107,6 +109,7 @@ export async function buildCrossFeatureReconcileReport(input: {
 }): Promise<CrossFeatureReport> {
   const findings: CrossFeatureFinding[] = []
   const userId = String(input.userId || "").trim()
+  const mainnet = isMainnetDeployment()
 
   const [pi, ledger, charity, cashback] = await Promise.all([
     getWithdrawableBalance(userId),
@@ -115,70 +118,79 @@ export async function buildCrossFeatureReconcileReport(input: {
     probeCashback(userId),
   ])
 
-  if (!hasPrivilegedDatabase()) {
-    findings.push({
-      code: "DATABASE_NOT_CONFIGURED",
-      severity: "attention",
-      message: "Privileged database is not configured in this environment; PI earnings probes may be unavailable.",
-    })
-  }
-
-  if (!pi.ok) {
-    findings.push({
-      code: "PI_EARNINGS_UNAVAILABLE",
-      severity: pi.error === "EARNINGS_LEDGER_UNAVAILABLE" ? "attention" : "attention",
-      message: `PI earnings snapshot unavailable: ${pi.error || "unknown"}`,
-    })
-  } else if (pi.eligible === false && Array.isArray(pi.reasons) && pi.reasons.length > 0) {
-    findings.push({
-      code: "PI_WITHDRAW_NOT_ELIGIBLE",
-      severity: "info",
-      message: `PI withdrawal not eligible: ${pi.reasons.join(", ")}`,
-    })
-  } else if (pi.ok && pi.eligible) {
-    findings.push({
-      code: "PI_WITHDRAW_ELIGIBLE",
-      severity: "ok",
-      message: "PI earnings report eligible withdrawable balance under current policy.",
-    })
-  }
-
   const ledgerAvailable = ledger.ok === true
-  if (!ledgerAvailable) {
-    findings.push({ code: "PI_LEDGER_BALANCES_UNAVAILABLE", severity: "attention", message: `PI ledger balance snapshot unavailable: ${ledger.error || "unknown"}` })
-  } else if (pi.ok) {
-    const ledgerAvailableAtomic = validAtomic(ledger.availableAtomic)
-    const snapshotAvailableAtomic = validAtomic(pi.availableAtomic)
-    const ledgerReservedAtomic = validAtomic(ledger.reservedAtomic)
-    const snapshotReservedAtomic = validAtomic(pi.reservedAtomic)
-    if (ledgerAvailableAtomic === undefined || snapshotAvailableAtomic === undefined || ledgerReservedAtomic === undefined || snapshotReservedAtomic === undefined) {
-      findings.push({ code: "PI_BALANCE_SNAPSHOT_INVALID", severity: "attention", message: "PI balance snapshots contain invalid atomic-unit values; no balance equality is asserted." })
-    } else if (ledgerAvailableAtomic !== snapshotAvailableAtomic || ledgerReservedAtomic !== snapshotReservedAtomic) {
-      findings.push({ code: "PI_BALANCE_SNAPSHOT_MISMATCH", severity: "attention", message: "PI earnings and withdrawable snapshots disagree. Withdrawals should be reviewed until the authoritative ledger views reconcile." })
-    } else {
-      findings.push({ code: "PI_BALANCE_SNAPSHOTS_MATCH", severity: "ok", message: "PI earnings and withdrawable snapshots agree for available and reserved atomic units." })
-    }
-  }
-
-  if (!cashback.featureAvailable) {
-    findings.push({ code: "CASHBACK_SNAPSHOT_UNAVAILABLE", severity: "attention", message: `Cashback statement unavailable: ${cashback.error || "unknown"}` })
-  } else {
-    findings.push({ code: "CASHBACK_SNAPSHOT_VERIFIED", severity: "ok", message: "Cashback statement was read from its authoritative server-side ledger." })
-  }
-
   const charityOk = charity?.ok === true
-  if (!charityOk) {
+
+  if (mainnet) {
     findings.push({
-      code: "CHARITY_SUMMARY_UNAVAILABLE",
+      code: "MAINNET_PI_EARNINGS_LOCKED",
       severity: "info",
-      message: `Charity summary unavailable: ${charity?.error || "unknown"}`,
+      message: "PI earnings, cashback, charity accounting and outgoing withdrawals remain disabled on Mainnet by release policy.",
     })
   } else {
-    findings.push({
-      code: "CHARITY_SEGREGATED",
-      severity: "ok",
-      message: "Charity contributions are segregated from withdrawable PI earnings.",
-    })
+    if (!hasPrivilegedDatabase()) {
+      findings.push({
+        code: "DATABASE_NOT_CONFIGURED",
+        severity: "attention",
+        message: "Privileged database is not configured in this environment; PI earnings probes may be unavailable.",
+      })
+    }
+  
+    if (!pi.ok) {
+      findings.push({
+        code: "PI_EARNINGS_UNAVAILABLE",
+        severity: pi.error === "EARNINGS_LEDGER_UNAVAILABLE" ? "attention" : "attention",
+        message: `PI earnings snapshot unavailable: ${pi.error || "unknown"}`,
+      })
+    } else if (pi.eligible === false && Array.isArray(pi.reasons) && pi.reasons.length > 0) {
+      findings.push({
+        code: "PI_WITHDRAW_NOT_ELIGIBLE",
+        severity: "info",
+        message: `PI withdrawal not eligible: ${pi.reasons.join(", ")}`,
+      })
+    } else if (pi.ok && pi.eligible) {
+      findings.push({
+        code: "PI_WITHDRAW_ELIGIBLE",
+        severity: "ok",
+        message: "PI earnings report eligible withdrawable balance under current policy.",
+      })
+    }
+  
+    if (!ledgerAvailable) {
+      findings.push({ code: "PI_LEDGER_BALANCES_UNAVAILABLE", severity: "attention", message: `PI ledger balance snapshot unavailable: ${ledger.error || "unknown"}` })
+    } else if (pi.ok) {
+      const ledgerAvailableAtomic = validAtomic(ledger.availableAtomic)
+      const snapshotAvailableAtomic = validAtomic(pi.availableAtomic)
+      const ledgerReservedAtomic = validAtomic(ledger.reservedAtomic)
+      const snapshotReservedAtomic = validAtomic(pi.reservedAtomic)
+      if (ledgerAvailableAtomic === undefined || snapshotAvailableAtomic === undefined || ledgerReservedAtomic === undefined || snapshotReservedAtomic === undefined) {
+        findings.push({ code: "PI_BALANCE_SNAPSHOT_INVALID", severity: "attention", message: "PI balance snapshots contain invalid atomic-unit values; no balance equality is asserted." })
+      } else if (ledgerAvailableAtomic !== snapshotAvailableAtomic || ledgerReservedAtomic !== snapshotReservedAtomic) {
+        findings.push({ code: "PI_BALANCE_SNAPSHOT_MISMATCH", severity: "attention", message: "PI earnings and withdrawable snapshots disagree. Withdrawals should be reviewed until the authoritative ledger views reconcile." })
+      } else {
+        findings.push({ code: "PI_BALANCE_SNAPSHOTS_MATCH", severity: "ok", message: "PI earnings and withdrawable snapshots agree for available and reserved atomic units." })
+      }
+    }
+  
+    if (!cashback.featureAvailable) {
+      findings.push({ code: "CASHBACK_SNAPSHOT_UNAVAILABLE", severity: "attention", message: `Cashback statement unavailable: ${cashback.error || "unknown"}` })
+    } else {
+      findings.push({ code: "CASHBACK_SNAPSHOT_VERIFIED", severity: "ok", message: "Cashback statement was read from its authoritative server-side ledger." })
+    }
+  
+    if (!charityOk) {
+      findings.push({
+        code: "CHARITY_SUMMARY_UNAVAILABLE",
+        severity: "info",
+        message: `Charity summary unavailable: ${charity?.error || "unknown"}`,
+      })
+    } else {
+      findings.push({
+        code: "CHARITY_SEGREGATED",
+        severity: "ok",
+        message: "Charity contributions are segregated from withdrawable PI earnings.",
+      })
+    }
   }
 
   // Asset separation from shared policy
@@ -202,7 +214,9 @@ export async function buildCrossFeatureReconcileReport(input: {
       },
       pi: {
         rail: "PI",
-        note: "Earnings ledger + cashback entitlements + linked Pi wallet A2U",
+        note: mainnet
+          ? "Mainnet PI payment rail only; PI earnings, cashback and outgoing withdrawals remain disabled by release policy."
+          : "Earnings ledger + cashback entitlements + linked Pi wallet A2U",
       },
     },
     piEarnings: {
@@ -220,7 +234,7 @@ export async function buildCrossFeatureReconcileReport(input: {
       totalAtomic: charityOk ? charity?.totalAtomic : undefined,
       contributionCount: charityOk ? charity?.contributionCount : undefined,
       withdrawable: false,
-      error: charityOk ? undefined : charity?.error,
+      error: charityOk ? undefined : (mainnet ? "DISABLED_ON_MAINNET" : charity?.error),
     },
     cashback: {
       probed: cashback.probed,
@@ -235,7 +249,7 @@ export async function buildCrossFeatureReconcileReport(input: {
       reservedAtomic: ledger.reservedAtomic,
       pendingAtomic: ledger.pendingAtomic,
       paidAtomic: ledger.paidAtomic,
-      error: ledgerAvailable ? undefined : ledger.error,
+      error: ledgerAvailable ? undefined : (mainnet ? "PI_EARNINGS_DISABLED_ON_MAINNET" : ledger.error),
     },
     status: findings.some((f) => f.severity === "attention") ? (pi.ok && ledgerAvailable && charityOk ? "attention" : "degraded") : "healthy",
     invariants: {
