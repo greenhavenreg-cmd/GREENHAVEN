@@ -343,11 +343,90 @@ export function listOrdersForUser(userId: string): ServerMarketOrder[] {
     .sort((a, b) => b.createdAt - a.createdAt)
 }
 
+
+async function listMainnetOrdersFromRest(userId: string): Promise<ServerMarketOrder[] | null> {
+  if (!/^[A-Za-z0-9._:-]{1,160}$/.test(userId)) return []
+  const params = new URLSearchParams({
+    select: "id,listing_id,listing_title,variant_id,variant_sku,variant_label,buyer_id,seller_id,quantity,unit_price,currency,total_amount,status,payment_method,payment_status,payment_intent_id,payment_id,txid,ghc_spend_ref,audit,created_at,updated_at,confirmed_at,fulfilled_at,completed_at,cancelled_at,escrow_status,delivery_status,dispute_reason,cancellation_reason,buyer_note,seller_note,reservation_expires_at,fulfilment_method,shipping_carrier,tracking_number,tracking_url,estimated_delivery_at,dispatched_at,delivered_at,buyer_confirmed_at,seller_confirmed_at",
+    or: `(buyer_id.eq.${userId},seller_id.eq.${userId})`,
+    order: "created_at.desc,id.desc",
+    limit: "200",
+  })
+  const result = await supabaseRest<Array<Record<string, unknown>>>(`gh_marketplace_orders?${params.toString()}`, {
+    method: "GET",
+    timeoutMs: 10_000,
+    maxResponseBytes: 2 * 1024 * 1024,
+  })
+  if (!result.ok || !Array.isArray(result.data)) return null
+  const orders: ServerMarketOrder[] = []
+  for (const row of result.data) {
+    if (!row || typeof row !== "object" || (row.buyer_id !== userId && row.seller_id !== userId) || typeof row.id !== "string") continue
+    const order = rowToOrder({
+      id: row.id,
+      listingId: row.listing_id,
+      listingTitle: row.listing_title,
+      variantId: row.variant_id,
+      variantSku: row.variant_sku,
+      variantLabel: row.variant_label,
+      buyerId: row.buyer_id,
+      sellerId: row.seller_id,
+      quantity: row.quantity,
+      unitPrice: row.unit_price,
+      currency: row.currency,
+      totalAmount: row.total_amount,
+      status: row.status,
+      paymentMethod: row.payment_method,
+      paymentStatus: row.payment_status,
+      paymentIntentId: row.payment_intent_id,
+      paymentId: row.payment_id,
+      txid: row.txid,
+      ghcSpendRef: row.ghc_spend_ref,
+      audit: row.audit,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      confirmedAt: row.confirmed_at,
+      fulfilledAt: row.fulfilled_at,
+      completedAt: row.completed_at,
+      cancelledAt: row.cancelled_at,
+      escrowStatus: row.escrow_status,
+      deliveryStatus: row.delivery_status,
+      disputeReason: row.dispute_reason,
+      cancellationReason: row.cancellation_reason,
+      buyerNote: row.buyer_note,
+      sellerNote: row.seller_note,
+      reservationExpiresAt: row.reservation_expires_at,
+      fulfilmentMethod: row.fulfilment_method,
+      shippingCarrier: row.shipping_carrier,
+      trackingNumber: row.tracking_number,
+      trackingUrl: row.tracking_url,
+      estimatedDeliveryAt: row.estimated_delivery_at,
+      dispatchedAt: row.dispatched_at,
+      deliveredAt: row.delivered_at,
+      buyerConfirmedAt: row.buyer_confirmed_at,
+      sellerConfirmedAt: row.seller_confirmed_at,
+    })
+    if (!order.id || !order.buyerId || !order.sellerId) continue
+    map().set(order.id, order)
+    orders.push(order)
+  }
+  return orders
+}
+
 /** Durable list across Vercel instances — prefer over memory-only listOrdersForUser */
 export async function listOrdersForUserDurable(userId: string): Promise<ServerMarketOrder[]> {
   const uid = String(userId || "").trim()
   if (!uid) return []
   if (dbConfigured()) {
+    // Mainnet's current list RPC has a stale ORDER BY column alias. Use a
+    // read-only, user-scoped PostgREST projection until the held migration repair
+    // can be reviewed and released. Order creation and all financial transitions
+    // remain on their existing atomic Mainnet RPCs.
+    if (isMainnetDeployment()) {
+      const orders = await listMainnetOrdersFromRest(uid)
+      if (orders) return orders
+      console.error("[marketplace] Mainnet durable order REST list unavailable or failed")
+      return []
+    }
     const data = await rpcJson("gh_marketplace_orders_list_for_user", { p_user_id: uid })
     if (Array.isArray(data)) {
       const orders = data.map((row) => rowToOrder(row as Record<string, unknown>))
