@@ -3,13 +3,14 @@
  * Segregated from user withdrawable earnings. Fees and charity never mint available PI.
  */
 import { hasPrivilegedDatabase } from "@/lib/server/economy/env"
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 import { supabaseRpc } from "@/lib/server/supabase/rest-client"
 
 async function rpc<T extends Record<string, unknown>>(
   name: string,
   body: Record<string, unknown> = {},
 ): Promise<T | null> {
-  if (!hasPrivilegedDatabase()) return null
+  if (isMainnetDeployment() || !hasPrivilegedDatabase()) return null
   const result = await supabaseRpc<T>(name, body, { timeoutMs: 12_000 })
   if (!result.ok) return null
   return result.data
@@ -22,6 +23,7 @@ export async function postWithdrawalFee(input: {
   payoutRequestId: string
   uniqueRef?: string
 }): Promise<{ ok: boolean; duplicate?: boolean; entryId?: string; error?: string }> {
+  if (isMainnetDeployment()) return { ok: false, error: "PI_WITHDRAWALS_DISABLED_ON_MAINNET" }
   if (!Number.isInteger(input.feeAtomic) || input.feeAtomic <= 0) {
     return { ok: false, error: "INVALID_FEE" }
   }
@@ -53,6 +55,7 @@ export async function recordCharityContribution(input: {
   campaignKey?: string
   reason?: string
 }): Promise<{ ok: boolean; duplicate?: boolean; contributionId?: string; error?: string }> {
+  if (isMainnetDeployment()) return { ok: false, error: "CHARITY_DISABLED_ON_MAINNET" }
   const result = await rpc<{
     ok?: boolean
     duplicate?: boolean
