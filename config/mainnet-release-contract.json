@@ -116,5 +116,7 @@
   },
   "productVersion": "0.338.285",
   "releasePolicy": "same-shared-source-as-testnet; promote-only-after-testnet-acceptance-and-explicit-approval",
-  "releaseTrain": "RUN734"
+  "releaseTrain": "RUN734",
+  "productionDeployments": false,
+  "productionDeploymentHoldReason": "Mainnet production deploys remain blocked until live migration history is reconciled, reviewed, rehearsed, and explicitly approved."
 }
