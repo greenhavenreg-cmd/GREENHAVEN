@@ -46,5 +46,6 @@
       "path": "/api/economy/maintenance/release-stale-holds",
       "schedule": "17 3 * * *"
     }
-  ]
+  ],
+  "ignoreCommand": "node scripts/vercel-ignore-mainnet-production.mjs"
 }
