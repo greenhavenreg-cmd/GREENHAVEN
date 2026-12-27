@@ -4,6 +4,7 @@
  * Never trusts client amounts or balances.
  */
 import { readGhcServerEnv, hasPrivilegedDatabase } from "@/lib/server/economy/env"
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 import { supabaseRpc, supabaseRest } from "@/lib/server/supabase/rest-client"
 
 export {
@@ -28,6 +29,7 @@ async function rpcDetailed<T extends Record<string, unknown>>(
   name: string,
   body: Record<string, unknown>,
 ): Promise<{ ok: true; data: T } | RpcFailure> {
+  if (isMainnetDeployment()) return { ok: false, status: 403, code: "PI_EARNINGS_DISABLED_ON_MAINNET", message: "PI earnings and payout operations are disabled on Mainnet" }
   if (!hasPrivilegedDatabase()) return { ok: false, status: 0, code: "DB_NOT_CONFIGURED", message: "Privileged database is not configured" }
   const env = readGhcServerEnv()
   if (!env.supabaseUrl || !env.supabaseServiceRoleKey) return { ok: false, status: 0, code: "DB_NOT_CONFIGURED", message: "Supabase URL or service key missing" }
@@ -124,6 +126,7 @@ export type EarningsBalances = {
 }
 
 export async function getEarningsBalances(userId: string): Promise<EarningsBalances> {
+  if (isMainnetDeployment()) return { ok: false, error: "PI_EARNINGS_DISABLED_ON_MAINNET" }
   const result = await rpc<EarningsBalances>("gh_earnings_balances", {
     p_user_id: String(userId || "").trim(),
     p_asset: "PI",
@@ -226,6 +229,7 @@ export async function getEarningsStatement(
   userId: string,
   limit = 50,
 ): Promise<{ ok: boolean; balances?: EarningsBalances; entries?: unknown[]; error?: string }> {
+  if (isMainnetDeployment()) return { ok: false, error: "PI_EARNINGS_DISABLED_ON_MAINNET" }
   const result = await rpc<{
     ok?: boolean
     balances?: EarningsBalances
@@ -264,6 +268,7 @@ export type WithdrawableSnapshot = {
 
 /** Authoritative withdrawable PI balance — never trusts client amounts. */
 export async function getWithdrawableBalance(userId: string): Promise<WithdrawableSnapshot> {
+  if (isMainnetDeployment()) return { ok: false, error: "PI_WITHDRAWALS_DISABLED_ON_MAINNET" }
   const result = await rpc<WithdrawableSnapshot>("gh_earnings_withdrawable", {
     p_user_id: String(userId || "").trim(),
   })
@@ -408,6 +413,7 @@ export async function cancelUnstartedPayoutRequests(userId: string): Promise<{
   items?: PiPayoutReservationExplanation[]
   message?: string
 }> {
+  if (isMainnetDeployment()) return { ok: false, error: "PI_WITHDRAWALS_DISABLED_ON_MAINNET" }
   const call = await rpcDetailed<{
     ok?: boolean
     error?: string
