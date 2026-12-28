@@ -103,6 +103,9 @@ export async function POST(request: Request) {
   if (body.tipsEnabled !== undefined && typeof body.tipsEnabled !== "boolean") return reply({ ok: false, error: "INVALID_CREATOR_PROFILE" }, 400)
   if (body.tipsEnabled === true && !tipRailAvailable) return reply({ ok: false, error: "CREATOR_TIPS_DISABLED", message: "Creator tips are disabled on Mainnet until the tip-intent and settlement migrations are reconciled, rehearsed and explicitly approved." }, 409)
 
+  if (body.tipsEnabled !== undefined && typeof body.tipsEnabled !== "boolean") return reply({ ok: false, error: "INVALID_CREATOR_PROFILE" }, 400)
+  if (body.tipsEnabled === true && !tipRailAvailable) return reply({ ok: false, error: "CREATOR_TIPS_DISABLED", message: "Creator tips are disabled on Mainnet until the tip-intent and settlement migrations are reconciled, rehearsed and explicitly approved." }, 409)
+
   // Ignore body.userId — session only
   const result = await upsertCreatorProfile({
     userId: auth.userId,
