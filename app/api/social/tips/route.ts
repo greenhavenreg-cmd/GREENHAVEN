@@ -13,6 +13,7 @@ import {
 import { createPaymentIntent, assertDurableWrite, loadPaymentIntent } from "@/lib/server/payments/intent-store"
 import { readGhcServerEnv } from "@/lib/server/economy/env"
 import { isPiOnlyCommerceEnabled } from "@/lib/server/economy/pi-only-commerce"
+import { isCreatorTipRailEnabled } from "@/lib/server/creator/tip-policy"
 import { attachLedgerCorrelation, buildCorrelationEnvelope } from "@/lib/server/economy/correlation"
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
 import { buildCreatorTipIdempotencyKey } from "@/lib/server/creator/tip-idempotency"
@@ -24,6 +25,13 @@ export async function POST(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) {
     return NextResponse.json({ ok: false, error: "AUTH_REQUIRED" }, { status: 401 })
+  }
+  if (!isCreatorTipRailEnabled()) {
+    return NextResponse.json({
+      ok: false,
+      error: "CREATOR_TIPS_DISABLED",
+      message: "Creator tips are disabled on Mainnet until the tip-intent and settlement migrations are reconciled, rehearsed and explicitly approved. No tip intent or payment was created.",
+    }, { status: 409 })
   }
 
   const rl = checkRateLimit(`tips:${auth.userId}`, 15, 60_000)
