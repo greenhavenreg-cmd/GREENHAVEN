@@ -60,21 +60,23 @@ export function CreatorStudioPanel({ onClose }: { onClose?: () => void }) {
           setTipsEnabled(Boolean(data.creator?.tipsEnabled))
           setTipsAvailable(data.tipRailAvailable === true)
           setTipsUnavailableReason(typeof data.tipRailReason === "string" ? data.tipRailReason : null)
+          setTipsAvailable(data.tipRailAvailable === true)
+          setTipsUnavailableReason(typeof data.tipRailReason === "string" ? data.tipRailReason : null)
         } else {
-          setCreator({}); setTipsEnabled(false); setTipsAvailable(false); setTipsUnavailableReason(null)
+          setCreator({}); setTipsEnabled(false); setTipsAvailable(false); setTipsUnavailableReason(null); setTipsAvailable(false); setTipsUnavailableReason(null)
         }
         setPosts(sources.publishedPosts === true && Array.isArray(data.posts) ? data.posts : [])
         setRep(sources.reputation === true ? data.reputation || null : null)
         setCreatorEconomy(sources.creatorEconomy === true && data.creatorEconomy?.ok === true ? data.creatorEconomy : null)
       } else {
         setDataQuality({ complete: false, sources: { creatorProfile: false, publishedPosts: false, creatorEconomy: false, reputation: false } })
-        setCreator({}); setPosts([]); setRep(null); setCreatorEconomy(null); setTipsEnabled(false); setTipsAvailable(false); setTipsUnavailableReason(null)
+        setCreator({}); setPosts([]); setRep(null); setCreatorEconomy(null); setTipsEnabled(false); setTipsAvailable(false); setTipsUnavailableReason(null); setTipsAvailable(false); setTipsUnavailableReason(null)
       }
       setEconomy(economyRes.ok && economyData?.ok === true ? economyData : null)
     } catch {
       if (!controller.signal.aborted && IdentityService.getCurrentUserId() === ownerAtStart) {
         setDataQuality({ complete: false, sources: { creatorProfile: false, publishedPosts: false, creatorEconomy: false, reputation: false } })
-        setCreator({}); setPosts([]); setRep(null); setCreatorEconomy(null); setEconomy(null); setTipsEnabled(false); setTipsAvailable(false); setTipsUnavailableReason(null)
+        setCreator({}); setPosts([]); setRep(null); setCreatorEconomy(null); setEconomy(null); setTipsEnabled(false); setTipsAvailable(false); setTipsUnavailableReason(null); setTipsAvailable(false); setTipsUnavailableReason(null)
       }
     } finally {
       if (loadControllerRef.current === controller) loadControllerRef.current = null
