@@ -5,13 +5,13 @@ duplicate_version_prefixes=
 project_version=0.338.285
 manifest_format_version=1
 canonical_migrations=288
-mainnet_only_migrations=12
-source_migrations_total=300
+mainnet_only_migrations=13
+source_migrations_total=301
 classification_required=135
 classification_requires_approval=1
 classification_proposal=2
 classification_review_required=150
-classification_mainnet_only=12
+classification_mainnet_only=13
 source=supabase/migrations/*.sql + supabase/migrations-mainnet/*.sql
 
 IMPORTANT: This manifest inventories repository files only. It does NOT prove migrations are applied to any Supabase project.
@@ -302,6 +302,7 @@ ALL_MIGRATIONS_ORDERED_FOR_REVIEW:
 [REVIEW_REQUIRED] size=19736 path=supabase/migrations/20261208200000_run656_social_graph_atomicity_and_relationship_integrity.sql
 [REVIEW_REQUIRED] size=5384 path=supabase/migrations/20261211030857_gh_auth_control_plane_durable.sql
 [REVIEW_REQUIRED] size=8087 path=supabase/migrations/20261211164113_gh_auth_control_plane_schema_alignment.sql
+[MAINNET_ONLY] size=1845 path=supabase/migrations-mainnet/20261211215020_run679_mainnet_policy_index_cleanup.sql
 [MAINNET_ONLY] size=3309 path=supabase/migrations-mainnet/20261211220000_run684_mainnet_atomic_pi_marketplace.sql
 [REQUIRED] size=708 path=supabase/migrations/20261212170000_run701_pi_subscription_service_631.sql
 [REVIEW_REQUIRED] size=2071 path=supabase/migrations/20261212180000_run702_testnet_schema_reconciliation.sql
