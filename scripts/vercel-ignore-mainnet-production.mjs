@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const branch = process.env.VERCEL_GIT_COMMIT_REF ?? ''
+const branch = (process.env.VERCEL_GIT_COMMIT_REF ?? '').trim()
+if (!branch) {
+  console.log('Skipping deployment: Vercel Git branch metadata is missing; fail-closed.')
+  process.exit(0)
+}
 if (branch !== 'main') {
   console.log(`Build allowed for non-Mainnet branch: ${branch || 'unknown'}`)
   process.exit(1)
