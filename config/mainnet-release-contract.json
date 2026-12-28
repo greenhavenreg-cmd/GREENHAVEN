@@ -42,7 +42,7 @@
     "sourceMappedAppliedRows": 11,
     "unmatchedLiveHistoryRows": 127,
     "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_ORIGINAL_SOURCE_SHA256_DEPLOYED_COMMIT_AND_EFFECT_RECONCILIATION",
-    "exactSourceSha256Matches": 11,
+    "exactSourceSha256Matches": 10,
     "normalizedSqlCandidateRows": 7,
     "unresolvedAfterNormalizedCandidateReview": 120,
     "additionalAppliedMainnetMigration": {
