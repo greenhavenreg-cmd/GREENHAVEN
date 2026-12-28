@@ -30,6 +30,8 @@ export function CreatorStudioPanel({ onClose }: { onClose?: () => void }) {
   const [dataQuality, setDataQuality] = useState<DataQuality | null>(null)
   const [windowDays, setWindowDays] = useState<"all" | 7 | 30>("all")
   const [tipsEnabled, setTipsEnabled] = useState(false)
+  const [tipsAvailable, setTipsAvailable] = useState(false)
+  const [tipsUnavailableReason, setTipsUnavailableReason] = useState<string | null>(null)
   const [msg, setMsg] = useState("")
   const [busy, setBusy] = useState(false)
   const [identityId, setIdentityId] = useState(() => IdentityService.getCurrentUserId())
@@ -56,21 +58,23 @@ export function CreatorStudioPanel({ onClose }: { onClose?: () => void }) {
         if (sources.creatorProfile === true) {
           setCreator(data.creator || {})
           setTipsEnabled(Boolean(data.creator?.tipsEnabled))
+          setTipsAvailable(data.tipRailAvailable === true)
+          setTipsUnavailableReason(typeof data.tipRailReason === "string" ? data.tipRailReason : null)
         } else {
-          setCreator({}); setTipsEnabled(false)
+          setCreator({}); setTipsEnabled(false); setTipsAvailable(false); setTipsUnavailableReason(null)
         }
         setPosts(sources.publishedPosts === true && Array.isArray(data.posts) ? data.posts : [])
         setRep(sources.reputation === true ? data.reputation || null : null)
         setCreatorEconomy(sources.creatorEconomy === true && data.creatorEconomy?.ok === true ? data.creatorEconomy : null)
       } else {
         setDataQuality({ complete: false, sources: { creatorProfile: false, publishedPosts: false, creatorEconomy: false, reputation: false } })
-        setCreator({}); setPosts([]); setRep(null); setCreatorEconomy(null); setTipsEnabled(false)
+        setCreator({}); setPosts([]); setRep(null); setCreatorEconomy(null); setTipsEnabled(false); setTipsAvailable(false); setTipsUnavailableReason(null)
       }
       setEconomy(economyRes.ok && economyData?.ok === true ? economyData : null)
     } catch {
       if (!controller.signal.aborted && IdentityService.getCurrentUserId() === ownerAtStart) {
         setDataQuality({ complete: false, sources: { creatorProfile: false, publishedPosts: false, creatorEconomy: false, reputation: false } })
-        setCreator({}); setPosts([]); setRep(null); setCreatorEconomy(null); setEconomy(null); setTipsEnabled(false)
+        setCreator({}); setPosts([]); setRep(null); setCreatorEconomy(null); setEconomy(null); setTipsEnabled(false); setTipsAvailable(false); setTipsUnavailableReason(null)
       }
     } finally {
       if (loadControllerRef.current === controller) loadControllerRef.current = null
@@ -84,7 +88,7 @@ export function CreatorStudioPanel({ onClose }: { onClose?: () => void }) {
     loadControllerRef.current?.abort()
     loadControllerRef.current = null
     setCreator({}); setPosts([]); setDrafts([]); setRep(null); setEconomy(null); setCreatorEconomy(null)
-    setDataQuality(null); setTipsEnabled(false); setMsg(""); setBusy(false)
+    setDataQuality(null); setTipsEnabled(false); setTipsAvailable(false); setTipsUnavailableReason(null); setMsg(""); setBusy(false)
     refreshDrafts()
     if (identityId) void load()
     else setLoading(false)
@@ -186,7 +190,8 @@ export function CreatorStudioPanel({ onClose }: { onClose?: () => void }) {
 
       <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
         <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Creator status</p><p className="text-sm font-semibold">{dataQuality?.sources?.creatorProfile !== true ? "Unavailable" : creator.exists ? "Enabled" : "Not enabled yet"}</p></div>{rep ? <div className="text-right"><p className="text-xs font-bold">L{Number.isSafeInteger(rep.level) ? rep.level : "—"} · {rep.levelName || "Level unavailable"}</p><p className="text-[10px] text-muted-foreground">{Number.isSafeInteger(rep.totalPoints) ? Number(rep.totalPoints).toLocaleString() : "—"} reputation points</p></div> : null}</div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={tipsEnabled} disabled={dataQuality?.sources?.creatorProfile !== true || busy} onChange={(e) => setTipsEnabled(e.target.checked)}/>Allow creator tips</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={tipsEnabled} disabled={!tipsAvailable || dataQuality?.sources?.creatorProfile !== true || busy} onChange={(e) => setTipsEnabled(e.target.checked)}/>Allow creator tips</label>
+        {!tipsAvailable && tipsUnavailableReason ? <p className="text-xs text-muted-foreground">{tipsUnavailableReason}</p> : null}
         <button type="button" disabled={busy || dataQuality?.sources?.creatorProfile !== true} onClick={() => void enableStudio()} className="inline-flex min-h-10 items-center justify-center rounded-full bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-50">{creator.exists ? "Save settings" : "Enable Creator Studio"}</button>
         {msg ? <p className="text-xs text-muted-foreground">{msg}</p> : null}
       </div>
