@@ -7,8 +7,16 @@ const idempotency = read('lib/server/creator/tip-idempotency.ts')
 const store = read('lib/server/creator/store.ts')
 const creatorRoute = read('app/api/social/creator/route.ts')
 const panel = read('components/ghc/creator-studio-panel.tsx')
+const tipPolicy = read('lib/server/creator/tip-policy.ts')
+const mainnetMigrationReview = read('supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv')
+const creatorSettingsRoute = read('app/api/social/creator/route.ts')
 
 const checks = [
+  ['Mainnet creator tip policy fails closed while Testnet remains available', /isMainnetDeployment\(\)\) return false/.test(tipPolicy) && /isTestnetDeployment\(\)\) return true/.test(tipPolicy) && /return !isProduction/.test(tipPolicy)],
+  ['tip endpoint blocks Mainnet before creating a durable intent', /isCreatorTipRailEnabled/.test(route) && /CREATOR_TIPS_DISABLED/.test(route) && route.indexOf('CREATOR_TIPS_DISABLED') < route.indexOf('createTipIntent(')],
+  ['creator profile API reports and enforces tip-rail availability', /tipRailAvailable/.test(creatorSettingsRoute) && /body\.tipsEnabled === true && !tipRailAvailable/.test(creatorSettingsRoute)],
+  ['Creator Studio disables the tip toggle and explains the hold', /disabled={!tipsAvailable/.test(panel) && /tipsUnavailableReason/.test(panel)],
+  ['Mainnet tip settlement migrations remain held for rehearsal', /20261022010111_gh_verified_tip_settlement_payout_reconciliation\.sql,REVIEW_REQUIRED,HOLD_FOR_DISPOSABLE_PG17_REHEARSAL/.test(mainnetMigrationReview) && /20261022010112_ghc_tip_and_creator_reward_atomic_settlement\.sql,REVIEW_REQUIRED,HOLD_FOR_DISPOSABLE_PG17_REHEARSAL/.test(mainnetMigrationReview)],
   ['tip endpoint accepts a request-scoped idempotency key', /Idempotency-Key/.test(route) && /body\.idempotencyKey/.test(route)],
   ['tip endpoint delegates key creation to the shared contract', /buildCreatorTipIdempotencyKey/.test(route)],
   ['same client key is stable across retries', /request:\$\{clientKey\}/.test(idempotency)],
