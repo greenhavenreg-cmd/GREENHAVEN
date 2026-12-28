@@ -7,6 +7,9 @@ const idempotency = read('lib/server/creator/tip-idempotency.ts')
 const store = read('lib/server/creator/store.ts')
 const creatorRoute = read('app/api/social/creator/route.ts')
 const panel = read('components/ghc/creator-studio-panel.tsx')
+const tipPolicy = read('lib/server/creator/tip-policy.ts')
+const mainnetMigrationReview = read('supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv')
+const creatorSettingsRoute = read('app/api/social/creator/route.ts')
 
 const checks = [
   ['tip endpoint accepts a request-scoped idempotency key', /Idempotency-Key/.test(route) && /body\.idempotencyKey/.test(route)],
