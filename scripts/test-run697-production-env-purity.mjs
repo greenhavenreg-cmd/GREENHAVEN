@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { dirname, resolve } from 'node:path'
+import { dirname, resolve, join } from 'node:path'
 const script = resolve(dirname(fileURLToPath(import.meta.url)), 'check-run697-production-env-purity.mjs')
+const vercelGuard = resolve(dirname(fileURLToPath(import.meta.url)), 'vercel-ignore-mainnet-production.mjs')
 const cases = [
   ['clean Mainnet production profile passes', { VERCEL_ENV: 'production', GHC_ENV: 'production', PI_NETWORK: 'mainnet', PI_ENV: 'production', NEXT_PUBLIC_PI_SANDBOX: 'false', PI_A2U_MAINNET_APPROVED: '0' }, 0],
   ['stale active Testnet A2U flag blocks production', { VERCEL_ENV: 'production', GHC_ENV: 'production', PI_NETWORK: 'mainnet', PI_A2U_TESTNET_ONLY: 'true' }, 1],
@@ -41,3 +44,38 @@ for (const [name, values, expected] of cases) {
 }
 console.log(`RUN697 production environment purity: ${cases.length - failed}/${cases.length} passed`)
 if (failed) process.exit(1)
+
+
+const tempRoot = mkdtempSync(join(tmpdir(), 'greenhaven-vercel-guard-'))
+try {
+  mkdirSync(join(tempRoot, 'config'), { recursive: true })
+  const contractPath = join(tempRoot, 'config', 'mainnet-release-contract.json')
+  const guardCases = [
+    ['missing Git branch metadata fails closed', null, false, 0],
+    ['empty Git branch metadata fails closed', '', false, 0],
+    ['Mainnet branch is skipped without explicit approval', 'main', false, 0],
+    ['Mainnet branch builds only after explicit approval', 'main', true, 1],
+    ['Testnet branch remains buildable', 'testnet', false, 1],
+    ['pull-request preview branch remains buildable', 'fix/preview-branch', false, 1],
+  ]
+  let guardFailed = 0
+  for (const [name, branch, approved, expected] of guardCases) {
+    writeFileSync(contractPath, JSON.stringify({ productionDeployments: approved }))
+    const env = { PATH: process.env.PATH }
+    if (branch === null) delete env.VERCEL_GIT_COMMIT_REF
+    else env.VERCEL_GIT_COMMIT_REF = branch
+    const result = spawnSync(process.execPath, [vercelGuard], { cwd: tempRoot, env, encoding: 'utf8' })
+    const ok = result.status === expected
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`)
+    if (!ok) {
+      guardFailed += 1
+      if (result.stdout) process.stdout.write(result.stdout)
+      if (result.stderr) process.stderr.write(result.stderr)
+      console.error(`Expected exit ${expected}; received ${result.status}`)
+    }
+  }
+  console.log(`Vercel deployment guard: ${guardCases.length - guardFailed}/${guardCases.length} passed`)
+  if (guardFailed) process.exitCode = 1
+} finally {
+  rmSync(tempRoot, { recursive: true, force: true })
+}
