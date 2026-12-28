@@ -51,19 +51,26 @@ try {
   mkdirSync(join(tempRoot, 'config'), { recursive: true })
   const contractPath = join(tempRoot, 'config', 'mainnet-release-contract.json')
   const guardCases = [
-    ['missing Git branch metadata fails closed', null, false, 0],
-    ['empty Git branch metadata fails closed', '', false, 0],
-    ['Mainnet branch is skipped without explicit approval', 'main', false, 0],
-    ['Mainnet branch builds only after explicit approval', 'main', true, 1],
-    ['Testnet branch remains buildable', 'testnet', false, 1],
-    ['pull-request preview branch remains buildable', 'fix/preview-branch', false, 1],
+    ['missing Git branch metadata fails closed', null, 'preview', false, 0],
+    ['empty Git branch metadata fails closed', '', 'preview', false, 0],
+    ['missing Vercel environment metadata fails closed', 'testnet', null, false, 0],
+    ['Mainnet production is skipped without explicit approval', 'main', 'production', false, 0],
+    ['Mainnet production builds only after explicit approval', 'main', 'production', true, 1],
+    ['Mainnet preview deployment remains blocked', 'main', 'preview', true, 0],
+    ['Testnet preview branch remains buildable', 'testnet', 'preview', false, 1],
+    ['pull-request preview branch remains buildable', 'fix/preview-branch', 'preview', false, 1],
+    ['Testnet branch cannot target production', 'testnet', 'production', false, 0],
+    ['feature branch cannot target production', 'fix/preview-branch', 'production', false, 0],
+    ['non-preview development deployment fails closed', 'fix/preview-branch', 'development', false, 0],
   ]
   let guardFailed = 0
-  for (const [name, branch, approved, expected] of guardCases) {
+  for (const [name, branch, vercelEnv, approved, expected] of guardCases) {
     writeFileSync(contractPath, JSON.stringify({ productionDeployments: approved }))
     const env = { PATH: process.env.PATH }
     if (branch === null) delete env.VERCEL_GIT_COMMIT_REF
     else env.VERCEL_GIT_COMMIT_REF = branch
+    if (vercelEnv === null) delete env.VERCEL_ENV
+    else env.VERCEL_ENV = vercelEnv
     const result = spawnSync(process.execPath, [vercelGuard], { cwd: tempRoot, env, encoding: 'utf8' })
     const ok = result.status === expected
     console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`)
