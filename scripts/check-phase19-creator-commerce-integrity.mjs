@@ -13,7 +13,7 @@ const checks = [
   ['Mainnet creator tip policy fails closed while Testnet remains available', /isMainnetDeployment\(\)\) return false/.test(tipPolicy) && /isTestnetDeployment\(\)\) return true/.test(tipPolicy) && /return !isProduction/.test(tipPolicy)],
   ['tip endpoint blocks Mainnet before creating a durable intent', /isCreatorTipRailEnabled/.test(route) && /CREATOR_TIPS_DISABLED/.test(route) && route.indexOf('CREATOR_TIPS_DISABLED') < route.indexOf('createTipIntent(')],
   ['creator profile API reports and enforces tip-rail availability', /tipRailAvailable/.test(creatorRoute) && /body\.tipsEnabled === true && !tipRailAvailable/.test(creatorRoute)],
-  ['Creator Studio disables the tip toggle and explains the hold', /disabled={!tipsAvailable/.test(panel) && /tipsUnavailableReason/.test(panel)],
+  ['Creator Studio loads tip availability, disables the toggle and explains the hold', /setTipsAvailable\(data\.tipRailAvailable === true\)/.test(panel) && /disabled={!tipsAvailable/.test(panel) && /tipsUnavailableReason/.test(panel)],
   ['tip endpoint accepts a request-scoped idempotency key', /Idempotency-Key/.test(route) && /body\.idempotencyKey/.test(route)],
   ['tip endpoint delegates key creation to the shared contract', /buildCreatorTipIdempotencyKey/.test(route)],
   ['same client key is stable across retries', /request:\$\{clientKey\}/.test(idempotency)],
