@@ -167,3 +167,14 @@ The current `testnet` branch is a separate source snapshot and has its own inter
 - Its policy classifies 12 Testnet-only files and 3 Mainnet-only files. The extra Testnet source migration relative to the Mainnet branch is the Testnet-specific RUN757 message INSERT grant.
 
 This is distinct from the current `main` branch source inventory (288 canonical + 12 Mainnet-only = 300). The branch-specific counts are not interchangeable; use the environment's own branch, manifest, release gate and remote migration history when preparing a deployment.
+
+
+## RUN679 source recovery and refreshed live inventory — 28 December 2026
+
+- Recovered the original RUN679 SQL source from the historical PR #7 branch and restored it to the isolated `supabase/migrations-mainnet/` directory.
+- Source file: `20261211215020_run679_mainnet_policy_index_cleanup.sql`; 1,845 bytes; SHA-256 `7e9b44f60a017b2542be16f64183d13ab68d5d55201343506ef29fccc65c8713`.
+- The file contains one duplicate deny-policy cleanup and twelve additive foreign-key indexes. It is a Mainnet-only historical source record; it must not be replayed on Mainnet or applied to Testnet.
+- Provenance is improved, but the live migration history stores only version/name and does not store the deployed SQL checksum or commit. The RUN679 record is therefore classified as recovered-source/pending deployed-hash and schema-effect verification, not an exact deployed-byte match.
+- Fresh live migration history: Mainnet 138 rows; Testnet 279 rows. The previous 137-row Mainnet figure is stale.
+- Exact deployed-source checksum matches remain 10; 7 normalized-content candidates remain under separate review; 121 rows remain unresolved after those candidates. RUN679 remains outside the exact-checksum count until the deployed artifact/commit and resulting schema effects are independently verified.
+- The Mainnet release hold remains in force. No migration was applied, no history row was edited, no user data was changed, and no production deployment was promoted.
