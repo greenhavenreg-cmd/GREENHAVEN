@@ -15,6 +15,7 @@ import {
 import { getReputationState } from "@/lib/server/reputation/store"
 
 import { readBoundedJson } from "@/lib/server/http/read-bounded-json"
+import { isCreatorTipRailEnabled } from "@/lib/server/creator/tip-policy"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -26,6 +27,7 @@ function reply(body: unknown, status = 200, headers: Record<string, string> = {}
 export async function GET(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return reply({ ok: false, error: "AUTH_REQUIRED" }, 401)
+  const tipRailAvailable = isCreatorTipRailEnabled()
   const rate = await checkDurableRateLimit(`creator-read:${auth.userId}`, 60, 60_000, { onUnavailable: "deny" })
   if (!rate.ok) return reply({ ok: false, error: durableRateLimitCode(rate), retryAfterSec: rate.retryAfterSec }, durableRateLimitStatus(rate), { "Retry-After": String(rate.retryAfterSec) })
 
@@ -45,6 +47,8 @@ export async function GET(request: Request) {
   return reply({
     ok: true,
     durable: profile.ok && posts.ok,
+    tipRailAvailable,
+    tipRailReason: tipRailAvailable ? null : "Creator tips are disabled on Mainnet until the tip-intent and settlement migrations are reconciled, rehearsed and explicitly approved.",
     dataQuality: {
       complete: profile.ok && posts.ok && economy?.ok === true && rep.ok,
       sources: {
@@ -62,7 +66,7 @@ export async function GET(request: Request) {
           tagline: profile.tagline ?? null,
           bio: profile.bio ?? null,
           isEnabled: profile.isEnabled ?? false,
-          tipsEnabled: profile.tipsEnabled ?? false,
+          tipsEnabled: tipRailAvailable && (profile.tipsEnabled ?? false),
         }
       : { exists: false, userId: auth.userId },
     posts: postRows,
@@ -82,6 +86,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await resolveAuthenticatedUser(request.headers)
   if (!auth) return reply({ ok: false, error: "AUTH_REQUIRED" }, 401)
+  const tipRailAvailable = isCreatorTipRailEnabled()
   const rl = await checkDurableRateLimit(`creator-write:${auth.userId}`, 20, 60_000, { onUnavailable: "deny" })
   if (!rl.ok) return reply({ ok: false, error: durableRateLimitCode(rl), retryAfterSec: rl.retryAfterSec }, durableRateLimitStatus(rl), { "Retry-After": String(rl.retryAfterSec) })
 
@@ -95,13 +100,19 @@ export async function POST(request: Request) {
     userId?: string
   }
 
+  if (body.tipsEnabled !== undefined && typeof body.tipsEnabled !== "boolean") return reply({ ok: false, error: "INVALID_CREATOR_PROFILE" }, 400)
+  if (body.tipsEnabled === true && !tipRailAvailable) return reply({ ok: false, error: "CREATOR_TIPS_DISABLED", message: "Creator tips are disabled on Mainnet until the tip-intent and settlement migrations are reconciled, rehearsed and explicitly approved." }, 409)
+
+  if (body.tipsEnabled !== undefined && typeof body.tipsEnabled !== "boolean") return reply({ ok: false, error: "INVALID_CREATOR_PROFILE" }, 400)
+  if (body.tipsEnabled === true && !tipRailAvailable) return reply({ ok: false, error: "CREATOR_TIPS_DISABLED", message: "Creator tips are disabled on Mainnet until the tip-intent and settlement migrations are reconciled, rehearsed and explicitly approved." }, 409)
+
   // Ignore body.userId — session only
   const result = await upsertCreatorProfile({
     userId: auth.userId,
     displayName: body.displayName,
     tagline: body.tagline,
     bio: body.bio,
-    tipsEnabled: Boolean(body.tipsEnabled),
+    tipsEnabled: tipRailAvailable && Boolean(body.tipsEnabled),
   })
 
   if (!result.ok) {
