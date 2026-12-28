@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -13,6 +14,7 @@ const mainnetFiles = readdirSync('supabase/migrations-mainnet').filter((name) =>
 const sourceRows = read('MIGRATION-SOURCE-MANIFEST.csv').trim().split(/\r?\n/).slice(1)
 const overlayRows = read('supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv').trim().split(/\r?\n/).slice(1)
 const run679 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261211215020')
+const run679Sql = read('supabase/migrations-mainnet/20261211215020_run679_mainnet_policy_index_cleanup.sql')
 const run684 = plan.newMainnetOnlyMigration
 const run733 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261214194142')
 const run734 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261214202239')
@@ -61,6 +63,8 @@ assert.equal(run679?.sourceFile, '20261211215020_run679_mainnet_policy_index_cle
 assert.equal(run679?.disposition, 'RECOVERED_SOURCE_PENDING_DEPLOYED_HASH_AND_EFFECT_VERIFICATION')
 assert.equal(run679?.sourceSha256, '7e9b44f60a017b2542be16f64183d13ab68d5d55201343506ef29fccc65c8713')
 assert.equal(run679?.sourceBytes, 1845)
+assert.equal(Buffer.byteLength(run679Sql, 'utf8'), run679?.sourceBytes)
+assert.equal(createHash('sha256').update(run679Sql).digest('hex'), run679?.sourceSha256)
 assert.equal(run733?.name, 'run733_mainnet_community_media_directory_contract')
 assert.equal(run733?.sourceFile, '20261214194142_run733_mainnet_community_media_directory_contract.sql')
 assert.equal(run733?.disposition, 'EXACT_MAINNET_SOURCE_APPLIED')
