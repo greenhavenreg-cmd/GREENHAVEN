@@ -7,6 +7,7 @@ import { readGhcServerEnv, hasPrivilegedDatabase, type GhcServerEnv } from "./en
 import { supabaseRpc, supabaseRest, getServiceSupabaseConfig } from "@/lib/server/supabase/rest-client"
 import type { GhcTransferResult } from "@/lib/domains/economy-transfer-contract"
 import { mapTransferFailure, normalizeTransferErrorCode } from "@/lib/domains/economy-transfer-contract"
+import { isMainnetDeployment } from "@/lib/server/economy/pi-only-commerce"
 import type { GhcTransaction } from "@/lib/domains/economy-types"
 
 export type RpcTransferInput = {
@@ -357,6 +358,23 @@ export async function rpcEnsureAccountCreatedAt(
 ): Promise<{ ok: boolean; accountCreatedAt?: number; created?: boolean; error?: string }> {
   if (!env.supabaseUrl || !env.supabaseServiceRoleKey) {
     return { ok: false, error: "SERVER_UNAVAILABLE" }
+  }
+  if (isMainnetDeployment()) {
+    // The account-history table/RPC is not present in the current Mainnet schema.
+    // Derive the immutable display timestamp from the existing server-side profile row
+    // until the held shared-identity migration can be reconciled and released.
+    if (!/^[A-Za-z0-9._:-]{1,160}$/.test(userId)) return { ok: false, error: "ACCOUNT_CREATED_AT_UNAVAILABLE" }
+    try {
+      const params = new URLSearchParams({ select: "created_at", gh_user_id: `eq.${userId}`, limit: "1" })
+      const profile = await supabaseRest<Array<Record<string, unknown>>>(`gh_user_profiles?${params.toString()}`, { method: "GET", timeoutMs: 8_000 })
+      const raw = profile.ok && Array.isArray(profile.data) ? profile.data[0]?.created_at : null
+      const profileMs = typeof raw === "string" ? Date.parse(raw) : Number.NaN
+      const fallbackMs = Number.isFinite(profileMs) ? profileMs : Number(hintMs)
+      if (!Number.isFinite(fallbackMs) || fallbackMs <= 0) return { ok: false, error: "ACCOUNT_CREATED_AT_UNAVAILABLE" }
+      return { ok: true, accountCreatedAt: fallbackMs, created: false }
+    } catch {
+      return { ok: false, error: "ACCOUNT_CREATED_AT_UNAVAILABLE" }
+    }
   }
   try {
     const rpcResult = await supabaseRpc('ghc_ensure_account_created_at', {
