@@ -20,13 +20,13 @@
     "snapshotDate": "2026-12-16"
   },
   "sourceInventory": {
-    "total": 288,
+    "total": 289,
     "mainnetReviewRequiredNotApproved": 119,
     "holdForExplicitApproval": 1,
     "doNotApplyWithoutWrittenApproval": 2,
     "excludeFromMainnetCandidate": 9,
     "holdForDisposablePostgres17Rehearsal": 144,
-    "appliedMainnetDoNotReplay": 2,
+    "appliedMainnetDoNotReplay": 3,
     "mainnetOnlyHoldForDisposablePostgres17Rehearsal": 1,
     "appliedMainnetExactSource": 11
   },

@@ -38,8 +38,8 @@
     "reviewManifest": "supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv",
     "run684Migration": "20261211220000",
     "run684Status": "REVIEW_REQUIRED_NOT_APPROVED",
-    "liveHistoryRowsObserved": 137,
-    "sourceMappedAppliedRows": 10,
+    "liveHistoryRowsObserved": 138,
+    "sourceMappedAppliedRows": 11,
     "unmatchedLiveHistoryRows": 127,
     "unmatchedHistoryDisposition": "BLOCK_MAINNET_MIGRATION_RELEASE_UNTIL_ORIGINAL_SOURCE_SHA256_DEPLOYED_COMMIT_AND_EFFECT_RECONCILIATION",
     "exactSourceSha256Matches": 10,
@@ -95,6 +95,17 @@
       "version": "20261216031034",
       "file": "20261216031034_run743_mainnet_referral_rls_and_fk_perf.sql",
       "disposition": "EXACT_MAINNET_SOURCE_APPLIED"
+    },
+    "recoveredSourceCandidateRows": 1,
+    "recoveredSourcePendingDeployedHashAndEffects": 1,
+    "recoveredRun679Source": {
+      "version": "20261211215020",
+      "file": "20261211215020_run679_mainnet_policy_index_cleanup.sql",
+      "sha256": "7e9b44f60a017b2542be16f64183d13ab68d5d55201343506ef29fccc65c8713",
+      "bytes": 1845,
+      "status": "RECOVERED_SOURCE_PENDING_DEPLOYED_HASH_AND_EFFECT_VERIFICATION",
+      "replayAllowed": false,
+      "testnetAllowed": false
     }
   },
   "releaseId": "RUN734",

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -13,6 +14,7 @@ const mainnetFiles = readdirSync('supabase/migrations-mainnet').filter((name) =>
 const sourceRows = read('MIGRATION-SOURCE-MANIFEST.csv').trim().split(/\r?\n/).slice(1)
 const overlayRows = read('supabase/MAINNET-MIGRATION-REVIEW-RUN684-2026-12-11.csv').trim().split(/\r?\n/).slice(1)
 const run679 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261211215020')
+const run679Sql = read('supabase/migrations-mainnet/20261211215020_run679_mainnet_policy_index_cleanup.sql')
 const run684 = plan.newMainnetOnlyMigration
 const run733 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261214194142')
 const run734 = policy.knownRemoteRecords.find((row) => row.environment === 'mainnet' && row.version === '20261214202239')
@@ -37,10 +39,11 @@ assert.equal(plan.observedLiveHistory.rows, 138)
 assert.equal(plan.observedLiveHistory.mappedToCurrentSourceManifest, 11)
 assert.equal(plan.observedLiveHistory.exactSourceSha256Matches, 10)
 assert.equal(plan.observedLiveHistory.unmatchedRows, 127)
-assert.equal(sourceRows.length, 300)
-assert.equal(overlayRows.length, 288)
-assert.equal(mainnetFiles.length, 12)
+assert.equal(sourceRows.length, 301)
+assert.equal(overlayRows.length, 289)
+assert.equal(mainnetFiles.length, 13)
 assert.deepEqual(mainnetFiles, [
+  '20261211215020_run679_mainnet_policy_index_cleanup.sql',
   '20261211220000_run684_mainnet_atomic_pi_marketplace.sql',
   '20261214194142_run733_mainnet_community_media_directory_contract.sql',
   '20261214202239_run734_mainnet_daily_claim_v12_enablement.sql',
@@ -56,8 +59,12 @@ assert.deepEqual(mainnetFiles, [
 ])
 assert.equal(run684.status, 'HOLD_FOR_DISPOSABLE_PG17_REHEARSAL')
 assert.equal(run684.notApplied, true)
-assert.equal(run679?.sourceFile, null)
-assert.equal(run679?.disposition, 'SOURCE_SQL_MISSING_DO_NOT_REPLAY')
+assert.equal(run679?.sourceFile, '20261211215020_run679_mainnet_policy_index_cleanup.sql')
+assert.equal(run679?.disposition, 'RECOVERED_SOURCE_PENDING_DEPLOYED_HASH_AND_EFFECT_VERIFICATION')
+assert.equal(run679?.sourceSha256, '7e9b44f60a017b2542be16f64183d13ab68d5d55201343506ef29fccc65c8713')
+assert.equal(run679?.sourceBytes, 1845)
+assert.equal(Buffer.byteLength(run679Sql, 'utf8'), run679?.sourceBytes)
+assert.equal(createHash('sha256').update(run679Sql).digest('hex'), run679?.sourceSha256)
 assert.equal(run733?.name, 'run733_mainnet_community_media_directory_contract')
 assert.equal(run733?.sourceFile, '20261214194142_run733_mainnet_community_media_directory_contract.sql')
 assert.equal(run733?.disposition, 'EXACT_MAINNET_SOURCE_APPLIED')
@@ -118,7 +125,9 @@ for (const name of testnetOnlyFiles) {
 assert.ok(sourceRows.every((line) => overlayNames.has(line.split(',')[0]) || testnetOnlyFiles.includes(line.split(',')[0])), 'every source migration must be classified for Mainnet or explicitly excluded as Testnet-only')
 const run734Overlay = overlayRows.find((line) => line.startsWith('20261214202239_run734_mainnet_daily_claim_v12_enablement.sql,'))
 assert.match(run734Overlay || '', /MAINNET_ONLY,APPLIED_MAINNET_EXACT_SOURCE/)
-const run684Overlay = overlayRows.find((line) => line.startsWith(`${mainnetFiles[0]},`))
+const run684Overlay = overlayRows.find((line) => line.startsWith(`${mainnetFiles[1]},`))
 assert.match(run684Overlay || '', /MAINNET_ONLY,HOLD_FOR_DISPOSABLE_PG17_REHEARSAL/)
+const run679Overlay = overlayRows.find((line) => line.startsWith('20261211215020_run679_mainnet_policy_index_cleanup.sql,'))
+assert.match(run679Overlay || '', /REVIEW_REQUIRED,APPLIED_MAINNET_DO_NOT_REPLAY/)
 console.log('PASS Mainnet migration release gate remains manually gated; historical unmatched migration rows remain unreconciled.')
-console.log('PASS Mainnet RUN684 remains held; RUN679 remains source-missing/non-replayable; no older Mainnet migration is replayed or repaired.')
+console.log('PASS Mainnet RUN684 remains held; RUN679 source is recovered but deployed-hash/effect verification is pending; no historical migration is replayed or repaired.')
